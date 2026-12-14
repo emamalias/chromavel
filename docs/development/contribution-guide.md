@@ -1,10 +1,10 @@
 # Contribution Guide
 
-How to contribute to Prismora. This is the detailed guide; the root `CONTRIBUTING.md` created in [M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold) will be a short pointer to it.
+How to contribute to Chromavel. This is the detailed guide; the root `CONTRIBUTING.md` created in [M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold) will be a short pointer to it.
 
 ## Current state of the project
 
-Prismora is in its **planning stage**: the repository contains documentation and no application code yet. The most useful contributions right now are:
+Chromavel is in its **planning stage**: the repository contains documentation and no application code yet. The most useful contributions right now are:
 
 - Reviewing the [architecture](../architecture/system-overview.md) and the [technical decisions](../architecture/technical-decisions.md), especially those marked `Proposed`.
 - Evidence or experience that helps resolve an [open question](../architecture/open-questions.md).
@@ -62,7 +62,7 @@ A pull request description contains:
 What to expect:
 
 - CI must be green ([gates](testing-strategy.md#ci-gates)).
-- At least one maintainer review. Changes to `prismora-core`, the file format, the bridge protocol or security-relevant code need a review from a maintainer responsible for that area.
+- At least one maintainer review. Changes to `chromavel-core`, the file format, the bridge protocol or security-relevant code need a review from a maintainer responsible for that area.
 - Review comments are about correctness, the specification, tests, boundaries, accessibility and simplicity. Formatting is the tools' job.
 - Squash merge by a maintainer.
 
@@ -95,7 +95,7 @@ Recorded here so that they are applied when the repository opens for code (M1.2)
 - Require linear history (squash merge).
 - Enable private vulnerability reporting and dependency alerts.
 - Workflows run with least-privilege tokens; workflows from forks do not receive secrets.
-- A `CODEOWNERS` file maps `crates/prismora-core`, the file-format code, the bridge and `docs/architecture` to their reviewers.
+- A `CODEOWNERS` file maps `crates/chromavel-core`, the file-format code, the bridge and `docs/architecture` to their reviewers.
 
 ## Getting help
 

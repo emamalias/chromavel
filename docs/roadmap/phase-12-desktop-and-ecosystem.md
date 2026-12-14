@@ -1,6 +1,6 @@
 # Phase 12 — Desktop and Ecosystem
 
-**Goal:** Prismora becomes a platform others build on: extension packs, sandboxed plugins, a desktop application and an automation API.
+**Goal:** Chromavel becomes a platform others build on: extension packs, sandboxed plugins, a desktop application and an automation API.
 
 **Release:** v2.x · **Status:** see [milestones.md](milestones.md#phase-12--desktop-and-ecosystem)
 
@@ -30,7 +30,7 @@
 
 ## M12.2 — Sandboxed plugin runtime and API
 
-- **Objective:** third-party code can extend Prismora safely.
+- **Objective:** third-party code can extend Chromavel safely.
 - **Scope:** plugin runtime decision and implementation for browser and native; manifest and permission model; host API version 1 (read snapshots, submit transactions, assets, storage, proxied network, notifications); plugin UI in sandboxed iframes with a message bridge; commands, panels, generators, importers and exporters as contribution types; resource limits and termination; developer tooling (template project, local loading, logging).
 - **Features:** PL-13; PR-31.
 - **Technical considerations:** write SPEC-PLG-002 first; resolve [OQ-11](../architecture/open-questions.md#oq-11-plugin-runtime) with a prototype; follow [Tier 3](../architecture/plugin-architecture.md#tier-3-code-plugins); transactions from plugins are validated exactly like remote ops; API surface kept deliberately small for version 1; an external security review is strongly recommended.
@@ -64,7 +64,7 @@
 ## M12.4 — Desktop application
 
 - **Objective:** an installable application for Windows, macOS and Linux.
-- **Scope:** Tauri shell hosting the web build; native file dialogs and file associations for `.prismora`; local project folder instead of browser storage; system fonts available to the engine through the host; native menus and shortcuts; offline by default with optional sign-in; auto-update; native engine used for heavy exports and batch operations; signed installers.
+- **Scope:** Tauri shell hosting the web build; native file dialogs and file associations for `.chromavel`; local project folder instead of browser storage; system fonts available to the engine through the host; native menus and shortcuts; offline by default with optional sign-in; auto-update; native engine used for heavy exports and batch operations; signed installers.
 - **Features:** PL-14.
 - **Technical considerations:** write SPEC-PLT-007 first; confirm [ADR-016](../architecture/technical-decisions.md#adr-016-desktop-through-tauri) by resolving [OQ-19](../architecture/open-questions.md#oq-19-desktop-webview-gpu-support); the persistence layer from M3.11 gets a file-system implementation; system fonts raise the embedding question from [OQ-15](../architecture/open-questions.md#oq-15-font-embedding-in-project-files) again; an installable progressive web app is a cheaper interim step and can ship much earlier.
 - **Dependencies:** M8.9 (recommended), technically M3.11.
@@ -72,7 +72,7 @@
 - **Testing:** end-to-end smoke suite per operating system; file association and update tests; rendering parity with the web build.
 - **Performance:** meets the same NFR targets as the web app on each platform's webview, or the fallback in OQ-19 is adopted.
 - **Acceptance criteria:**
-  - [ ] Double-clicking a `.prismora` file opens it.
+  - [ ] Double-clicking a `.chromavel` file opens it.
   - [ ] The application works fully offline.
   - [ ] Rendering matches the web build within tolerance on all three operating systems.
 - **Complexity:** Large

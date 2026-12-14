@@ -1,6 +1,6 @@
-# Prismora Documentation
+# Chromavel Documentation
 
-Prismora is an open-source visual design and photo editing platform with a Rust core engine that runs natively and in the browser through WebAssembly.
+Chromavel is an open-source visual design and photo editing platform with a Rust core engine that runs natively and in the browser through WebAssembly.
 
 This directory is the project's long-term development blueprint. It is written so that a contributor (human or AI agent) can pick up **one feature at a time** and know its requirements, architecture, dependencies and expected behavior without redesigning the project.
 
@@ -28,7 +28,7 @@ Each kind of information lives in exactly one place. Other documents link to it 
 
 | Document | Purpose |
 | --- | --- |
-| [vision.md](product/vision.md) | Why Prismora exists, who it is for, positioning and principles |
+| [vision.md](product/vision.md) | Why Chromavel exists, who it is for, positioning and principles |
 | [product-requirements.md](product/product-requirements.md) | Goals, scope, release definitions, product-level requirements |
 | [feature-inventory.md](product/feature-inventory.md) | Every feature with ID, priority, release and milestone |
 | [mvp-definition.md](product/mvp-definition.md) | Exact scope and exit criteria of the first release |

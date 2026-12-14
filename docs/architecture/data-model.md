@@ -105,17 +105,17 @@ An asset is immutable binary content identified by the SHA-256 hash of its bytes
 ### Extensibility rules for the model
 
 1. **Unknown data is preserved.** Fields and node kinds a build does not understand are kept verbatim on load and written back on save. An unknown node kind renders as a labeled placeholder.
-2. **Namespaced identifiers.** Adjustments, effects and plugin data use identifiers such as `prismora.adjust.exposure` or `com.example.plugin.thing`.
+2. **Namespaced identifiers.** Adjustments, effects and plugin data use identifiers such as `chromavel.adjust.exposure` or `com.example.plugin.thing`.
 3. **`extensions` map.** Every node and the document have a map keyed by namespace for plugin and future data.
 4. **Defaults are explicit.** A missing optional field has one documented default; writers omit defaults to keep files small.
 5. **No derived data in the model.** Bounds, layouts, thumbnails and caches are recomputed.
 
 ## Project file format
 
-A `.prismora` file is a ZIP archive:
+A `.chromavel` file is a ZIP archive:
 
 ```text
-example.prismora
+example.chromavel
 ├── manifest.json          # format version, generator, document id, entry points
 ├── document.json          # the document model
 ├── assets/
@@ -133,7 +133,7 @@ example.prismora
 | Atomic save | Write to a temporary file, then rename or replace |
 | Compression | Deflate for JSON; already-compressed assets are stored without recompression |
 | Integrity | Asset file names are their hashes; readers verify on load |
-| Media type | `application/vnd.prismora+zip` (unregistered) |
+| Media type | `application/vnd.chromavel+zip` (unregistered) |
 
 ### Versioning and migration
 

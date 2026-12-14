@@ -6,7 +6,7 @@
 | **Milestone** | [M2.6](../../roadmap/phase-02-core-engine.md#m26--vector-shape-rendering) (rendering), [M3.5](../../roadmap/phase-03-editor.md#m35--creation-tools-shapes-images-text-placement) (creation tools, with SPEC-EDT-004) |
 | **Features** | LY-03, VG-01, VG-07 (solid) |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-core` (geometry), `prismora-render` (rasterizer, producer) |
+| **Owner crates and packages** | `chromavel-core` (geometry), `chromavel-render` (rasterizer, producer) |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -51,7 +51,7 @@ Out of scope: gradients, stroke alignment and dashes (M5.1); arbitrary paths (M5
 
 - Decision and rationale: [ADR-004](../../architecture/technical-decisions.md#adr-004-vector-and-text-content-rasterized-into-cached-textures). Rasterizer choice: [OQ-02](../../architecture/open-questions.md#oq-02-vector-rasterizer), resolved by the benchmark in this milestone.
 - Caching and scale buckets: [rendering-engine.md](../../architecture/rendering-engine.md#vector-content).
-- Geometry generation lives in `prismora-core` (needed for bounds and hit testing without a renderer); rasterization lives in `prismora-render`.
+- Geometry generation lives in `chromavel-core` (needed for bounds and hit testing without a renderer); rasterization lives in `chromavel-render`.
 - The same producer path is reused by text (SPEC-TYP-001) and paths (M5.2), so its interface takes a generic list of filled and stroked paths.
 - Colors are passed to the rasterizer as premultiplied, gamma-encoded sRGB; the rasterizer must not perform color-space conversion.
 

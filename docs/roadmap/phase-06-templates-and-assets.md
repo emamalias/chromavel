@@ -28,7 +28,7 @@ flowchart LR
 ## M6.1 — Server foundation
 
 - **Objective:** a running, observable, configurable server skeleton.
-- **Scope:** `prismora-server` with Axum; configuration loading and validation; PostgreSQL pool and migrations; storage adapter for S3-compatible and local filesystem; request IDs, structured logging, metrics, health endpoints; error model as problem documents; OpenAPI generation; `/meta` endpoint; container image; Compose file for development.
+- **Scope:** `chromavel-server` with Axum; configuration loading and validation; PostgreSQL pool and migrations; storage adapter for S3-compatible and local filesystem; request IDs, structured logging, metrics, health endpoints; error model as problem documents; OpenAPI generation; `/meta` endpoint; container image; Compose file for development.
 - **Features:** foundation for all `PL` features.
 - **Technical considerations:** write SPEC-PLT-001 first; layering rules from the backend architecture; roles `api`, `worker`, `all`; SQLx offline metadata for CI; integration tests against a real PostgreSQL instance.
 - **Dependencies:** M1.2.
@@ -70,7 +70,7 @@ flowchart LR
 - **Acceptance criteria:**
   - [ ] Editing offline and reconnecting saves without data loss or reports a conflict with choices.
   - [ ] The same asset uploaded twice in a workspace is stored once.
-  - [ ] A user can export every cloud project as a `.prismora` file.
+  - [ ] A user can export every cloud project as a `.chromavel` file.
   - [ ] No endpoint returns another workspace's data.
 - **Complexity:** Large
 
@@ -156,7 +156,7 @@ flowchart LR
 
 ## M6.9 — Self-hosting, administration and quotas
 
-- **Objective:** a third party can run Prismora in production from documentation.
+- **Objective:** a third party can run Chromavel in production from documentation.
 - **Scope:** production Compose file and configuration reference; backup, restore and upgrade guides with a tested procedure; admin dashboard (instance settings, users, organizations, storage usage, job queue, feature toggles); plans and entitlements; storage quotas and usage limits with enforcement; hardening guide.
 - **Features:** PL-06, PL-07, PL-08, PL-10, PL-11.
 - **Technical considerations:** write SPEC-PLT-006 first; default plan is unlimited; quotas checked transactionally; upgrade path tested from the previous release; outbound-request kill switch ([PR-24](../product/product-requirements.md#platform)).

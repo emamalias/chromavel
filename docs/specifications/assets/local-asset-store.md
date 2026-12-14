@@ -6,7 +6,7 @@
 | **Milestone** | [M2.5](../../roadmap/phase-02-core-engine.md#m25--image-nodes-and-asset-store) |
 | **Features** | LY-01, AS-01 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-imaging`, `prismora-engine`, `prismora-render` (image producer), `prismora-wasm` and `prismora-cli` (host stores) |
+| **Owner crates and packages** | `chromavel-imaging`, `chromavel-engine`, `chromavel-render` (image producer), `chromavel-wasm` and `chromavel-cli` (host stores) |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview

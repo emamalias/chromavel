@@ -54,7 +54,7 @@ flowchart LR
 - **Features:** foundation for ED-06 – ED-08 and all later tools.
 - **Technical considerations:** write SPEC-EDT-003 first; drag threshold; Escape cancels any interaction and restores the document; temporary tool switching (space for hand); keyboard events go to DOM controls first; overlay primitives are resolution-independent and drawn at device-pixel precision.
 - **Dependencies:** M3.1.
-- **Deliverables:** tool infrastructure in `prismora-engine`; overlay pass in `prismora-render`; tool rail UI; input replay helper for tests.
+- **Deliverables:** tool infrastructure in `chromavel-engine`; overlay pass in `chromavel-render`; tool rail UI; input replay helper for tests.
 - **Testing:** headless input-script tests for the lifecycle, including cancel mid-drag and loss of pointer capture; end-to-end test that keyboard focus in a text field does not trigger tool shortcuts.
 - **Performance:** input handling adds under 1 ms per event in the engine.
 - **Acceptance criteria:**
@@ -205,7 +205,7 @@ flowchart LR
 ## M3.11 — Project lifecycle and local storage
 
 - **Objective:** users can create, autosave, reopen, rename, duplicate, delete, export and import projects without a server.
-- **Scope:** home screen with project list and thumbnails; new-design dialog with size presets, custom dimensions and "from image"; autosave to OPFS with atomic writes; project index in IndexedDB; open and save `.prismora` files (File System Access API with download and upload fallback); unsaved-changes and storage-failure handling; persistent-storage request; garbage collection of unreferenced local assets; crash recovery prompt. Out of scope: cloud sync (M6.3).
+- **Scope:** home screen with project list and thumbnails; new-design dialog with size presets, custom dimensions and "from image"; autosave to OPFS with atomic writes; project index in IndexedDB; open and save `.chromavel` files (File System Access API with download and upload fallback); unsaved-changes and storage-failure handling; persistent-storage request; garbage collection of unreferenced local assets; crash recovery prompt. Out of scope: cloud sync (M6.3).
 - **Features:** PL-03, PL-12, TP-08, IO-13.
 - **Technical considerations:** write SPEC-EDT-009 first; resolve [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits); one project open in multiple tabs must not corrupt data (lock or last-writer detection); packaging runs in a job worker; size presets are data, not code.
 - **Dependencies:** M1.5, M2.8.
@@ -227,7 +227,7 @@ flowchart LR
 - **Features:** IO-01, IO-02, IO-11, IO-12.
 - **Technical considerations:** follow [SPEC-EXP-001](../specifications/export/raster-export.md); render at exact export scale, tiled beyond the maximum texture size; encoding in a job worker; JPEG flattens onto a background color; metadata stripped; sRGB tagging.
 - **Dependencies:** M2.5, M2.6, M2.7.
-- **Deliverables:** export pipeline in `prismora-io` and `prismora-engine`; export feature UI; CLI subcommand.
+- **Deliverables:** export pipeline in `chromavel-io` and `chromavel-engine`; export feature UI; CLI subcommand.
 - **Testing:** golden tests comparing exports with on-screen rendering at 1× and 2×; transparency test; tiled export seam test; cancellation test; decode exported files with an independent decoder.
 - **Performance:** [NFR-20](../product/non-functional-requirements.md#export), NFR-21.
 - **Acceptance criteria:**

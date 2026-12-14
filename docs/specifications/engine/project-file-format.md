@@ -6,12 +6,12 @@
 | **Milestone** | [M2.8](../../roadmap/phase-02-core-engine.md#m28--project-file-format) |
 | **Features** | IO-13; PR-10, PR-11, PR-15 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-io`, `prismora-core` (schema types) |
+| **Owner crates and packages** | `chromavel-io`, `chromavel-core` (schema types) |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
 
-Defines format version 1 of the `.prismora` container and the JSON encoding of the document, plus the rules for validation, migration and forward compatibility. This document is the public format specification required by [PR-15](../../product/product-requirements.md#projects-and-data).
+Defines format version 1 of the `.chromavel` container and the JSON encoding of the document, plus the rules for validation, migration and forward compatibility. This document is the public format specification required by [PR-15](../../product/product-requirements.md#projects-and-data).
 
 Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6), both of which reuse the same `document.json`.
 
@@ -52,7 +52,7 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 ## 5. Architecture considerations
 
 - Decision: [ADR-008](../../architecture/technical-decisions.md#adr-008-project-file-is-a-zip-container-with-json-and-content-addressed-assets). Overview: [data-model.md](../../architecture/data-model.md#project-file-format).
-- The JSON schema types live next to the model in `prismora-core` (serde representations); the container, migrations and limits live in `prismora-io`.
+- The JSON schema types live next to the model in `chromavel-core` (serde representations); the container, migrations and limits live in `chromavel-io`.
 - Migrations operate on a generic JSON value tree, not on Rust model types, so old shapes never need to exist as Rust structs.
 - The same `document.json` encoding is the payload for clipboard node data (subset), autosave and server versions.
 - Compatibility policy: [release-strategy.md](../../development/release-strategy.md#file-format-compatibility).
@@ -74,9 +74,9 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 
 ```json
 {
-  "format": "prismora",
+  "format": "chromavel",
   "format_version": 1,
-  "generator": { "name": "Prismora", "version": "0.1.0" },
+  "generator": { "name": "Chromavel", "version": "0.1.0" },
   "document_id": "0f3c9a1e5b7d4c2a9e8f7a6b5c4d3e2f",
   "created": "2026-12-15T10:00:00Z",
   "modified": "2026-12-15T10:42:11Z"
@@ -107,7 +107,7 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
               "transform": [1, 0, 0, 1, 0, 180], "size": [1080, 810],
               "asset": "3f2a…c1",
               "adjustments": [
-                { "id": "prismora.adjust.exposure", "params": { "stops": 0.4 } }
+                { "id": "chromavel.adjust.exposure", "params": { "stops": 0.4 } }
               ] },
             { "id": "d4…", "kind": "shape", "name": "Banner",
               "transform": [1, 0, 0, 1, 90, 760], "size": [900, 200],
@@ -153,14 +153,14 @@ A machine-readable JSON Schema for version 1 is generated from the Rust types an
 
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `prismora_io::write_project(doc, assets, thumbnail, writer)` | Rust | Streams an archive |
-| `prismora_io::read_project(reader, limits) -> LoadedProject` | Rust | Manifest, migrated document, asset index, load report |
-| `prismora_io::document_to_json(doc)`, `document_from_json(bytes)` | Rust | Document only; used by autosave and the server |
+| `chromavel_io::write_project(doc, assets, thumbnail, writer)` | Rust | Streams an archive |
+| `chromavel_io::read_project(reader, limits) -> LoadedProject` | Rust | Manifest, migrated document, asset index, load report |
+| `chromavel_io::document_to_json(doc)`, `document_from_json(bytes)` | Rust | Document only; used by autosave and the server |
 | `Migration` trait and registry | Rust | `fn migrate(&self, value: &mut JsonValue) -> Result<()>` from version N to N+1 |
 | `SerializeDocument` | Query | Returns `document.json` bytes |
 | `LoadDocument` | Command | Loads bytes; non-undoable; emits a `LoadReport` notice when not clean |
-| `prismora validate <file>` | CLI | Exit status and report |
-| `prismora convert <in> <out>` | CLI | Re-save at the current version |
+| `chromavel validate <file>` | CLI | Exit status and report |
+| `chromavel convert <in> <out>` | CLI | Re-save at the current version |
 
 `LoadReport`: source version, migrations applied, unknown kinds and members preserved, missing assets, missing fonts, clamped values.
 
@@ -219,7 +219,7 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 - [ ] Crafted hostile archives fail safely with `format.limit_exceeded` or `format.corrupt`.
 - [ ] The fixture for version 1 is committed and tested in CI.
 - [ ] The JSON Schema is generated and committed.
-- [ ] `prismora validate` and `prismora convert` work.
+- [ ] `chromavel validate` and `chromavel convert` work.
 
 ## 12. Dependencies
 

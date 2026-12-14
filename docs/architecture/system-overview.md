@@ -1,10 +1,10 @@
 # System Overview
 
-How Prismora is divided into parts, what each part owns, and how they communicate. Reasons for the choices are in [technical-decisions.md](technical-decisions.md); this document describes the result.
+How Chromavel is divided into parts, what each part owns, and how they communicate. Reasons for the choices are in [technical-decisions.md](technical-decisions.md); this document describes the result.
 
 ## Architecture in one paragraph
 
-A **Rust engine** owns the document, editing logic, tools, rendering and image processing. It compiles natively and to WebAssembly. In the browser it runs inside a **dedicated worker** and draws to an `OffscreenCanvas` through `wgpu`. A **React application** renders the surrounding interface and talks to the engine only through a typed message protocol, the **bridge**. The MVP has no server: projects live in browser storage and in `.prismora` files. From Phase 6 an **Axum server** adds accounts, cloud projects, assets and background jobs, and reuses the same engine natively for server-side rendering.
+A **Rust engine** owns the document, editing logic, tools, rendering and image processing. It compiles natively and to WebAssembly. In the browser it runs inside a **dedicated worker** and draws to an `OffscreenCanvas` through `wgpu`. A **React application** renders the surrounding interface and talks to the engine only through a typed message protocol, the **bridge**. The MVP has no server: projects live in browser storage and in `.chromavel` files. From Phase 6 an **Axum server** adds accounts, cloud projects, assets and background jobs, and reuses the same engine natively for server-side rendering.
 
 ## Component diagram
 
@@ -17,10 +17,10 @@ flowchart TB
             Store["UI stores<br/>(view-model mirrors)"]
         end
         subgraph Worker["Engine worker"]
-            Wasm["prismora-wasm<br/>bindings"]
-            Engine["prismora-engine<br/>session, tools"]
-            Core["prismora-core<br/>document, ops, history"]
-            Render["prismora-render<br/>wgpu compositor"]
+            Wasm["chromavel-wasm<br/>bindings"]
+            Engine["chromavel-engine<br/>session, tools"]
+            Core["chromavel-core<br/>document, ops, history"]
+            Render["chromavel-render<br/>wgpu compositor"]
         end
         Jobs["Job workers<br/>decode, encode"]
         Canvas[("OffscreenCanvas<br/>WebGPU / WebGL2")]
@@ -28,7 +28,7 @@ flowchart TB
     end
 
     subgraph Server["Server (Phase 6+)"]
-        API["prismora-server<br/>Axum"]
+        API["chromavel-server<br/>Axum"]
         Queue["Job runner<br/>native engine"]
         PG[("PostgreSQL")]
         S3[("Object storage")]
@@ -52,14 +52,14 @@ flowchart TB
 
 | Component | Owns | Must not |
 | --- | --- | --- |
-| `prismora-core` | Document model, ops, transactions, history, geometry, hit testing, serialization schema | Perform I/O, touch the GPU, know about any UI |
-| `prismora-render` | GPU device, content caches, compositor, adjustment and effect passes, overlay drawing | Mutate the document |
-| `prismora-engine` | Session, commands, tools and interactions, selection, viewport, view models, extension registries | Depend on browser or DOM APIs |
-| `prismora-wasm` | WebAssembly bindings, message decoding, host services for the browser | Contain editing logic |
-| `prismora-cli` | Headless open, render, export, convert, validate | Contain editing logic |
+| `chromavel-core` | Document model, ops, transactions, history, geometry, hit testing, serialization schema | Perform I/O, touch the GPU, know about any UI |
+| `chromavel-render` | GPU device, content caches, compositor, adjustment and effect passes, overlay drawing | Mutate the document |
+| `chromavel-engine` | Session, commands, tools and interactions, selection, viewport, view models, extension registries | Depend on browser or DOM APIs |
+| `chromavel-wasm` | WebAssembly bindings, message decoding, host services for the browser | Contain editing logic |
+| `chromavel-cli` | Headless open, render, export, convert, validate | Contain editing logic |
 | Engine client (TypeScript) | Worker lifecycle, request and response correlation, event subscription, generated types | Interpret or cache document state beyond view models |
 | React application | Panels, menus, dialogs, shortcuts mapping, routing, persistence orchestration | Compute document changes; draw on the editing canvas |
-| `prismora-server` | Identity, workspaces, project and asset records, jobs, collaboration relay | Implement rendering separately from the engine |
+| `chromavel-server` | Identity, workspaces, project and asset records, jobs, collaboration relay | Implement rendering separately from the engine |
 
 Engine internals: [rust-engine-architecture.md](rust-engine-architecture.md). Rendering: [rendering-engine.md](rendering-engine.md). Frontend: [frontend-architecture.md](frontend-architecture.md). Server: [backend-architecture.md](backend-architecture.md).
 
@@ -99,20 +99,20 @@ sequenceDiagram
 Planned layout; created in [M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold). Crates and packages are added when a milestone first needs them, not all at once.
 
 ```text
-prismora/
+chromavel/
 ├── CLAUDE.md
 ├── Cargo.toml                  # Cargo workspace
 ├── package.json                # pnpm workspace
 ├── crates/
-│   ├── prismora-core/          # M2.1  document, ops, history, geometry
-│   ├── prismora-render/        # M1.4  wgpu compositor
-│   ├── prismora-text/          # M2.7  fonts, shaping, layout
-│   ├── prismora-imaging/       # M2.5  codecs, CPU image operations
-│   ├── prismora-io/            # M2.8  project container, importers, exporters
-│   ├── prismora-engine/        # M2.3  session, commands, tools, registries
-│   ├── prismora-wasm/          # M1.3  wasm-bindgen bindings
-│   ├── prismora-cli/           # M1.6  headless tool
-│   └── prismora-server/        # M6.1  HTTP API and jobs
+│   ├── chromavel-core/          # M2.1  document, ops, history, geometry
+│   ├── chromavel-render/        # M1.4  wgpu compositor
+│   ├── chromavel-text/          # M2.7  fonts, shaping, layout
+│   ├── chromavel-imaging/       # M2.5  codecs, CPU image operations
+│   ├── chromavel-io/            # M2.8  project container, importers, exporters
+│   ├── chromavel-engine/        # M2.3  session, commands, tools, registries
+│   ├── chromavel-wasm/          # M1.3  wasm-bindgen bindings
+│   ├── chromavel-cli/           # M1.6  headless tool
+│   └── chromavel-server/        # M6.1  HTTP API and jobs
 ├── apps/
 │   ├── web/                    # M1.5  React application
 │   └── desktop/                # M12.4 Tauri shell
@@ -134,25 +134,25 @@ Dependencies point downward only. CI enforces this ([testing-strategy.md](../dev
 
 ```mermaid
 flowchart TD
-    wasm[prismora-wasm] --> engine
-    cli[prismora-cli] --> engine
-    server[prismora-server] --> engine
-    engine[prismora-engine] --> render
+    wasm[chromavel-wasm] --> engine
+    cli[chromavel-cli] --> engine
+    server[chromavel-server] --> engine
+    engine[chromavel-engine] --> render
     engine --> io
     engine --> core
-    render[prismora-render] --> core
+    render[chromavel-render] --> core
     render --> text
     render --> imaging
-    io[prismora-io] --> core
+    io[chromavel-io] --> core
     io --> imaging
-    text[prismora-text] --> core
-    imaging[prismora-imaging] --> core
-    core[prismora-core]
+    text[chromavel-text] --> core
+    imaging[chromavel-imaging] --> core
+    core[chromavel-core]
 ```
 
-- `prismora-core` has no dependency on `wgpu`, on any codec, or on platform APIs.
-- Nothing below `prismora-wasm` depends on `wasm-bindgen`, `web-sys` or `js-sys`. Platform services reach the engine through the `Host` trait ([rust-engine-architecture.md](rust-engine-architecture.md#host-interface)).
-- `prismora-server` uses the engine only for rendering jobs; its HTTP layer does not depend on rendering.
+- `chromavel-core` has no dependency on `wgpu`, on any codec, or on platform APIs.
+- Nothing below `chromavel-wasm` depends on `wasm-bindgen`, `web-sys` or `js-sys`. Platform services reach the engine through the `Host` trait ([rust-engine-architecture.md](rust-engine-architecture.md#host-interface)).
+- `chromavel-server` uses the engine only for rendering jobs; its HTTP layer does not depend on rendering.
 
 ## Runtime topologies
 
@@ -180,7 +180,7 @@ No `SharedArrayBuffer` is required, so the application does not need cross-origi
 flowchart LR
     Doc["Document<br/>(in engine)"] -->|serialize| Json["document.json"]
     Assets["Assets<br/>(content-addressed)"] --> Blobs["assets/&lt;hash&gt;"]
-    Json --> Zip[".prismora container"]
+    Json --> Zip[".chromavel container"]
     Blobs --> Zip
     Zip --> OPFS["Browser storage<br/>(autosave)"]
     Zip --> File["User's disk"]
@@ -199,7 +199,7 @@ Built-in features register through the same registries that plugins will use lat
 | Tools | Select, shape, text | M3.2 |
 | Adjustments | Exposure, saturation | M4.1 |
 | Effects | Drop shadow, blur | M5.7 |
-| Importers and exporters | PNG, JPEG, `.prismora` | M2.8, M3.12 |
+| Importers and exporters | PNG, JPEG, `.chromavel` | M2.8, M3.12 |
 | Commands | Align, group | M2.3 |
 
 See [plugin-architecture.md](plugin-architecture.md).

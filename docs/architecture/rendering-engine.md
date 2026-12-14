@@ -12,7 +12,7 @@ How a document becomes pixels, on screen and in exports. Decisions behind this d
 
 ## Technology evaluation
 
-| Technology | Role in Prismora | Limitations considered |
+| Technology | Role in Chromavel | Limitations considered |
 | --- | --- | --- |
 | **WebGPU** | Preferred backend through `wgpu` | Not available on every device and browser configuration; a fallback is mandatory |
 | **WebGL2** | Fallback backend through `wgpu` | No compute shaders or storage textures; float render targets need an extension; lower limits; some driver quirks |
@@ -20,7 +20,7 @@ How a document becomes pixels, on screen and in exports. Decisions behind this d
 | **Rust rendering libraries** | CPU rasterizer for vector and text content; Vello tracked as a future GPU rasterizer | CPU cost for large vectors; Vello's main path needs compute shaders |
 | **GPU image processing** | All adjustments, filters, blend modes and effects as fragment-shader passes | Requires a GPU everywhere; cross-GPU rounding differences |
 | **SVG rendering** | Not a render path. SVG is imported into native nodes ([M7.2](../roadmap/phase-07-import-export.md)) | Unsupported SVG features are rasterized or reported at import |
-| **Text rendering** | Shaped and laid out by `prismora-text`; glyph outlines rasterized like vectors | Editing behavior is our responsibility; color emoji need special handling |
+| **Text rendering** | Shaped and laid out by `chromavel-text`; glyph outlines rasterized like vectors | Editing behavior is our responsibility; color emoji need special handling |
 
 ## Pipeline
 
@@ -109,7 +109,7 @@ Defined by [ADR-009](technical-decisions.md#adr-009-color-pipeline):
 
 ## Text
 
-`prismora-text` produces a layout: lines, glyph runs with font, size and positions, plus geometry for carets and selections. The renderer rasterizes glyph outlines through the same path as vectors.
+`chromavel-text` produces a layout: lines, glyph runs with font, size and positions, plus geometry for carets and selections. The renderer rasterizes glyph outlines through the same path as vectors.
 
 - **MVP:** each text node is rasterized as one content texture. Simple and exact, adequate for design documents with tens of text nodes.
 - **Later optimization:** a glyph atlas for small text and many repeated glyphs ([TD-06](../tasks/technical-debt.md)).

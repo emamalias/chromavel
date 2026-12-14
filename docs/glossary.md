@@ -22,7 +22,7 @@ Shared vocabulary. Use these terms exactly in code, specifications and UI discus
 | **Overlay** | Editor chrome drawn on the canvas by the engine: selection outlines, handles, guides. Never exported. |
 | **Page** | An infinite canvas inside a document that holds artboards and loose nodes. |
 | **Pasteboard** | The area of a page outside any artboard. |
-| **Project** | A document plus its assets and metadata, stored as a `.prismora` file or as a server record. |
+| **Project** | A document plus its assets and metadata, stored as a `.chromavel` file or as a server record. |
 | **Proxy** | A reduced-resolution version of an image used for interactive previews. |
 | **Raster layer** | A node that owns editable pixels, stored as tiles. Target of brushes and other destructive tools. |
 | **Session** | A running engine instance editing one document. |

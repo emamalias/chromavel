@@ -6,7 +6,7 @@
 | **Milestone** | [M3.1](../../roadmap/phase-03-editor.md#m31--viewport-navigation) |
 | **Features** | ED-03 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-engine` (viewport), `apps/web/src/editor` (canvas host, input) |
+| **Owner crates and packages** | `chromavel-engine` (viewport), `apps/web/src/editor` (canvas host, input) |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview

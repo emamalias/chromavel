@@ -21,7 +21,6 @@ These need the project owner. Nothing in M1.1 that accepts contributions can fin
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0002 | Choose DCO or CLA for contributions and record the ADR | decision | M1.1 | [OQ-21](../architecture/open-questions.md#oq-21-contribution-agreement) | S | — | Not started |
-| T-0003 | Check the name "Prismora" for trademark and package-name conflicts | decision | M1.1 | [OQ-22](../architecture/open-questions.md#oq-22-product-name-clearance) | S | — | Not started |
 | T-0004 | Review the planning documentation; correct or accept the Proposed ADRs that need no spike (ADR-002, 006, 007, 008, 011, 012, 017) | decision | — | [technical-decisions.md](../architecture/technical-decisions.md) | M | — | Not started |
 
 ## Now: Phase 1 — Foundation
@@ -30,7 +29,7 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0010 | Create the Cargo workspace with `prismora-core` (one test) and shared lint configuration; pin the toolchain | build | M1.1 | [Repository layout](../architecture/system-overview.md#repository-layout), [coding-standards.md](../development/coding-standards.md) | S | T-0004 | Not started |
+| T-0010 | Create the Cargo workspace with `chromavel-core` (one test) and shared lint configuration; pin the toolchain | build | M1.1 | [Repository layout](../architecture/system-overview.md#repository-layout), [coding-standards.md](../development/coding-standards.md) | S | T-0004 | Not started |
 | T-0011 | Create the pnpm workspace with `apps/web`, `packages/engine-client`, `packages/ui`; TypeScript, ESLint, Prettier, Vitest configuration | build | M1.1 | [frontend-architecture.md](../architecture/frontend-architecture.md) | M | T-0004 | Not started |
 | T-0012 | Add the `justfile` implementing the command table; replace the "planned" notice in the guidelines and in `CLAUDE.md` with the real commands | build | M1.1 | [Commands](../development/development-guidelines.md#commands) | S | T-0010, T-0011 | Not started |
 | T-0013 | Add `SECURITY.md`, `CODE_OF_CONDUCT.md`, root `CONTRIBUTING.md`, `.editorconfig`, `.gitignore` | ops | M1.1 | [contribution-guide.md](../development/contribution-guide.md) | S | T-0002 | Not started |
@@ -40,7 +39,7 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 | T-0017 | Markdown link and anchor check for `docs/`, `README.md`, `CLAUDE.md` in CI | ops | M1.2 | [docs/README.md](../README.md) | S | T-0014 | Not started |
 | T-0018 | Pull request template with the definition of done, including the SPEC-COL-001 review item; `CODEOWNERS`; branch protection | ops | M1.2 | [Definition of done](../development/development-guidelines.md#definition-of-done) | S | T-0014 | Not started |
 | T-0019 | Verify each gate by a deliberately failing change (then revert) | ops | M1.2 | M1.2 acceptance criteria | S | T-0014 – T-0018 | Not started |
-| T-0020 | `prismora-wasm` crate; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0012 | Not started |
+| T-0020 | `chromavel-wasm` crate; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0012 | Not started |
 | T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0020 | Not started |
 | T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR | spike | M1.3 | [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge) | M | T-0021 | Not started |
 | T-0023 | **Spike:** input latency through the worker (pointer event to engine to presented frame) on the reference laptop; record result against ADR-005 | spike | M1.3 | [OQ-04](../architecture/open-questions.md#oq-04-input-latency-through-the-worker) | M | T-0021, T-0026 | Not started |
@@ -54,7 +53,7 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 | T-0031 | Design tokens, themes, base components on React Aria Components in `packages/ui` | build | M1.5 | SPEC-EDT-010 | L | T-0030, T-0011 | Not started |
 | T-0032 | Application shell: layout regions, canvas host element, command and menu skeleton, message catalog, error boundary | build | M1.5 | SPEC-EDT-010 | L | T-0031 | Not started |
 | T-0033 | Accessibility checks (axe) in component tests; keyboard navigation of the shell | build | M1.5 | [Accessibility tests](../development/testing-strategy.md#accessibility-tests) | S | T-0032 | Not started |
-| T-0034 | `prismora-cli` with a `render` subcommand using the native software adapter | build | M1.6 | [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness) | M | T-0026 | Not started |
+| T-0034 | `chromavel-cli` with a `render` subcommand using the native software adapter | build | M1.6 | [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness) | M | T-0026 | Not started |
 | T-0035 | Golden-image harness: comparison, tolerance classes, artifact output, update command; calibrate tolerances and fix them in the testing strategy | build | M1.6 | [Golden image tests](../development/testing-strategy.md#golden-image-tests) | M | T-0034 | Not started |
 | T-0036 | Golden tests in CI with a pinned software adapter | ops | M1.6 | [CI gates](../development/testing-strategy.md#ci-gates) | S | T-0035 | Not started |
 
@@ -145,7 +144,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 5. Run on current Chrome, Firefox and Safari (macOS, and iOS if available) and on the reference laptop class; record backend, limits, frame times and any failure.
 6. Record the WebAssembly size with and without the renderer.
 
-**Outcome to verify.** A table of results per browser and backend in the pull request; a recommendation to accept, amend or replace ADR-003 and ADR-005. The spike code is disposable and is not the start of `prismora-render`.
+**Outcome to verify.** A table of results per browser and backend in the pull request; a recommendation to accept, amend or replace ADR-003 and ADR-005. The spike code is disposable and is not the start of `chromavel-render`.
 
 **If it fails.** The fallbacks named in ADR-003 and ADR-005 (engine on the main thread; a different backend strategy) are evaluated in the same task, and the architecture documents are updated before M2.4 starts.
 
@@ -176,3 +175,4 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | --- | --- | --- |
 | T-0000 | Planning documentation: product, architecture, roadmap, first specifications, development guides, this backlog | 2026-12-15 |
 | T-0001 | Choose the project license and record the ADR: MIT, [ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project); `LICENSE` added | 2026-12-15 |
+| T-0003 | Name check and decision: "Prismora" had conflicts; renamed to Chromavel, [ADR-020](../architecture/technical-decisions.md#adr-020-project-name-chromavel) | 2026-12-15 |

@@ -6,7 +6,7 @@
 | **Milestone** | [M3.12](../../roadmap/phase-03-editor.md#m312--raster-export-png-and-jpeg) |
 | **Features** | IO-01, IO-02, IO-11, IO-12 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-io` (exporters), `prismora-engine` (export task), `prismora-render` (export mode), `apps/web/src/features/export`, `prismora-cli` |
+| **Owner crates and packages** | `chromavel-io` (exporters), `chromavel-engine` (export task), `chromavel-render` (export mode), `apps/web/src/features/export`, `chromavel-cli` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -37,7 +37,7 @@ Out of scope: other formats, per-layer and multi-artboard export, export presets
 | FR-10 | Editing remains possible during export; the export uses the document state at the moment it started. |
 | FR-11 | The default file name is the document name, sanitized, with an `@2x`-style suffix when scale is not 1, plus the extension. |
 | FR-12 | The result is delivered through the host: save dialog where the File System Access API exists, otherwise a download. |
-| FR-13 | The CLI exposes the same options: `prismora export <file> --format png|jpeg --scale --quality --transparent --background -o <out>`. |
+| FR-13 | The CLI exposes the same options: `chromavel export <file> --format png|jpeg --scale --quality --transparent --background -o <out>`. |
 | FR-14 | Exporters are registered in the exporter registry with an options schema; the dialog is generated from the schema. |
 
 ## 4. Technical requirements
@@ -63,7 +63,7 @@ Out of scope: other formats, per-layer and multi-artboard export, export presets
 
 ```rust
 pub trait Exporter {
-    fn id(&self) -> FormatId;                 // "prismora.export.png"
+    fn id(&self) -> FormatId;                 // "chromavel.export.png"
     fn media_type(&self) -> &str;
     fn extensions(&self) -> &[&str];
     fn options_schema(&self) -> ParamSchema;
@@ -104,7 +104,7 @@ Options:
 | `ListExporters` | Query | IDs, names, extensions, option schemas |
 | `EstimateExport { request }` | Query | Output pixel size, validity, rough byte estimate |
 | `Progress` event | Event | Stage and fraction |
-| `prismora export` | CLI | FR-13 |
+| `chromavel export` | CLI | FR-13 |
 
 | Code | When |
 | --- | --- |

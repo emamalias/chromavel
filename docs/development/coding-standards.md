@@ -19,7 +19,7 @@ Conventions for Rust, TypeScript, shaders and CSS. Tools enforce what they can (
 - Stable Rust pinned in `rust-toolchain.toml`; edition 2024.
 - `cargo fmt` with the repository `rustfmt.toml`; no manual formatting exceptions.
 - `cargo clippy --all-targets -- -D warnings` with workspace lints: `clippy::all`, selected `clippy::pedantic` lints, plus `unwrap_used`, `expect_used`, `panic`, `todo`, `dbg_macro`, `print_stdout` denied in library crates (allowed in tests and in the CLI's output layer).
-- `#![forbid(unsafe_code)]` in `prismora-core` and `prismora-engine`. Elsewhere `unsafe` needs a `// SAFETY:` comment explaining the invariant and a reviewer who checks it.
+- `#![forbid(unsafe_code)]` in `chromavel-core` and `chromavel-engine`. Elsewhere `unsafe` needs a `// SAFETY:` comment explaining the invariant and a reviewer who checks it.
 - `#![warn(missing_docs)]` on crates with a public API ([NFR-93](../product/non-functional-requirements.md#maintainability)).
 
 ### Crate boundaries
@@ -28,15 +28,15 @@ The dependency direction in [system-overview.md](../architecture/system-overview
 
 | Crate | May not |
 | --- | --- |
-| `prismora-core` | Do I/O, read clocks or randomness directly, depend on `wgpu`, `web-sys`, `tokio`, or any platform crate |
-| `prismora-render` | Mutate the document; know about tools or commands |
-| `prismora-engine` | Call browser or OS APIs except through the `Host` trait |
-| `prismora-wasm` | Contain logic beyond marshalling between the bridge and the engine |
-| `prismora-server` | Reimplement any document logic; it links the engine |
+| `chromavel-core` | Do I/O, read clocks or randomness directly, depend on `wgpu`, `web-sys`, `tokio`, or any platform crate |
+| `chromavel-render` | Mutate the document; know about tools or commands |
+| `chromavel-engine` | Call browser or OS APIs except through the `Host` trait |
+| `chromavel-wasm` | Contain logic beyond marshalling between the bridge and the engine |
+| `chromavel-server` | Reimplement any document logic; it links the engine |
 
 ### Errors
 
-- Library crates return `Result<T, E>` with error enums defined with `thiserror`. No `anyhow` in libraries; it is acceptable in `prismora-cli` and in server `main`.
+- Library crates return `Result<T, E>` with error enums defined with `thiserror`. No `anyhow` in libraries; it is acceptable in `chromavel-cli` and in server `main`.
 - Errors that can reach the user carry a **stable code** (`export.too_large`) and structured parameters, never a pre-formatted English sentence. Codes are listed in the specification that introduces them.
 - **No panics on untrusted input.** File parsers, bridge message decoding and anything fed by the network return errors. Indexing with `[]` on data derived from input is replaced by `get`.
 - A panic means a bug. `debug_assert!` documents internal invariants; `unreachable!` needs a comment saying why.
@@ -44,7 +44,7 @@ The dependency direction in [system-overview.md](../architecture/system-overview
 
 ### Document model and ops
 
-- Document state is changed only by applying an `Op` inside a `Transaction`. No `&mut Document` escapes `prismora-core`'s apply function to tools, commands or the renderer.
+- Document state is changed only by applying an `Op` inside a `Transaction`. No `&mut Document` escapes `chromavel-core`'s apply function to tools, commands or the renderer.
 - Every op has an exact inverse, is deterministic, is serializable, targets by ID, and is fine-grained ([SPEC-ENG-002](../specifications/engine/operations-and-history.md), [SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md)). **Review checklist item:** "New ops target by ID, are deterministic, serializable and fine-grained."
 - Commands validate, then resolve to ops. A command that fails validation changes nothing.
 - No iteration over `HashMap` or `HashSet` where order can affect output; use `BTreeMap`, `IndexMap` or sort first.
@@ -63,7 +63,7 @@ The dependency direction in [system-overview.md](../architecture/system-overview
 
 - No allocation per node per frame in the render path; reuse buffers held by the renderer.
 - No `clone` of large structures to satisfy the borrow checker without a comment on why it is acceptable.
-- No `async` in `prismora-core` or in the engine's synchronous command path. Long work is a task advanced in slices or a job in a worker ([rust-engine-architecture.md](../architecture/rust-engine-architecture.md)).
+- No `async` in `chromavel-core` or in the engine's synchronous command path. Long work is a task advanced in slices or a job in a worker ([rust-engine-architecture.md](../architecture/rust-engine-architecture.md)).
 - See [performance-guidelines.md](performance-guidelines.md) for budgets.
 
 ### Tests

@@ -6,7 +6,7 @@
 | **Milestone** | [M2.4](../../roadmap/phase-02-core-engine.md#m24--compositor) |
 | **Features** | ED-01 (rendering), LY-05, LY-09 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-render`; wiring in `prismora-engine`, `prismora-cli` |
+| **Owner crates and packages** | `chromavel-render`; wiring in `chromavel-engine`, `chromavel-cli` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -131,7 +131,7 @@ enum DrawItem {
 | `Renderer::register_producer(Box<dyn ContentProducer>)` | Rust | Extension point |
 | `Renderer::memory_stats()` | Rust | Cache and pool bytes |
 | `Session::render_frame()` | Engine | Called on the host's frame callback |
-| `prismora render <file> --page --artboard --scale -o out.png` | CLI | Export mode |
+| `chromavel render <file> --page --artboard --scale -o out.png` | CLI | Export mode |
 
 | Code | When |
 | --- | --- |

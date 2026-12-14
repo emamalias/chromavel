@@ -6,14 +6,14 @@
 | **Milestone** | [M10.1](../../roadmap/phase-10-ai-features.md#m101--provider-abstraction-and-task-plumbing) |
 | **Features** | Foundation for AI-01 – AI-09; PR-32 |
 | **Priority** | P1 (first consumer is AI-01) |
-| **Owner crates and packages** | `prismora-server` (`ai` module), `prismora-engine` (task application), `packages/engine-client` (local model runner), `apps/web/src/features/ai` |
+| **Owner crates and packages** | `chromavel-server` (`ai` module), `chromavel-engine` (task application), `packages/engine-client` (local model runner), `apps/web/src/features/ai` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
 
 One path for every AI feature: a feature asks for a **capability** (for example "segment the subject"), a **provider** fulfils it (a model running locally in the browser, a self-hosted model server, or a third-party API), and the result comes back as assets and structured data that are applied to the document through normal, undoable commands.
 
-Prismora must remain fully usable with no AI provider configured, and no AI feature may depend on one specific vendor. This specification defines the capability catalog, the provider interface, the task lifecycle, configuration, metering and the consent rules. It contains no model or feature.
+Chromavel must remain fully usable with no AI provider configured, and no AI feature may depend on one specific vendor. This specification defines the capability catalog, the provider interface, the task lifecycle, configuration, metering and the consent rules. It contains no model or feature.
 
 Out of scope: the individual features (M10.2 – M10.5), model selection, prompt design.
 
@@ -31,7 +31,7 @@ Out of scope: the individual features (M10.2 – M10.5), model selection, prompt
 | --- | --- |
 | FR-1 | A fixed, versioned **capability catalog** defines each capability's input and output schema (section 6). Features depend only on capabilities. |
 | FR-2 | A provider declares the capabilities it supports, with limits (maximum input size, supported options) and where it runs (`local`, `server`, `external`). |
-| FR-3 | Three provider locations are supported: **local** (model executed in the user's browser or desktop app; content never leaves the device), **server** (model run by the Prismora instance's own infrastructure), **external** (third-party API called from the server). The browser never calls an external provider directly. |
+| FR-3 | Three provider locations are supported: **local** (model executed in the user's browser or desktop app; content never leaves the device), **server** (model run by the Chromavel instance's own infrastructure), **external** (third-party API called from the server). The browser never calls an external provider directly. |
 | FR-4 | Routing: for each capability, the instance configuration lists providers in preference order; a workspace may restrict the list further. The first available provider that accepts the input is used. The user may be offered a choice when more than one is available. |
 | FR-5 | With no provider available for a capability, features that need it are hidden or show how to enable them; nothing else in the editor is affected. |
 | FR-6 | Task lifecycle: `submit → queued → running (progress) → succeeded | failed | cancelled | timed out`. Tasks are cancellable at any point before completion; cancellation is best effort for external providers and never applies a late result. |
@@ -120,7 +120,7 @@ pub trait AiProvider: Send + Sync {
 }
 
 pub struct ProviderDescriptor {
-    pub id: ProviderId,                 // "prismora.fake", "local.onnx", "ext.<vendor>"
+    pub id: ProviderId,                 // "chromavel.fake", "local.onnx", "ext.<vendor>"
     pub display_name: String,
     pub location: ProviderLocation,     // Local | Server | External
     pub catalog_version: u32,

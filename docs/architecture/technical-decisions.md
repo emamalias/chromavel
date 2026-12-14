@@ -34,6 +34,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [017](#adr-017-tools-and-interaction-logic-live-in-the-engine) | Tools and interactions live in the engine | Accepted | — |
 | [018](#adr-018-postgresql-backed-job-queue-redis-optional) | PostgreSQL job queue; Redis optional | Accepted | — |
 | [019](#adr-019-mit-license-for-the-whole-project) | MIT license for the whole project | Accepted | — |
+| [020](#adr-020-project-name-chromavel) | The project is named Chromavel | Accepted | — |
 
 ## Record format
 
@@ -140,7 +141,7 @@ New records use this structure and the next free number:
 
 **Status:** Accepted · **Date:** 2026-12-15
 
-**Decision:** A `.prismora` file is a ZIP archive containing a manifest, a JSON document, assets named by SHA-256 hash and a thumbnail. The schema carries a version and is migrated forward on load. Specification: [SPEC-ENG-004](../specifications/engine/project-file-format.md).
+**Decision:** A `.chromavel` file is a ZIP archive containing a manifest, a JSON document, assets named by SHA-256 hash and a thumbnail. The schema carries a version and is migrated forward on load. Specification: [SPEC-ENG-004](../specifications/engine/project-file-format.md).
 
 **Alternatives:** Single binary format (smaller and faster; opaque, harder to inspect, diff and recover). SQLite file (good for incremental saves; awkward in browsers and for deduplicated server storage). SVG or PSD as native format (cannot represent the model).
 
@@ -165,11 +166,11 @@ New records use this structure and the next free number:
 
 **Status:** Proposed — confirm in [M2.7](../roadmap/phase-02-core-engine.md#m27--text-foundation) · **Date:** 2026-12-15
 
-**Decision:** Use the Linebender text stack: Parley for layout (shaping, bidirectional text, line breaking, font fallback) and Skrifa for font data and glyph outlines. Glyphs are drawn as vector outlines through the rasterizer of ADR-004. All of it sits behind `prismora-text`'s own API. Fonts are supplied to the engine as bytes; the engine never queries system fonts in the browser.
+**Decision:** Use the Linebender text stack: Parley for layout (shaping, bidirectional text, line breaking, font fallback) and Skrifa for font data and glyph outlines. Glyphs are drawn as vector outlines through the rasterizer of ADR-004. All of it sits behind `chromavel-text`'s own API. Fonts are supplied to the engine as bytes; the engine never queries system fonts in the browser.
 
 **Alternatives:** `cosmic-text` (includes editing primitives; evaluate in the same spike). Browser text rendering through Canvas 2D (not portable, cannot match native output, no outlines for effects).
 
-**Consequences:** Identical text on every platform and in exports; text-on-path and outline effects become possible. Costs: all editing behavior (caret, selection, IME) is Prismora's responsibility, and the libraries are still evolving ([OQ-03](open-questions.md#oq-03-text-stack)).
+**Consequences:** Identical text on every platform and in exports; text-on-path and outline effects become possible. Costs: all editing behavior (caret, selection, IME) is Chromavel's responsibility, and the libraries are still evolving ([OQ-03](open-questions.md#oq-03-text-stack)).
 
 ## ADR-011: Frontend stack
 
@@ -197,7 +198,7 @@ New records use this structure and the next free number:
 
 **Status:** Accepted · **Date:** 2026-12-15
 
-**Decision:** v0.1 has no server. Projects are autosaved to the Origin Private File System (with IndexedDB for the project index) and can be saved to and opened from disk as `.prismora` files. The web app is a static site.
+**Decision:** v0.1 has no server. Projects are autosaved to the Origin Private File System (with IndexedDB for the project index) and can be saved to and opened from disk as `.chromavel` files. The web app is a static site.
 
 **Alternatives:** Build accounts and cloud storage first (delays proof of the engine by months and adds operational burden before there is a product).
 
@@ -247,7 +248,7 @@ New records use this structure and the next free number:
 
 **Status:** Accepted · **Date:** 2026-12-15
 
-**Decision:** Tools (select, shape, text, pen, brush) are state machines in `prismora-engine` that consume normalized input events. Snapping, constraint modifiers, handle hit testing and cursor selection are engine concerns. The UI forwards input and renders what the engine reports.
+**Decision:** Tools (select, shape, text, pen, brush) are state machines in `chromavel-engine` that consume normalized input events. Snapping, constraint modifiers, handle hit testing and cursor selection are engine concerns. The UI forwards input and renders what the engine reports.
 
 **Alternatives:** Tools in TypeScript calling low-level engine functions (quicker UI iteration; duplicates geometry logic, chatty bridge, no reuse on desktop or in tests).
 
@@ -267,17 +268,29 @@ New records use this structure and the next free number:
 
 **Status:** Accepted · **Date:** 2026-12-15 · **Resolves:** [OQ-01](open-questions.md#oq-01-project-license)
 
-**Context:** The license determines which dependencies are usable, who may embed or host Prismora, and what contributors agree to. It had to be settled before any code is published.
+**Context:** The license determines which dependencies are usable, who may embed or host Chromavel, and what contributors agree to. It had to be settled before any code is published.
 
-**Decision:** Every part of Prismora (engine crates, web application, server, desktop application, documentation) is licensed under the MIT License. The text is in the root `LICENSE` file. Decided by the project owner.
+**Decision:** Every part of Chromavel (engine crates, web application, server, desktop application, documentation) is licensed under the MIT License. The text is in the root `LICENSE` file. Decided by the project owner.
 
 **Alternatives:** Apache-2.0 or dual MIT OR Apache-2.0 (adds an explicit patent grant; common in the Rust ecosystem). AGPL-3.0 for the application and server (would require hosted forks to publish changes). MPL-2.0 (file-level copyleft). A split between a permissive engine and a copyleft application.
 
 **Consequences:**
 
-- Anyone may use, embed, modify and host Prismora, including in closed-source products and competing hosted services, provided the copyright notice is kept.
+- Anyone may use, embed, modify and host Chromavel, including in closed-source products and competing hosted services, provided the copyright notice is kept.
 - MIT contains no explicit patent grant and no patent retaliation clause, unlike Apache-2.0.
 - Dependencies must be permissively licensed (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode), with MPL-2.0 acceptable for unmodified use. GPL, AGPL and LGPL code cannot be included, copied or translated; `cargo deny` enforces this ([Adding a dependency](../development/development-guidelines.md#adding-a-dependency)).
 - Bundled fonts, assets and AI models need licenses that allow redistribution alongside MIT code; each is recorded next to the asset.
 - A third-party notices file is generated for releases, because permissive dependencies still require attribution.
 - The contribution agreement ([OQ-21](open-questions.md#oq-21-contribution-agreement)) is still open. With MIT and no plan to relicense, a Developer Certificate of Origin sign-off is sufficient.
+
+## ADR-020: Project name Chromavel
+
+**Status:** Accepted · **Date:** 2026-12-15 · **Resolves:** [OQ-22](open-questions.md#oq-22-product-name-clearance)
+
+**Context:** The project was planned under the name "Prismora". A check before any code existed found that name in use by an open-source design system holding the `@prismora` npm scope and a `.design` domain, plus several unrelated products and domains.
+
+**Decision:** The project is named **Chromavel**. Crates are `chromavel-*`, npm packages are published under `@chromavel`, the project file extension is `.chromavel`, and identifiers for built-in extensions use the `chromavel.` prefix. Decided by the project owner.
+
+**Alternatives:** Keep "Prismora" with a different npm scope (lasting confusion with a same-field project). Other candidates checked: Limnwright (free but hard to spell), Pixmere, Tintwright (an existing app), Vexelry (too close to an established design platform).
+
+**Consequences:** The rename cost only a documentation change because it happened before M1.1. The name is not legally cleared: official trademark registers have not been searched, and no domain, npm organization or crate name is reserved yet. Both are owner actions listed under OQ-22.

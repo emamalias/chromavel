@@ -6,7 +6,7 @@
 | **Milestone** | [M2.1](../../roadmap/phase-02-core-engine.md#m21--document-model) |
 | **Features** | LY-01 – LY-09 (data side), ED-01, ED-02 (data side) |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-core` |
+| **Owner crates and packages** | `chromavel-core` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -193,7 +193,7 @@ Auto-generated names use the lowest unused number per kind within the page. Nami
 
 ## 7. API or engine interfaces
 
-Read-only API of `prismora-core` (mutation is specified in SPEC-ENG-002):
+Read-only API of `chromavel-core` (mutation is specified in SPEC-ENG-002):
 
 | Interface | Kind | Description |
 | --- | --- | --- |
@@ -246,11 +246,11 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 ## 11. Acceptance criteria
 
 - [ ] All types in section 6 exist with the stated fields and defaults.
-- [ ] Mutable state is not publicly writable from outside `prismora-core`.
+- [ ] Mutable state is not publicly writable from outside `chromavel-core`.
 - [ ] `validate()` detects every invariant violation in tests T-4.
 - [ ] Bounds and transforms match hand-computed values in tests T-1 – T-3.
 - [ ] Property tests T-5 and T-6 pass in CI.
-- [ ] The crate has no dependencies outside the approved list for `prismora-core`.
+- [ ] The crate has no dependencies outside the approved list for `chromavel-core`.
 
 ## 12. Dependencies
 

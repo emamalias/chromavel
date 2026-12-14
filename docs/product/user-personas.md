@@ -7,7 +7,7 @@ Personas guide prioritization. When a feature decision is unclear, ask which per
 | [Maya](#maya--the-content-maker) | v0.1 | Makes social and marketing content, not a designer |
 | [Daniel](#daniel--the-power-user) | v0.2 | Freelance designer who wants depth |
 | [Priya](#priya--the-team-lead) | v0.4 | Runs a marketing team, needs consistency |
-| [Sam](#sam--the-self-hosting-administrator) | v0.4 | Operates Prismora for an organization |
+| [Sam](#sam--the-self-hosting-administrator) | v0.4 | Operates Chromavel for an organization |
 | [Alex](#alex--the-developer) | v0.1 (CLI), Phase 12 (plugins) | Automates and extends |
 
 ## Maya — the content maker
@@ -16,7 +16,7 @@ Personas guide prioritization. When a feature decision is unclear, ask which per
 - **Skill:** comfortable with web apps; no design training; has used Canva.
 - **Goals:** make a good-looking post or flyer in minutes; reuse a look across posts; fix a dull phone photo.
 - **Frustrations:** paywalled features, needing an account for everything, tools with hundreds of unexplained buttons.
-- **Needs from Prismora:** size presets, templates, drag and drop, obvious text and image controls, one-click export, sensible defaults.
+- **Needs from Chromavel:** size presets, templates, drag and drop, obvious text and image controls, one-click export, sensible defaults.
 - **Devices:** laptop, sometimes a tablet.
 - **Success:** exports her first design in under five minutes without reading documentation.
 - **Key features:** ED-01, ED-08, TY-01, PH-03 – PH-06, IO-01, TP-01, TP-02, AI-01.
@@ -27,7 +27,7 @@ Personas guide prioritization. When a feature decision is unclear, ask which per
 - **Skill:** expert; shortcut-driven; cares about precision and non-destructive workflows.
 - **Goals:** do client work in one tool; hand editable files to clients who do not own professional software; keep ownership of his files.
 - **Frustrations:** subscription lock-in; web tools that feel imprecise or slow; destructive edits.
-- **Needs from Prismora:** adjustment layers, masks, blend modes, curves, pen tool, typographic control, precise numeric input, guides and snapping, PSD and SVG import, keyboard access to everything.
+- **Needs from Chromavel:** adjustment layers, masks, blend modes, curves, pen tool, typographic control, precise numeric input, guides and snapping, PSD and SVG import, keyboard access to everything.
 - **Devices:** desktop with a large display, sometimes a pen tablet.
 - **Success:** completes a real client job without opening another editor.
 - **Key features:** LY-10, LY-11, PH-14, PH-15, VG-04, VG-06, ED-05, IO-05, IO-07, IM-01 – IM-08.
@@ -38,7 +38,7 @@ Personas guide prioritization. When a feature decision is unclear, ask which per
 - **Skill:** intermediate; reviews more than she designs.
 - **Goals:** keep everything on brand; let non-designers produce material safely from approved templates; review and approve quickly.
 - **Frustrations:** off-brand material, files scattered across drives, unclear versions.
-- **Needs from Prismora:** team workspace, shared templates and brand assets, roles and permissions, comments, version history, sharing links.
+- **Needs from Chromavel:** team workspace, shared templates and brand assets, roles and permissions, comments, version history, sharing links.
 - **Devices:** laptop.
 - **Success:** a colleague creates an on-brand post from a locked template without asking for help.
 - **Key features:** CO-01 – CO-07, TP-09, AS-04, PL-04, PL-05.
@@ -49,7 +49,7 @@ Personas guide prioritization. When a feature decision is unclear, ask which per
 - **Skill:** strong in operations (containers, reverse proxies, single sign-on); not a designer.
 - **Goals:** provide a design tool that keeps data on the organization's infrastructure; integrate with existing identity; predictable upgrades and backups.
 - **Frustrations:** software that phones home, undocumented configuration, upgrades that break data.
-- **Needs from Prismora:** container deployment, clear configuration reference, OpenID Connect, storage quotas, backup and restore, ability to disable all external requests, admin dashboard.
+- **Needs from Chromavel:** container deployment, clear configuration reference, OpenID Connect, storage quotas, backup and restore, ability to disable all external requests, admin dashboard.
 - **Success:** installs from documentation in under thirty minutes and upgrades without data loss.
 - **Key features:** PL-02, PL-07, PL-08, PL-10, PL-11, PR-24 in [product-requirements.md](product-requirements.md).
 
@@ -57,9 +57,9 @@ Personas guide prioritization. When a feature decision is unclear, ask which per
 
 - **Role:** developer at an e-commerce company; also a likely open-source contributor.
 - **Skill:** expert programmer; comfortable with Rust or TypeScript.
-- **Goals:** generate thousands of product banners from a template and a data feed; build a plugin connecting Prismora to the company's asset system; possibly contribute to the engine.
+- **Goals:** generate thousands of product banners from a template and a data feed; build a plugin connecting Chromavel to the company's asset system; possibly contribute to the engine.
 - **Frustrations:** design tools without APIs, undocumented formats, brittle browser automation.
-- **Needs from Prismora:** documented file format, CLI and HTTP rendering API, plugin API, clear architecture and contribution documentation.
+- **Needs from Chromavel:** documented file format, CLI and HTTP rendering API, plugin API, clear architecture and contribution documentation.
 - **Success:** renders a modified template headlessly on the first afternoon.
 - **Key features:** PL-13, PL-15, IO-13, PR-15, PR-33.
 

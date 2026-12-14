@@ -37,7 +37,7 @@ This document covers the **server API**. The engine's own interface is the bridg
 
 ```json
 {
-  "type": "https://prismora.example/problems/version-conflict",
+  "type": "https://chromavel.example/problems/version-conflict",
   "title": "Project was changed elsewhere",
   "status": 409,
   "code": "project.version_conflict",

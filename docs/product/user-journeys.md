@@ -17,7 +17,7 @@ End-to-end flows the product must support. Each journey names the release at whi
 
 ```mermaid
 flowchart LR
-    A[Open Prismora] --> B[Choose size preset<br/>or custom dimensions]
+    A[Open Chromavel] --> B[Choose size preset<br/>or custom dimensions]
     B --> C[Drop a photo<br/>onto the canvas]
     C --> D[Add heading text]
     D --> E[Add a shape<br/>behind the text]
@@ -50,9 +50,9 @@ flowchart LR
 ## J3 — Return to yesterday's work
 
 1. User closes the tab without saving explicitly.
-2. Next day, opens Prismora; the project list shows the project with a thumbnail and last-modified time.
+2. Next day, opens Chromavel; the project list shows the project with a thumbnail and last-modified time.
 3. Opens it; the document is exactly as left, including adjustments and text. Undo history is not restored (documented limitation).
-4. User saves a `.prismora` file to disk as a backup and can open it on another machine.
+4. User saves a `.chromavel` file to disk as a backup and can open it on another machine.
 
 **Requirements:** autosave (PR-13), portable file (PR-10), migrations (PR-11). **Failure cases:** storage quota exceeded (warn before data loss, offer file download), storage cleared by the browser (explain that local storage is not a backup; this is why file export exists).
 
@@ -86,7 +86,7 @@ flowchart LR
 sequenceDiagram
     actor Designer
     actor Reviewer as Priya (reviewer)
-    participant P as Prismora
+    participant P as Chromavel
     Designer->>P: Share project with workspace (comment access)
     P-->>Reviewer: Notification with link
     Reviewer->>P: Open, add comment pinned to an element

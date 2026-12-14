@@ -1,6 +1,6 @@
 # Phase 7 — Import and Export
 
-**Goal:** Prismora exchanges work with other tools: vector, print, web and legacy formats.
+**Goal:** Chromavel exchanges work with other tools: vector, print, web and legacy formats.
 
 **Release:** v0.5 · **Status:** see [milestones.md](milestones.md#phase-7--import-and-export)
 
@@ -37,7 +37,7 @@
 ## M7.2 — SVG import
 
 - **Objective:** SVG files become editable native nodes.
-- **Scope:** import as a new document or as nodes into the current document; mapping of shapes, paths, groups, transforms, fills, strokes, gradients, opacity, clip paths, masks, text, embedded images and blend modes onto Prismora nodes; simplified handling of `use`, styles and nested viewports through a normalizing parser; unsupported features (filters, patterns beyond supported fills, animation, scripts) rasterized or dropped with a report; SVG upload to the asset library and icon insertion as vectors.
+- **Scope:** import as a new document or as nodes into the current document; mapping of shapes, paths, groups, transforms, fills, strokes, gradients, opacity, clip paths, masks, text, embedded images and blend modes onto Chromavel nodes; simplified handling of `use`, styles and nested viewports through a normalizing parser; unsupported features (filters, patterns beyond supported fills, animation, scripts) rasterized or dropped with a report; SVG upload to the asset library and icon insertion as vectors.
 - **Features:** IO-04 (import), VG-05 (import), AS-02, IO-08.
 - **Technical considerations:** write SPEC-EXP-003 first; use a normalizing SVG library, then map its simplified tree; SVG is untrusted: no external references, scripts or entity expansion; text import keeps text editable when the font is available and converts to paths otherwise (user choice).
 - **Dependencies:** M5.1, M5.2; M5.10 for clip paths and masks.
@@ -58,7 +58,7 @@
 - **Technical considerations:** write SPEC-EXP-004 first; image nodes with adjustments are exported with adjustments baked into the embedded image; output must not include editor-only data; stable, readable output with layer names as IDs where valid.
 - **Dependencies:** M5.2.
 - **Deliverables:** exporter; options schema.
-- **Testing:** export then render with a reference SVG renderer and compare with Prismora's own render; re-import round trip for the supported subset; XML validity.
+- **Testing:** export then render with a reference SVG renderer and compare with Chromavel's own render; re-import round trip for the supported subset; XML validity.
 - **Performance:** 5,000 nodes export within 1 s excluding rasterized fallbacks.
 - **Acceptance criteria:**
   - [ ] Exported SVG renders in browsers and a reference renderer matching the canvas within tolerance.
@@ -99,8 +99,8 @@
 
 ## M7.6 — PSD import
 
-- **Objective:** bring existing layered Photoshop files into Prismora with as much structure as is reasonable.
-- **Scope:** as defined in the [PSD feasibility table](../product/competitive-analysis.md#psd-feasibility): raster layers, groups, names, visibility, opacity, blend modes, layer masks, clipping masks, the composite preview; best-effort editable text; adjustment layers that have a Prismora equivalent; everything else rasterized from stored previews or reported. Large-document (PSB) support is evaluated, not promised.
+- **Objective:** bring existing layered Photoshop files into Chromavel with as much structure as is reasonable.
+- **Scope:** as defined in the [PSD feasibility table](../product/competitive-analysis.md#psd-feasibility): raster layers, groups, names, visibility, opacity, blend modes, layer masks, clipping masks, the composite preview; best-effort editable text; adjustment layers that have a Chromavel equivalent; everything else rasterized from stored previews or reported. Large-document (PSB) support is evaluated, not promised.
 - **Features:** IO-07 (import), IO-08.
 - **Technical considerations:** write SPEC-EXP-007 first, including an explicit supported-feature matrix; implement from the published format documentation; raster layers become image nodes referencing extracted assets (or raster layers after M8.1); memory discipline for large files (streaming channel decode); color modes other than 8-bit RGB are converted with a notice or rejected.
 - **Dependencies:** M4.4, M4.7, M5.10.
@@ -141,5 +141,5 @@
 - **Performance:** proportional to pixel count; a 4K document with 50 layers within 20 s.
 - **Acceptance criteria:**
   - [ ] Exported files open in independent readers with correct layer structure and appearance.
-  - [ ] Round trip through Prismora's importer preserves structure.
+  - [ ] Round trip through Chromavel's importer preserves structure.
 - **Complexity:** Large

@@ -2,7 +2,7 @@
 
 ## Vision statement
 
-Prismora is an open-source visual design platform where anyone can make graphics, edit photos and produce content, and where advanced users are not forced to leave for a second tool. It runs in the browser, can be self-hosted, and stores work in an open, portable format.
+Chromavel is an open-source visual design platform where anyone can make graphics, edit photos and produce content, and where advanced users are not forced to leave for a second tool. It runs in the browser, can be self-hosted, and stores work in an open, portable format.
 
 ## The problem
 
@@ -12,19 +12,19 @@ Prismora is an open-source visual design platform where anyone can make graphics
 
 People who make marketing material, social content or presentations routinely need both: a quick layout with text and shapes, and a real fix for the photo inside it.
 
-## What Prismora is
+## What Chromavel is
 
 1. **A design editor** for layouts: artboards, text, shapes, images, templates.
 2. **A photo editor** inside the same document: non-destructive adjustments, filters, masks, and later pixel-level tools.
 3. **A reusable engine**: a Rust library that renders and edits documents in the browser, on the desktop, on a server and from the command line.
 4. **A platform**: optional accounts, cloud projects, teams, templates and plugins, available hosted or self-hosted.
 
-## What Prismora is not
+## What Chromavel is not
 
 - Not a Photoshop clone. Pixel-perfect PSD compatibility and the full professional retouching toolset are not goals.
 - Not a UI design tool. Components, auto-layout, prototyping and developer handoff (Figma's core) are out of scope.
 - Not a digital painting application. Krita-level brush engines are out of scope.
-- Not a stock content company. Prismora integrates third-party content sources; it does not aim to own a content library.
+- Not a stock content company. Chromavel integrates third-party content sources; it does not aim to own a content library.
 
 ## Target users
 
@@ -32,7 +32,7 @@ Described in detail in [user-personas.md](user-personas.md). In short: non-desig
 
 ## Positioning
 
-| | Canva | Photopea | GIMP / Krita | **Prismora** |
+| | Canva | Photopea | GIMP / Krita | **Chromavel** |
 | --- | --- | --- | --- | --- |
 | Approachable design workflow | Yes | No | No | Yes |
 | Real photo editing | Limited | Yes | Yes | Yes (grows over time) |
@@ -47,7 +47,7 @@ The full analysis is in [competitive-analysis.md](competitive-analysis.md).
 ## Differentiators
 
 1. **One document, two depths.** Layout simplicity by default, with non-destructive photo editing on any image without switching applications.
-2. **Open and portable.** A documented `.prismora` container that can be backed up, versioned, inspected and converted. No lock-in.
+2. **Open and portable.** A documented `.chromavel` container that can be backed up, versioned, inspected and converted. No lock-in.
 3. **Local-first.** The editor works without an account or a server. Cloud features are additive.
 4. **Self-hosting as a first-class deployment**, not an afterthought.
 5. **An engine, not just an app.** The same Rust core powers the browser, the CLI and server-side rendering, which enables automation such as generating many designs from one template and a data source.

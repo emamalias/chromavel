@@ -29,7 +29,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | [OQ-19](#oq-19-desktop-webview-gpu-support) | Desktop webview GPU support | M12.4 | Desktop |
 | [OQ-20](#oq-20-local-ai-model-licensing) | Local AI model licensing | M10.2 | AI features |
 | [OQ-21](#oq-21-contribution-agreement) | Contribution agreement | M1.1 | Accepting contributions |
-| [OQ-22](#oq-22-product-name-clearance) | Product name clearance | Before first public release | Branding |
+| [OQ-22](#oq-22-product-name-clearance) | Product name clearance | **Resolved: renamed to Chromavel** | — |
 | [OQ-23](#oq-23-text-input-and-ime-proxy) | Text input and IME proxy | M3.6 | Text editing |
 | [OQ-24](#oq-24-layout-constraints-for-resize) | Layout constraints for resize | After v1.0 | Magic resize |
 
@@ -167,7 +167,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 **Why it matters:** portability ([PR-10](../product/product-requirements.md#projects-and-data)) versus font licenses.
 
-**Proposal:** embed font files used by the document in the `.prismora` container when the font's embedding permissions allow it; otherwise store the font identity and fall back with a notice when missing. Bundled and catalog fonts are referenced by identity, not embedded. **Decide by:** M5.6.
+**Proposal:** embed font files used by the document in the `.chromavel` container when the font's embedding permissions allow it; otherwise store the font identity and fall back with a notice when missing. Bundled and catalog fonts are referenced by identity, not embedded. **Decide by:** M5.6.
 
 ## OQ-16: Font catalog hosting
 
@@ -207,7 +207,37 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 ## OQ-22: Product name clearance
 
-**Why it matters:** the name "Prismora" has not been checked against existing trademarks, domains or package names. **Action:** search trademark registers, package registries and domains before the first public release.
+**Resolved 2026-12-15:** the project was renamed from "Prismora" to **Chromavel** by the project owner, before any code or packages existed. Recorded as [ADR-020](technical-decisions.md#adr-020-project-name-chromavel).
+
+
+**Why it mattered:** a name that collides with an existing product in the same field causes confusion, blocks package names and domains, and can force a rename after release.
+
+**Check of the original name "Prismora", 2026-12-15** (package registries, GitHub, domains, app stores and web search; no official trademark register was queried directly):
+
+| Area | Finding |
+| --- | --- |
+| npm | Unscoped `prismora` is free. The **`@prismora` scope is taken**: `@prismora/elements`, `@prismora/cli`, `@prismora/icons`, `@prismora/fonts`, `@prismora/mcp` and `create-prismora`, all first published 2026-12-03 or later by one maintainer, MIT, about 2,300 downloads of `@prismora/elements` in the week of 2026-12-07 |
+| Same-field project | Those packages belong to **"Prismora", an open-source design system** (web components, themes, icons, fonts) at `prismora.design`, repository `axxra/prismora`. It is new (created 2026-12-03) but it is open-source design tooling under the same name and the same license |
+| crates.io, PyPI | `prismora` and `prismora-*` crate names are free; `prismora` is free on PyPI |
+| GitHub | User `prismora` is taken (inactive since 2022). About 55 repositories use the name, including an AI image-editing app, games, and a "Prismora AI" organization |
+| Docker Hub | User `prismora` is taken |
+| Domains | `.com` (a membership community), `.app` (an AI product-engineering company), `.design` (the design system), `.ai`, `.dev`, `.org`, `.net` are registered; `.io` was in its redemption period and may become available |
+| App stores | Three "Prismora" puzzle games on the Apple App Store |
+| Trademarks | No "PRISMORA" filing surfaced in web search of trademark aggregators. Similar marks exist in unrelated classes: PRISORA (US, class 9 electronics, pending), PRIZMORA (US, furniture), PRIMORA (UK). This is not a clearance: USPTO, EUIPO and WIPO must be searched directly, and unregistered use can also create rights |
+
+**Why "Prismora" was dropped:** no registered trademark was found, but the name was crowded and one existing user was an open-source design project that already held the natural npm scope and the `.design` domain.
+
+**Check of "Chromavel", 2026-12-15:**
+
+| Area | Finding |
+| --- | --- |
+| crates.io, npm, PyPI, Docker Hub | `chromavel` free on all four; `chromavel-core` free on crates.io; no npm packages under an `@chromavel` scope |
+| GitHub | No user or organization named `chromavel`; no repositories using the name |
+| Domains | `.com`, `.net`, `.app`, `.dev`, `.io`, `.design` and `.ai` unregistered at the time of the check; `.org` could not be verified |
+| App stores, web | No product found; the nearest match is "Chromasvelt", a food supplement |
+| Trademarks | Nothing surfaced in web search. No official register was queried directly |
+
+**Still to do (project owner):** search USPTO, EUIPO and WIPO directly before the first public release; register the domain, the npm organization and the crate names when M1.1 starts, since none of them is reserved yet.
 
 ## OQ-23: Text input and IME proxy
 

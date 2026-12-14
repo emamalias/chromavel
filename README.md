@@ -1,6 +1,6 @@
-# Prismora
+# Chromavel
 
-Prismora is an open-source visual design and photo editing platform: a Canva-style editor with real, non-destructive photo editing, built on a Rust engine that runs in the browser through WebAssembly and natively on desktop and server.
+Chromavel is an open-source visual design and photo editing platform: a Canva-style editor with real, non-destructive photo editing, built on a Rust engine that runs in the browser through WebAssembly and natively on desktop and server.
 
 ## Status
 

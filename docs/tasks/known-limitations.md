@@ -1,6 +1,6 @@
 # Known Limitations
 
-Things Prismora does not do, or does imperfectly, **that a user or operator can run into**, stated plainly so that nobody has to discover them by losing work. Internal shortcuts are in [technical-debt.md](technical-debt.md); features that are simply scheduled for later are in the [feature inventory](../product/feature-inventory.md).
+Things Chromavel does not do, or does imperfectly, **that a user or operator can run into**, stated plainly so that nobody has to discover them by losing work. Internal shortcuts are in [technical-debt.md](technical-debt.md); features that are simply scheduled for later are in the [feature inventory](../product/feature-inventory.md).
 
 ## Rules
 
@@ -42,7 +42,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **Why.** The MVP is local-first by decision ([ADR-012](../architecture/technical-decisions.md#adr-012-the-mvp-is-local-first-with-no-backend)): it works offline and can be hosted anywhere as static files.
 
-**What to do.** Use "Save a copy" to download the `.prismora` file and open it elsewhere.
+**What to do.** Use "Save a copy" to download the `.chromavel` file and open it elsewhere.
 
 **Planned.** Accounts and cloud projects in v0.4 (Phase 6).
 
@@ -68,7 +68,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 ### KL-05 — Color profiles ignored
 
-**What you experience.** A photo with an embedded wide-gamut profile (Display P3, Adobe RGB, ProPhoto) will look less saturated or shifted compared with a color-managed viewer, because its numbers are interpreted as sRGB. Exports are sRGB. There is no CMYK and no soft proofing, so Prismora is not suitable for color-critical or print-production work.
+**What you experience.** A photo with an embedded wide-gamut profile (Display P3, Adobe RGB, ProPhoto) will look less saturated or shifted compared with a color-managed viewer, because its numbers are interpreted as sRGB. Exports are sRGB. There is no CMYK and no soft proofing, so Chromavel is not suitable for color-critical or print-production work.
 
 **Why.** The MVP color pipeline is sRGB only ([ADR-009](../architecture/technical-decisions.md#adr-009-color-pipeline)); correct color management affects decoding, compositing, text, export and every shader, and is a decision not yet made.
 
@@ -94,7 +94,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 ### KL-08 — Shortcuts reserved by the browser
 
-**What you experience.** Some familiar shortcuts cannot be used in a browser tab because the browser handles them first, for example `Ctrl/Cmd+N`, `Ctrl/Cmd+T`, `Ctrl/Cmd+W`, and in some browsers `Ctrl/Cmd+Shift+N`. `Ctrl/Cmd+S` and `Ctrl/Cmd+O` are intercepted by Prismora where the browser permits it. Some browser or operating-system gestures (pinch, swipe back) may compete with canvas gestures.
+**What you experience.** Some familiar shortcuts cannot be used in a browser tab because the browser handles them first, for example `Ctrl/Cmd+N`, `Ctrl/Cmd+T`, `Ctrl/Cmd+W`, and in some browsers `Ctrl/Cmd+Shift+N`. `Ctrl/Cmd+S` and `Ctrl/Cmd+O` are intercepted by Chromavel where the browser permits it. Some browser or operating-system gestures (pinch, swipe back) may compete with canvas gestures.
 
 **What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts.
 
@@ -128,7 +128,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 ### KL-12 — GPU required
 
-**What you experience.** Prismora needs WebGPU or WebGL2 with hardware acceleration. With acceleration disabled, on blocklisted drivers, or in some remote-desktop and virtual-machine setups, the editor shows an explanation instead of starting, or runs slowly on the browser's software renderer.
+**What you experience.** Chromavel needs WebGPU or WebGL2 with hardware acceleration. With acceleration disabled, on blocklisted drivers, or in some remote-desktop and virtual-machine setups, the editor shows an explanation instead of starting, or runs slowly on the browser's software renderer.
 
 **Why.** All rendering and image processing is GPU-based, with one implementation ([ADR-003](../architecture/technical-decisions.md#adr-003-wgpu-as-the-rendering-backend), [ADR-014](../architecture/technical-decisions.md#adr-014-one-gpu-implementation-of-image-adjustments)).
 
@@ -186,7 +186,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | No stable public API before 1.0 | The REST API, the Rust crates and the bridge protocol may change in any minor release |
 | No embedding API | Embedding the editor in another site is not a supported use before the plugin and embedding work in Phase 12 |
 
-## Things Prismora intentionally will not do
+## Things Chromavel intentionally will not do
 
 Recorded to save discussion; reasons are in [vision.md](../product/vision.md) and [competitive-analysis.md](../product/competitive-analysis.md).
 

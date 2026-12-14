@@ -37,7 +37,7 @@ This analysis informs scope and positioning. It describes products as understood
 - **Positioning:** collaborative interface design; proprietary; C++ engine compiled to WebAssembly with a custom GPU renderer; server-authoritative multiplayer.
 - **Strengths:** performance, multiplayer, plugin model (sandboxed logic plus iframe UI), precision editing, components.
 - **Weaknesses:** not for photo editing; closed; cloud-dependent.
-- **Take:** the closest architectural precedent: a compiled engine in the browser, GPU rendering, a property-level sync model and a two-part plugin sandbox. Prismora follows this shape with Rust.
+- **Take:** the closest architectural precedent: a compiled engine in the browser, GPU rendering, a property-level sync model and a two-part plugin sandbox. Chromavel follows this shape with Rust.
 
 ### Inkscape
 
@@ -63,7 +63,7 @@ This analysis informs scope and positioning. It describes products as understood
 
 ## Feature comparison
 
-| Capability | Canva | Photopea | GIMP | Krita | Figma | Inkscape | Affinity Photo | Prismora target |
+| Capability | Canva | Photopea | GIMP | Krita | Figma | Inkscape | Affinity Photo | Chromavel target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Templates | ●●● | ○ | ○ | ○ | ●● | ○ | ○ | ●● by v0.4 |
 | Layout and artboards | ●●● | ● | ○ | ○ | ●●● | ●● | ● | ●●● |
@@ -136,7 +136,7 @@ Candidates only. Each must pass the checks in [development-guidelines.md](../dev
 | UI | React Aria Components, Zustand, TanStack Query | Accessible primitives and state |
 | Reference code | Graphite | Compatible permissive license; study before reinventing |
 
-## Where Prismora can differentiate
+## Where Chromavel can differentiate
 
 1. **Design and photo editing in one non-destructive document**, which neither Canva nor the open-source editors offer.
 2. **Open format and self-hosting** for schools, public bodies, privacy-sensitive companies and anyone avoiding lock-in.
@@ -168,7 +168,7 @@ Candidates only. Each must pass the checks in [development-guidelines.md](../dev
 | Read raster layers, groups, opacity, visibility, blend modes | Moderate | M7.6 |
 | Read layer masks and clipping masks | Moderate | M7.6 |
 | Read text as editable text | Hard; partial (content, font name, size, color); fidelity not guaranteed | M7.6, best effort with raster fallback |
-| Read adjustment layers | Partial; only those with a Prismora equivalent | M7.6 |
+| Read adjustment layers | Partial; only those with a Chromavel equivalent | M7.6 |
 | Read layer styles, smart objects, smart filters | Not feasible at reasonable cost | Rasterized preview where the file contains one; otherwise reported as unsupported |
 | Write PSD with raster layers | Moderate | M7.8 (P3) |
 | Write PSD with editable text, effects | Not planned | — |
@@ -177,7 +177,7 @@ PSD is treated as an **import aid** for bringing existing work in, with an impor
 
 ## Licensing restrictions
 
-This is an engineering summary, not legal advice. Prismora itself is MIT-licensed ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)).
+This is an engineering summary, not legal advice. Chromavel itself is MIT-licensed ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)).
 
 | Topic | Restriction | Consequence |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ This is an engineering summary, not legal advice. Prismora itself is MIT-license
 ## Recommended direction
 
 - **MVP:** the scope in [mvp-definition.md](mvp-definition.md). Small, local-first, architecturally complete.
-- **Through 1.0:** grow depth where Prismora is differentiated — non-destructive photo editing, typography and vector basics, open format — then add the platform and interchange formats, then pixel tools.
+- **Through 1.0:** grow depth where Chromavel is differentiated — non-destructive photo editing, typography and vector basics, open format — then add the platform and interchange formats, then pixel tools.
 - **After 1.0:** collaboration and AI to reach parity with expectations set by Canva, then motion and the plugin ecosystem.
 
 The sequencing is in [roadmap/overview.md](../roadmap/overview.md).

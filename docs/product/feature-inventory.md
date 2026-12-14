@@ -171,7 +171,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | IO-10 | Export selected artboards | P1 | v0.5 | M7.1 | |
 | IO-11 | Export at different resolutions | P0 | v0.1 | M3.12 | Scale factor in the MVP; presets and batches in M7.1 |
 | IO-12 | Transparent backgrounds | P0 | v0.1 | M3.12 | PNG |
-| IO-13 | Native project file save and open *(added)* | P0 | v0.1 | M2.8, M3.11 | `.prismora` |
+| IO-13 | Native project file save and open *(added)* | P0 | v0.1 | M2.8, M3.11 | `.chromavel` |
 
 ## J. AI features (`AI`)
 

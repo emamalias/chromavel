@@ -22,7 +22,7 @@ flowchart LR
 ## M1.1 — Repository and workspace scaffold
 
 - **Objective:** an organized, licensed repository with pinned toolchains where every later milestone has an obvious place to put code.
-- **Scope:** Cargo workspace and pnpm workspace per [system-overview.md](../architecture/system-overview.md#repository-layout); only the crates and packages needed by Phase 1 are created (`prismora-core` as an empty library with one test, `prismora-wasm`, `apps/web`, `packages/engine-client`, `packages/ui`). Out of scope: any feature code.
+- **Scope:** Cargo workspace and pnpm workspace per [system-overview.md](../architecture/system-overview.md#repository-layout); only the crates and packages needed by Phase 1 are created (`chromavel-core` as an empty library with one test, `chromavel-wasm`, `apps/web`, `packages/engine-client`, `packages/ui`). Out of scope: any feature code.
 - **Features:** none directly; enables all.
 - **Technical considerations:** pin the Rust toolchain with `rust-toolchain.toml` (stable, with the `wasm32-unknown-unknown` target) and Node and pnpm versions; shared lint configuration at the workspace root (`[workspace.lints]`, `rustfmt.toml`, ESLint, Prettier, TypeScript project references); `.editorconfig`; a task runner (`just` or package scripts) exposing the same commands locally and in CI. The license is MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)) and `LICENSE` already exists; resolve [OQ-21](../architecture/open-questions.md#oq-21-contribution-agreement) before accepting code contributions.
 - **Dependencies:** none.
@@ -55,7 +55,7 @@ flowchart LR
 ## M1.3 — WebAssembly pipeline and worker bootstrap
 
 - **Objective:** Rust code runs inside a dedicated worker in the web app and exchanges typed messages with the main thread.
-- **Scope:** build `prismora-wasm` with `wasm-bindgen`; load it in a module worker through Vite; `EngineClient` with request and response correlation; one round-trip command (`GetEngineInfo` returning version and build information); panic capture; generated TypeScript types for the message envelope. Out of scope: rendering, document logic.
+- **Scope:** build `chromavel-wasm` with `wasm-bindgen`; load it in a module worker through Vite; `EngineClient` with request and response correlation; one round-trip command (`GetEngineInfo` returning version and build information); panic capture; generated TypeScript types for the message envelope. Out of scope: rendering, document logic.
 - **Features:** foundation for the bridge ([SPEC-ENG-003](../specifications/engine/engine-bridge.md), sections "Envelope" and "Lifecycle").
 - **Technical considerations:** resolve [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge); size-optimized release profile and `wasm-opt`; streaming instantiation; development builds must rebuild quickly (measure the edit-to-reload loop); error and panic paths cross the boundary as structured values.
 - **Dependencies:** M1.1.
@@ -72,7 +72,7 @@ flowchart LR
 ## M1.4 — Rendering spike
 
 - **Objective:** confirm or reject ADR-003 and ADR-005 with evidence.
-- **Scope:** `prismora-render` initializes `wgpu` on an `OffscreenCanvas` inside the worker; draws a test scene (several textured, transformed, semi-transparent quads; one pass through an intermediate float target; one custom fragment shader); handles resize and device-pixel ratio; selects WebGPU or WebGL2 at runtime with a way to force each. The spike code is kept only if it meets the coding standards; otherwise it is rewritten in M2.4. Out of scope: any document concept.
+- **Scope:** `chromavel-render` initializes `wgpu` on an `OffscreenCanvas` inside the worker; draws a test scene (several textured, transformed, semi-transparent quads; one pass through an intermediate float target; one custom fragment shader); handles resize and device-pixel ratio; selects WebGPU or WebGL2 at runtime with a way to force each. The spike code is kept only if it meets the coding standards; otherwise it is rewritten in M2.4. Out of scope: any document concept.
 - **Features:** validates the basis for all rendering.
 - **Technical considerations:** investigate [OQ-05](../architecture/open-questions.md#oq-05-webassembly-binary-size) and [OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2); canvas transfer and presentation timing from a worker; device loss handling; behavior when no adapter is available.
 - **Dependencies:** M1.3.
@@ -108,7 +108,7 @@ flowchart LR
 ## M1.6 — Headless CLI and golden-image harness
 
 - **Objective:** rendering can be run and verified without a browser, giving every later rendering milestone an automated test path.
-- **Scope:** `prismora-cli` with a `render` subcommand that draws a built-in test scene (later: a document) to PNG using native `wgpu`; a golden-image comparison library with per-pixel tolerance and a differing-pixel budget; a test helper that renders, compares, and writes actual and difference images on failure; CI configured with a software GPU adapter. Out of scope: document loading (arrives in M2.4 and M2.8).
+- **Scope:** `chromavel-cli` with a `render` subcommand that draws a built-in test scene (later: a document) to PNG using native `wgpu`; a golden-image comparison library with per-pixel tolerance and a differing-pixel budget; a test helper that renders, compares, and writes actual and difference images on failure; CI configured with a software GPU adapter. Out of scope: document loading (arrives in M2.4 and M2.8).
 - **Features:** PL-15 (first step); supports PR-06, NFR-22, NFR-23.
 - **Technical considerations:** choose and document the software adapter for CI; define tolerances in [testing-strategy.md](../development/testing-strategy.md#golden-image-tests); golden images stored in the repository under `tests/golden/` with an update command that requires an explicit flag; texture read-back with row padding handled correctly.
 - **Dependencies:** M1.4.
@@ -116,7 +116,7 @@ flowchart LR
 - **Testing:** the harness itself is tested with images that should pass, should fail, and differ only within tolerance.
 - **Performance:** a golden test renders and compares a 1024 × 1024 image in under one second on CI after adapter initialization.
 - **Acceptance criteria:**
-  - [ ] `prismora render` produces a PNG identical within tolerance to the browser's output for the test scene.
+  - [ ] `chromavel render` produces a PNG identical within tolerance to the browser's output for the test scene.
   - [ ] Golden tests run in CI on a machine without a GPU.
   - [ ] A deliberate one-shade color change in the scene fails the test and produces a difference image.
 - **Complexity:** Medium

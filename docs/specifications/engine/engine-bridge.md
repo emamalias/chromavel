@@ -6,7 +6,7 @@
 | **Milestone** | [M1.3](../../roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap) (envelope and lifecycle), [M2.3](../../roadmap/phase-02-core-engine.md#m23--session-and-bridge-protocol) (commands, view models) |
 | **Features** | Foundation for all editor features; PR-30, PR-33 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-engine`, `prismora-wasm`, `packages/engine-client` |
+| **Owner crates and packages** | `chromavel-engine`, `chromavel-wasm`, `packages/engine-client` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -53,7 +53,7 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 
 - Decisions: [ADR-005](../../architecture/technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded), [ADR-006](../../architecture/technical-decisions.md#adr-006-typed-message-bridge-between-ui-and-engine).
 - Session design: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#session). Client design: [frontend-architecture.md](../../architecture/frontend-architecture.md#engine-client).
-- `prismora-wasm` is a thin adapter: decode message → call `Session` → encode results and drained events. It contains no logic that a native host would need to duplicate.
+- `chromavel-wasm` is a thin adapter: decode message → call `Session` → encode results and drained events. It contains no logic that a native host would need to duplicate.
 - Type generation tool and wire encoding are [OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge), resolved in M1.3.
 - Commands are an open set: features register `CommandResolver`s. The wire type is a tagged union generated from all built-in commands; plugin commands (Phase 12) use a generic `{ id, params }` variant.
 
@@ -144,7 +144,7 @@ type DocumentInfo = {
 ```mermaid
 sequenceDiagram
     participant C as EngineClient
-    participant W as Worker (prismora-wasm)
+    participant W as Worker (chromavel-wasm)
     C->>W: create worker, load module
     C->>W: init {protocol, config, canvas}
     W-->>C: ready {protocol, info, capabilities}

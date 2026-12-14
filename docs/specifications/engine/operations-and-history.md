@@ -6,7 +6,7 @@
 | **Milestone** | [M2.2](../../roadmap/phase-02-core-engine.md#m22--ops-transactions-and-history) |
 | **Features** | ED-10 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-core` |
+| **Owner crates and packages** | `chromavel-core` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -56,7 +56,7 @@ Out of scope: the commands that produce transactions (specified per feature), pi
 - `SetProps` carries a typed patch. Its inverse is a patch containing the previous values of exactly the properties that were set.
 - `RemoveNode` removes a node and its whole subtree; its inverse is a single `InsertSubtree` carrying the removed nodes so the inverse is one op.
 - Change records are the only notification mechanism; there are no observers on individual properties.
-- History is owned by the session (in `prismora-engine`), but its data types and the transaction machinery live in `prismora-core` so they are testable without a session.
+- History is owned by the session (in `chromavel-engine`), but its data types and the transaction machinery live in `chromavel-core` so they are testable without a session.
 
 ## 6. Data structures
 

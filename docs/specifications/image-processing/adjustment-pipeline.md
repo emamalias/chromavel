@@ -6,7 +6,7 @@
 | **Milestone** | [M4.1](../../roadmap/phase-04-photo-editing.md#m41--adjustment-pipeline) (pipeline), [M4.2](../../roadmap/phase-04-photo-editing.md#m42--basic-adjustments) (six adjustments and UI) |
 | **Features** | PH-03, PH-04, PH-05, PH-06; foundation for PH-07 – PH-10, PH-14 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-render` (pipeline, shaders), `prismora-engine` (registry, commands), `apps/web/src/features/properties` |
+| **Owner crates and packages** | `chromavel-render` (pipeline, shaders), `chromavel-engine` (registry, commands), `apps/web/src/features/properties` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -74,7 +74,7 @@ Out of scope: neighborhood filters such as blur (M4.5), curves and levels (M4.8)
 
 ```rust
 pub struct AdjustmentInstance {
-    pub id: AdjustmentId,          // "prismora.adjust.exposure"
+    pub id: AdjustmentId,          // "chromavel.adjust.exposure"
     pub enabled: bool,             // default true
     pub params: Params,            // name → value, validated against the schema
 }

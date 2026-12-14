@@ -33,7 +33,7 @@ Each adjustment registers a definition:
 
 ```rust
 pub trait AdjustmentDef {
-    fn id(&self) -> AdjustmentId;              // e.g. "prismora.adjust.exposure"
+    fn id(&self) -> AdjustmentId;              // e.g. "chromavel.adjust.exposure"
     fn params_schema(&self) -> ParamSchema;    // names, types, ranges, defaults, UI hints
     fn passes(&self, params: &Params, ctx: &PassContext) -> Vec<PassDesc>;
     fn working_space(&self) -> WorkingSpace;   // Gamma or Linear
@@ -81,7 +81,7 @@ An adjustment layer applies its stack to the composited result of everything ben
 
 ## CPU work
 
-Operations that do not fit fragment shaders run in `prismora-imaging`, usually as host jobs:
+Operations that do not fit fragment shaders run in `chromavel-imaging`, usually as host jobs:
 
 | Operation | Notes |
 | --- | --- |

@@ -28,7 +28,7 @@ flowchart LR
 - **Features:** foundation for PH-03 – PH-10, PH-14; PR-02.
 - **Technical considerations:** follow [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md); confirm [ADR-014](../architecture/technical-decisions.md#adr-014-one-gpu-implementation-of-image-adjustments) and the precision part of [ADR-009](../architecture/technical-decisions.md#adr-009-color-pipeline); WGSL validated at build time; linear and gamma working spaces declared per adjustment; begin work on [OQ-08](../architecture/open-questions.md#oq-08-large-image-strategy) (proxy memory).
 - **Dependencies:** M2.5.
-- **Deliverables:** pipeline in `prismora-render`; registry in `prismora-engine`; commands to add, remove, reorder, enable and set parameters of adjustments; schema-driven panel section.
+- **Deliverables:** pipeline in `chromavel-render`; registry in `chromavel-engine`; commands to add, remove, reorder, enable and set parameters of adjustments; schema-driven panel section.
 - **Testing:** reference-image tests; identity test for neutral parameters; preview-versus-export equality for per-pixel adjustments; fusion test (N per-pixel adjustments produce one pass); round trip of unknown adjustments.
 - **Performance:** [NFR-03](../product/non-functional-requirements.md#interaction): parameter change to preview within 33 ms on a 24 MP image; six fused adjustments cost one pass.
 - **Acceptance criteria:**

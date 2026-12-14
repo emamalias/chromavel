@@ -34,7 +34,7 @@ The server arrives in Phase 6. The MVP has none ([ADR-012](technical-decisions.m
 flowchart TB
     Client["Web app / CLI / API clients"] --> Edge["Reverse proxy / TLS"]
     Edge --> App
-    subgraph App["prismora-server"]
+    subgraph App["chromavel-server"]
         Router["HTTP + WebSocket router"]
         MW["Middleware: request ID, auth, rate limit, tenant scope"]
         Handlers["Handlers (thin)"]
@@ -42,7 +42,7 @@ flowchart TB
         Repo["Repositories (SQLx)"]
         Store["Storage adapter"]
         Runner["Job runner"]
-        EngineLib["prismora-engine (native)"]
+        EngineLib["chromavel-engine (native)"]
     end
     Router --> MW --> Handlers --> Services
     Services --> Repo --> PG[("PostgreSQL")]
@@ -158,7 +158,7 @@ The reference deployment is a Compose file; a Helm chart is a later community-le
 - State is PostgreSQL plus the object store. Both must be backed up; a documented procedure and a CLI subcommand produce a consistent export and verify it.
 - Because assets are content-addressed, object storage can be backed up incrementally and verified by hash.
 - Restore is tested in CI on a small dataset ([NFR-67](../product/non-functional-requirements.md#reliability-and-data-safety)).
-- Users can always export their own projects as `.prismora` files ([PR-14](../product/product-requirements.md#projects-and-data)).
+- Users can always export their own projects as `.chromavel` files ([PR-14](../product/product-requirements.md#projects-and-data)).
 
 ## Collaboration relay
 

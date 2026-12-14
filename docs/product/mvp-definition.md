@@ -42,7 +42,7 @@ The MVP consists of these milestones. Their definitions are in the phase files; 
 | History | Unlimited-depth undo and redo within memory limits, interactions coalesced | ED-10 |
 | Clipboard and shortcuts | Cut, copy, paste, duplicate; standard shortcuts; context menus | ED-11, ED-12, ED-13 |
 | Image adjustments | Brightness, contrast, exposure, saturation, hue, temperature and tint; non-destructive, resettable | PH-03 – PH-06 |
-| Save and reopen | Autosave to browser storage; save and open `.prismora` files | IO-13, PL-12 |
+| Save and reopen | Autosave to browser storage; save and open `.chromavel` files | IO-13, PL-12 |
 | Export | PNG (with transparency) and JPEG (quality setting), scale factor 0.5× to 4× | IO-01, IO-02, IO-11, IO-12 |
 
 ### Explicitly not in the MVP

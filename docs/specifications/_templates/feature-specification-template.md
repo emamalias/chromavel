@@ -14,7 +14,7 @@ Guidance on writing and approving specifications: [specifications/README.md](../
 | **Milestone** | *M0.0, linked to the phase file* |
 | **Features** | *IDs from the feature inventory, for example ED-06, ED-07* |
 | **Priority** | *P0 – P3, from the inventory* |
-| **Owner crates and packages** | *For example `prismora-engine`, `apps/web/src/features/layers`* |
+| **Owner crates and packages** | *For example `chromavel-engine`, `apps/web/src/features/layers`* |
 | **Last updated** | *YYYY-MM-DD* |
 
 ## 1. Feature overview

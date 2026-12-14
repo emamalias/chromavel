@@ -1,6 +1,6 @@
 # Performance Guidelines
 
-How Prismora stays fast: where the budgets are defined, how each frame's time is spent, how to measure, and the rules for performance-sensitive code. The targets themselves live in [non-functional-requirements.md](../product/non-functional-requirements.md) and are not repeated here beyond what is needed to explain the budgets.
+How Chromavel stays fast: where the budgets are defined, how each frame's time is spent, how to measure, and the rules for performance-sensitive code. The targets themselves live in [non-functional-requirements.md](../product/non-functional-requirements.md) and are not repeated here beyond what is needed to explain the budgets.
 
 ## Stance
 
@@ -23,7 +23,7 @@ The interaction target is 60 frames per second: 16.7 ms per frame ([NFR-01](../p
 | Compositing and overlay (CPU side: building passes, uploads) | 3 ms | |
 | Headroom for the browser, GPU and garbage collection | 5.7 ms | |
 
-The main thread must never have a task over 50 ms caused by Prismora ([NFR-06](../product/non-functional-requirements.md#interaction)); React updates triggered by a view model should complete within 4 ms on average.
+The main thread must never have a task over 50 ms caused by Chromavel ([NFR-06](../product/non-functional-requirements.md#interaction)); React updates triggered by a view model should complete within 4 ms on average.
 
 These numbers are starting budgets. M2.4 and M3.4 measure the real split and correct this table.
 

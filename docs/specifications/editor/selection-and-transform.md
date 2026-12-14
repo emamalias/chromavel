@@ -6,7 +6,7 @@
 | **Milestone** | [M3.3](../../roadmap/phase-03-editor.md#m33--selection) (selection), [M3.4](../../roadmap/phase-03-editor.md#m34--transform-move-resize-rotate) (transform) |
 | **Features** | ED-06, ED-07, ED-08, PH-02 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-engine` (select tool, selection, transform commands), `prismora-render` (overlay) |
+| **Owner crates and packages** | `chromavel-engine` (select tool, selection, transform commands), `chromavel-render` (overlay) |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview

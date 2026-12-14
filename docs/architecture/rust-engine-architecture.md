@@ -8,14 +8,14 @@ Code in this document is **illustrative**: it fixes names, responsibilities and 
 
 | Crate | Responsibility | Key dependencies (candidates) | First milestone |
 | --- | --- | --- | --- |
-| `prismora-core` | Document model, ops, transactions, history, geometry, hit testing, schema and migrations | `kurbo`, `serde`, `thiserror` | M2.1 |
-| `prismora-render` | GPU device management, content caches, compositor, passes, overlay | `wgpu`, rasterizer | M1.4 |
-| `prismora-text` | Font registry, shaping, layout, caret and selection geometry | `parley`, `skrifa` | M2.7 |
-| `prismora-imaging` | Decode and encode, resampling, CPU pixel algorithms | `image`, `fast_image_resize` | M2.5 |
-| `prismora-io` | `.prismora` container, importers, exporters | `zip`, `serde_json`, `sha2` | M2.8 |
-| `prismora-engine` | `Session`, commands, tools, selection, viewport, view models, registries | all of the above | M2.3 |
-| `prismora-wasm` | Bindings and browser host | `wasm-bindgen`, `web-sys` | M1.3 |
-| `prismora-cli` | Headless commands | `clap` | M1.6 |
+| `chromavel-core` | Document model, ops, transactions, history, geometry, hit testing, schema and migrations | `kurbo`, `serde`, `thiserror` | M2.1 |
+| `chromavel-render` | GPU device management, content caches, compositor, passes, overlay | `wgpu`, rasterizer | M1.4 |
+| `chromavel-text` | Font registry, shaping, layout, caret and selection geometry | `parley`, `skrifa` | M2.7 |
+| `chromavel-imaging` | Decode and encode, resampling, CPU pixel algorithms | `image`, `fast_image_resize` | M2.5 |
+| `chromavel-io` | `.chromavel` container, importers, exporters | `zip`, `serde_json`, `sha2` | M2.8 |
+| `chromavel-engine` | `Session`, commands, tools, selection, viewport, view models, registries | all of the above | M2.3 |
+| `chromavel-wasm` | Bindings and browser host | `wasm-bindgen`, `web-sys` | M1.3 |
+| `chromavel-cli` | Headless commands | `clap` | M1.6 |
 
 Dependency rules: [system-overview.md](system-overview.md#crate-dependency-rules).
 
@@ -23,20 +23,20 @@ Dependency rules: [system-overview.md](system-overview.md#crate-dependency-rules
 
 ```mermaid
 flowchart TB
-    subgraph engine["prismora-engine"]
+    subgraph engine["chromavel-engine"]
         Session
         Commands["Command resolvers"]
         Tools["Tools and interactions"]
         VM["View-model builder"]
         Reg["Registries"]
     end
-    subgraph core["prismora-core"]
+    subgraph core["chromavel-core"]
         Doc["Document"]
         Ops["Ops and transactions"]
         Hist["History"]
         Geo["Geometry and hit testing"]
     end
-    Renderer["prismora-render"]
+    Renderer["chromavel-render"]
     Host["Host trait"]
 
     Session --> Commands --> Ops
@@ -221,7 +221,7 @@ pub trait Host {
 }
 ```
 
-Implementations: browser worker (`prismora-wasm`), CLI and tests (`prismora-cli`, synchronous in-memory), server jobs, later the desktop shell.
+Implementations: browser worker (`chromavel-wasm`), CLI and tests (`chromavel-cli`, synchronous in-memory), server jobs, later the desktop shell.
 
 Because WebAssembly in the engine worker is single-threaded and cannot block, every host call that may take time is **asynchronous by callback or message**, never by blocking. The engine models pending work explicitly (for example an image node whose asset is still loading renders a placeholder).
 
@@ -240,7 +240,7 @@ pub struct Registries {
 }
 ```
 
-Built-in features register themselves the same way plugins eventually will ([plugin-architecture.md](plugin-architecture.md)). Identifiers are namespaced strings such as `prismora.adjust.exposure`; unknown identifiers found in a file are preserved and rendered as pass-through so that documents survive missing plugins.
+Built-in features register themselves the same way plugins eventually will ([plugin-architecture.md](plugin-architecture.md)). Identifiers are namespaced strings such as `chromavel.adjust.exposure`; unknown identifiers found in a file are preserved and rendered as pass-through so that documents survive missing plugins.
 
 ## Errors
 

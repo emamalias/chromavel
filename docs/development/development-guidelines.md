@@ -70,9 +70,9 @@ The task runner is `just` (decided in M1.1; package scripts are the fallback), s
 | Dependency policy | `just deny` | `cargo deny check`, `pnpm audit` |
 | Documentation checks | `just docs-check` | Markdown link and anchor check over `docs/`, `README.md`, `CLAUDE.md` |
 | Regenerate bridge types | `just gen-types` | TypeScript types from the Rust bridge definitions; CI fails if the output differs |
-| Headless render | `cargo run -p prismora-cli -- render <file> -o out.png` | From M1.6 |
+| Headless render | `cargo run -p chromavel-cli -- render <file> -o out.png` | From M1.6 |
 
-Running one test: `cargo test -p prismora-core <name>`; `pnpm --filter web test <pattern>`.
+Running one test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 
 ## Definition of done
 
@@ -103,7 +103,7 @@ Before adding a crate or package:
 2. **License.** The project is MIT-licensed ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)), so dependencies must not impose copyleft on it. Accept only permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode) and MPL-2.0 for unmodified use. No GPL, AGPL or LGPL code in the engine or web app; see [competitive-analysis.md](../product/competitive-analysis.md#licensing-restrictions) for why this also rules out copying from GIMP, Krita and Inkscape. `cargo deny` enforces the list.
 3. **Health.** Maintained, used by others, reasonable `unsafe` usage, no unresolved advisories.
 4. **Fit.** Compiles to `wasm32-unknown-unknown` if the crate that uses it does; works without threads there ([ADR-005](../architecture/technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded)). Measure the WebAssembly size delta and state it in the pull request.
-5. **Placement.** Add it to the lowest crate that needs it and respect the [crate dependency rules](../architecture/system-overview.md#crate-dependency-rules): `prismora-core` takes no I/O, GPU or platform dependencies.
+5. **Placement.** Add it to the lowest crate that needs it and respect the [crate dependency rules](../architecture/system-overview.md#crate-dependency-rules): `chromavel-core` takes no I/O, GPU or platform dependencies.
 6. **Features.** Disable default features and enable only what is used.
 7. **Record.** A dependency that embodies an architectural choice (a renderer, a text stack, a codec with patent or licensing implications) needs an ADR. Others need a sentence in the pull request.
 

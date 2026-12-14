@@ -150,7 +150,7 @@ Shortcut conventions follow the common ones in design tools (for example `V` sel
 
 - **Tokens** as CSS custom properties: color (semantic, not raw), spacing, radius, typography, elevation, motion. Light and dark themes by redefining tokens; high-contrast adjustments under the corresponding media query.
 - **Cascade layers** order reset, tokens, base components, features and overrides.
-- **Components** in `packages/ui` wrap React Aria Components with Prismora styling: button, toggle, menu, select, combobox, slider, number field with scrubbing, color field, tabs, tree, dialog, popover, tooltip, toast.
+- **Components** in `packages/ui` wrap React Aria Components with Chromavel styling: button, toggle, menu, select, combobox, slider, number field with scrubbing, color field, tabs, tree, dialog, popover, tooltip, toast.
 - **Density:** compact by default with a comfortable option; all targets meet [NFR-54](../product/non-functional-requirements.md#accessibility).
 - **Icons:** one openly licensed icon set, imported as individual SVG components.
 - **Motion:** short, functional, disabled under reduced-motion preference.
@@ -179,7 +179,7 @@ The engine produces and consumes project data; the frontend decides where it goe
 | Operation | Flow |
 | --- | --- |
 | Autosave | Engine emits "document dirty" → debounce → `engine.query(SerializeDocument)` → write `document.json` to OPFS atomically; new assets are written when imported |
-| Save as file | Package OPFS data into a `.prismora` archive in a job worker → File System Access API where available, otherwise download |
+| Save as file | Package OPFS data into a `.chromavel` archive in a job worker → File System Access API where available, otherwise download |
 | Open file | Read archive in a job worker → store assets → `engine.dispatch(LoadDocument)` |
 | Cloud sync (Phase 6) | Upload missing assets by hash → create project version |
 

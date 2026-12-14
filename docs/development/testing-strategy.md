@@ -27,7 +27,7 @@ flowchart BT
 | Property | Invariants under random input: op inverses, round trips, tree validity | `proptest` | Every change (bounded cases); extended nightly |
 | Engine integration | Commands through a `Session` with a test `Host`: view models, history, tasks | `cargo test` | Every change |
 | Input script | Recorded pointer and key sequences driving tools; assert on document and overlay | Engine test harness | Every change |
-| Golden image | Rendered output compared with stored references | `prismora-cli`, software adapter | Every change |
+| Golden image | Rendered output compared with stored references | `chromavel-cli`, software adapter | Every change |
 | Snapshot | Serialized formats: document JSON, op encoding, bridge messages, view models | `insta` | Every change |
 | WebAssembly | The engine test subset compiled to WebAssembly; bridge protocol | `wasm-bindgen-test`, headless Chromium and Firefox | Every change |
 | Cross-backend | Golden subset on WebGPU and WebGL2 in real browsers | Playwright with the golden harness | Every change (subset); full nightly |
@@ -55,7 +55,7 @@ flowchart BT
 
 ## Golden image tests
 
-**Harness.** `prismora-cli render` loads a scene (a `.prismora` file or a builder script), renders with a fixed configuration, and compares with a reference PNG under `tests/golden/`. Introduced in [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness).
+**Harness.** `chromavel-cli render` loads a scene (a `.chromavel` file or a builder script), renders with a fixed configuration, and compares with a reference PNG under `tests/golden/`. Introduced in [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness).
 
 **Determinism.**
 
@@ -93,7 +93,7 @@ Every parser of untrusted bytes has a fuzz target before it ships ([NFR-81](../p
 
 | Target | From |
 | --- | --- |
-| `.prismora` container and `document.json` (including migrations) | M2.8 |
+| `.chromavel` container and `document.json` (including migrations) | M2.8 |
 | Image decoding wrapper (dimension and memory limits) | M2.5 |
 | Font loading | M2.7 |
 | Bridge message decoding | M2.3 |
@@ -125,7 +125,7 @@ Budgets and method are in [performance-guidelines.md](performance-guidelines.md)
 
 ## Coverage
 
-- Target: at least 80% line coverage in `prismora-core` ([NFR-90](../product/non-functional-requirements.md#maintainability)), measured with `cargo llvm-cov`, reported in CI.
+- Target: at least 80% line coverage in `chromavel-core` ([NFR-90](../product/non-functional-requirements.md#maintainability)), measured with `cargo llvm-cov`, reported in CI.
 - Coverage is a signal for finding untested behavior, not a goal. A change that lowers core coverage needs a reason; a test written only to raise the number is rejected.
 - Every `T-n` scenario in a specification maps to at least one test; the test name or a comment carries the specification ID.
 

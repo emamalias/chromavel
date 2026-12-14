@@ -6,7 +6,7 @@
 | **Milestone** | [M2.7](../../roadmap/phase-02-core-engine.md#m27--text-foundation) |
 | **Features** | LY-02, TY-05, TY-11 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `prismora-text`, `prismora-render` (text producer) |
+| **Owner crates and packages** | `chromavel-text`, `chromavel-render` (text producer) |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
@@ -55,9 +55,9 @@ Out of scope: editing (SPEC-TYP-002, M3.6); mixed styles, letter spacing, line h
 
 - Decision: [ADR-010](../../architecture/technical-decisions.md#adr-010-text-stack); library evaluation: [OQ-03](../../architecture/open-questions.md#oq-03-text-stack), resolved by the spike in this milestone.
 - Rendering path: [rendering-engine.md](../../architecture/rendering-engine.md#text). Glyph outlines become `PathDraw` items for the `Rasterizer` of [SPEC-VEC-001](../vector/basic-shapes.md).
-- `prismora-text` exposes its own types; the layout library's types do not appear in its public API, so the library can be replaced.
+- `chromavel-text` exposes its own types; the layout library's types do not appear in its public API, so the library can be replaced.
 - The font registry belongs to the session. Font bytes arrive through the host like assets; from M5.6 uploaded fonts are assets referenced by the document.
-- Text measurement is needed by `prismora-core` for bounds. To keep `prismora-core` free of the text stack, the text node stores its last computed `size` in the model (written by the engine after layout through a system-origin transaction that is merged into the causing transaction), and the core uses that stored size for bounds and hit testing.
+- Text measurement is needed by `chromavel-core` for bounds. To keep `chromavel-core` free of the text stack, the text node stores its last computed `size` in the model (written by the engine after layout through a system-origin transaction that is merged into the causing transaction), and the core uses that stored size for bounds and hit testing.
 
 ## 6. Data structures
 
@@ -184,7 +184,7 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 ## 13. Implementation checklist
 
 - [ ] 1. Spike: evaluate candidates against the corpus and the geometry API needs; write the ADR.
-- [ ] 2. `prismora-text` crate with `FontRegistry` and font registration (T-1).
+- [ ] 2. `chromavel-text` crate with `FontRegistry` and font registration (T-1).
 - [ ] 3. Select and package the bundled fonts with licenses; loading through the host.
 - [ ] 4. Layout function for auto-width, single style (T-6 subset).
 - [ ] 5. Fixed-width wrapping and long-word breaking (T-2).

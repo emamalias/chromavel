@@ -1,6 +1,6 @@
 # Plugin Architecture
 
-How Prismora is extended. Decision: [ADR-015](technical-decisions.md#adr-015-three-tier-extension-model). Third-party plugins ship in Phase 12; the extension points they rely on exist from the MVP because built-in features use them.
+How Chromavel is extended. Decision: [ADR-015](technical-decisions.md#adr-015-three-tier-extension-model). Third-party plugins ship in Phase 12; the extension points they rely on exist from the MVP because built-in features use them.
 
 ## Goals
 
@@ -58,7 +58,7 @@ A pack is an archive with a manifest and data files:
   "contributes": {
     "presets": ["presets/*.json"],
     "luts": ["luts/*.cube"],
-    "templates": ["templates/*.prismora"],
+    "templates": ["templates/*.chromavel"],
     "palettes": ["palettes/*.json"],
     "fonts": ["fonts/*.ttf"],
     "filters": ["filters/*.json"]
@@ -82,7 +82,7 @@ Shader filters give authors real power with a small attack surface: the shader r
 
 ```mermaid
 flowchart TB
-    subgraph Host["Prismora (engine worker)"]
+    subgraph Host["Chromavel (engine worker)"]
         API["Plugin host API<br/>capability-checked"]
         Session
     end

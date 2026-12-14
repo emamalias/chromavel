@@ -1,6 +1,6 @@
 # Release Strategy
 
-How Prismora is versioned, built, released and kept compatible. Release contents are defined by the [roadmap](../roadmap/overview.md); this document covers the mechanics and the compatibility promises.
+How Chromavel is versioned, built, released and kept compatible. Release contents are defined by the [roadmap](../roadmap/overview.md); this document covers the mechanics and the compatibility promises.
 
 ## Release train
 
@@ -34,13 +34,13 @@ Several things are versioned independently of the product, because they have dif
 | Database schema | Forward-only migrations | Any schema change | Upgrades from any release within the previous two minor versions are tested |
 | Plugin API (from v2.x) | Semantic version declared in plugin manifests | Host API changes | Plugins declare a compatible range; the host refuses incompatible plugins with a clear message |
 | Rust crates | Workspace version, same as the product | Every release | Not published to crates.io and no API stability before 1.0; reconsidered at 1.0 |
-| Adjustment and effect IDs | The ID itself (`prismora.adjust.exposure`) | Never for a shipped ID | The meaning of a shipped ID never changes; a changed algorithm gets a new ID or a migration |
+| Adjustment and effect IDs | The ID itself (`chromavel.adjust.exposure`) | Never for a shipped ID | The meaning of a shipped ID never changes; a changed algorithm gets a new ID or a migration |
 
 ## File format compatibility
 
-User files are the most valuable thing Prismora touches. The specification is [SPEC-ENG-004](../specifications/engine/project-file-format.md); the policy is:
+User files are the most valuable thing Chromavel touches. The specification is [SPEC-ENG-004](../specifications/engine/project-file-format.md); the policy is:
 
-1. **Backward compatibility is permanent.** Every released version of Prismora can open every file written by any earlier released version. Migrations are never removed.
+1. **Backward compatibility is permanent.** Every released version of Chromavel can open every file written by any earlier released version. Migrations are never removed.
 2. **Additive changes do not bump the version.** New optional members with defaults, new node kinds, new adjustment IDs. Readers preserve unknown members and unknown kinds on round trip, so an older build that opens a newer file with the same `format_version` does not destroy what it does not understand.
 3. **Incompatible changes bump `format_version`** and ship with: a migration from the previous version, operating on the JSON value tree; a committed fixture file of the old version; a test that loads the fixture, migrates it and compares the render with a golden image; an entry in the specification's change log.
 4. **Forward compatibility is refusal, not guessing.** A build refuses a file whose `format_version` is higher than it supports, tells the user which version is needed, and never modifies the file.
@@ -48,7 +48,7 @@ User files are the most valuable thing Prismora touches. The specification is [S
 6. **Appearance is part of the contract.** A file must render the same after a migration. If an algorithm must change (for example an adjustment formula), the old behavior stays available under its ID and the new behavior gets a new one.
 7. **Format changes are batched.** At most one `format_version` bump per minor release, decided at the start of the release, to keep the migration chain short.
 8. **Pre-release builds** (nightly, branches) may write files that no release can read; such builds mark files with a `prerelease` flag in the manifest, and released builds refuse them with an explanation.
-9. **From 1.0** the format specification is published as a stable public document, with a JSON Schema, so that other tools can read and write Prismora files.
+9. **From 1.0** the format specification is published as a stable public document, with a JSON Schema, so that other tools can read and write Chromavel files.
 
 A change that touches persisted types must say in its pull request which of rules 2 or 3 applies. CI loads every fixture of every released version on every change.
 
@@ -76,7 +76,7 @@ A change that touches persisted types must say in its pull request which of rule
 | Artifact | From | Notes |
 | --- | --- | --- |
 | Static web application (HTML, JavaScript, CSS, WebAssembly, bundled fonts) | v0.1 | Deployable to any static host; this **is** the product for the local-first releases |
-| `prismora-cli` binaries for Linux, macOS and Windows | v0.1 | Headless render and export |
+| `chromavel-cli` binaries for Linux, macOS and Windows | v0.1 | Headless render and export |
 | Server container image and `docker compose` example | v0.4 | Includes the web application; configuration reference in the operator documentation |
 | Desktop installers | v2.x | Tauri; signed and notarized; update channel decided in Phase 12 |
 | Source archive with a software bill of materials | v0.1 | |

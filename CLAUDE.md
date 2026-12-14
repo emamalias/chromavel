@@ -4,7 +4,7 @@ Instructions for Claude Code sessions working in this repository. Human contribu
 
 ## What this project is
 
-**Prismora** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
+**Chromavel** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
 
 **Current state: planning complete, no application code.** The repository contains the documentation blueprint under `docs/`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
 
@@ -40,7 +40,7 @@ These hold everywhere. A change that violates one is wrong even if it works.
 - **Only the engine changes the document, and only through reversible ops** inside transactions (`Command → Transaction → Op`). The UI never holds or mutates document state; it renders view models and sends commands.
 - **One implementation of everything.** Editing logic exists once, in Rust. Image adjustments and effects exist once, as GPU shaders used for both preview and export. Never add a second implementation in TypeScript or on the CPU "for now".
 - **Tools and interaction logic live in the engine.** The canvas forwards pointer and key events; React does no hit testing or geometry.
-- **Crate dependencies point one way.** `prismora-core` has no I/O, GPU, clock, randomness or platform dependencies. Platform access goes through the `Host` trait.
+- **Crate dependencies point one way.** `chromavel-core` has no I/O, GPU, clock, randomness or platform dependencies. Platform access goes through the `Host` trait.
 - **Extend through registries** (tools, adjustments, effects, importers, exporters, commands), not by editing central `match` statements.
 - **Ops are collaboration-ready:** they target nodes by stable ID, are deterministic, serializable and fine-grained ([SPEC-COL-001](docs/specifications/collaboration/collaboration-readiness.md)).
 - **Old files always open.** Any change to persisted types follows [file format compatibility](docs/development/release-strategy.md#file-format-compatibility): additive with defaults, or a version bump with a migration and fixtures.

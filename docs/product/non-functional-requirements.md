@@ -22,7 +22,7 @@ The numbers are engineering targets set before any code exists. They must be val
 | NFR-03 | Adjustment slider change to updated preview on a large photo | ≤ 33 ms | MVP |
 | NFR-04 | Selection change to updated properties panel | ≤ 50 ms | MVP |
 | NFR-05 | Undo or redo of a typical edit | ≤ 16 ms engine time | MVP |
-| NFR-06 | Main thread long tasks during editing | None over 50 ms caused by Prismora | MVP |
+| NFR-06 | Main thread long tasks during editing | None over 50 ms caused by Chromavel | MVP |
 | NFR-07 | Frame rate in the large document | ≥ 30 fps, 60 fps when only the viewport changes | v0.2 |
 | NFR-08 | Brush stroke latency | ≤ 30 ms pointer-to-pixel | v1.0 |
 
@@ -122,7 +122,7 @@ Controls are specified in [security.md](../architecture/security.md). Headline r
 
 | ID | Requirement | Target | From |
 | --- | --- | --- | --- |
-| NFR-90 | Engine core logic test coverage | ≥ 80% lines in `prismora-core`; behavior coverage matters more than the number | MVP |
+| NFR-90 | Engine core logic test coverage | ≥ 80% lines in `chromavel-core`; behavior coverage matters more than the number | MVP |
 | NFR-91 | Clean build and test from a fresh clone | One documented command per language toolchain | MVP |
 | NFR-92 | CI duration for a typical change | ≤ 15 min | MVP |
 | NFR-93 | Public engine API documentation | Every public item documented | MVP |

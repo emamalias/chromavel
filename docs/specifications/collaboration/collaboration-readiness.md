@@ -6,12 +6,12 @@
 | **Milestone** | Constraint on [M2.1](../../roadmap/phase-02-core-engine.md), M2.2, M2.3 and M2.8; input to [M9.1](../../roadmap/phase-09-collaboration.md#m91--sync-model-decision-and-prototype) |
 | **Features** | Foundation for CO-03, CO-04, CO-05, CO-08 |
 | **Priority** | P0 for the constraints (they shape MVP code); the collaboration features themselves are P1 – P2 after the MVP |
-| **Owner crates and packages** | `prismora-core`, `prismora-engine` |
+| **Owner crates and packages** | `chromavel-core`, `chromavel-engine` |
 | **Last updated** | 2026-12-15 |
 
 ## 1. Feature overview
 
-Prismora ships no collaboration before v1.x, and the sync model is deliberately undecided ([OQ-10](../../architecture/open-questions.md#oq-10-collaboration-model)). This specification lists what the engine must do **from the MVP onward** so that real-time collaboration can be added later without rewriting the document model, the op set or the file format. It delivers no user-visible feature. It is a set of rules that MVP milestones are reviewed against, plus a test suite that keeps them true.
+Chromavel ships no collaboration before v1.x, and the sync model is deliberately undecided ([OQ-10](../../architecture/open-questions.md#oq-10-collaboration-model)). This specification lists what the engine must do **from the MVP onward** so that real-time collaboration can be added later without rewriting the document model, the op set or the file format. It delivers no user-visible feature. It is a set of rules that MVP milestones are reviewed against, plus a test suite that keeps them true.
 
 Out of scope: the sync protocol, conflict resolution, presence, comments, the relay server. Those are specified after M9.1 (SPEC-COL-005 and others).
 

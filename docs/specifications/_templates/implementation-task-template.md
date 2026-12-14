@@ -94,7 +94,7 @@ returns an inverse op that restores the previous parent and index.
 **Context to read first**
 - rust-engine-architecture.md, "Commands, transactions, ops"
 - SPEC-ENG-002 §6 "Data structures" and §9 "Edge cases"
-- `crates/prismora-core/src/op.rs` (existing `InsertNode`, `RemoveNode`)
+- `crates/chromavel-core/src/op.rs` (existing `InsertNode`, `RemoveNode`)
 
 **In scope**
 - `MoveNode` apply and inverse; validation (cycle, missing node, index out of range).
@@ -110,11 +110,11 @@ returns an inverse op that restores the previous parent and index.
 4. Emit the change record; extend change tests.
 
 **Files expected to change**
-- `crates/prismora-core/src/op.rs`
-- `crates/prismora-core/tests/op_properties.rs`
+- `crates/chromavel-core/src/op.rs`
+- `crates/chromavel-core/tests/op_properties.rs`
 
 **Verification**
-- [ ] `cargo test -p prismora-core` passes.
+- [ ] `cargo test -p chromavel-core` passes.
 - [ ] Property test `move_then_inverse_is_identity` runs 10,000 cases.
 
 **Done when**

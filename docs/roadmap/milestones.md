@@ -34,7 +34,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | Not started |
+| M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | In progress |
 | M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Not started |
 | M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Not started |

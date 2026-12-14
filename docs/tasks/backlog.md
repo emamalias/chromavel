@@ -20,7 +20,6 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0010 | Create the Cargo workspace with `chromavel-core` (one test) and shared lint configuration; pin the toolchain | build | M1.1 | [Repository layout](../architecture/system-overview.md#repository-layout), [coding-standards.md](../development/coding-standards.md) | S | — | Not started |
 | T-0011 | Create the pnpm workspace with `apps/web`, `packages/engine-client`, `packages/ui`; TypeScript, ESLint, Prettier, Vitest configuration | build | M1.1 | [frontend-architecture.md](../architecture/frontend-architecture.md) | M | — | Not started |
 | T-0012 | Add the `justfile` implementing the command table; replace the "planned" notice in the guidelines and in `CLAUDE.md` with the real commands | build | M1.1 | [Commands](../development/development-guidelines.md#commands) | S | T-0010, T-0011 | Not started |
 | T-0013 | Add `SECURITY.md`, `CODE_OF_CONDUCT.md`, root `CONTRIBUTING.md`, `.editorconfig`, `.gitignore` | ops | M1.1 | [contribution-guide.md](../development/contribution-guide.md) | S | — | Not started |
@@ -148,3 +147,4 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | T-0003 | Name check and decision: "Prismora" had conflicts; renamed to Chromavel, [ADR-020](../architecture/technical-decisions.md#adr-020-project-name-chromavel) | 2026-12-15 |
 | T-0002 | Contribution agreement decided: DCO sign-off, [ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions) | 2026-12-15 |
 | T-0004 | Planning documentation reviewed and approved by the project owner without changes to scope, priorities or decisions; ADR-002, 006, 007, 008, 011, 012 and 017 stand as Accepted | 2026-12-15 |
+| T-0010 | Cargo workspace with `chromavel-core` (one test); shared lints in `[workspace.lints]`, `clippy.toml`, `rustfmt.toml`; toolchain pinned to Rust 1.100.1 with `wasm32-unknown-unknown` in `rust-toolchain.toml` | 2026-12-15 |

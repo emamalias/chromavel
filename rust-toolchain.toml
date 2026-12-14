@@ -1,0 +1,6 @@
+# Pinned toolchain for every contributor and for CI. Bump deliberately, in its own change.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]

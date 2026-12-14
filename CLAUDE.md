@@ -1,0 +1,104 @@
+# CLAUDE.md
+
+Instructions for Claude Code sessions working in this repository. Human contributors: the same rules, in full, are in [docs/development/development-guidelines.md](docs/development/development-guidelines.md).
+
+## What this project is
+
+**Prismora** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
+
+**Current state: planning complete, no application code.** The repository contains the documentation blueprint under `docs/`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
+
+## Before you do anything
+
+Read, in this order, and do not skip steps because a task looks small:
+
+1. [docs/README.md](docs/README.md): the map of the documentation and which file is the source of truth for what.
+2. [docs/architecture/system-overview.md](docs/architecture/system-overview.md): components, repository layout, crate dependency rules.
+3. The architecture document for the area you will touch ([rust-engine-architecture.md](docs/architecture/rust-engine-architecture.md), [rendering-engine.md](docs/architecture/rendering-engine.md), [data-model.md](docs/architecture/data-model.md), [frontend-architecture.md](docs/architecture/frontend-architecture.md), [image-processing.md](docs/architecture/image-processing.md), [backend-architecture.md](docs/architecture/backend-architecture.md)).
+4. The milestone entry in `docs/roadmap/phase-NN-*.md` and its row in [milestones.md](docs/roadmap/milestones.md).
+5. **The feature specification** in `docs/specifications/` ([index](docs/specifications/README.md)). Read all of it before modifying code for that feature.
+
+Use [docs/glossary.md](docs/glossary.md) for terms, and the same terms in code.
+
+## Rules
+
+1. **Read the specification before modifying code.** If no specification exists for the feature, or its status is `Draft`, stop implementing: write or finish the specification from the [template](docs/specifications/_templates/feature-specification-template.md) first, and tell the user that it needs approval.
+2. **Implement only the requested feature and its required dependencies.** No extra features, options, refactors or abstractions. If you find something else that needs doing, add it to the [backlog](docs/tasks/backlog.md) instead of doing it.
+3. **Follow the standards:** [coding-standards.md](docs/development/coding-standards.md), [testing-strategy.md](docs/development/testing-strategy.md), [performance-guidelines.md](docs/development/performance-guidelines.md).
+4. **Write tests and run them.** Every testing scenario in the specification (`T-1`…) maps to a test. Run the checks ([Commands](#commands)) and report the real result. Never say tests pass without having run them; if you could not run something, say so.
+5. **Do not change the architecture without documenting the decision first.** Crate boundaries, the document model, the op set, the file format, the bridge protocol, the rendering approach and technology choices change only through an ADR in [technical-decisions.md](docs/architecture/technical-decisions.md), with the affected documents updated in the same change. If a specification seems wrong or impossible, stop and raise it; do not silently work around it.
+6. **Never mark a feature, milestone or checklist item complete without verifying its acceptance criteria** against running code. Merged code is not verification. Tick a box only for what you observed to hold; leave the rest unticked and say what remains.
+7. **Update the roadmap and checklists as you go** (see [Keeping status current](#keeping-status-current)).
+8. **Respect `Proposed` decisions and open questions.** Several foundations are unproven until their spike runs ([open-questions.md](docs/architecture/open-questions.md)). Do not build on a `Proposed` ADR as if it were settled when a spike task precedes it in the backlog.
+9. **Record shortcuts and gaps.** Deliberate shortcuts go in [technical-debt.md](docs/tasks/technical-debt.md) with a trigger; user-visible gaps go in [known-limitations.md](docs/tasks/known-limitations.md).
+10. **Do not create empty or placeholder files**, in code or documentation. Do not duplicate content between documents; link to its home.
+
+## Architectural invariants
+
+These hold everywhere. A change that violates one is wrong even if it works.
+
+- **Only the engine changes the document, and only through reversible ops** inside transactions (`Command → Transaction → Op`). The UI never holds or mutates document state; it renders view models and sends commands.
+- **One implementation of everything.** Editing logic exists once, in Rust. Image adjustments and effects exist once, as GPU shaders used for both preview and export. Never add a second implementation in TypeScript or on the CPU "for now".
+- **Tools and interaction logic live in the engine.** The canvas forwards pointer and key events; React does no hit testing or geometry.
+- **Crate dependencies point one way.** `prismora-core` has no I/O, GPU, clock, randomness or platform dependencies. Platform access goes through the `Host` trait.
+- **Extend through registries** (tools, adjustments, effects, importers, exporters, commands), not by editing central `match` statements.
+- **Ops are collaboration-ready:** they target nodes by stable ID, are deterministic, serializable and fine-grained ([SPEC-COL-001](docs/specifications/collaboration/collaboration-readiness.md)).
+- **Old files always open.** Any change to persisted types follows [file format compatibility](docs/development/release-strategy.md#file-format-compatibility): additive with defaults, or a version bump with a migration and fixtures.
+- **Untrusted input never panics:** files, images, fonts and bridge messages return errors.
+- **Accessible and localized from the first commit:** controls built on React Aria Components, every control labeled, every user-visible string in the message catalog.
+- **Baseline is WebGL2:** fragment-shader paths must exist and pass the same golden tests; WebGPU-only features are optional accelerations.
+- **Licensing:** permissive dependencies only until the project license is decided ([OQ-01](docs/architecture/open-questions.md#oq-01-project-license)). Never copy or translate code from GPL, AGPL or LGPL projects (GIMP, Krita, Inkscape) or from proprietary products.
+
+## How to implement a feature
+
+When asked to "implement M2.2", "implement SPEC-ENG-002" or "do T-0042":
+
+1. Locate the milestone, specification and tasks. Check dependencies are `Done` and the specification is `Approved`. If not, report what is missing and do that first if asked.
+2. If the milestone has no tasks yet, break the specification's implementation checklist into tasks in the backlog.
+3. Take **one checklist step at a time**. For each: write the tests named for it, implement, run the checks, tick the step.
+4. When all steps are done, go through the acceptance criteria one by one, verify each against the running code (tests, the CLI, or the app), and tick only those that hold.
+5. Update statuses and report: what was done, what was verified and how, what is not done, and any debt or limitation recorded.
+
+When asked to write a specification: copy the template, fill every section with real content, list open questions honestly, set status `Draft`, add it to the [specification index](docs/specifications/README.md), and link it from the milestone.
+
+## Commands
+
+> **No build tooling exists yet.** Milestone M1.1 (task T-0012) creates it and must replace this section with the real commands. The planned interface is defined in [development-guidelines.md](docs/development/development-guidelines.md#commands): `just setup`, `just dev`, `just build`, `just check`, `just fmt`, `just lint`, `just test-rust`, `just test-web`, `just test-golden`, `just test-e2e`, `just bench`, `just docs-check`. Until M1.1 is done, do not claim to have run any of them.
+
+Available now: Markdown only. After editing documentation, verify that relative links and heading anchors resolve.
+
+## Keeping status current
+
+| Event | Update |
+| --- | --- |
+| Start a milestone | `milestones.md` status; specification status |
+| Finish a checklist step | Checkbox in the specification's implementation checklist |
+| Verify an acceptance criterion | Checkbox in the specification and the phase file |
+| Finish a milestone | `milestones.md` status, summary count and "next milestone"; specification status `Implemented`; feature rows in [feature-inventory.md](docs/product/feature-inventory.md) |
+| Start or finish a task | [backlog.md](docs/tasks/backlog.md) |
+| Decide something | [technical-decisions.md](docs/architecture/technical-decisions.md); close the question in [open-questions.md](docs/architecture/open-questions.md) |
+| Change specified behavior | The specification and its change log |
+| Change a command | This file and the guidelines |
+
+The full table is in [Keeping documentation current](docs/development/development-guidelines.md#keeping-documentation-current).
+
+## Identifiers
+
+| Kind | Form | Defined in |
+| --- | --- | --- |
+| Feature | `ED-03` (prefixes ED, LY, PH, IM, TY, VG, TP, AS, IO, AI, CO, AV, PL) | [feature-inventory.md](docs/product/feature-inventory.md) |
+| Milestone | `M3.1` | [milestones.md](docs/roadmap/milestones.md) |
+| Specification | `SPEC-EDT-001` | [specifications/README.md](docs/specifications/README.md) |
+| Decision | `ADR-007` | [technical-decisions.md](docs/architecture/technical-decisions.md) |
+| Open question | `OQ-04` | [open-questions.md](docs/architecture/open-questions.md) |
+| Task | `T-0012` | [backlog.md](docs/tasks/backlog.md) |
+| Debt | `TD-03` | [technical-debt.md](docs/tasks/technical-debt.md) |
+| Limitation | `KL-05` | [known-limitations.md](docs/tasks/known-limitations.md) |
+| Requirement | `PR-01`, `NFR-01` | [product-requirements.md](docs/product/product-requirements.md), [non-functional-requirements.md](docs/product/non-functional-requirements.md) |
+
+Use these IDs in commit messages, pull requests, `TODO(TD-nn)` comments and test names.
+
+## Git
+
+- Branches `<type>/<short-description>`; Conventional Commits with a crate, package or `docs` scope; small pull requests that reference milestone and specification.
+- Commit or push only when the user asks.

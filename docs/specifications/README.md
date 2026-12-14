@@ -1,0 +1,104 @@
+# Specifications
+
+A specification describes **one feature in implementable detail**. It is the document an implementer reads immediately before writing code, and the document a reviewer checks acceptance against.
+
+## Rules
+
+1. **No implementation without a specification.** If a milestone's specification is listed below as `Planned`, writing it from the [template](_templates/feature-specification-template.md) and getting it approved is the first task of that milestone.
+2. **Specifications do not restate architecture.** They link to [architecture](../architecture/system-overview.md) documents and add feature-specific detail.
+3. **Specifications are kept current.** If implementation reveals that the specification was wrong, the specification is corrected in the same change.
+4. **A specification that changes architecture needs an ADR** in [technical-decisions.md](../architecture/technical-decisions.md).
+5. **Checklists stay small.** Each implementation checklist item should be completable and verifiable in one focused session; larger items become [tasks](_templates/implementation-task-template.md) in the [backlog](../tasks/backlog.md).
+
+## Status values
+
+| Status | Meaning |
+| --- | --- |
+| `Planned` | Identified, not yet written |
+| `Draft` | Written, open questions remain, not yet approved for implementation |
+| `Approved` | Ready to implement |
+| `Implemented` | All acceptance criteria verified; the document describes shipped behavior |
+| `Superseded` | Replaced; links to the successor |
+
+Specifications written during planning are `Draft`: they were authored before any code existed and must be reviewed against spike results (M1.3, M1.4) before being marked `Approved`.
+
+## Identifiers and locations
+
+| Prefix | Area | Directory |
+| --- | --- | --- |
+| `SPEC-ENG` | Engine core | [engine/](engine/) |
+| `SPEC-RND` | Rendering | [rendering/](rendering/) |
+| `SPEC-EDT` | Editor | [editor/](editor/) |
+| `SPEC-IMG` | Image processing | [image-processing/](image-processing/) |
+| `SPEC-TYP` | Typography | [typography/](typography/) |
+| `SPEC-VEC` | Vector | [vector/](vector/) |
+| `SPEC-EXP` | Export and import | [export/](export/) |
+| `SPEC-AST` | Assets and templates | [assets/](assets/) |
+| `SPEC-COL` | Collaboration | [collaboration/](collaboration/) |
+| `SPEC-AI` | AI | [ai/](ai/) |
+| `SPEC-PLT` | Platform and server | `platform/` (created with the first specification) |
+| `SPEC-PLG` | Plugins | `plugins/` (created with the first specification) |
+| `SPEC-ANI` | Animation and video | `animation/` (created with the first specification) |
+
+File names are lowercase, hyphenated and descriptive (`selection-and-transform.md`), with the ID in the document header.
+
+## Index: written specifications
+
+| ID | Specification | Milestones | Status |
+| --- | --- | --- | --- |
+| SPEC-ENG-001 | [Document model](engine/document-model.md) | M2.1 | Draft |
+| SPEC-ENG-002 | [Operations and history](engine/operations-and-history.md) | M2.2 | Draft |
+| SPEC-ENG-003 | [Engine bridge](engine/engine-bridge.md) | M1.3, M2.3 | Draft |
+| SPEC-ENG-004 | [Project file format](engine/project-file-format.md) | M2.8 | Draft |
+| SPEC-RND-001 | [Compositor](rendering/compositor.md) | M2.4 | Draft |
+| SPEC-AST-001 | [Local asset store](assets/local-asset-store.md) | M2.5 | Draft |
+| SPEC-VEC-001 | [Basic shapes](vector/basic-shapes.md) | M2.6, M3.5 | Draft |
+| SPEC-TYP-001 | [Text foundation](typography/text-foundation.md) | M2.7 | Draft |
+| SPEC-EDT-001 | [Viewport navigation](editor/viewport-navigation.md) | M3.1 | Draft |
+| SPEC-EDT-002 | [Selection and transform](editor/selection-and-transform.md) | M3.3, M3.4 | Draft |
+| SPEC-EXP-001 | [Raster export](export/raster-export.md) | M3.12 | Draft |
+| SPEC-IMG-001 | [Adjustment pipeline](image-processing/adjustment-pipeline.md) | M4.1, M4.2 | Draft |
+| SPEC-COL-001 | [Collaboration readiness](collaboration/collaboration-readiness.md) | Constraint on M2.x; input to M9.1 | Draft |
+| SPEC-AI-001 | [AI provider abstraction](ai/provider-abstraction.md) | M10.1 | Draft |
+
+## Index: planned specifications for the MVP
+
+These must be written before their milestone starts. Each is a backlog task.
+
+| ID | Specification | Milestone | Status |
+| --- | --- | --- | --- |
+| SPEC-EDT-010 | Application shell and design system | M1.5 | Planned |
+| SPEC-ENG-005 | Hit testing | M2.9 | Planned |
+| SPEC-EDT-003 | Tool system and input pipeline | M3.2 | Planned |
+| SPEC-EDT-004 | Creation tools | M3.5 | Planned |
+| SPEC-TYP-002 | Text editing | M3.6 | Planned |
+| SPEC-EDT-005 | Layers panel | M3.7 | Planned |
+| SPEC-EDT-006 | Properties panel | M3.8 | Planned |
+| SPEC-EDT-007 | Alignment and distribution | M3.9 | Planned |
+| SPEC-EDT-008 | Clipboard, shortcuts and context menus | M3.10 | Planned |
+| SPEC-EDT-009 | Project lifecycle and local storage | M3.11 | Planned |
+
+## Planned specifications after the MVP
+
+Listed with their milestones in [roadmap/milestones.md](../roadmap/milestones.md) (the "Specification" column). They are written when their phase becomes next, because detail written far in advance goes stale.
+
+## Writing a specification
+
+1. Copy the [feature specification template](_templates/feature-specification-template.md) to the right directory.
+2. Read the milestone definition in the phase file and every architecture document it lists.
+3. Fill in every section. A section that does not apply says "Not applicable" with a reason; sections are not deleted.
+4. List open questions explicitly. A specification with unresolved questions that affect behavior stays `Draft`.
+5. Add it to the index above and link it from [milestones.md](../roadmap/milestones.md).
+6. Break the implementation checklist into backlog tasks where items are larger than one session.
+
+## How specifications relate to other documents
+
+```mermaid
+flowchart LR
+    Inv["Feature inventory<br/>(what, priority)"] --> Phase["Phase file<br/>(milestone, criteria)"]
+    Arch["Architecture + ADRs<br/>(how the system works)"] --> Spec
+    Phase --> Spec["Specification<br/>(exact behavior, interfaces)"]
+    Spec --> Task["Tasks<br/>(units of work)"]
+    Task --> Code["Code + tests"]
+    Code -->|verified| Status["milestones.md status"]
+```

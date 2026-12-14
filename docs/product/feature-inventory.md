@@ -1,0 +1,247 @@
+# Feature Inventory
+
+**This is the source of truth for which features exist, their priority and where they are scheduled.** Behavior is defined in [specifications](../specifications/README.md); delivery status is tracked per milestone in [roadmap/milestones.md](../roadmap/milestones.md).
+
+## Reading the tables
+
+- **Priority:** `P0` required for the MVP · `P1` core to the product promise · `P2` valuable, after core · `P3` exploratory.
+- **Release:** the release in which the feature first ships in usable form. See [product-requirements.md](product-requirements.md#releases).
+- **Milestone:** where the work is defined. Several milestones mean the feature is delivered in stages; the note says what ships first.
+- Features marked *(added)* were not in the original request and were added because other features depend on them.
+
+When a feature is added, removed or re-prioritized, change it here first, then adjust the affected phase file.
+
+## A. Core editor (`ED`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| ED-01 | Canvas with custom dimensions on an infinite pasteboard | P0 | v0.1 | M2.4, M3.11 | MVP: one artboard per document |
+| ED-02 | Multiple artboards | P1 | v0.2 | M3.14 | Data model supports it from M2.1 |
+| ED-03 | Zoom and pan | P0 | v0.1 | M3.1 | Wheel, pinch, keyboard, fit and 100% |
+| ED-04 | Grid and rulers | P1 | v0.2 | M3.13 | |
+| ED-05 | Guides and snapping | P1 | v0.2 | M3.13 | Object, artboard and guide snapping |
+| ED-06 | Selection tools | P0 | v0.1 | M3.3 | Click, marquee, deep select |
+| ED-07 | Multi-selection | P0 | v0.1 | M3.3 | |
+| ED-08 | Move, resize, rotate | P0 | v0.1 | M3.4 | Includes flip and nudge |
+| ED-09 | Alignment and distribution | P0 | v0.1 | M3.9 | Distribution is included because it shares the implementation |
+| ED-10 | Undo and redo | P0 | v0.1 | M2.2 | |
+| ED-11 | Clipboard operations | P0 | v0.1 | M3.10 | Internal and system clipboard for images and text |
+| ED-12 | Keyboard shortcuts | P0 | v0.1 | M3.10 | Customization is P2 |
+| ED-13 | Context menus | P0 | v0.1 | M3.10 | |
+| ED-14 | Layer management panel | P0 | v0.1 | M3.7 | |
+| ED-15 | Grouping and ungrouping | P0 | v0.1 | M3.7 | |
+| ED-16 | Locking and hiding elements | P0 | v0.1 | M3.7 | |
+| ED-17 | Pages (multi-page documents) *(added)* | P1 | v0.2 | M3.14 | Required for presentations |
+| ED-18 | Command palette *(added)* | P1 | v0.2 | M3.13 | Keyboard-first access to every action |
+
+## B. Layers and objects (`LY`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| LY-01 | Image layers | P0 | v0.1 | M2.5 | |
+| LY-02 | Text layers | P0 | v0.1 | M2.7 | |
+| LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star |
+| LY-04 | Vector (path) layers | P1 | v0.3 | M5.2 | |
+| LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind |
+| LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | |
+| LY-07 | Layer ordering | P0 | v0.1 | M3.7 | |
+| LY-08 | Layer properties | P0 | v0.1 | M3.8 | |
+| LY-09 | Opacity | P0 | v0.1 | M2.4 | |
+| LY-10 | Blending modes | P1 | v0.2 | M4.4 | The 16 separable and non-separable modes of the W3C compositing specification |
+| LY-11 | Masks | P1 | v0.3 | M5.10, M8.5 | Vector masks first, painted raster masks in Phase 8 |
+| LY-12 | Clipping | P1 | v0.3 | M5.10 | Clip groups and image-in-shape frames |
+| LY-13 | Layer duplication | P0 | v0.1 | M3.7 | |
+| LY-14 | Layer effects (shadows, blur) *(added)* | P1 | v0.3 | M5.7 | Shared by text effects |
+
+## C. Photo editing (`PH`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| PH-01 | Crop and resize | P1 | v0.2 | M4.3 | Non-destructive crop |
+| PH-02 | Rotate and flip | P0 | v0.1 | M3.4 | Through node transforms; straighten in M4.3 |
+| PH-03 | Brightness and contrast | P0 | v0.1 | M4.2 | |
+| PH-04 | Saturation and exposure | P0 | v0.1 | M4.2 | |
+| PH-05 | Hue adjustments | P0 | v0.1 | M4.2 | |
+| PH-06 | Color temperature | P0 | v0.1 | M4.2 | Temperature and tint |
+| PH-07 | Blur and sharpen | P1 | v0.2 | M4.5 | |
+| PH-08 | Noise reduction | P2 | v0.2 | M4.5 | Basic bilateral filter; advanced denoise is AI territory |
+| PH-09 | Vignette | P1 | v0.2 | M4.5 | |
+| PH-10 | Filters and presets | P1 | v0.2 | M4.6 | Presets are saved adjustment stacks plus LUTs |
+| PH-11 | Background removal | P1 | v1.x | M10.2 | Model-based; see AI-01 |
+| PH-12 | Image masking | P1 | v0.3 | M5.10, M8.5 | |
+| PH-13 | Image enhancement | P2 | v0.2 | M4.8 | Auto levels and auto white balance; AI enhancement in M10.3 |
+| PH-14 | Non-destructive adjustment layers | P1 | v0.2 | M4.7 | |
+| PH-15 | Curves, levels and histogram *(added)* | P1 | v0.2 | M4.8 | Expected by power users |
+
+## D. Image manipulation (`IM`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| IM-01 | Pixel selection tools | P1 | v1.0 | M8.3 | Selection model and operations |
+| IM-02 | Freehand selection | P1 | v1.0 | M8.3 | Lasso and polygonal lasso |
+| IM-03 | Shape selection | P1 | v1.0 | M8.3 | Rectangle and ellipse |
+| IM-04 | Magic wand | P1 | v1.0 | M8.4 | |
+| IM-05 | Eraser | P1 | v1.0 | M8.2 | |
+| IM-06 | Clone stamp | P2 | v1.0 | M8.6 | |
+| IM-07 | Healing brush | P2 | v1.0 | M8.6 | |
+| IM-08 | Paint brush | P1 | v1.0 | M8.2 | |
+| IM-09 | Pencil | P1 | v1.0 | M8.2 | |
+| IM-10 | Gradient tool | P1 | v1.0 | M8.7 | Gradient fills on shapes ship earlier in M5.1 |
+| IM-11 | Color picker (eyedropper) | P1 | v1.0 | M8.7 | The color input control ships in M3.8 |
+| IM-12 | Transform tools (distort, perspective, warp) | P2 | v1.0 | M8.8 | |
+| IM-13 | Image compositing (merge, flatten, rasterize) | P1 | v1.0 | M8.8 | |
+
+## E. Typography (`TY`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| TY-01 | Text editor | P0 | v0.1 | M3.6 | In-canvas editing, one style per text node in the MVP |
+| TY-02 | Font management | P1 | v0.3 | M5.6 | MVP ships a bundled font set (M2.7) |
+| TY-03 | Font uploads | P1 | v0.3 | M5.6 | |
+| TY-04 | Google Fonts integration | P1 | v0.3 | M5.6 | Self-hosted catalog, see [OQ-16](../architecture/open-questions.md#oq-16-font-catalog-hosting) |
+| TY-05 | Text alignment | P0 | v0.1 | M2.7, M3.8 | |
+| TY-06 | Letter spacing | P1 | v0.3 | M5.5 | |
+| TY-07 | Line height | P1 | v0.3 | M5.5 | MVP uses the font default |
+| TY-08 | Text effects | P1 | v0.3 | M5.7 | |
+| TY-09 | Text outlines | P1 | v0.3 | M5.7 | |
+| TY-10 | Curved text | P2 | v0.3 | M5.8 | |
+| TY-11 | Text wrapping | P0 | v0.1 | M2.7 | Fixed-width boxes and auto-width |
+| TY-12 | Text on paths | P2 | v0.3 | M5.8 | |
+| TY-13 | Rich text (mixed styles in one box) *(added)* | P1 | v0.3 | M5.5 | |
+
+## F. Shapes and vector graphics (`VG`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| VG-01 | Basic shapes | P0 | v0.1 | M2.6, M3.5 | |
+| VG-02 | Custom paths | P1 | v0.3 | M5.2 | |
+| VG-03 | Bézier curves | P1 | v0.3 | M5.2 | |
+| VG-04 | Pen tool | P1 | v0.3 | M5.2 | |
+| VG-05 | SVG import and export | P1 | v0.5 | M7.2, M7.3 | |
+| VG-06 | Path editing | P1 | v0.3 | M5.3 | |
+| VG-07 | Stroke and fill | P0 | v0.1 | M2.6, M3.8 | Solid colors in the MVP |
+| VG-08 | Gradients | P1 | v0.3 | M5.1 | |
+| VG-09 | Pattern fills | P2 | v0.3 | M5.9 | |
+| VG-10 | Boolean operations | P2 | v0.3 | M5.4 | |
+| VG-11 | Vector transformations | P1 | v0.3 | M5.3 | |
+
+## G. Templates (`TP`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| TP-01 | Template library | P1 | v0.4 | M6.6 | |
+| TP-02 | Social media templates | P1 | v0.4 | M6.6 | Starter set |
+| TP-03 | Marketing templates | P2 | v0.4 | M6.6 | Content work, grows over time |
+| TP-04 | Presentation templates | P2 | v0.4 | M6.6 | Requires ED-17 |
+| TP-05 | Business cards | P2 | v0.4 | M6.6 | Print sizes need DPI metadata |
+| TP-06 | Posters | P2 | v0.4 | M6.6 | |
+| TP-07 | Flyers | P2 | v0.4 | M6.6 | |
+| TP-08 | Custom dimensions and size presets | P0 | v0.1 | M3.11 | |
+| TP-09 | User-created templates | P1 | v0.4 | M6.6 | |
+| TP-10 | Template categories and search | P1 | v0.4 | M6.6 | |
+
+## H. Asset management (`AS`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AS-01 | Upload images | P0 | v0.1 | M2.5, M3.5 | MVP: import into the project; cloud library in M6.4 |
+| AS-02 | Upload SVG files | P1 | v0.5 | M7.2 | |
+| AS-03 | Upload fonts | P1 | v0.3 | M5.6 | Same as TY-03 |
+| AS-04 | Asset library | P1 | v0.4 | M6.4 | |
+| AS-05 | Stock image integrations | P2 | v0.4 | M6.8 | Provider interface |
+| AS-06 | Icons and illustrations | P1 | v0.4 | M6.8 | Openly licensed icon sets bundled |
+| AS-07 | Backgrounds and textures | P2 | v0.4 | M6.8 | |
+| AS-08 | Recent assets | P1 | v0.4 | M6.4 | |
+| AS-09 | Favorites | P2 | v0.4 | M6.4 | |
+| AS-10 | Asset tagging | P2 | v0.4 | M6.4 | |
+
+## I. Export and import (`IO`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| IO-01 | PNG export | P0 | v0.1 | M3.12 | |
+| IO-02 | JPEG export | P0 | v0.1 | M3.12 | |
+| IO-03 | WebP export | P1 | v0.5 | M7.1 | Lossy encoding has a constraint, see [KL-07](../tasks/known-limitations.md) |
+| IO-04 | SVG export and import | P1 | v0.5 | M7.2, M7.3 | |
+| IO-05 | PDF export | P1 | v0.5 | M7.4 | |
+| IO-06 | GIF export | P2 | v0.5 | M7.5 | Animated GIF from the timeline in M11.4 |
+| IO-07 | PSD compatibility | P2 | v0.5 | M7.6, M7.8 | Scoped import is P2; export is P3. See [competitive-analysis.md](competitive-analysis.md#psd-feasibility) |
+| IO-08 | Import existing designs | P2 | v0.5 | M7.2, M7.6, M7.7 | Through SVG, PSD and extended raster formats |
+| IO-09 | Export individual layers | P1 | v0.5 | M7.1 | |
+| IO-10 | Export selected artboards | P1 | v0.5 | M7.1 | |
+| IO-11 | Export at different resolutions | P0 | v0.1 | M3.12 | Scale factor in the MVP; presets and batches in M7.1 |
+| IO-12 | Transparent backgrounds | P0 | v0.1 | M3.12 | PNG |
+| IO-13 | Native project file save and open *(added)* | P0 | v0.1 | M2.8, M3.11 | `.prismora` |
+
+## J. AI features (`AI`)
+
+All AI features go through the provider interface defined in [SPEC-AI-001](../specifications/ai/provider-abstraction.md).
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AI-01 | Background removal | P1 | v1.x | M10.2 | Can run locally in the browser |
+| AI-02 | Image generation integrations | P2 | v1.x | M10.4 | |
+| AI-03 | Image upscaling | P2 | v1.x | M10.3 | |
+| AI-04 | Object removal | P2 | v1.x | M10.4 | |
+| AI-05 | Generative fill | P2 | v1.x | M10.4 | |
+| AI-06 | Text-to-design | P3 | v1.x | M10.5 | |
+| AI-07 | AI image editing | P3 | v1.x | M10.4 | Instruction-based edits |
+| AI-08 | Automatic layout suggestions | P3 | v1.x | M10.5 | |
+| AI-09 | AI-powered content generation | P2 | v1.x | M10.5 | Copywriting in text nodes |
+
+## K. Collaboration (`CO`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| CO-01 | Shared projects | P1 | v1.x | M9.2 | |
+| CO-02 | Team workspaces | P1 | v0.4 | M6.7, M9.6 | Membership in M6.7, shared libraries in M9.6 |
+| CO-03 | Real-time collaboration | P2 | v1.x | M9.5 | |
+| CO-04 | Comments | P2 | v1.x | M9.3 | |
+| CO-05 | Version history | P1 | v0.4 | M6.3, M9.4 | Snapshots stored from M6.3, browsing UI in M9.4 |
+| CO-06 | Sharing links | P1 | v1.x | M9.2 | |
+| CO-07 | Permissions | P1 | v0.4 | M6.7 | |
+| CO-08 | Multiplayer editing | P2 | v1.x | M9.5 | Presence and live cursors |
+
+## L. Animation and video (`AV`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AV-01 | Timeline editor | P3 | v2.x | M11.2 | |
+| AV-02 | Keyframes | P3 | v2.x | M11.2 | |
+| AV-03 | Object animations | P2 | v2.x | M11.3 | Presets such as fade and slide |
+| AV-04 | Transitions | P3 | v2.x | M11.3 | |
+| AV-05 | Animated text | P3 | v2.x | M11.3 | |
+| AV-06 | GIF creation | P2 | v2.x | M11.4 | |
+| AV-07 | Video import | P3 | v2.x | M11.5 | |
+| AV-08 | Video trimming | P3 | v2.x | M11.5 | |
+| AV-09 | Video export | P3 | v2.x | M11.4 | |
+
+## M. Platform and administration (`PL`)
+
+| ID | Feature | Priority | Release | Milestone | Notes |
+| --- | --- | --- | --- | --- | --- |
+| PL-01 | User accounts | P1 | v0.4 | M6.2 | |
+| PL-02 | Authentication | P1 | v0.4 | M6.2 | Password and OpenID Connect |
+| PL-03 | Project management | P0 | v0.1 | M3.11, M6.3 | Local project list in the MVP; cloud in M6.3 |
+| PL-04 | Organizations and teams | P1 | v0.4 | M6.7 | |
+| PL-05 | User permissions | P1 | v0.4 | M6.7 | |
+| PL-06 | Subscription-ready architecture | P2 | v0.4 | M6.9 | Plans and entitlements; no payment processing |
+| PL-07 | Storage management | P1 | v0.4 | M6.9 | |
+| PL-08 | Usage limits | P2 | v0.4 | M6.9 | |
+| PL-09 | Plugin management | P2 | v2.x | M12.3 | |
+| PL-10 | Admin dashboard | P2 | v0.4 | M6.9 | |
+| PL-11 | Self-hosted configuration | P1 | v0.4 | M6.9 | |
+| PL-12 | Local-first project storage *(added)* | P0 | v0.1 | M3.11 | Browser storage with autosave |
+| PL-13 | Plugin runtime and API *(added)* | P2 | v2.x | M12.2 | |
+| PL-14 | Desktop application *(added)* | P2 | v2.x | M12.4 | |
+| PL-15 | Headless CLI and automation API *(added)* | P1 | v0.1 | M1.6, M12.5 | CLI from the MVP; public HTTP API in M12.5 |
+| PL-16 | Internationalization *(added)* | P1 | v0.1 | M1.5 | Infrastructure from the start; translations follow |
+
+## Summary
+
+| Priority | Count | Meaning for planning |
+| --- | --- | --- |
+| P0 | 41 | Defines the MVP together with [mvp-definition.md](mvp-definition.md) |
+| P1 | 71 | Delivered by v1.0 where dependencies allow, otherwise first in line afterwards |
+| P2 | 37 | Scheduled, lower urgency |
+| P3 | 10 | Exploratory; revisit before committing |

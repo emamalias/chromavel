@@ -1,0 +1,263 @@
+# Technical Decisions
+
+Architecture decision records (ADRs). **This is the source of truth for why the system is built the way it is.** An architectural change is not allowed without adding or superseding a record here.
+
+## Status values
+
+| Status | Meaning |
+| --- | --- |
+| **Accepted** | In force. |
+| **Proposed** | Recommended and assumed by the plan, but must be confirmed by the named spike or milestone before dependent work proceeds. |
+| **Open** | No decision yet; tracked in [open-questions.md](open-questions.md). |
+| **Superseded** | Replaced by a later record, which is linked. |
+
+## Index
+
+| ADR | Decision | Status | Confirmed by |
+| --- | --- | --- | --- |
+| [001](#adr-001-rust-engine-as-the-single-implementation-of-editing-logic) | Rust engine is the only implementation of editing logic | Accepted | — |
+| [002](#adr-002-single-repository-with-cargo-and-pnpm-workspaces) | Monorepo with Cargo and pnpm workspaces | Accepted | — |
+| [003](#adr-003-wgpu-as-the-rendering-backend) | `wgpu` rendering, WebGPU with WebGL2 fallback | Proposed | M1.4 |
+| [004](#adr-004-vector-and-text-content-rasterized-into-cached-textures) | Vector and text rasterized into cached textures behind a trait | Proposed | M2.6 |
+| [005](#adr-005-engine-in-a-dedicated-worker-single-threaded) | Engine in a dedicated worker, single-threaded | Proposed | M1.4, M3.1 |
+| [006](#adr-006-typed-message-bridge-between-ui-and-engine) | Typed message bridge; UI holds no document truth | Accepted | — |
+| [007](#adr-007-node-tree-with-stable-ids-mutated-only-by-reversible-ops) | Node tree, stable IDs, reversible ops | Accepted | — |
+| [008](#adr-008-project-file-is-a-zip-container-with-json-and-content-addressed-assets) | ZIP container with JSON document and content-addressed assets | Accepted | — |
+| [009](#adr-009-color-pipeline) | sRGB working space, gamma-space compositing, linear-light filters | Proposed | M2.4, M4.1 |
+| [010](#adr-010-text-stack) | Parley and Skrifa for text | Proposed | M2.7 |
+| [011](#adr-011-frontend-stack) | React, TypeScript, Vite, Zustand, React Aria Components, CSS Modules | Accepted | — |
+| [012](#adr-012-the-mvp-is-local-first-with-no-backend) | MVP is local-first without a backend | Accepted | — |
+| [013](#adr-013-backend-stack) | Axum, SQLx and PostgreSQL, object storage abstraction, REST | Accepted | — |
+| [014](#adr-014-one-gpu-implementation-of-image-adjustments) | Image adjustments have one implementation, on the GPU | Proposed | M4.1 |
+| [015](#adr-015-three-tier-extension-model) | Three-tier extension model | Proposed | M12.1, M12.2 |
+| [016](#adr-016-desktop-through-tauri) | Desktop through Tauri wrapping the web build | Proposed | M12.4 |
+| [017](#adr-017-tools-and-interaction-logic-live-in-the-engine) | Tools and interactions live in the engine | Accepted | — |
+| [018](#adr-018-postgresql-backed-job-queue-redis-optional) | PostgreSQL job queue; Redis optional | Accepted | — |
+
+## Record format
+
+New records use this structure and the next free number:
+
+```markdown
+## ADR-0NN: Title
+**Status:** Proposed | Accepted | Superseded by ADR-0MM · **Date:** YYYY-MM-DD
+**Context:** the forces at play.
+**Decision:** what is done.
+**Alternatives:** what was rejected and why.
+**Consequences:** what becomes easier, harder, or must be watched.
+```
+
+---
+
+## ADR-001: Rust engine as the single implementation of editing logic
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Context:** The product must run in browsers, on desktops, on servers and headless, with identical results.
+
+**Decision:** All document, editing, rendering and image-processing logic is written once in Rust and compiled to native targets and `wasm32-unknown-unknown`. No feature is reimplemented in TypeScript.
+
+**Alternatives:** TypeScript engine on a canvas library (fast start; ties the model to the browser, weaker performance ceiling, no native reuse). C++ with Emscripten (proven by Figma; weaker safety and tooling fit for this project).
+
+**Consequences:** One behavior everywhere. Costs: WebAssembly boundary design, binary size, a smaller pool of browser-rendering examples in Rust. Every web API the engine needs must be abstracted behind the `Host` trait.
+
+## ADR-002: Single repository with Cargo and pnpm workspaces
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:** One repository containing Rust crates under `crates/`, applications under `apps/`, shared TypeScript packages under `packages/` and all documentation. Layout in [system-overview.md](system-overview.md#repository-layout).
+
+**Alternatives:** Separate engine repository (cleaner reuse story, but generated types and atomic cross-boundary changes become painful this early).
+
+**Consequences:** Atomic changes across the bridge. The engine can be split out later because crate boundaries are already enforced.
+
+## ADR-003: wgpu as the rendering backend
+
+**Status:** Proposed — confirm in [M1.4](../roadmap/phase-01-foundation.md#m14--rendering-spike) · **Date:** 2026-12-15
+
+**Context:** Rendering must be GPU-accelerated, work in browsers and natively, and survive devices without WebGPU.
+
+**Decision:** Use `wgpu`. In browsers prefer the WebGPU backend and fall back to WebGL2. Natively use Vulkan, Metal or DirectX 12, and a software adapter in CI. All baseline rendering must work within WebGL2-level limits: no compute shaders, no storage textures, fragment-shader passes only. Features needing more are optional accelerations with a baseline equivalent.
+
+**Alternatives:**
+
+| Option | Why not |
+| --- | --- |
+| Canvas 2D | No custom shaders, so no GPU adjustments or blend-mode control; not available natively; results differ across browsers |
+| Skia through CanvasKit or `skia-safe` | Mature and complete, but C++, a large binary, awkward to combine with a Rust `wasm32-unknown-unknown` build, and contrary to ADR-001 |
+| Vello as the only renderer | Promising but requires compute shaders in its main path, leaving no WebGL2 fallback; API still evolving |
+| Raw WebGL2 and WebGPU written twice | Double implementation |
+| CPU-only rendering | Too slow for large canvases and photo adjustments |
+
+**Consequences:** One shader language (WGSL, translated by `naga`). The WebGL2 baseline restricts design: every effect needs a fragment-shader formulation. `wgpu` adds noticeable binary size ([OQ-05](open-questions.md#oq-05-webassembly-binary-size)). Devices with neither API are unsupported.
+
+**Confirmation criteria:** the M1.4 spike renders textured, blended quads to an `OffscreenCanvas` inside a worker on both backends in Chrome, Firefox and Safari, with a 16-bit float intermediate target, and reports binary size and frame time.
+
+## ADR-004: Vector and text content rasterized into cached textures
+
+**Status:** Proposed — confirm in [M2.6](../roadmap/phase-02-core-engine.md#m26--vector-shape-rendering) · **Date:** 2026-12-15
+
+**Context:** Shapes and text must be anti-aliased, sharp at any zoom, and work on the WebGL2 baseline.
+
+**Decision:** Vector and text content is rasterized per node into textures by a `Rasterizer` trait and cached; the compositor only blends textures. The first implementation is a CPU rasterizer. Textures are re-rasterized when the zoom level crosses a scale bucket. A GPU rasterizer can replace the implementation later without changing the compositor.
+
+**Alternatives:** Tessellate to triangles with `lyon` (anti-aliasing quality and stroking complexity). Signed-distance-field text (poor for large sizes and effects). Vello GPU (see ADR-003).
+
+**Consequences:** Simple compositor; predictable quality; identical output on all backends. Costs: CPU time and texture memory for large or numerous vector nodes, texture upload on re-rasterization, and a visible sharpen-after-zoom step. The choice of CPU rasterizer is [OQ-02](open-questions.md#oq-02-vector-rasterizer).
+
+## ADR-005: Engine in a dedicated worker, single-threaded
+
+**Status:** Proposed — confirm in M1.4 (rendering) and [M3.1](../roadmap/phase-03-editor.md#m31--viewport-navigation) (input latency) · **Date:** 2026-12-15
+
+**Decision:** The engine and renderer run in one dedicated worker with an `OffscreenCanvas`. The engine is single-threaded. CPU-heavy jobs (decode, encode) run in additional workers with separate WebAssembly instances and transferable buffers. `SharedArrayBuffer` and WebAssembly threads are not used.
+
+**Alternatives:** Engine on the main thread (synchronous queries and lowest input latency, as Figma does; but any slow engine operation freezes the whole UI). WebAssembly threads with `rayon` (requires cross-origin isolation, which complicates embedding third-party fonts, images and identity providers).
+
+**Consequences:** The UI stays responsive regardless of engine load. All engine queries are asynchronous. Pointer events take one message hop; latency must be measured ([OQ-04](open-questions.md#oq-04-input-latency-through-the-worker)). Editor overlays are drawn by the engine so they cannot lag behind content. Text input needs a main-thread proxy element for IME.
+
+## ADR-006: Typed message bridge between UI and engine
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:** The UI and engine exchange serializable messages: commands, input events and queries in; results, events and view-model patches out. Message types are defined in Rust and TypeScript types are generated from them. The UI stores only view models pushed by the engine. Specification: [SPEC-ENG-003](../specifications/engine/engine-bridge.md).
+
+**Alternatives:** Exposing engine objects directly through `wasm-bindgen` classes (leaks Rust structure into React, impossible across a worker). Sharing the document as JSON with the UI (duplicates the truth and scales badly).
+
+**Consequences:** The same protocol serves the worker, a future desktop shell, tests and remote automation. Every new capability needs a message definition; this is intentional friction.
+
+## ADR-007: Node tree with stable IDs, mutated only by reversible ops
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:** A document is a tree of nodes with globally unique, stable IDs. All mutation happens through a small set of ops (`InsertNode`, `RemoveNode`, `MoveNode`, `SetProps` and asset and document equivalents). Every op yields its inverse. Commands produce transactions of ops; history stores transactions. Specifications: [SPEC-ENG-001](../specifications/engine/document-model.md), [SPEC-ENG-002](../specifications/engine/operations-and-history.md).
+
+**Alternatives:** Snapshot-based undo with persistent data structures (simple, but no path to collaboration and expensive for pixel data). Full node-graph model as in Graphite (powerful, far more complex than required). CRDT as the primary model from day one (premature; see [OQ-10](open-questions.md#oq-10-collaboration-model)).
+
+**Consequences:** Undo, collaboration, plugins and change tracking share one mechanism. Ops are property-level so they can later be synchronized. Pixel edits need a specialized op carrying tile deltas (Phase 8).
+
+## ADR-008: Project file is a ZIP container with JSON and content-addressed assets
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:** A `.prismora` file is a ZIP archive containing a manifest, a JSON document, assets named by SHA-256 hash and a thumbnail. The schema carries a version and is migrated forward on load. Specification: [SPEC-ENG-004](../specifications/engine/project-file-format.md).
+
+**Alternatives:** Single binary format (smaller and faster; opaque, harder to inspect, diff and recover). SQLite file (good for incremental saves; awkward in browsers and for deduplicated server storage). SVG or PSD as native format (cannot represent the model).
+
+**Consequences:** Inspectable, recoverable and friendly to backup tools. JSON parsing cost grows with node count; acceptable to tens of thousands of nodes, to be measured ([TD-03](../tasks/technical-debt.md)).
+
+## ADR-009: Color pipeline
+
+**Status:** Proposed — confirm in M2.4 and M4.1 · **Date:** 2026-12-15
+
+**Decision:**
+
+- Documents are sRGB, 8 bits per channel for stored raster assets. The document records its color space so others can be added.
+- Compositing and blend modes operate on **gamma-encoded** sRGB values with premultiplied alpha, matching CSS, SVG, PDF and the default behavior of mainstream design tools, so imported designs look as intended.
+- Operations that model light (blur, resampling, exposure, white balance) convert to **linear light** internally.
+- Intermediate render targets use 16-bit float where available to avoid banding in adjustment chains.
+
+**Alternatives:** Linear-light compositing everywhere (physically nicer gradients and blurs; makes opacity and blend results differ from every reference tool and file format). 8-bit intermediates (banding after several adjustments).
+
+**Consequences:** Predictable interchange. Wide gamut, ICC profiles, CMYK and high bit depth are deferred ([OQ-09](open-questions.md#oq-09-color-management-beyond-srgb)). The WebGL2 backend needs a float-render-target extension; behavior without it must be defined ([OQ-06](open-questions.md#oq-06-float-render-targets-on-webgl2)).
+
+## ADR-010: Text stack
+
+**Status:** Proposed — confirm in [M2.7](../roadmap/phase-02-core-engine.md#m27--text-foundation) · **Date:** 2026-12-15
+
+**Decision:** Use the Linebender text stack: Parley for layout (shaping, bidirectional text, line breaking, font fallback) and Skrifa for font data and glyph outlines. Glyphs are drawn as vector outlines through the rasterizer of ADR-004. All of it sits behind `prismora-text`'s own API. Fonts are supplied to the engine as bytes; the engine never queries system fonts in the browser.
+
+**Alternatives:** `cosmic-text` (includes editing primitives; evaluate in the same spike). Browser text rendering through Canvas 2D (not portable, cannot match native output, no outlines for effects).
+
+**Consequences:** Identical text on every platform and in exports; text-on-path and outline effects become possible. Costs: all editing behavior (caret, selection, IME) is Prismora's responsibility, and the libraries are still evolving ([OQ-03](open-questions.md#oq-03-text-stack)).
+
+## ADR-011: Frontend stack
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:**
+
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| Framework | React with TypeScript (strict) | Required by the project brief; large ecosystem |
+| Build | Vite | Fast, first-class worker and WebAssembly support |
+| Package manager | pnpm workspaces | Strict, fast, monorepo-friendly |
+| Client state | Zustand | Small; selector subscriptions suit high-frequency engine updates |
+| Server state | TanStack Query (from Phase 6) | Caching and invalidation |
+| Accessible primitives | React Aria Components | Strong keyboard and screen-reader behavior for application-style UI |
+| Styling | CSS Modules, custom properties, cascade layers, container queries | Modern CSS without a runtime; design tokens as variables |
+| Routing | TanStack Router | Type-safe; few routes needed |
+| Tests | Vitest, Testing Library, Playwright | See [testing-strategy.md](../development/testing-strategy.md) |
+
+**Alternatives:** Radix UI primitives (comparable; fewer complex widgets). Tailwind CSS (fast, but utility classes obscure a token-driven design system for a dense application UI). Redux Toolkit (more ceremony than needed since the engine holds the real state).
+
+**Consequences:** Details in [frontend-architecture.md](frontend-architecture.md).
+
+## ADR-012: The MVP is local-first with no backend
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:** v0.1 has no server. Projects are autosaved to the Origin Private File System (with IndexedDB for the project index) and can be saved to and opened from disk as `.prismora` files. The web app is a static site.
+
+**Alternatives:** Build accounts and cloud storage first (delays proof of the engine by months and adds operational burden before there is a product).
+
+**Consequences:** Faster MVP; offline works by construction; anyone can host the MVP on static hosting. Browser storage can be evicted, so file export must be prominent ([KL-03](../tasks/known-limitations.md)). Cloud sync later must merge with existing local projects.
+
+## ADR-013: Backend stack
+
+**Status:** Accepted · **Date:** 2026-12-15 · **Applies from:** Phase 6
+
+**Decision:** Axum on Tokio; SQLx with PostgreSQL and SQL migrations; the `object_store` crate for S3-compatible and local-filesystem storage; REST with JSON and an OpenAPI document generated from code; WebSocket for collaboration and job progress. Details: [backend-architecture.md](backend-architecture.md), [api-design.md](api-design.md).
+
+**Alternatives:** Actix Web (comparable; Axum aligns with Tower middleware and the Tokio ecosystem). GraphQL (flexible queries not needed; complicates caching and authorization). gRPC (poor browser fit). An ORM such as SeaORM or Diesel (SQLx's checked SQL is sufficient and more transparent). SQLite for small installs (a second database to support and test).
+
+**Consequences:** One language across engine and server; the engine links directly into server jobs.
+
+## ADR-014: One GPU implementation of image adjustments
+
+**Status:** Proposed — confirm in [M4.1](../roadmap/phase-04-photo-editing.md#m41--adjustment-pipeline) · **Date:** 2026-12-15
+
+**Decision:** Each adjustment and filter is implemented once as WGSL fragment-shader passes, used for both interactive preview (on a proxy) and full-resolution export (tiled when needed). Native and server builds use the same shaders through native `wgpu`. CPU implementations exist only for operations that are inherently CPU-bound (codecs, flood fill, selection algorithms, healing).
+
+**Alternatives:** CPU and GPU implementations of everything (guaranteed availability; double work and inevitable drift between preview and export).
+
+**Consequences:** Preview and export cannot diverge. A GPU (or software adapter) is mandatory everywhere, including servers. Golden tests need tolerances for cross-GPU differences.
+
+## ADR-015: Three-tier extension model
+
+**Status:** Proposed — confirm in Phase 12 · **Date:** 2026-12-15
+
+**Decision:** (1) Compile-time registries implemented by built-in features from the MVP onward; (2) declarative extension packs (templates, presets, lookup tables, fonts, shader filters with parameter schemas); (3) sandboxed code plugins as WebAssembly modules with declared permissions, with optional UI in sandboxed iframes. Details: [plugin-architecture.md](plugin-architecture.md).
+
+**Alternatives:** JavaScript plugins in the main realm (unsafe). Lua or another embedded scripting language (adds a runtime; weaker ecosystem than WebAssembly).
+
+**Consequences:** Registries must exist from Phase 2, which keeps built-in features honest. The plugin runtime choice is [OQ-11](open-questions.md#oq-11-plugin-runtime).
+
+## ADR-016: Desktop through Tauri
+
+**Status:** Proposed — confirm in [M12.4](../roadmap/phase-12-desktop-and-ecosystem.md#m124--desktop-application) · **Date:** 2026-12-15
+
+**Decision:** The desktop application is a Tauri shell hosting the same web build and WebAssembly engine, with native commands for file access, fonts and heavy exports using the native engine.
+
+**Alternatives:** Electron (bundled Chromium gives consistent WebGPU; much larger). Native UI with the native engine (best performance; a second UI). Tauri with a native `wgpu` surface under the webview (best of both in theory; complex windowing).
+
+**Consequences:** Small installers and shared code. Risk: system webviews differ in GPU support, particularly on Linux ([OQ-19](open-questions.md#oq-19-desktop-webview-gpu-support)). An installable progressive web app provides a desktop-like experience earlier at low cost.
+
+## ADR-017: Tools and interaction logic live in the engine
+
+**Status:** Accepted · **Date:** 2026-12-15
+
+**Decision:** Tools (select, shape, text, pen, brush) are state machines in `prismora-engine` that consume normalized input events. Snapping, constraint modifiers, handle hit testing and cursor selection are engine concerns. The UI forwards input and renders what the engine reports.
+
+**Alternatives:** Tools in TypeScript calling low-level engine functions (quicker UI iteration; duplicates geometry logic, chatty bridge, no reuse on desktop or in tests).
+
+**Consequences:** Whole editing sessions can be tested headlessly by replaying input events. UI iteration on tool feel requires rebuilding WebAssembly; the build must stay fast.
+
+## ADR-018: PostgreSQL-backed job queue; Redis optional
+
+**Status:** Accepted · **Date:** 2026-12-15 · **Applies from:** Phase 6
+
+**Decision:** Background jobs use a PostgreSQL table with `SELECT … FOR UPDATE SKIP LOCKED`. Redis is not required for a single-node deployment. It becomes an optional component when multiple application nodes need shared publish and subscribe for collaboration, or for distributed rate limiting.
+
+**Alternatives:** Redis-based queue from the start (one more mandatory service for self-hosters). A message broker (unjustified at this scale).
+
+**Consequences:** The smallest deployment is one application container, PostgreSQL and a storage location. Queue throughput is limited by the database, which is adequate for rendering jobs.

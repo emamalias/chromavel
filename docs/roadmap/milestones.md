@@ -1,0 +1,193 @@
+# Milestones
+
+**This is the source of truth for roadmap status.** Definitions live in the phase files; this table records order, dependencies and progress. Update it whenever a milestone changes state.
+
+## Status values
+
+| Status | Meaning |
+| --- | --- |
+| `Not started` | No work begun |
+| `Spec ready` | All specifications for the milestone are approved and tasks are in the backlog |
+| `In progress` | Implementation under way |
+| `In review` | Implementation complete; acceptance criteria being verified |
+| `Done` | Every acceptance criterion verified against a running build |
+| `Blocked` | Cannot proceed; reason recorded under [Notes](#notes) |
+
+A milestone may be marked `Done` only by following [development-guidelines.md](../development/development-guidelines.md#definition-of-done).
+
+## Summary
+
+| Release | Milestones | Done |
+| --- | --- | --- |
+| v0.1 (MVP) | 29 | 0 |
+| v0.2 | 8 | 0 |
+| v0.3 | 10 | 0 |
+| v0.4 | 9 | 0 |
+| v0.5 | 8 | 0 |
+| v1.0 | 9 | 0 |
+| v1.x | 11 | 0 |
+| v2.x | 10 | 0 |
+
+**Next milestone:** M1.1.
+
+## Phase 1 — [Foundation](phase-01-foundation.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | Not started |
+| M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Not started |
+| M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
+| M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Not started |
+| M1.5 | Application shell and design system base | v0.1 | M | M1.1 | SPEC-EDT-010 (planned) | Not started |
+| M1.6 | Headless CLI and golden-image harness | v0.1 | M | M1.4 | Phase file | Not started |
+
+## Phase 2 — [Core engine](phase-02-core-engine.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Not started |
+| M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Not started |
+| M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
+| M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Not started |
+| M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Not started |
+| M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
+| M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Not started |
+| M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Not started |
+| M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | SPEC-ENG-005 (planned) | Not started |
+
+## Phase 3 — [Editor](phase-03-editor.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Not started |
+| M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | SPEC-EDT-003 (planned) | Not started |
+| M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
+| M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
+| M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
+| M3.6 | In-canvas text editing | v0.1 | L | M3.5 | SPEC-TYP-002 (planned) | Not started |
+| M3.7 | Layers panel | v0.1 | M | M3.3 | SPEC-EDT-005 (planned) | Not started |
+| M3.8 | Properties panel | v0.1 | M | M3.3 | SPEC-EDT-006 (planned) | Not started |
+| M3.9 | Alignment and distribution | v0.1 | S | M3.4 | SPEC-EDT-007 (planned) | Not started |
+| M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | SPEC-EDT-008 (planned) | Not started |
+| M3.11 | Project lifecycle and local storage | v0.1 | L | M1.5, M2.8 | SPEC-EDT-009 (planned) | Not started |
+| M3.12 | Raster export: PNG and JPEG | v0.1 | M | M2.5, M2.6, M2.7 | [SPEC-EXP-001](../specifications/export/raster-export.md) | Not started |
+| M3.13 | Rulers, grid, guides, snapping, command palette | v0.2 | L | M3.4, M3.10 | SPEC-EDT-011 (planned) | Not started |
+| M3.14 | Multiple artboards and pages | v0.2 | M | M3.11 | SPEC-EDT-012 (planned) | Not started |
+
+## Phase 4 — [Photo editing](phase-04-photo-editing.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M4.1 | Adjustment pipeline | v0.1 | L | M2.5 | [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) | Not started |
+| M4.2 | Basic adjustments | v0.1 | M | M4.1, M3.8 | [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) | Not started |
+| M4.3 | Crop, straighten, resample | v0.2 | M | M4.1, M3.4 | SPEC-IMG-002 (planned) | Not started |
+| M4.4 | Blend modes and isolated groups | v0.2 | M | M2.4 | SPEC-RND-002 (planned) | Not started |
+| M4.5 | Detail filters and vignette | v0.2 | L | M4.1 | SPEC-IMG-003 (planned) | Not started |
+| M4.6 | Presets and lookup-table filters | v0.2 | M | M4.2 | SPEC-IMG-004 (planned) | Not started |
+| M4.7 | Adjustment layers | v0.2 | L | M4.1, M4.4 | SPEC-IMG-005 (planned) | Not started |
+| M4.8 | Tone tools, histogram, auto-enhance | v0.2 | M | M4.2 | SPEC-IMG-006 (planned) | Not started |
+
+## Phase 5 — [Graphics and typography](phase-05-graphics-and-typography.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M5.1 | Gradients and stroke options | v0.3 | M | M2.6, M3.8 | SPEC-VEC-002 (planned) | Not started |
+| M5.2 | Path model and pen tool | v0.3 | L | M2.6, M3.2 | SPEC-VEC-003 (planned) | Not started |
+| M5.3 | Path editing and vector transforms | v0.3 | L | M5.2 | SPEC-VEC-004 (planned) | Not started |
+| M5.4 | Boolean operations | v0.3 | L | M5.3 | SPEC-VEC-005 (planned) | Not started |
+| M5.5 | Rich text and paragraph controls | v0.3 | L | M3.6 | SPEC-TYP-003 (planned) | Not started |
+| M5.6 | Font management, uploads and catalog | v0.3 | L | M5.5 | SPEC-TYP-004 (planned) | Not started |
+| M5.7 | Layer and text effects | v0.3 | M | M4.4, M4.5 | SPEC-RND-003 (planned) | Not started |
+| M5.8 | Text on a path and curved text | v0.3 | L | M5.2, M5.5 | SPEC-TYP-005 (planned) | Not started |
+| M5.9 | Pattern and image fills | v0.3 | M | M5.1 | SPEC-VEC-006 (planned) | Not started |
+| M5.10 | Masks, clipping and image frames | v0.3 | L | M4.4, M5.2 | SPEC-RND-004 (planned) | Not started |
+
+## Phase 6 — [Platform, templates and assets](phase-06-templates-and-assets.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M6.1 | Server foundation | v0.4 | L | M1.2 | SPEC-PLT-001 (planned) | Not started |
+| M6.2 | Accounts and authentication | v0.4 | L | M6.1 | SPEC-PLT-002 (planned) | Not started |
+| M6.3 | Cloud projects and versions | v0.4 | L | M6.2, M3.11 | SPEC-PLT-003 (planned) | Not started |
+| M6.4 | Asset library | v0.4 | L | M6.3 | SPEC-AST-002 (planned) | Not started |
+| M6.5 | Background jobs and server rendering | v0.4 | M | M6.1, M1.6 | SPEC-PLT-004 (planned) | Not started |
+| M6.6 | Templates | v0.4 | L | M6.3, M6.5 | SPEC-AST-003 (planned) | Not started |
+| M6.7 | Organizations, roles and permissions | v0.4 | L | M6.2 | SPEC-PLT-005 (planned) | Not started |
+| M6.8 | Stock, icon and background sources | v0.4 | M | M6.4 | SPEC-AST-004 (planned) | Not started |
+| M6.9 | Self-hosting, administration and quotas | v0.4 | L | M6.3 | SPEC-PLT-006 (planned) | Not started |
+
+## Phase 7 — [Import and export](phase-07-import-export.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M7.1 | Export framework and WebP | v0.5 | M | M3.12, M3.14 | SPEC-EXP-002 (planned) | Not started |
+| M7.2 | SVG import | v0.5 | L | M5.1, M5.2 | SPEC-EXP-003 (planned) | Not started |
+| M7.3 | SVG export | v0.5 | M | M5.2 | SPEC-EXP-004 (planned) | Not started |
+| M7.4 | PDF export | v0.5 | L | M5.1, M5.5 | SPEC-EXP-005 (planned) | Not started |
+| M7.5 | GIF export | v0.5 | S | M7.1 | SPEC-EXP-006 (planned) | Not started |
+| M7.6 | PSD import | v0.5 | XL | M4.4, M4.7, M5.10 | SPEC-EXP-007 (planned) | Not started |
+| M7.7 | Extended raster formats | v0.5 | M | M2.5 | SPEC-EXP-008 (planned) | Not started |
+| M7.8 | PSD export | v0.5 | L | M7.6 | SPEC-EXP-009 (planned) | Not started |
+
+## Phase 8 — [Advanced editing](phase-08-advanced-editing.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M8.1 | Raster layers and tiled storage | v1.0 | XL | M2.5, M2.2, M4.4 | SPEC-IMG-007 (planned) | Not started |
+| M8.2 | Brush engine: brush, pencil, eraser | v1.0 | L | M8.1 | SPEC-IMG-008 (planned) | Not started |
+| M8.3 | Pixel selections | v1.0 | L | M8.1 | SPEC-IMG-009 (planned) | Not started |
+| M8.4 | Magic wand and color range | v1.0 | M | M8.3 | SPEC-IMG-010 (planned) | Not started |
+| M8.5 | Raster masks | v1.0 | M | M8.2, M5.10 | SPEC-IMG-011 (planned) | Not started |
+| M8.6 | Clone stamp and healing brush | v1.0 | L | M8.2 | SPEC-IMG-012 (planned) | Not started |
+| M8.7 | Gradient tool, fill and eyedropper | v1.0 | M | M8.2, M5.1 | SPEC-IMG-013 (planned) | Not started |
+| M8.8 | Free transform and compositing commands | v1.0 | L | M8.1, M3.4 | SPEC-IMG-014 (planned) | Not started |
+| M8.9 | v1.0 hardening | v1.0 | L | Phases 1 – 8 | Phase file | Not started |
+
+## Phase 9 — [Collaboration](phase-09-collaboration.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M9.1 | Sync model decision and prototype | v1.x | L | M6.3 | [SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md) | Not started |
+| M9.2 | Sharing links and project permissions | v1.x | M | M6.7 | SPEC-COL-002 (planned) | Not started |
+| M9.3 | Comments | v1.x | M | M9.2 | SPEC-COL-003 (planned) | Not started |
+| M9.4 | Version history | v1.x | M | M6.3 | SPEC-COL-004 (planned) | Not started |
+| M9.5 | Real-time multiplayer editing | v1.x | XL | M9.1, M9.2 | SPEC-COL-005 (planned) | Not started |
+| M9.6 | Team libraries and brand kits | v1.x | L | M6.6, M6.7 | SPEC-COL-006 (planned) | Not started |
+
+## Phase 10 — [AI features](phase-10-ai-features.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M10.1 | Provider abstraction and task plumbing | v1.x | M | M6.5 | [SPEC-AI-001](../specifications/ai/provider-abstraction.md) | Not started |
+| M10.2 | Background removal | v1.x | L | M10.1, M5.10 | SPEC-AI-002 (planned) | Not started |
+| M10.3 | Upscaling and enhancement | v1.x | M | M10.1 | SPEC-AI-003 (planned) | Not started |
+| M10.4 | Generative imaging | v1.x | L | M10.1, M8.3 | SPEC-AI-004 (planned) | Not started |
+| M10.5 | Text and layout intelligence | v1.x | XL | M10.1, M6.6 | SPEC-AI-005 (planned) | Not started |
+
+## Phase 11 — [Animation and video](phase-11-animation-video.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M11.1 | Animation model and evaluation | v2.x | XL | M8.9 | SPEC-ANI-001 (planned) | Not started |
+| M11.2 | Timeline and keyframes | v2.x | L | M11.1 | SPEC-ANI-002 (planned) | Not started |
+| M11.3 | Animation presets and transitions | v2.x | M | M11.2 | SPEC-ANI-003 (planned) | Not started |
+| M11.4 | Animated export | v2.x | L | M11.1 | SPEC-ANI-004 (planned) | Not started |
+| M11.5 | Video layers | v2.x | XL | M11.2, M11.4 | SPEC-ANI-005 (planned) | Not started |
+
+## Phase 12 — [Desktop and ecosystem](phase-12-desktop-and-ecosystem.md)
+
+| ID | Milestone | Release | Size | Depends on | Specification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| M12.1 | Declarative extension packs | v2.x | M | M4.6, M6.6 | SPEC-PLG-001 (planned) | Not started |
+| M12.2 | Sandboxed plugin runtime and API | v2.x | XL | M12.1 | SPEC-PLG-002 (planned) | Not started |
+| M12.3 | Plugin management and registry | v2.x | L | M12.2, M6.9 | SPEC-PLG-003 (planned) | Not started |
+| M12.4 | Desktop application | v2.x | L | M8.9 | SPEC-PLT-007 (planned) | Not started |
+| M12.5 | Automation API and bulk generation | v2.x | L | M6.5 | SPEC-PLT-008 (planned) | Not started |
+
+## Notes
+
+Record blockers, scope changes and decisions that affect status here, newest first, with a date.
+
+| Date | Milestone | Note |
+| --- | --- | --- |
+| 2026-12-15 | — | Roadmap created. No implementation started. |

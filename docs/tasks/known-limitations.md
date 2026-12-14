@@ -1,0 +1,200 @@
+# Known Limitations
+
+Things Prismora does not do, or does imperfectly, **that a user or operator can run into**, stated plainly so that nobody has to discover them by losing work. Internal shortcuts are in [technical-debt.md](technical-debt.md); features that are simply scheduled for later are in the [feature inventory](../product/feature-inventory.md).
+
+## Rules
+
+- A limitation is added here when it is designed in, discovered, or accepted, in the same change.
+- Each entry says what the user experiences, why, what to do instead, and whether and when it is expected to change.
+- Limitations that affect data safety are also surfaced in the product itself, not only here.
+- Release notes link to this file; entries removed by a release are moved to [Lifted](#lifted).
+
+No release exists yet. The entries below are limitations **designed into the MVP (v0.1)** and are to be confirmed, corrected or extended as the MVP is built.
+
+## Summary
+
+| ID | Limitation | Applies from | Planned change |
+| --- | --- | --- | --- |
+| KL-01 | No accounts, cloud storage or sync | v0.1 | v0.4 |
+| KL-02 | Projects are stored per browser and per device | v0.1 | v0.4 |
+| KL-03 | Browser storage can be cleared by the browser or the user; it is not a backup | v0.1 | Mitigated in v0.1; cloud in v0.4 |
+| KL-04 | Maximum image size 8,192 px on the longest side | v0.1 | v1.0 |
+| KL-05 | Embedded color profiles are ignored; everything is treated as sRGB | v0.1 | Undecided ([OQ-09](../architecture/open-questions.md#oq-09-color-management-beyond-srgb)) |
+| KL-06 | Export formats limited to PNG and JPEG; no import of SVG, PDF or PSD | v0.1 | v0.5 |
+| KL-07 | Lossy WebP export may be unavailable or differ between browser and native builds | v0.5 | Depends on [OQ-14](../architecture/open-questions.md#oq-14-lossy-webp-encoding) |
+| KL-08 | Some keyboard shortcuts are reserved by browsers | v0.1 | Desktop app (v2.x) |
+| KL-09 | The canvas has limited screen-reader support | v0.1 | Improved incrementally |
+| KL-10 | Limited fonts; color emoji and some scripts may not render | v0.1 | v0.3 |
+| KL-11 | Reduced precision on devices without float render targets | v0.1 | None planned |
+| KL-12 | Requires WebGL2 or WebGPU; no software fallback in the browser | v0.1 | None planned |
+| KL-13 | One artboard per document | v0.1 | v0.2 |
+| KL-14 | Undo history is lost when the project is closed | v0.1 | v1.x |
+| KL-15 | Tablets and phones are not supported | v0.1 | Tablets v0.3; phones view and export only from v0.4 |
+| KL-16 | Very large documents are slower | v0.1 | v0.2 onward |
+| KL-17 | Raw camera files, HEIC and CMYK images are not supported | v0.1 | Undecided |
+| KL-18 | Opening a project in two tabs at once is restricted | v0.1 | v1.x |
+
+## Details
+
+### KL-01, KL-02 — Local only
+
+**What you experience.** There is no sign-in. A project made in one browser does not appear in another browser, another profile, or another device. Private or incognito windows may keep nothing.
+
+**Why.** The MVP is local-first by decision ([ADR-012](../architecture/technical-decisions.md#adr-012-the-mvp-is-local-first-with-no-backend)): it works offline and can be hosted anywhere as static files.
+
+**What to do.** Use "Save a copy" to download the `.prismora` file and open it elsewhere.
+
+**Planned.** Accounts and cloud projects in v0.4 (Phase 6).
+
+### KL-03 — Browser storage is not a backup
+
+**What you experience.** Projects kept only in the browser can disappear if you clear site data, if the browser evicts storage under disk pressure, or after a period without visiting the site in browsers that expire script-writable storage (Safari does this for sites that are not installed or regularly used).
+
+**Why.** Browsers treat site storage as a cache unless persistence is granted, and the rules differ by browser.
+
+**What the product does.** Requests persistent storage; shows remaining quota; warns when storage is not persistent; reminds you to download a copy of projects that have never been exported; where the browser allows it (Chromium-based browsers, through the File System Access API), lets you save directly to a file on disk so the real copy is yours.
+
+**What to do.** Download a copy of anything you care about.
+
+**Planned.** Cloud storage in v0.4. The per-browser behavior table is to be measured and added here during M3.11 ([OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits)).
+
+### KL-04 — Image size limit
+
+**What you experience.** Images larger than 8,192 px on the longest side are downscaled when imported, with a notice. Export is limited to 16,384 px per side.
+
+**Why.** GPU texture limits on common devices and browser memory limits ([NFR-32](../product/non-functional-requirements.md#memory-and-limits)).
+
+**Planned.** Tiled images up to 30,000 px in v1.0 (M8.1).
+
+### KL-05 — Color profiles ignored
+
+**What you experience.** A photo with an embedded wide-gamut profile (Display P3, Adobe RGB, ProPhoto) will look less saturated or shifted compared with a color-managed viewer, because its numbers are interpreted as sRGB. Exports are sRGB. There is no CMYK and no soft proofing, so Prismora is not suitable for color-critical or print-production work.
+
+**Why.** The MVP color pipeline is sRGB only ([ADR-009](../architecture/technical-decisions.md#adr-009-color-pipeline)); correct color management affects decoding, compositing, text, export and every shader, and is a decision not yet made.
+
+**What the product does.** Notes at import that a profile was found and ignored.
+
+**What to do.** Convert images to sRGB before importing.
+
+**Planned.** Undecided; converting to sRGB on import is the likely first step.
+
+### KL-06 — Formats
+
+**What you experience.** v0.1 imports PNG, JPEG, WebP and GIF (first frame) as images and exports PNG and JPEG. It cannot open SVG, PDF, PSD, AI, Figma, Canva or XCF files, and cannot export SVG or PDF.
+
+**Planned.** SVG, PDF and WebP export and SVG import in v0.5; PSD import as a best-effort conversion later in Phase 7, with the losses listed in [competitive-analysis.md](../product/competitive-analysis.md#psd-feasibility). Formats of other proprietary tools are not planned.
+
+**Will remain true.** PSD support will never be complete: smart objects, many adjustment layers and layer styles, and text fidelity cannot be reproduced exactly.
+
+### KL-07 — Lossy WebP
+
+**What you experience.** When WebP export arrives, lossless WebP will work everywhere, but lossy WebP may be missing in some builds, or produce slightly different files in the browser and in the command-line tool.
+
+**Why.** A permissively licensed pure-Rust lossy WebP encoder of adequate quality is not established; alternatives are a C library compiled to WebAssembly (size, build complexity) or the browser's own encoder (not available natively, results vary by browser). See [OQ-14](../architecture/open-questions.md#oq-14-lossy-webp-encoding).
+
+### KL-08 — Shortcuts reserved by the browser
+
+**What you experience.** Some familiar shortcuts cannot be used in a browser tab because the browser handles them first, for example `Ctrl/Cmd+N`, `Ctrl/Cmd+T`, `Ctrl/Cmd+W`, and in some browsers `Ctrl/Cmd+Shift+N`. `Ctrl/Cmd+S` and `Ctrl/Cmd+O` are intercepted by Prismora where the browser permits it. Some browser or operating-system gestures (pinch, swipe back) may compete with canvas gestures.
+
+**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts.
+
+**Planned.** The desktop application (Phase 12) does not have this restriction. Installing the web app as a standalone window reduces it in some browsers.
+
+### KL-09 — Screen-reader support on the canvas
+
+**What you experience.** The panels, menus and dialogs are fully accessible. The canvas is a drawing surface, not a document: a screen reader hears announcements for selection, movement and results, and can navigate objects through the layers panel and keyboard commands, but cannot explore the visual composition spatially, and visual judgments (does this look balanced?) are not conveyed.
+
+**Why.** Canvas content is pixels drawn by the engine; there is no DOM element per object.
+
+**What the product does.** Every operation is available by keyboard and command; objects have names and can have alternative text; selection and results are announced. Targets are in [non-functional-requirements.md](../product/non-functional-requirements.md#accessibility).
+
+**Planned.** An accessible object outline mirrored from the layer tree is considered after the MVP.
+
+### KL-10 — Fonts and scripts
+
+**What you experience.** v0.1 ships a small set of bundled fonts and lets you add your own font files. There is no font catalog. Color emoji may appear monochrome or as missing-glyph boxes depending on the font format. Complex scripts are shaped correctly when a font that covers them is loaded, but the bundled set covers mainly Latin, Greek and Cyrillic. Vertical text is not supported. Fonts you add are stored in the browser and are **not** embedded in the project file, so a project opened elsewhere may show a substitute font, with a warning.
+
+**Why.** Font files are large; licensing varies per font ([OQ-15](../architecture/open-questions.md#oq-15-font-embedding-in-project-files)); color font formats need rasterizer support that depends on the text stack decision ([OQ-03](../architecture/open-questions.md#oq-03-text-stack)).
+
+**Planned.** Font catalog and management in v0.3 (M5.5); embedding subject to OQ-15.
+
+### KL-11 — Reduced precision on some devices
+
+**What you experience.** On devices whose graphics driver cannot render to 16-bit float textures (some older mobile and integrated GPUs under WebGL2), strong combinations of adjustments, large blurs and smooth gradients may show slight banding that does not appear on other devices. Exports made on such a device have the same limitation.
+
+**Why.** The fallback uses 8-bit intermediates ([OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2)).
+
+**What to do.** Export on a device with WebGPU, or with the command-line tool.
+
+### KL-12 — GPU required
+
+**What you experience.** Prismora needs WebGPU or WebGL2 with hardware acceleration. With acceleration disabled, on blocklisted drivers, or in some remote-desktop and virtual-machine setups, the editor shows an explanation instead of starting, or runs slowly on the browser's software renderer.
+
+**Why.** All rendering and image processing is GPU-based, with one implementation ([ADR-003](../architecture/technical-decisions.md#adr-003-wgpu-as-the-rendering-backend), [ADR-014](../architecture/technical-decisions.md#adr-014-one-gpu-implementation-of-image-adjustments)).
+
+**Supported browsers** are listed in [non-functional-requirements.md](../product/non-functional-requirements.md#compatibility).
+
+### KL-13 — One artboard
+
+**What you experience.** A v0.1 document has a single artboard (page). Multi-page designs need one project per page.
+
+**Planned.** Multiple artboards and pages in v0.2 (M3.14). The file format already allows them.
+
+### KL-14 — Undo history is per session
+
+**What you experience.** After closing and reopening a project, you cannot undo changes made before closing. Within a session, at least 200 steps are kept, fewer if memory is tight.
+
+**Planned.** Version history in v1.x (M9.4) gives named restore points; persistent undo is not currently planned.
+
+### KL-15 — Tablets and phones
+
+**What you experience.** v0.1 targets desktop browsers with a pointer and keyboard ([NFR-40](../product/non-functional-requirements.md#compatibility)). On tablets, basic touch and pen gestures may work but nothing is guaranteed. On phones the interface does not fit.
+
+**Planned.** Tablet use with touch and pen in v0.3 (NFR-43). On phones, opening, viewing and exporting from v0.4 (NFR-44); editing on phones is not promised.
+
+### KL-16 — Large documents
+
+**What you experience.** The MVP is tuned for documents of around a hundred objects. Documents with thousands of objects, or many large photos, will pan and edit less smoothly and use more memory.
+
+**Why.** Simple internal structures are used first ([TD-05](technical-debt.md), [TD-06](technical-debt.md)).
+
+**Planned.** Large-document targets apply from v0.2 ([NFR-07](../product/non-functional-requirements.md#interaction)).
+
+### KL-17 — Unsupported image types
+
+**What you experience.** Raw camera files, HEIC and HEIF, AVIF, TIFF, 16-bit-per-channel data (reduced to 8-bit) and CMYK JPEGs are not supported or are converted with loss in v0.1. Animated GIF and WebP import only the first frame.
+
+**Why.** Codec size, licensing and patents (HEIC in particular), and the sRGB 8-bit document model.
+
+**Planned.** AVIF and TIFF are considered in Phase 7; HEIC and raw are undecided.
+
+### KL-18 — Two tabs, one project
+
+**What you experience.** If a project is already open in another tab, a second tab opens it read-only or asks you to take over editing.
+
+**Why.** Without a server there is no merging of concurrent edits; a single-writer lock prevents one tab from overwriting the other ([TD-16](technical-debt.md)).
+
+**Planned.** Real-time collaboration (M9.5) removes the restriction for cloud projects.
+
+## Limitations for self-hosters and integrators
+
+| Limitation | Detail |
+| --- | --- |
+| No server in v0.1 – v0.3 | The product is a static site; there is nothing to administer and nothing to back up centrally |
+| Server-side rendering needs a GPU or a software adapter (from v0.4) | Export jobs use the same GPU pipeline; without a GPU a software adapter is used, which is slow for large exports |
+| AI features need a provider | A server without a GPU cannot run heavy models at useful speed; see [SPEC-AI-001](../specifications/ai/provider-abstraction.md) |
+| No stable public API before 1.0 | The REST API, the Rust crates and the bridge protocol may change in any minor release |
+| No embedding API | Embedding the editor in another site is not a supported use before the plugin and embedding work in Phase 12 |
+
+## Things Prismora intentionally will not do
+
+Recorded to save discussion; reasons are in [vision.md](../product/vision.md) and [competitive-analysis.md](../product/competitive-analysis.md).
+
+- Open or save the native formats of Canva, Figma, Affinity or other proprietary tools.
+- Be pixel-compatible with Photoshop documents.
+- Raw photo development, digital asset management, or print prepress.
+- Bundle fonts, stock assets or models whose licenses do not allow redistribution.
+
+## Lifted
+
+None yet.

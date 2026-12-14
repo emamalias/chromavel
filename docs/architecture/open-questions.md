@@ -1,0 +1,222 @@
+# Open Questions
+
+Unresolved decisions and planned investigations. **This is the source of truth for what is not yet decided.** When a question is resolved, record the outcome as an ADR in [technical-decisions.md](technical-decisions.md), mark it resolved here with a link, and update affected documents.
+
+Do not silently resolve one of these while implementing a feature. Raise it, decide it, document it.
+
+## Index
+
+| ID | Question | Decide by | Blocks |
+| --- | --- | --- | --- |
+| [OQ-01](#oq-01-project-license) | Project license | M1.1 | Publishing code |
+| [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | M2.6 | Shapes, text |
+| [OQ-03](#oq-03-text-stack) | Text stack | M2.7 | Text |
+| [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
+| [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | M1.4 | Load time |
+| [OQ-06](#oq-06-float-render-targets-on-webgl2) | Float render targets on WebGL2 | M1.4 | Adjustment quality |
+| [OQ-07](#oq-07-type-generation-for-the-bridge) | Type generation for the bridge | M1.3 | Bridge |
+| [OQ-08](#oq-08-large-image-strategy) | Large image strategy | M4.1, M8.1 | Photo editing |
+| [OQ-09](#oq-09-color-management-beyond-srgb) | Color management beyond sRGB | Before v1.0 format freeze | Print, wide gamut |
+| [OQ-10](#oq-10-collaboration-model) | Collaboration model | M9.1 | Real-time editing |
+| [OQ-11](#oq-11-plugin-runtime) | Plugin runtime | M12.2 | Plugins |
+| [OQ-12](#oq-12-boolean-path-operations) | Boolean path operations library | M5.4 | Boolean operations |
+| [OQ-13](#oq-13-pdf-library) | PDF library | M7.4 | PDF export |
+| [OQ-14](#oq-14-lossy-webp-encoding) | Lossy WebP encoding | M7.1 | WebP export |
+| [OQ-15](#oq-15-font-embedding-in-project-files) | Font embedding in project files | M5.6 | Portability |
+| [OQ-16](#oq-16-font-catalog-hosting) | Font catalog hosting | M5.6 | Font catalog |
+| [OQ-17](#oq-17-browser-storage-limits) | Browser storage limits | M3.11 | Local projects |
+| [OQ-18](#oq-18-child-ordering-representation) | Child ordering representation | M9.1 | Collaboration |
+| [OQ-19](#oq-19-desktop-webview-gpu-support) | Desktop webview GPU support | M12.4 | Desktop |
+| [OQ-20](#oq-20-local-ai-model-licensing) | Local AI model licensing | M10.2 | AI features |
+| [OQ-21](#oq-21-contribution-agreement) | Contribution agreement | M1.1 | Accepting contributions |
+| [OQ-22](#oq-22-product-name-clearance) | Product name clearance | Before first public release | Branding |
+| [OQ-23](#oq-23-text-input-and-ime-proxy) | Text input and IME proxy | M3.6 | Text editing |
+| [OQ-24](#oq-24-layout-constraints-for-resize) | Layout constraints for resize | After v1.0 | Magic resize |
+
+---
+
+## OQ-01: Project license
+
+**Why it matters:** determines which dependencies are usable, whether GPL code may be studied or reused, and whether third parties may run closed hosted forks.
+
+| Option | Effect |
+| --- | --- |
+| Apache-2.0 (or MIT OR Apache-2.0) for everything | Maximum adoption and embedding; matches the Rust ecosystem; permits closed forks and competing hosted services |
+| AGPL-3.0 for everything | Hosted forks must publish changes; discourages commercial embedding of the engine and some corporate contributors |
+| Split: engine crates permissive, application and server AGPL-3.0 | Engine is embeddable; the product is protected; more complex to explain and enforce |
+| MPL-2.0 | File-level copyleft; middle ground used by Penpot |
+
+**Recommendation:** Apache-2.0 for the engine crates in every case. Choose between Apache-2.0 and AGPL-3.0 for the application and server based on whether protection against closed hosted forks matters to the project owner. This is a business decision for the owner, not an engineering one.
+
+**Decide by:** M1.1. **Owner:** project owner.
+
+## OQ-02: Vector rasterizer
+
+**Why it matters:** quality and speed of all shapes and text; see [ADR-004](technical-decisions.md#adr-004-vector-and-text-content-rasterized-into-cached-textures).
+
+**Options:** `tiny-skia` (mature, stable, CPU, development has slowed); `vello_cpu` (newer, actively developed, same team as the text stack); `vello_hybrid` (GPU-assisted, targets WebGL2-class hardware, least mature).
+
+**Investigation (M2.6):** benchmark fill, stroke, gradients and glyph runs on native and WebAssembly with SIMD; compare output quality, binary size and API stability; confirm license.
+
+**Default if the spike is inconclusive:** `tiny-skia`, because stability matters more than speed for the MVP and the trait boundary allows replacement.
+
+## OQ-03: Text stack
+
+**Why it matters:** see [ADR-010](technical-decisions.md#adr-010-text-stack).
+
+**Options:** Parley with Skrifa; `cosmic-text`.
+
+**Investigation (M2.7):** lay out the test corpus (Latin, Arabic, Hebrew, Devanagari, CJK, emoji, mixed direction); verify line breaking, fallback, hit testing and caret geometry APIs; measure binary size and layout time for a 5,000-character paragraph.
+
+**Related unknown:** color emoji fonts (bitmap and layered color glyph formats) need explicit support in the glyph renderer; scope it during the spike and record unsupported formats in [known-limitations.md](../tasks/known-limitations.md).
+
+## OQ-04: Input latency through the worker
+
+**Why it matters:** [ADR-005](technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded) adds a message hop between pointer events and rendering.
+
+**Investigation (M3.1):** measure pointer-to-present latency for dragging on the reference laptop in each browser. Evaluate coalesced pointer events, sending raw events without waiting for React, and whether pointer events can be delivered to the worker more directly.
+
+**Fallback if the target (NFR-02) cannot be met:** run the engine on the main thread and move only heavy jobs to workers. The bridge protocol stays identical, so this is a deployment change rather than a redesign.
+
+## OQ-05: WebAssembly binary size
+
+**Why it matters:** load time (NFR-10). `wgpu`, shader translation, text layout and codecs are all large.
+
+**Investigation (M1.4, then tracked continuously):** measure the spike binary; apply size optimization (`opt-level`, link-time optimization, `wasm-opt`, removing unused `wgpu` backends and features, panic strategy); evaluate lazy-loading codecs and rarely used features as separate modules.
+
+**Trigger for action:** compressed size over 3 MB.
+
+## OQ-06: Float render targets on WebGL2
+
+**Why it matters:** [ADR-009](technical-decisions.md#adr-009-color-pipeline) wants 16-bit float intermediates; on WebGL2 this depends on an extension.
+
+**Investigation (M1.4):** check availability through `wgpu` on the WebGL2 backend across target browsers and devices.
+
+**Default if unavailable on a device:** fall back to 8-bit intermediates with dithering on that device and note the quality difference in [known-limitations.md](../tasks/known-limitations.md). Export remains correct if the export path can use float targets; otherwise the same limitation applies.
+
+## OQ-07: Type generation for the bridge
+
+**Why it matters:** [ADR-006](technical-decisions.md#adr-006-typed-message-bridge-between-ui-and-engine) requires TypeScript types generated from Rust.
+
+**Options:** `ts-rs`, `specta`, `tsify`; serialization through `serde-wasm-bindgen` into structured-clone objects versus JSON strings versus a binary format.
+
+**Investigation (M1.3):** generate types for a representative command set including tagged enums; measure message cost for a 1,000-node layer tree patch. **Default:** `ts-rs` with `serde-wasm-bindgen`.
+
+## OQ-08: Large image strategy
+
+**Why it matters:** WebAssembly has a 4 GB address space; GPUs limit texture dimensions (commonly 8,192 or 16,384 px); a 100 MP photo is 400 MB uncompressed at 8 bits.
+
+**Plan:** MVP caps the longest side at 8,192 px and downsamples on import ([NFR-32](../product/non-functional-requirements.md#memory-and-limits)). Later: tiled textures and mip pyramids, keeping the original compressed bytes as the asset and decoding regions on demand.
+
+**Investigation (M4.1 for proxies, M8.1 for tiles):** memory profile of decode paths; whether the decoded original must live in the WebAssembly heap or can live only on the GPU; behavior on GPU memory pressure.
+
+## OQ-09: Color management beyond sRGB
+
+**Why it matters:** print (CMYK), wide-gamut displays (Display P3), embedded ICC profiles in photos, and high bit depth all affect the file format and every pipeline stage.
+
+**Current position:** sRGB only. Images with other embedded profiles are converted to sRGB on import (requires a color management module such as `moxcms`; if absent in the MVP, the profile is ignored and a warning is shown).
+
+**Must decide before the v1.0 format freeze:** which fields the format reserves (document color space, per-asset profile, bit depth), and whether Display P3 working space is supported in 1.x.
+
+## OQ-10: Collaboration model
+
+**Why it matters:** determines the sync protocol, server responsibilities and undo semantics.
+
+| Option | Notes |
+| --- | --- |
+| Server-authoritative, property-level last-writer-wins with ordered child positions (the Figma approach) | Simple, predictable, needs an online server; offline edits rebase on reconnect |
+| CRDT library (`loro`, `yrs`, `automerge`) | Offline-first merges, peer-to-peer possible; larger documents, tree-move semantics and integration with the existing op model need care |
+
+**Current position:** the document model is kept compatible with both ([SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md)). **Leaning:** server-authoritative property-level sync, because the product already has a server at that point and the model maps directly onto existing ops.
+
+**Decide by:** M9.1 prototype.
+
+## OQ-11: Plugin runtime
+
+**Why it matters:** safety, performance and developer experience of third-party code.
+
+**Options:** WebAssembly component model with interface definitions, hosted by `wasmtime` natively and transpiled with `jco` for browsers; plain WebAssembly modules with a hand-written interface; JavaScript in a sandboxed realm.
+
+**Unknowns:** browser support for the component model is indirect; cost of calls across the plugin boundary; how plugin modules reach the engine worker; resource limits (memory, time) in the browser.
+
+**Decide by:** M12.2 prototype.
+
+## OQ-12: Boolean path operations
+
+**Options:** `i_overlay`; boolean operations in the Linebender ecosystem if available by then; porting an established algorithm.
+
+**Requirements:** union, subtract, intersect, exclude on curved paths with correct winding and no degenerate output. **Unknown:** whether to keep curves or flatten to polylines and refit. **Decide by:** M5.4.
+
+## OQ-13: PDF library
+
+**Options:** `krilla` (high level, handles fonts and color), `pdf-writer` (low level).
+
+**Requirements:** vector text with embedded subset fonts, vector paths and gradients, images, transparency; raster fallback for unsupported effects. **Unknown:** PDF/X and CMYK output depend on OQ-09. **Decide by:** M7.4.
+
+## OQ-14: Lossy WebP encoding
+
+**Why it matters:** mature pure-Rust WebP encoding is lossless only; lossy encoding relies on the C library `libwebp`.
+
+**Options:** use the browser's encoder through the host (canvas or WebCodecs) in the web build and `libwebp` natively; compile `libwebp` to WebAssembly; ship lossless only.
+
+**Risk:** browser and native encoders differ, so byte-identical output across platforms is impossible; only visual equivalence can be tested. **Decide by:** M7.1.
+
+## OQ-15: Font embedding in project files
+
+**Why it matters:** portability ([PR-10](../product/product-requirements.md#projects-and-data)) versus font licenses.
+
+**Proposal:** embed font files used by the document in the `.prismora` container when the font's embedding permissions allow it; otherwise store the font identity and fall back with a notice when missing. Bundled and catalog fonts are referenced by identity, not embedded. **Decide by:** M5.6.
+
+## OQ-16: Font catalog hosting
+
+**Why it matters:** loading fonts from Google's servers discloses user IP addresses to a third party, which conflicts with privacy requirements and has been ruled unlawful without consent in at least one European jurisdiction.
+
+**Proposal:** build a catalog from the openly licensed font repository, host the files with the application (hosted service and self-hosted alike), and let operators choose the subset. **Unknowns:** storage size of the full catalog, update process, subsetting. **Decide by:** M5.6.
+
+## OQ-17: Browser storage limits
+
+**Why it matters:** local-first projects depend on OPFS and IndexedDB quotas and eviction behavior, which differ by browser, particularly Safari.
+
+**Investigation (M3.11):** measure quotas; request persistent storage; define behavior on quota exhaustion; confirm OPFS access from workers in all target browsers.
+
+## OQ-18: Child ordering representation
+
+**Why it matters:** ordered child arrays are simple; concurrent reordering in collaboration is easier with fractional position keys.
+
+**Current position:** ordered arrays in memory and in file format version 1; ops address positions by index. Migrating to position keys is a format migration plus an op change, recorded as [TD-02](../tasks/technical-debt.md). **Decide by:** M9.1.
+
+## OQ-19: Desktop webview GPU support
+
+**Why it matters:** Tauri uses the system webview; GPU API availability and performance vary, and Linux webviews are the weakest.
+
+**Investigation (M12.4):** test the web build in each platform webview. **Fallbacks:** Electron for affected platforms, or a native rendering surface.
+
+## OQ-20: Local AI model licensing
+
+**Why it matters:** several widely used segmentation and upscaling models are restricted to non-commercial use, which is incompatible with an open-source product others may operate commercially.
+
+**Action (M10.2):** select models with permissive licenses for weights as well as code; record each model's license and source; allow operators to substitute their own.
+
+## OQ-21: Contribution agreement
+
+**Options:** Developer Certificate of Origin sign-off (lightweight; the project cannot relicense without contributor consent); contributor license agreement (allows relicensing or dual licensing; deters some contributors).
+
+**Recommendation:** DCO unless the owner intends to dual-license. Tied to OQ-01. **Decide by:** M1.1.
+
+## OQ-22: Product name clearance
+
+**Why it matters:** the name "Prismora" has not been checked against existing trademarks, domains or package names. **Action:** search trademark registers, package registries and domains before the first public release.
+
+## OQ-23: Text input and IME proxy
+
+**Why it matters:** the engine draws text itself, but composition input (IME), mobile keyboards, spellcheck and accessibility expect a DOM editing element.
+
+**Options:** hidden `textarea` positioned at the caret; `contenteditable` proxy; the EditContext API where supported with a fallback.
+
+**Investigation (M3.6):** composition events for Japanese, Chinese and Korean input in each browser; mobile keyboards; caret position reporting for IME candidate windows. **Default:** hidden `textarea` positioned at the caret.
+
+## OQ-24: Layout constraints for resize
+
+**Why it matters:** resizing a design to another format (a headline Canva feature) and responsive templates need constraints or layout rules in the document model.
+
+**Current position:** not planned before 1.0. The node model should not preclude a per-node `constraints` property. Revisit after v1.0 together with template evolution.

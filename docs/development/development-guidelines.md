@@ -1,0 +1,144 @@
+# Development Guidelines
+
+How work is done in this repository: the workflow from idea to merged change, the commands, the definition of done, and the rules for dependencies and documentation. Code style lives in [coding-standards.md](coding-standards.md); testing in [testing-strategy.md](testing-strategy.md).
+
+## Principles
+
+1. **Documentation leads.** A feature is specified before it is built. Code that contradicts a specification is a bug in one of the two, and the pull request must fix whichever is wrong.
+2. **One milestone at a time, in small pull requests.** A milestone is delivered as a sequence of changes that each keep `main` working.
+3. **Only the engine changes the document**, and only through reversible ops ([ADR-007](../architecture/technical-decisions.md#adr-007-node-tree-with-stable-ids-mutated-only-by-reversible-ops)). No shortcut around this is acceptable, including in tests and prototypes that are merged.
+4. **Extend through registries.** A new tool, adjustment, effect, importer or exporter is added by registering it, not by editing a central `match` ([rust-engine-architecture.md](../architecture/rust-engine-architecture.md#registries)).
+5. **Measure before optimizing, and before claiming.** Performance work starts from a benchmark; a technology is not declared suitable until the spike named in the roadmap has passed.
+6. **Leave no silent gaps.** If something is skipped, deferred or approximated, record it in [technical-debt.md](../tasks/technical-debt.md) or [known-limitations.md](../tasks/known-limitations.md) in the same change.
+
+## Workflow for a feature
+
+```mermaid
+flowchart TD
+    A[Pick the next milestone in milestones.md] --> B{Specification exists and is Approved?}
+    B -- No --> C[Write or finish the specification from the template; resolve its open questions]
+    C --> B
+    B -- Yes --> D[Read: architecture docs it links, the milestone entry, the specification]
+    D --> E[Break the implementation checklist into tasks in backlog.md]
+    E --> F[Implement one checklist step: tests first where practical]
+    F --> G[Run the local checks]
+    G --> H[Pull request: links milestone and specification; definition of done]
+    H --> I{More steps?}
+    I -- Yes --> F
+    I -- No --> J[Verify every acceptance criterion; tick the boxes]
+    J --> K[Update statuses: specification, milestones.md, feature inventory, backlog]
+```
+
+1. **Choose work** from [milestones.md](../roadmap/milestones.md) in dependency order, or a task from [backlog.md](../tasks/backlog.md).
+2. **Check the specification.** Its status must be `Approved` (see [specifications/README.md](../specifications/README.md#status-values)). If it is `Draft`, resolving its open questions and getting it approved is the first task. If it does not exist, write it from the [template](../specifications/_templates/feature-specification-template.md).
+3. **Check decisions.** If the milestone depends on a `Proposed` ADR or an open question, the spike or decision comes first ([technical-decisions.md](../architecture/technical-decisions.md), [open-questions.md](../architecture/open-questions.md)).
+4. **Implement** following the specification's implementation checklist, one step per pull request where possible. Implement only what the step needs. Do not add features, options or abstractions the specification does not ask for.
+5. **Test** as the specification's testing scenarios require. Each scenario ID (`T-1`…) should be traceable to a test.
+6. **Verify acceptance criteria** by running the thing, not by reading the code. Tick a criterion only when it has been observed to hold.
+7. **Update documentation and status** (see [Keeping documentation current](#keeping-documentation-current)).
+
+## Changing the architecture
+
+Any change to crate boundaries, the document model, the op set, the file format, the bridge protocol, the rendering approach, or a technology choice needs a decision record **before** the code:
+
+1. Add or amend an ADR in [technical-decisions.md](../architecture/technical-decisions.md) using the record format there (context, options with limitations, decision, consequences).
+2. Update the affected architecture documents and specifications in the same pull request.
+3. If the change resolves an open question, mark it resolved in [open-questions.md](../architecture/open-questions.md) with a link to the ADR.
+
+An ADR is never edited to change its meaning after acceptance; it is superseded by a new one.
+
+## Commands
+
+> **Status: planned.** No build tooling exists yet. The commands below are the interface that milestone [M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold) must provide. M1.1 replaces this notice with the real commands and copies them into the root `CLAUDE.md`. If M1.1 chooses different names, this table is the one place to change.
+
+The task runner is `just` (decided in M1.1; package scripts are the fallback), so that local and CI invocations are identical.
+
+| Purpose | Command | What it runs |
+| --- | --- | --- |
+| Install toolchains and dependencies | `just setup` | `rustup` targets from `rust-toolchain.toml`, `pnpm install`, `wasm-bindgen-cli`, `cargo-deny` |
+| Run the web app in development | `just dev` | WebAssembly build in watch mode and the Vite dev server |
+| Build everything | `just build` | `cargo build --workspace`, WebAssembly release build, `pnpm -r build` |
+| All checks, as CI runs them | `just check` | `fmt`, `lint`, `test`, `docs-check` |
+| Format | `just fmt` | `cargo fmt --all`, `pnpm prettier --write .` |
+| Lint | `just lint` | `cargo clippy --workspace --all-targets -- -D warnings`, `pnpm -r lint`, `pnpm -r typecheck` |
+| Rust tests | `just test-rust` | `cargo test --workspace` (prefer `cargo nextest` when available) |
+| TypeScript tests | `just test-web` | `pnpm -r test` (Vitest) |
+| Golden-image tests | `just test-golden` | Renders the golden suite with the software adapter and compares |
+| Update golden images | `just golden-update <name>` | Regenerates named references; requires review of the image diff |
+| End-to-end tests | `just test-e2e` | Playwright against a production build |
+| Benchmarks | `just bench` | Criterion benchmarks and the frame-time harness |
+| Dependency policy | `just deny` | `cargo deny check`, `pnpm audit` |
+| Documentation checks | `just docs-check` | Markdown link and anchor check over `docs/`, `README.md`, `CLAUDE.md` |
+| Regenerate bridge types | `just gen-types` | TypeScript types from the Rust bridge definitions; CI fails if the output differs |
+| Headless render | `cargo run -p prismora-cli -- render <file> -o out.png` | From M1.6 |
+
+Running one test: `cargo test -p prismora-core <name>`; `pnpm --filter web test <pattern>`.
+
+## Definition of done
+
+A change is done when all of the following hold. The pull request template repeats this list.
+
+- [ ] It implements a named checklist step, task or fix, and nothing unrelated.
+- [ ] The specification was read, and behavior matches it; or the specification was corrected in this change with a change-log entry.
+- [ ] Tests cover the new behavior at the levels the specification names; they fail without the change.
+- [ ] `just check` passes locally; CI is green.
+- [ ] Rendering changes include golden tests; intentional golden changes are explained and the image diffs were reviewed.
+- [ ] Performance-sensitive changes include a benchmark result compared with the budget in [performance-guidelines.md](performance-guidelines.md).
+- [ ] Public Rust items are documented; user-visible strings are in message catalogs; new UI is keyboard-operable and labeled.
+- [ ] New ops and commands follow the collaboration-readiness rules ([SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md)).
+- [ ] File-format changes include a version decision, a migration and fixtures ([release-strategy.md](release-strategy.md#file-format-compatibility)).
+- [ ] New dependencies follow [Adding a dependency](#adding-a-dependency).
+- [ ] Shortcuts taken are recorded in [technical-debt.md](../tasks/technical-debt.md); user-visible gaps in [known-limitations.md](../tasks/known-limitations.md).
+- [ ] Checklists and statuses are updated (below).
+
+A **milestone** is done when every acceptance criterion in its roadmap entry and in its specifications has been verified and ticked, and its status is updated. A **feature** is never marked complete on the strength of merged code alone.
+
+## Adding a dependency
+
+Dependencies are long-term costs: binary size (the WebAssembly budget in [NFR](../product/non-functional-requirements.md#loading-and-size)), audit surface, and license obligations.
+
+Before adding a crate or package:
+
+1. **Need.** Could a small amount of our own code do this? Is it already available through an existing dependency?
+2. **License.** Must be compatible with the project license ([OQ-01](../architecture/open-questions.md#oq-01-project-license)). Until that is resolved, accept only permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode) and MPL-2.0 for unmodified use. No GPL, AGPL or LGPL code in the engine or web app; see [competitive-analysis.md](../product/competitive-analysis.md#licensing-restrictions) for why this also rules out copying from GIMP, Krita and Inkscape. `cargo deny` enforces the list.
+3. **Health.** Maintained, used by others, reasonable `unsafe` usage, no unresolved advisories.
+4. **Fit.** Compiles to `wasm32-unknown-unknown` if the crate that uses it does; works without threads there ([ADR-005](../architecture/technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded)). Measure the WebAssembly size delta and state it in the pull request.
+5. **Placement.** Add it to the lowest crate that needs it and respect the [crate dependency rules](../architecture/system-overview.md#crate-dependency-rules): `prismora-core` takes no I/O, GPU or platform dependencies.
+6. **Features.** Disable default features and enable only what is used.
+7. **Record.** A dependency that embodies an architectural choice (a renderer, a text stack, a codec with patent or licensing implications) needs an ADR. Others need a sentence in the pull request.
+
+Versions are pinned through lock files, which are committed. Updates are made in dedicated pull requests.
+
+## Branches, commits and pull requests
+
+- `main` is always releasable. Work happens on short-lived branches named `<type>/<short-description>`, for example `feat/m2.2-history` or `docs/spec-edt-003`.
+- Commit messages follow Conventional Commits: `feat(core): add ReorderChildren op`. Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`. The scope is a crate, package or `docs`.
+- A pull request states the milestone (`M2.2`), the specification (`SPEC-ENG-002`) and the checklist step, and describes how it was verified.
+- Squash merge. Keep pull requests under roughly 400 changed lines where the work allows.
+
+Details for outside contributors are in [contribution-guide.md](contribution-guide.md).
+
+## Keeping documentation current
+
+Each fact has one home ([docs/README.md](../README.md)). When work changes a fact, update its home in the same pull request:
+
+| When you… | Update |
+| --- | --- |
+| Start a milestone | Status in [milestones.md](../roadmap/milestones.md) to `In progress`; specification status to `In progress` |
+| Finish a checklist step | The checkbox in the specification's implementation checklist |
+| Verify an acceptance criterion | The checkbox in the specification and in the phase file |
+| Finish a milestone | Status in milestones.md; specification status to `Implemented`; the "next" pointer in milestones.md |
+| Ship or change a feature's scope | The feature's row in [feature-inventory.md](../product/feature-inventory.md) |
+| Make or change a technical decision | [technical-decisions.md](../architecture/technical-decisions.md); [open-questions.md](../architecture/open-questions.md) if it resolves one |
+| Change behavior a specification describes | The specification and its change log |
+| Add or finish a task | [backlog.md](../tasks/backlog.md) |
+| Take a shortcut | [technical-debt.md](../tasks/technical-debt.md) |
+| Discover a user-visible limitation | [known-limitations.md](../tasks/known-limitations.md) |
+| Add a term | [glossary.md](../glossary.md) |
+| Change a command | The [Commands](#commands) table here and in `CLAUDE.md` |
+
+Do not copy content between documents; link to its home. Do not create empty or placeholder documents: a planned specification is a row in the specification index until someone writes it.
+
+## Working with AI coding assistants
+
+The root `CLAUDE.md` gives assistants the same rules as this document in condensed form. When delegating a feature to an assistant, name the milestone or specification ID ("implement SPEC-ENG-002 step 3") so that the scope is unambiguous, and review its claims of completion against the acceptance criteria yourself or through CI.

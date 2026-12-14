@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "apps/web" },
+    { "path": "packages/engine-client" },
+    { "path": "packages/ui" }
+  ]
+}

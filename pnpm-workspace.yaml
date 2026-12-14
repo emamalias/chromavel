@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Refuse to install with a Node version other than the one pinned in package.json.
+engineStrict: true

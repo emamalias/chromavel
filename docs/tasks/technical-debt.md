@@ -16,7 +16,7 @@ This is not a bug list (bugs are issues) and not a list of things users cannot d
 
 ## Register
 
-All entries are `Planned`: no code exists yet. They are design-level shortcuts already built into the architecture and specifications.
+Entries marked `Planned` are design-level shortcuts already built into the architecture and specifications; entries marked `Open` are present in the code.
 
 | ID | Shortcut | Area | Introduced | Trigger to revisit | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -40,6 +40,8 @@ All entries are `Planned`: no code exists yet. They are design-level shortcuts a
 | TD-18 | Performance timing on shared CI machines is noisy; GPU performance verified manually per milestone | Testing | M1.6 | Dedicated benchmark hardware becomes available | Planned |
 | TD-19 | Adjustment chains compile a shader per distinct sequence of adjustment IDs | Rendering | M4.1 | Shader-compilation stalls measured when many adjustment types exist (M4.5 onward) | Planned |
 | TD-20 | Blur and other neighborhood filters will use fragment-shader passes only (no compute) | Rendering | M4.5 | Large-radius filters miss the latency target on WebGPU devices; add an optional compute path with the same golden tests | Planned |
+| TD-21 | ESLint held at 9 (deprecated) because `eslint-plugin-jsx-a11y` 6.10 supports ESLint only up to 9 | Tooling | M1.1 | `eslint-plugin-jsx-a11y` releases ESLint 10 support | Open |
+| TD-22 | TypeScript held at 6.0 because `typescript-eslint` 8 supports TypeScript below 6.1 only; TypeScript 7 (native compiler) not adopted | Tooling | M1.1 | `typescript-eslint` releases support for TypeScript 7 | Open |
 
 ## Notes on selected entries
 

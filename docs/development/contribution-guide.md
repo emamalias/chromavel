@@ -11,13 +11,9 @@ Chromavel is in its **planning stage**: the repository contains documentation an
 - Reviewing [specifications](../specifications/README.md) in `Draft` status for gaps and ambiguities.
 - Writing one of the planned specifications listed in the specification index.
 
-The project is licensed under MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)); contributions are accepted under the same license. One matter must still be settled by the project owner before code contributions can be accepted:
+The project is licensed under MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)), and contributions are accepted under the same license with a Developer Certificate of Origin sign-off ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)): add a `Signed-off-by:` line to each commit with `git commit -s`. By signing off you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): that you wrote the change or otherwise have the right to submit it under the project license. There is no contributor license agreement and you keep your copyright.
 
-| Open matter | Reference |
-| --- | --- |
-| Whether contributions need a Developer Certificate of Origin sign-off or a contributor license agreement | [OQ-21](../architecture/open-questions.md#oq-21-contribution-agreement) |
-
-Until then, contributions are discussed in issues and pull requests are limited to documentation, licensed under MIT.
+Until the repository scaffold and CI exist (M1.1, M1.2), pull requests are limited to documentation.
 
 ## Ways to contribute
 

@@ -35,6 +35,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [018](#adr-018-postgresql-backed-job-queue-redis-optional) | PostgreSQL job queue; Redis optional | Accepted | — |
 | [019](#adr-019-mit-license-for-the-whole-project) | MIT license for the whole project | Accepted | — |
 | [020](#adr-020-project-name-chromavel) | The project is named Chromavel | Accepted | — |
+| [021](#adr-021-developer-certificate-of-origin-for-contributions) | Contributions under a Developer Certificate of Origin sign-off | Accepted | — |
 
 ## Record format
 
@@ -281,7 +282,7 @@ New records use this structure and the next free number:
 - Dependencies must be permissively licensed (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode), with MPL-2.0 acceptable for unmodified use. GPL, AGPL and LGPL code cannot be included, copied or translated; `cargo deny` enforces this ([Adding a dependency](../development/development-guidelines.md#adding-a-dependency)).
 - Bundled fonts, assets and AI models need licenses that allow redistribution alongside MIT code; each is recorded next to the asset.
 - A third-party notices file is generated for releases, because permissive dependencies still require attribution.
-- The contribution agreement ([OQ-21](open-questions.md#oq-21-contribution-agreement)) is still open. With MIT and no plan to relicense, a Developer Certificate of Origin sign-off is sufficient.
+- Contributions are accepted under a Developer Certificate of Origin sign-off ([ADR-021](#adr-021-developer-certificate-of-origin-for-contributions)).
 
 ## ADR-020: Project name Chromavel
 
@@ -294,3 +295,19 @@ New records use this structure and the next free number:
 **Alternatives:** Keep "Prismora" with a different npm scope (lasting confusion with a same-field project). Other candidates checked: Limnwright (free but hard to spell), Pixmere, Tintwright (an existing app), Vexelry (too close to an established design platform).
 
 **Consequences:** The rename cost only a documentation change because it happened before M1.1. The name is not legally cleared: official trademark registers have not been searched, and no domain, npm organization or crate name is reserved yet. Both are owner actions listed under OQ-22.
+
+## ADR-021: Developer Certificate of Origin for contributions
+
+**Status:** Accepted · **Date:** 2026-12-15 · **Resolves:** [OQ-21](open-questions.md#oq-21-contribution-agreement)
+
+**Context:** The project needs a rule for what contributors agree to before code contributions are accepted. The license is MIT ([ADR-019](#adr-019-mit-license-for-the-whole-project)) and there is no plan to relicense or dual-license.
+
+**Decision:** Contributors certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/) by adding a `Signed-off-by:` line to every commit (`git commit -s`). Contributions are licensed under MIT. There is no contributor license agreement and no copyright assignment; contributors keep their copyright. Decided by the project owner, following the recommendation in OQ-21.
+
+**Alternatives:** A contributor license agreement (allows the project to relicense or dual-license; adds a signing step and deters some contributors). No formal statement (leaves provenance of contributions undocumented).
+
+**Consequences:**
+
+- Low friction: no separate document to sign.
+- A sign-off check runs in CI on every pull request, added with the other gates in M1.2; the contribution guide and the pull request template explain it.
+- The project cannot change its license without the consent of every contributor whose work remains in the code. Under MIT this is rarely a practical problem, since MIT code can be included in works under other licenses, but a true relicense would need that consent.

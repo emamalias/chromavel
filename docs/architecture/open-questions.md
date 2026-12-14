@@ -28,7 +28,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | [OQ-18](#oq-18-child-ordering-representation) | Child ordering representation | M9.1 | Collaboration |
 | [OQ-19](#oq-19-desktop-webview-gpu-support) | Desktop webview GPU support | M12.4 | Desktop |
 | [OQ-20](#oq-20-local-ai-model-licensing) | Local AI model licensing | M10.2 | AI features |
-| [OQ-21](#oq-21-contribution-agreement) | Contribution agreement | M1.1 | Accepting contributions |
+| [OQ-21](#oq-21-contribution-agreement) | Contribution agreement | **Resolved: DCO** | — |
 | [OQ-22](#oq-22-product-name-clearance) | Product name clearance | **Resolved: renamed to Chromavel** | — |
 | [OQ-23](#oq-23-text-input-and-ime-proxy) | Text input and IME proxy | M3.6 | Text editing |
 | [OQ-24](#oq-24-layout-constraints-for-resize) | Layout constraints for resize | After v1.0 | Magic resize |
@@ -201,9 +201,11 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 ## OQ-21: Contribution agreement
 
+**Resolved 2026-12-15:** Developer Certificate of Origin sign-off, decided by the project owner. Recorded as [ADR-021](technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions). The analysis below is kept for the record.
+
 **Options:** Developer Certificate of Origin sign-off (lightweight; the project cannot relicense without contributor consent); contributor license agreement (allows relicensing or dual licensing; deters some contributors).
 
-**Recommendation:** DCO unless the owner intends to dual-license. Tied to OQ-01. **Decide by:** M1.1.
+**Recommendation:** DCO unless the owner intends to dual-license. Tied to OQ-01.
 
 ## OQ-22: Product name clearance
 

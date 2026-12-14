@@ -151,7 +151,7 @@ From Phase 9.
 
 ## Vulnerability handling
 
-- A `SECURITY.md` file with a private reporting channel is added in M1.1.
+- [`SECURITY.md`](../../SECURITY.md) defines the private reporting channel: GitHub private vulnerability reporting.
 - Coordinated disclosure; fixes released with advisories.
 - Security-relevant changes are noted in release notes.
 

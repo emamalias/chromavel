@@ -4,7 +4,7 @@ Chromavel is an open-source visual design and photo editing platform: a Canva-st
 
 ## Status
 
-**Planning.** The architecture, roadmap and specifications are written; no application code exists yet. The first implementation milestone is [M1.1](docs/roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold).
+**Early implementation.** The architecture, roadmap and specifications are written, and the repository scaffold ([M1.1](docs/roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)) is in progress; no feature code exists yet.
 
 ## Where to start
 
@@ -15,7 +15,7 @@ Chromavel is an open-source visual design and photo editing platform: a Canva-st
 | Understand the architecture | [docs/architecture/system-overview.md](docs/architecture/system-overview.md) |
 | See the plan and its status | [docs/roadmap/overview.md](docs/roadmap/overview.md), [docs/roadmap/milestones.md](docs/roadmap/milestones.md) |
 | Find the next task | [docs/tasks/backlog.md](docs/tasks/backlog.md) |
-| Contribute | [docs/development/contribution-guide.md](docs/development/contribution-guide.md) |
+| Contribute | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | Work on this repository with Claude Code | [CLAUDE.md](CLAUDE.md) |
 
 The complete index is [docs/README.md](docs/README.md).

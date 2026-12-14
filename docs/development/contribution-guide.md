@@ -1,10 +1,10 @@
 # Contribution Guide
 
-How to contribute to Chromavel. This is the detailed guide; the root `CONTRIBUTING.md` created in [M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold) will be a short pointer to it.
+How to contribute to Chromavel. This is the detailed guide; the root [`CONTRIBUTING.md`](../../CONTRIBUTING.md) is a short pointer to it.
 
 ## Current state of the project
 
-Chromavel is in its **planning stage**: the repository contains documentation and no application code yet. The most useful contributions right now are:
+Chromavel is at the start of implementation: the repository contains the documentation and the workspace scaffold ([M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)), but no feature code yet. The most useful contributions right now are:
 
 - Reviewing the [architecture](../architecture/system-overview.md) and the [technical decisions](../architecture/technical-decisions.md), especially those marked `Proposed`.
 - Evidence or experience that helps resolve an [open question](../architecture/open-questions.md).
@@ -25,7 +25,7 @@ Until the repository scaffold and CI exist (M1.1, M1.2), pull requests are limit
 | Implement something | Pick a task from [backlog.md](../tasks/backlog.md) or the next milestone in [milestones.md](../roadmap/milestones.md); say so in an issue before starting |
 | Write a specification | Use the [template](../specifications/_templates/feature-specification-template.md); see the [rules](../specifications/README.md) |
 | Review | Pull requests and draft specifications benefit from review by anyone who reads carefully |
-| Report a security problem | Privately, as `SECURITY.md` will describe; never in a public issue. See [security.md](../architecture/security.md#vulnerability-handling) |
+| Report a security problem | Privately, as [`SECURITY.md`](../../SECURITY.md) describes; never in a public issue. See [security.md](../architecture/security.md#vulnerability-handling) |
 
 ## Before writing code
 
@@ -81,7 +81,7 @@ What to expect:
 
 ## Conduct
 
-A `CODE_OF_CONDUCT.md` is added in M1.1. Until then the expectation is simple: be respectful, assume good intent, criticize ideas and code rather than people, and keep discussion on the technical merits.
+Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md) (Contributor Covenant 3.0), which also says how to report a problem. In practice: be respectful, assume good intent, criticize ideas and code rather than people, and keep discussion on the technical merits.
 
 ## Maintainers' recommendations for repository settings
 
@@ -89,7 +89,7 @@ Recorded here so that they are applied when the repository opens for code (M1.2)
 
 - Protect `main`: require pull requests, passing checks and one approving review; disallow force pushes.
 - Require linear history (squash merge).
-- Enable private vulnerability reporting and dependency alerts.
+- Enable private vulnerability reporting (enabled 2026-12-15; [`SECURITY.md`](../../SECURITY.md) relies on it) and dependency alerts.
 - Workflows run with least-privilege tokens; workflows from forks do not receive secrets.
 - A `CODEOWNERS` file maps `crates/chromavel-core`, the file-format code, the bridge and `docs/architecture` to their reviewers.
 

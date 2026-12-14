@@ -47,7 +47,7 @@ These hold everywhere. A change that violates one is wrong even if it works.
 - **Untrusted input never panics:** files, images, fonts and bridge messages return errors.
 - **Accessible and localized from the first commit:** controls built on React Aria Components, every control labeled, every user-visible string in the message catalog.
 - **Baseline is WebGL2:** fragment-shader paths must exist and pass the same golden tests; WebGPU-only features are optional accelerations.
-- **Licensing:** permissive dependencies only until the project license is decided ([OQ-01](docs/architecture/open-questions.md#oq-01-project-license)). Never copy or translate code from GPL, AGPL or LGPL projects (GIMP, Krita, Inkscape) or from proprietary products.
+- **Licensing:** the project is MIT-licensed ([ADR-019](docs/architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)); dependencies must be permissively licensed. Never copy or translate code from GPL, AGPL or LGPL projects (GIMP, Krita, Inkscape) or from proprietary products.
 
 ## How to implement a feature
 

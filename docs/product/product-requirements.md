@@ -93,7 +93,7 @@ Measurable targets for performance, memory, compatibility, accessibility and rel
 ## Constraints
 
 - The engine is written in Rust and must compile for `wasm32-unknown-unknown` and native targets.
-- Dependencies must be compatible with the project license once chosen ([OQ-01](../architecture/open-questions.md#oq-01-project-license)).
+- Dependencies must be compatible with the project's MIT license ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)).
 - No copying of code from GPL-licensed editors unless the license decision makes that compatible; see [competitive-analysis.md](competitive-analysis.md#licensing-restrictions).
 
 ## Risks

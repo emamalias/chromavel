@@ -33,6 +33,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [016](#adr-016-desktop-through-tauri) | Desktop through Tauri wrapping the web build | Proposed | M12.4 |
 | [017](#adr-017-tools-and-interaction-logic-live-in-the-engine) | Tools and interactions live in the engine | Accepted | — |
 | [018](#adr-018-postgresql-backed-job-queue-redis-optional) | PostgreSQL job queue; Redis optional | Accepted | — |
+| [019](#adr-019-mit-license-for-the-whole-project) | MIT license for the whole project | Accepted | — |
 
 ## Record format
 
@@ -261,3 +262,22 @@ New records use this structure and the next free number:
 **Alternatives:** Redis-based queue from the start (one more mandatory service for self-hosters). A message broker (unjustified at this scale).
 
 **Consequences:** The smallest deployment is one application container, PostgreSQL and a storage location. Queue throughput is limited by the database, which is adequate for rendering jobs.
+
+## ADR-019: MIT license for the whole project
+
+**Status:** Accepted · **Date:** 2026-12-15 · **Resolves:** [OQ-01](open-questions.md#oq-01-project-license)
+
+**Context:** The license determines which dependencies are usable, who may embed or host Prismora, and what contributors agree to. It had to be settled before any code is published.
+
+**Decision:** Every part of Prismora (engine crates, web application, server, desktop application, documentation) is licensed under the MIT License. The text is in the root `LICENSE` file. Decided by the project owner.
+
+**Alternatives:** Apache-2.0 or dual MIT OR Apache-2.0 (adds an explicit patent grant; common in the Rust ecosystem). AGPL-3.0 for the application and server (would require hosted forks to publish changes). MPL-2.0 (file-level copyleft). A split between a permissive engine and a copyleft application.
+
+**Consequences:**
+
+- Anyone may use, embed, modify and host Prismora, including in closed-source products and competing hosted services, provided the copyright notice is kept.
+- MIT contains no explicit patent grant and no patent retaliation clause, unlike Apache-2.0.
+- Dependencies must be permissively licensed (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode), with MPL-2.0 acceptable for unmodified use. GPL, AGPL and LGPL code cannot be included, copied or translated; `cargo deny` enforces this ([Adding a dependency](../development/development-guidelines.md#adding-a-dependency)).
+- Bundled fonts, assets and AI models need licenses that allow redistribution alongside MIT code; each is recorded next to the asset.
+- A third-party notices file is generated for releases, because permissive dependencies still require attribution.
+- The contribution agreement ([OQ-21](open-questions.md#oq-21-contribution-agreement)) is still open. With MIT and no plan to relicense, a Developer Certificate of Origin sign-off is sufficient.

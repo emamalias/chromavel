@@ -11,14 +11,13 @@ Prismora is in its **planning stage**: the repository contains documentation and
 - Reviewing [specifications](../specifications/README.md) in `Draft` status for gaps and ambiguities.
 - Writing one of the planned specifications listed in the specification index.
 
-Two matters must be settled by the project owner before code contributions can be accepted, and both are open:
+The project is licensed under MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)); contributions are accepted under the same license. One matter must still be settled by the project owner before code contributions can be accepted:
 
 | Open matter | Reference |
 | --- | --- |
-| The project license | [OQ-01](../architecture/open-questions.md#oq-01-project-license) |
 | Whether contributions need a Developer Certificate of Origin sign-off or a contributor license agreement | [OQ-21](../architecture/open-questions.md#oq-21-contribution-agreement) |
 
-Until then, contributions are discussed in issues and pull requests are limited to documentation, on the understanding that they will be licensed under whatever license the project adopts.
+Until then, contributions are discussed in issues and pull requests are limited to documentation, licensed under MIT.
 
 ## Ways to contribute
 

@@ -8,7 +8,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 | ID | Question | Decide by | Blocks |
 | --- | --- | --- | --- |
-| [OQ-01](#oq-01-project-license) | Project license | M1.1 | Publishing code |
+| [OQ-01](#oq-01-project-license) | Project license | **Resolved: MIT** | — |
 | [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | M2.6 | Shapes, text |
 | [OQ-03](#oq-03-text-stack) | Text stack | M2.7 | Text |
 | [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
@@ -37,6 +37,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 ## OQ-01: Project license
 
+**Resolved 2026-12-15:** MIT for the whole project, decided by the project owner. Recorded as [ADR-019](technical-decisions.md#adr-019-mit-license-for-the-whole-project). The analysis below is kept for the record.
+
 **Why it matters:** determines which dependencies are usable, whether GPL code may be studied or reused, and whether third parties may run closed hosted forks.
 
 | Option | Effect |
@@ -48,7 +50,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 **Recommendation:** Apache-2.0 for the engine crates in every case. Choose between Apache-2.0 and AGPL-3.0 for the application and server based on whether protection against closed hosted forks matters to the project owner. This is a business decision for the owner, not an engineering one.
 
-**Decide by:** M1.1. **Owner:** project owner.
+**Owner:** project owner.
 
 ## OQ-02: Vector rasterizer
 

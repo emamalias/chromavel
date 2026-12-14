@@ -177,7 +177,7 @@ PSD is treated as an **import aid** for bringing existing work in, with an impor
 
 ## Licensing restrictions
 
-This is an engineering summary, not legal advice. The project license itself is undecided ([OQ-01](../architecture/open-questions.md#oq-01-project-license)).
+This is an engineering summary, not legal advice. Prismora itself is MIT-licensed ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)).
 
 | Topic | Restriction | Consequence |
 | --- | --- | --- |

@@ -22,4 +22,4 @@ The complete index is [docs/README.md](docs/README.md).
 
 ## License
 
-Not yet chosen. The decision and its trade-offs are tracked as [OQ-01](docs/architecture/open-questions.md#oq-01-project-license) and must be settled in milestone M1.1 before any code is published.
+[MIT](LICENSE). The decision is recorded as [ADR-019](docs/architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project).

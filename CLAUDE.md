@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working in this repository. Human contribu
 
 **Chromavel** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
 
-**Current state: M1.1 scaffold in progress.** The repository contains the documentation blueprint under `docs/` and a Cargo workspace with an empty `chromavel-core` crate and a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`; no feature code yet. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
+**Current state: M1.1 (scaffold) done; no feature code yet.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
 
 ## Before you do anything
 
@@ -63,9 +63,21 @@ When asked to write a specification: copy the template, fill every section with 
 
 ## Commands
 
-> **No build tooling exists yet.** Milestone M1.1 (task T-0012) creates it and must replace this section with the real commands. The planned interface is defined in [development-guidelines.md](docs/development/development-guidelines.md#commands): `just setup`, `just dev`, `just build`, `just check`, `just fmt`, `just lint`, `just test-rust`, `just test-web`, `just test-golden`, `just test-e2e`, `just bench`, `just docs-check`. Until M1.1 is done, do not claim to have run any of them.
+The task runner is `just`; recipes are in the root `justfile`. Prerequisites and the full table, including commands that later milestones add, are in [development-guidelines.md](docs/development/development-guidelines.md#commands).
 
-Available now: Markdown only. After editing documentation, verify that relative links and heading anchors resolve.
+| Command | Runs |
+| --- | --- |
+| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile` |
+| `just build` | `cargo build --workspace` |
+| `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`: run this before reporting work as done |
+| `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
+| `just lint` | Clippy with warnings denied, ESLint, TypeScript type check |
+| `just test-rust` | `cargo test --workspace` |
+| `just test-web` | `pnpm -r test` (Vitest) |
+
+One test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
+
+Not available yet: `just dev`, `just deny`, `just docs-check`, `just gen-types`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. Until `just docs-check` exists, verify by hand that relative links and heading anchors resolve after editing documentation.
 
 ## Keeping status current
 

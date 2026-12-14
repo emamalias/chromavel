@@ -20,7 +20,6 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0012 | Add the `justfile` implementing the command table; replace the "planned" notice in the guidelines and in `CLAUDE.md` with the real commands | build | M1.1 | [Commands](../development/development-guidelines.md#commands) | S | T-0010, T-0011 | Not started |
 | T-0014 | CI workflows: Rust (format, Clippy, test, docs), TypeScript (types, lint, test), caching, least-privilege permissions | ops | M1.2 | [CI gates](../development/testing-strategy.md#ci-gates) | M | T-0012 | Not started |
 | T-0015 | `cargo deny` configuration with the license allow-list; `pnpm audit` step | ops | M1.2 | [Adding a dependency](../development/development-guidelines.md#adding-a-dependency) | S | T-0014 | Not started |
 | T-0016 | Crate dependency-direction check in CI | ops | M1.2 | [Crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | S | T-0014 | Not started |
@@ -148,3 +147,4 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | T-0010 | Cargo workspace with `chromavel-core` (one test); shared lints in `[workspace.lints]`, `clippy.toml`, `rustfmt.toml`; toolchain pinned to Rust 1.100.1 with `wasm32-unknown-unknown` in `rust-toolchain.toml` | 2026-12-15 |
 | T-0011 | pnpm workspace with `apps/web`, `packages/engine-client`, `packages/ui` (one test each); shared TypeScript (project references, strict), ESLint, Prettier and Vitest configuration; Node 26.15.0 and pnpm 12.29.0 pinned; held-back versions recorded as TD-21 and TD-22 | 2026-12-15 |
 | T-0013 | `SECURITY.md` (GitHub private vulnerability reporting, enabled on the repository), `CODE_OF_CONDUCT.md` (Contributor Covenant 3.0), root `CONTRIBUTING.md`, `.editorconfig`, `.gitignore` | 2026-12-15 |
+| T-0012 | Root `justfile` with `setup`, `build`, `check`, `fmt`, `fmt-check`, `lint`, `test-rust`, `test-web`; command table in the guidelines and `CLAUDE.md` lists the real commands and when the rest arrive. M1.1 verified: fresh clone passes `just setup` and `just check` | 2026-12-15 |

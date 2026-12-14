@@ -4,7 +4,7 @@ Chromavel is an open-source visual design and photo editing platform: a Canva-st
 
 ## Status
 
-**Early implementation.** The architecture, roadmap and specifications are written, and the repository scaffold ([M1.1](docs/roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)) is in progress; no feature code exists yet.
+**Early implementation.** The architecture, roadmap and specifications are written, and the repository scaffold ([M1.1](docs/roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)) is in place; no feature code exists yet. To build and test: `just setup`, then `just check` ([prerequisites](docs/development/development-guidelines.md#commands)).
 
 ## Where to start
 

@@ -22,7 +22,7 @@ flowchart LR
 ## M1.1 — Repository and workspace scaffold
 
 - **Objective:** an organized, licensed repository with pinned toolchains where every later milestone has an obvious place to put code.
-- **Scope:** Cargo workspace and pnpm workspace per [system-overview.md](../architecture/system-overview.md#repository-layout); only the crates and packages needed by Phase 1 are created (`chromavel-core` as an empty library with one test, `chromavel-wasm`, `apps/web`, `packages/engine-client`, `packages/ui`). Out of scope: any feature code.
+- **Scope:** Cargo workspace and pnpm workspace per [system-overview.md](../architecture/system-overview.md#repository-layout); only the crates and packages needed by Phase 1 are created (`chromavel-core` as an empty library with one test, `apps/web`, `packages/engine-client`, `packages/ui`); `chromavel-wasm` is created by M1.3, which first gives it content. Out of scope: any feature code.
 - **Features:** none directly; enables all.
 - **Technical considerations:** pin the Rust toolchain with `rust-toolchain.toml` (stable, with the `wasm32-unknown-unknown` target) and Node and pnpm versions; shared lint configuration at the workspace root (`[workspace.lints]`, `rustfmt.toml`, ESLint, Prettier, TypeScript project references); `.editorconfig`; a task runner (`just` or package scripts) exposing the same commands locally and in CI. The license is MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)) and `LICENSE` already exists; contributions use a Developer Certificate of Origin sign-off ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)).
 - **Dependencies:** none.
@@ -30,10 +30,10 @@ flowchart LR
 - **Testing:** one trivial Rust test and one trivial TypeScript test run through the documented commands.
 - **Performance:** clean build of the scaffold in under two minutes on the reference laptop.
 - **Acceptance criteria:**
-  - [ ] A fresh clone builds and tests with one documented command per toolchain.
-  - [ ] Formatting and lint commands pass and are documented.
-  - [ ] License and contribution agreement decisions are recorded as ADRs.
-  - [ ] The commands section of `CLAUDE.md` lists the real commands.
+  - [x] A fresh clone builds and tests with one documented command per toolchain.
+  - [x] Formatting and lint commands pass and are documented.
+  - [x] License and contribution agreement decisions are recorded as ADRs.
+  - [x] The commands section of `CLAUDE.md` lists the real commands.
 - **Complexity:** Small
 
 ## M1.2 — Continuous integration and quality gates

@@ -49,28 +49,33 @@ An ADR is never edited to change its meaning after acceptance; it is superseded 
 
 ## Commands
 
-> **Status: planned.** No build tooling exists yet. The commands below are the interface that milestone [M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold) must provide. M1.1 replaces this notice with the real commands and copies them into the root `CLAUDE.md`. If M1.1 chooses different names, this table is the one place to change.
+The task runner is [`just`](https://just.systems/), so that local and CI invocations are identical. The recipes are in the root [`justfile`](../../justfile); `just` with no argument lists them.
 
-The task runner is `just` (decided in M1.1; package scripts are the fallback), so that local and CI invocations are identical.
+**Prerequisites:** `rustup`, Node 26.15.0 (pinned in `.node-version` and `package.json`; pnpm refuses other versions), pnpm 12.29.0 (pinned in `package.json`), and `just` (`cargo install just --locked`). The Rust toolchain itself is pinned in `rust-toolchain.toml` and installed by `just setup`.
 
-| Purpose | Command | What it runs |
-| --- | --- | --- |
-| Install toolchains and dependencies | `just setup` | `rustup` targets from `rust-toolchain.toml`, `pnpm install`, `wasm-bindgen-cli`, `cargo-deny` |
-| Run the web app in development | `just dev` | WebAssembly build in watch mode and the Vite dev server |
-| Build everything | `just build` | `cargo build --workspace`, WebAssembly release build, `pnpm -r build` |
-| All checks, as CI runs them | `just check` | `fmt`, `lint`, `test`, `docs-check` |
-| Format | `just fmt` | `cargo fmt --all`, `pnpm prettier --write .` |
-| Lint | `just lint` | `cargo clippy --workspace --all-targets -- -D warnings`, `pnpm -r lint`, `pnpm -r typecheck` |
-| Rust tests | `just test-rust` | `cargo test --workspace` (prefer `cargo nextest` when available) |
-| TypeScript tests | `just test-web` | `pnpm -r test` (Vitest) |
-| Golden-image tests | `just test-golden` | Renders the golden suite with the software adapter and compares |
-| Update golden images | `just golden-update <name>` | Regenerates named references; requires review of the image diff |
-| End-to-end tests | `just test-e2e` | Playwright against a production build |
-| Benchmarks | `just bench` | Criterion benchmarks and the frame-time harness |
-| Dependency policy | `just deny` | `cargo deny check`, `pnpm audit` |
-| Documentation checks | `just docs-check` | Markdown link and anchor check over `docs/`, `README.md`, `CLAUDE.md` |
-| Regenerate bridge types | `just gen-types` | TypeScript types from the Rust bridge definitions; CI fails if the output differs |
-| Headless render | `cargo run -p chromavel-cli -- render <file> -o out.png` | From M1.6 |
+**A fresh clone:** `just setup`, then `just check`.
+
+| Purpose | Command | What it runs | Available |
+| --- | --- | --- | --- |
+| Install toolchains and dependencies | `just setup` | `rustup toolchain install` (toolchain and targets from `rust-toolchain.toml`), `pnpm install --frozen-lockfile`; later also `wasm-bindgen-cli`, `cargo-deny` | Now; tools added with M1.2, M1.3 |
+| Run the web app in development | `just dev` | WebAssembly build in watch mode and the Vite dev server | M1.3 |
+| Build everything | `just build` | `cargo build --workspace`; later the WebAssembly release build and `pnpm -r build` | Now; web build with M1.3 |
+| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`; `docs-check` once it exists | Now |
+| Format | `just fmt` | `cargo fmt --all`, `pnpm format` (Prettier; Markdown is excluded) | Now |
+| Check formatting | `just fmt-check` | `cargo fmt --all -- --check`, `pnpm format:check` | Now |
+| Lint | `just lint` | `cargo clippy --workspace --all-targets -- -D warnings`, `pnpm -r lint`, `pnpm -r typecheck` | Now |
+| Rust tests | `just test-rust` | `cargo test --workspace` | Now |
+| TypeScript tests | `just test-web` | `pnpm -r test` (Vitest) | Now |
+| Golden-image tests | `just test-golden` | Renders the golden suite with the software adapter and compares | M1.6 |
+| Update golden images | `just golden-update <name>` | Regenerates named references; requires review of the image diff | M1.6 |
+| End-to-end tests | `just test-e2e` | Playwright against a production build | With the first end-to-end test |
+| Benchmarks | `just bench` | Criterion benchmarks and the frame-time harness | With the first benchmark |
+| Dependency policy | `just deny` | `cargo deny check`, `pnpm audit` | M1.2 (T-0015) |
+| Documentation checks | `just docs-check` | Markdown link and anchor check over `docs/`, `README.md`, `CLAUDE.md` | M1.2 (T-0017) |
+| Regenerate bridge types | `just gen-types` | TypeScript types from the Rust bridge definitions; CI fails if the output differs | M1.3 |
+| Headless render | `cargo run -p chromavel-cli -- render <file> -o out.png` | | M1.6 |
+
+A command is added to the `justfile` by the task that first needs it, and its row here is updated in the same change.
 
 Running one test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 

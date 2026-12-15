@@ -1,13 +1,22 @@
 // End-to-end tests of apps/web (testing-strategy.md). Each suite runs against a
 // production build served by `vite preview`: `engine.spec.ts` against `dist/` (T-11),
-// `test-hooks.spec.ts` against the test-hooks build `dist-test-hooks/` (T-12).
-// Build both first: `just test-e2e` does.
+// `test-hooks.spec.ts` (T-12) and `render-spike.spec.ts` (M1.4) against the test-hooks
+// build `dist-test-hooks/`. Build both first: `just test-e2e` does.
+// CHROMAVEL_E2E_GPU=1 gives headless Chromium the GPU flags WebGPU needs on Linux; it
+// needs a real GPU, so CI leaves it unset and the WebGPU comparison is skipped there.
 import { defineConfig, devices } from "@playwright/test";
 
 const release = "http://127.0.0.1:4173";
 const testHooks = "http://127.0.0.1:4174";
+const gpuFlags = process.env.CHROMAVEL_E2E_GPU
+  ? {
+      launchOptions: {
+        args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan"],
+      },
+    }
+  : {};
 const browsers = [
-  { name: "chromium", use: devices["Desktop Chrome"] },
+  { name: "chromium", use: { ...devices["Desktop Chrome"], ...gpuFlags } },
   { name: "firefox", use: devices["Desktop Firefox"] },
   { name: "webkit", use: devices["Desktop Safari"] },
 ];
@@ -22,7 +31,7 @@ export default defineConfig({
     { name, testMatch: "engine.spec.ts", use: { ...use, baseURL: release } },
     {
       name: `${name}-test-hooks`,
-      testMatch: "test-hooks.spec.ts",
+      testMatch: ["test-hooks.spec.ts", "render-spike.spec.ts"],
       use: { ...use, baseURL: testHooks },
     },
   ]),

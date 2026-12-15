@@ -5,5 +5,11 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e", "src/app/test-hooks.ts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "e2e",
+    "src/app/test-hooks.ts",
+    "src/dev/render-spike-hooks.ts"
+  ]
 }

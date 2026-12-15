@@ -10,6 +10,14 @@
 //! the panic message, the call then traps, and the worker turns the trap into a
 //! `fatal` message and stops calling into the module.
 
+// `wgpu` creates surfaces from canvases only in the browser.
+// TODO(TD-24): replace with the session's renderer in M2.4; until then every build ships the spike.
+#[cfg(target_arch = "wasm32")]
+mod render_spike;
+
+#[cfg(target_arch = "wasm32")]
+pub use render_spike::{RenderSpike, RenderSpikeReadback};
+
 use std::cell::RefCell;
 
 use chromavel_engine::protocol::{Bridge, FromEngine, RequestId, ToEngine};

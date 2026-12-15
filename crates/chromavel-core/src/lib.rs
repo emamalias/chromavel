@@ -8,6 +8,10 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod geometry;
 pub mod id;
+pub mod paint;
 
+pub use geometry::{Affine, Point, Rect, Size, Vec2};
 pub use id::{DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds};
+pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};

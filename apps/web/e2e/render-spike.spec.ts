@@ -23,11 +23,21 @@ async function open(page: Page, query = ""): Promise<void> {
   await page.goto(`${ROUTE}${query}`);
   const status = page.getByTestId("spike-status");
   await expect(status).toHaveText(/^(Rendering|The renderer stopped)\.$/, { timeout: 20_000 });
-  if ((await status.textContent()) !== "Rendering.") {
-    // Name the renderer's error in the failure, so a CI log is enough to diagnose it.
-    const detail = await page.getByTestId("spike-failure-detail").textContent();
-    throw new Error(`The renderer stopped: ${detail ?? "no detail"}`);
-  }
+  if ((await status.textContent()) === "Rendering.") return;
+
+  const detail = (await page.getByTestId("spike-failure-detail").textContent()) ?? "no detail";
+  const unsupported =
+    (await page.getByRole("alert").getByRole("heading").textContent()) ===
+    "This device cannot run Chromavel";
+  // Without a GPU, Firefox offers no WebGL2 and Playwright's Linux WebKit none in workers, so
+  // they correctly get the unsupported-device message (M1.4 report, finding 9). Chromium
+  // always has SwiftShader, so it never skips.
+  test.skip(
+    unsupported && page.context().browser()?.browserType().name() !== "chromium",
+    `No WebGPU or WebGL2 in a worker in this environment: ${detail}`,
+  );
+  // Name the renderer's error in the failure, so a CI log is enough to diagnose it.
+  throw new Error(`The renderer stopped: ${detail}`);
 }
 
 async function readFrame(page: Page): Promise<number[]> {

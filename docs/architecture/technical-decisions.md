@@ -114,7 +114,7 @@ New records use this structure and the next free number:
 
 Every configuration started, rendered, recovered from two device losses without a reload and, with GPU access disabled (Chromium with WebGL and the GPU turned off), reported `gpu.unavailable`. In the production test-hooks build the browser tests measured 53 to 100 ms from page start to first frame. Frame rates are display-limited; frame time on the reference laptop is not yet measured.
 
-**Not covered yet:** Safari, Chrome and Edge on macOS and Windows, mobile devices and the reference laptop ([T-0097](../tasks/backlog.md)). The browser tests also run on Playwright's WebKit in CI (Linux, software rendering), which is not Safari.
+**Not covered yet:** Safari, Chrome and Edge on macOS and Windows, mobile devices and the reference laptop ([T-0097](../tasks/backlog.md)). In CI (Linux, no GPU) the rendering tests run in Chromium only: Firefox and Playwright's WebKit cannot render in a worker there (finding 9). Playwright's WebKit is not Safari in any case.
 
 **Binary size** ([OQ-05](open-questions.md#oq-05-webassembly-binary-size)): the release engine grew from 44.1 kB to 647.5 KiB with Brotli. The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL to GLSL translation) is most of it: a build with the WebGPU backend only is 91.4 KiB.
 
@@ -128,6 +128,7 @@ Every configuration started, rendered, recovered from two device losses without 
 6. **WebGL2 output matches WebGPU.** On hardware, both backends produce identical frames in Chromium and in Firefox. SwiftShader and Firefox's WebGL2 differ only on a few edge pixels of the quads, which are not anti-aliased; golden tolerances ([M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness)) need a differing-pixel budget for that.
 7. **WebGPU in automated tests.** Headless Chromium on Linux gets WebGPU only with `--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan` and a hardware GPU; Firefox needs the preference `dom.webgpu.enabled`. CI runners have no GPU, so CI covers WebGL2 on SwiftShader, and the WebGPU comparison runs locally with `CHROMAVEL_E2E_GPU=1` ([testing-strategy.md](../development/testing-strategy.md#ui-and-end-to-end-tests)).
 8. **Device-pixel size.** Safari lacks `devicePixelContentBoxSize`, and Playwright's device-scale emulation reports it in CSS pixels; the canvas host checks it against CSS size × ratio and falls back to that product.
+9. **No software WebGL2 in workers outside Chromium.** On a Linux machine without a GPU (the CI runners), Firefox offers no WebGL2 at all, and Playwright's WebKit offers it on the main thread but not in a worker; only Chromium has a software adapter (SwiftShader) everywhere. Both browsers then get `gpu.unavailable` and the unsupported-device message, which is the intended behavior ([KL-12](../tasks/known-limitations.md#kl-12--gpu-required)). The rendering tests skip themselves in that case, except in Chromium. Whether Safari renders in a worker is part of T-0097.
 
 **Recommendation:** nothing found contradicts this decision or the rendering half of ADR-005. Accept both once T-0097 confirms Safari and a second operating system.
 

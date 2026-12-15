@@ -8,17 +8,28 @@ import { createRoot } from "react-dom/client";
 
 import { EngineStatus } from "./app/EngineStatus";
 import { installTestHooks } from "./app/test-hooks";
-import { t } from "./i18n/messages";
+import { applyLocale } from "./i18n/locale";
+import { locales, t } from "./i18n/messages";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root element");
+
+/** Development routes and the pseudo-locale are compiled out of production builds. */
+const developmentBuild = import.meta.env.DEV || import.meta.env.MODE === "test-hooks";
+
+const locale = applyLocale({
+  requested: navigator.languages,
+  available: locales,
+  search: location.search,
+  allowPseudo: developmentBuild,
+});
 
 // Time from start to `ready` (SPEC-ENG-003 TR-7), read by T-11 through the User Timing API.
 performance.mark("engine:start");
 const client = startEngine({
   config: {
-    locale: navigator.language,
-    debug: import.meta.env.DEV || import.meta.env.MODE === "test-hooks",
+    locale,
+    debug: developmentBuild,
   },
 });
 client.ready.then(
@@ -27,10 +38,8 @@ client.ready.then(
 );
 installTestHooks(client);
 
-/** Development routes are compiled out of production builds. */
-const developmentRoutes = import.meta.env.DEV || import.meta.env.MODE === "test-hooks";
 const RenderSpikeRoute =
-  developmentRoutes && location.pathname === "/dev/render-spike"
+  developmentBuild && location.pathname === "/dev/render-spike"
     ? lazy(async () => ({ default: (await import("./dev/RenderSpikeRoute")).RenderSpikeRoute }))
     : null;
 

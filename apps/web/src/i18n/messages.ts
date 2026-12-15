@@ -1,8 +1,10 @@
-// The English message catalog (frontend-architecture.md, "Internationalization").
-// TODO(TD-23): replace with the message catalog mechanism of M1.5 (ICU message syntax,
-// plural and select, more languages); this one only substitutes `{name}` placeholders.
+// The application's message catalog (SPEC-EDT-010 FR-24): English source messages in ICU
+// message syntax. Translations are added to `translations` as `{ "<locale>": { … } }`.
+// Development routes keep their messages in `src/dev/messages.ts`.
 
-import type { EngineError, ErrorParam } from "@chromavel/engine-client";
+import type { EngineError } from "@chromavel/engine-client";
+
+import { type Catalog, catalogLocales, createTranslator } from "./catalog";
 
 const en = {
   "app.title": "Chromavel",
@@ -21,55 +23,32 @@ const en = {
   "error.generic": "Something went wrong ({code}).",
   "error.gpu.error": "The graphics device reported an error. Reload the page to continue.",
   "error.gpu.device_lost": "The graphics device was lost and could not be recovered.",
-  "spike.title": "Rendering spike",
-  "spike.options": "Renderer options",
-  "spike.backend.auto": "Automatic backend",
-  "spike.backend.webgpu": "Force WebGPU",
-  "spike.backend.webgl2": "Force WebGL2",
-  "spike.intermediate.unorm8": "Force 8-bit intermediate target",
-  "spike.canvas": "Test scene: six rotating, semi-transparent textured squares",
-  "spike.status.starting": "Starting the renderer…",
-  "spike.status.running": "Rendering.",
-  "spike.status.recovering": "The graphics device was lost. Recovering…",
-  "spike.status.failed": "The renderer stopped.",
-  "spike.unsupported.title": "This device cannot run Chromavel",
-  "spike.unsupported.body":
-    "Chromavel needs WebGPU or WebGL2 graphics, which this browser or device does not provide. Try another browser, or turn on hardware acceleration in the browser's settings.",
-  "spike.loseDevice": "Simulate device loss",
-  "spike.fact.backend": "Backend",
-  "spike.fact.adapter": "Adapter",
-  "spike.fact.surfaceFormat": "Surface format",
-  "spike.fact.intermediateFormat": "Intermediate format",
-  "spike.fact.float16": "16-bit float targets",
-  "spike.fact.maxTexture": "Maximum texture size",
-  "spike.fact.canvasSize": "Canvas size",
-  "spike.fact.firstFrame": "First frame",
-  "spike.fact.frameRate": "Frames per second",
-  "spike.fact.maxFrameInterval": "Longest frame interval",
-  "spike.fact.renderTime": "CPU time per frame",
-  "spike.fact.recoveries": "Device losses",
-  "spike.fact.lastRecovery": "Last recovery",
-  "spike.recoveries": "{losses} lost, {recoveries} recovered",
-  "spike.ms": "{value} ms",
-  "spike.canvasSize": "{width} × {height} device pixels, device-pixel ratio {ratio}",
-  "spike.yes": "Yes",
-  "spike.no": "No",
 } as const;
 
 export type MessageId = keyof typeof en;
 
-/** The message `id` with each `{name}` replaced by `params[name]`. */
-export function t(id: MessageId, params: Readonly<Record<string, ErrorParam>> = {}): string {
-  return en[id].replace(/\{(\w+)\}/g, (placeholder, name: string) => {
-    const value = params[name];
-    return value === undefined ? placeholder : String(value);
-  });
-}
+export const catalog: Catalog<MessageId> = { source: en };
 
-/** The localized message for an engine error code; unknown codes get the generic message. */
+/** The locales the application has messages for. */
+export const locales = catalogLocales(catalog);
+
+/** Formats an application message in the active locale. */
+export const t = createTranslator(catalog);
+
+/**
+ * The localized message for an engine error: `error.<code>` with the error's parameters.
+ * Unknown codes, and messages whose parameters the error lacks, get the generic message.
+ */
 export function errorMessage(error: EngineError): string {
   const id = `error.${error.code}`;
-  return isMessageId(id) ? t(id, error.params) : t("error.generic", { code: error.code });
+  if (isMessageId(id)) {
+    try {
+      return t(id, error.params);
+    } catch {
+      // A missing parameter; the code alone still identifies the error.
+    }
+  }
+  return t("error.generic", { code: error.code });
 }
 
 function isMessageId(id: string): id is MessageId {

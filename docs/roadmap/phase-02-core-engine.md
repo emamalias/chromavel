@@ -52,11 +52,11 @@ flowchart LR
 - **Testing:** **property tests are mandatory**: for random documents and random valid transactions, apply then undo restores a document equal to the original; undo then redo equals apply; invalid ops fail without partial changes; serialization round-trips for every op variant.
 - **Performance:** applying or undoing a transaction that moves 1,000 nodes completes in under 2 ms; history memory accounting is accurate within 10%.
 - **Acceptance criteria:**
-  - [ ] Only `Document::apply` can mutate a document (enforced by visibility).
-  - [ ] The property tests above pass with at least 10,000 cases in CI.
-  - [ ] A failed op inside a transaction leaves the document unchanged.
-  - [ ] An interaction with 500 preview updates results in exactly one history entry.
-  - [ ] Dropping the oldest history entries under budget pressure never corrupts later undo steps.
+  - [x] Only `Document::apply` can mutate a document (enforced by visibility).
+  - [x] The property tests above pass with at least 10,000 cases in CI.
+  - [x] A failed op inside a transaction leaves the document unchanged.
+  - [x] An interaction with 500 preview updates results in exactly one history entry.
+  - [x] Dropping the oldest history entries under budget pressure never corrupts later undo steps.
 - **Complexity:** Large
 
 ## M2.3 — Session and bridge protocol

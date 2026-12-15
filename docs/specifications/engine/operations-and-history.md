@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved (2026-12-16, T-0040) |
+| **Status** | Implemented (2026-12-16, T-0129) |
 | **Milestone** | [M2.2](../../roadmap/phase-02-core-engine.md#m22--ops-transactions-and-history) |
 | **Features** | ED-10 |
 | **Priority** | P0 |
@@ -230,12 +230,12 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 
 ## 11. Acceptance criteria
 
-- [ ] No public API other than transactions can mutate a document.
-- [ ] Property tests T-1, T-2, T-3 and T-9 pass in CI at the stated case counts.
-- [ ] Every error code in section 7 has a test.
-- [ ] An interaction with many updates yields exactly one history entry.
-- [ ] History memory stays within its budget in a stress test, and undo remains correct after eviction.
-- [ ] Change masks are minimal and correct for each property class.
+- [x] No public API other than transactions can mutate a document.
+- [x] Property tests T-1, T-2, T-3 and T-9 pass in CI at the stated case counts.
+- [x] Every error code in section 7 has a test.
+- [x] An interaction with many updates yields exactly one history entry.
+- [x] History memory stays within its budget in a stress test, and undo remains correct after eviction.
+- [x] Change masks are minimal and correct for each property class.
 
 ## 12. Dependencies
 
@@ -259,7 +259,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 - [x] 9. `Interaction`; test T-6.
 - [x] 10. Serialization of ops and transactions; test T-9.
 - [x] 11. Full property suite T-3; performance test T-11.
-- [ ] 12. Update specification status, backlog and milestone.
+- [x] 12. Update specification status, backlog and milestone.
 
 ## Open questions
 
@@ -275,6 +275,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
 | 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |
+| 2026-12-16 | Step 12 (T-0129): every acceptance criterion verified; status Implemented |
 | 2026-12-16 | Step 10 (T-0127): op format version 1 in section 6, approved by the maintainer; `serde` added to `chromavel-core`, and `serde_json` with exact float parsing |
 | 2026-12-16 | Step 11 (T-0128): the property tests read their case count from `CHROMAVEL_PROPTEST_CASES`; `just test-rust`, which CI runs, sets 10,000 for a release run of `chromavel-core` that also runs the performance tests. T-9 joins at the same count with step 10 |
 | 2026-12-16 | Step 9 (T-0126): `Interaction` signatures in section 7; an update applies the revert of the previous preview and the new preview as one strict transaction, so it is atomic, advances the revision once, and on failure leaves the previous preview applied; the committed entry's change set is everything any preview changed (an interaction that ends where it began is recorded, TD-32) |

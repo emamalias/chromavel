@@ -24,7 +24,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ED-07 | Multi-selection | P0 | v0.1 | M3.3 | |
 | ED-08 | Move, resize, rotate | P0 | v0.1 | M3.4 | Includes flip and nudge |
 | ED-09 | Alignment and distribution | P0 | v0.1 | M3.9 | Distribution is included because it shares the implementation |
-| ED-10 | Undo and redo | P0 | v0.1 | M2.2 | |
+| ED-10 | Undo and redo | P0 | v0.1 | M2.2 | Engine history since M2.2 (transactions, undo, redo, memory budget, interactions); the `Undo` and `Redo` commands and menu items come with the session in M2.3 |
 | ED-11 | Clipboard operations | P0 | v0.1 | M3.10 | Internal and system clipboard for images and text |
 | ED-12 | Keyboard shortcuts | P0 | v0.1 | M3.10 | Customization is P2 |
 | ED-13 | Context menus | P0 | v0.1 | M3.10 | |

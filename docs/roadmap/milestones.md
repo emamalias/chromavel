@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 7 |
+| v0.1 (MVP) | 29 | 8 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.2 (ops, transactions and history), in progress: SPEC-ENG-002's checklist is split into T-0118 – T-0129.
+**Next milestone:** M2.3 (session and bridge protocol), not started; it needs SPEC-ENG-003 approved for its M2.3 scope (T-0044).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -46,7 +46,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Done |
-| M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | In progress |
+| M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Done |
 | M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Not started |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.2 | Done: steps 1 – 12 of SPEC-ENG-002 in #39 – #52 (T-0118 – T-0128, T-0127, T-0131 – T-0133) and the closing pull request (T-0129), with SPEC-COL-001 steps 1 – 3 and 5; op format version 1 approved by the maintainer; the core remote apply now, its session wrapper with M2.3 (T-0044). Every acceptance criterion of SPEC-ENG-002 and the phase file verified: the mutators are crate-private and only transactions are public; T-1, T-2, T-3, T-9 and COL-001 T-5 at 10,000 cases in the CI release run; T-4 for every error code; T-6 with 500 updates; T-8 eviction and NFR-35; T-10 per property class; T-11 at 0.12 ms apply and 0.13 ms undo for 1,000 nodes in a local release build (budget 2 ms); TR-3 history accounting exact on its workload (budget 10%); COL-001 T-3 identical natively and in WebAssembly. Open: FR-10 net no-ops are recorded (TD-32); SPEC-COL-001 step 4 waits for the session. |
 | 2026-12-16 | M2.1 | Done: SPEC-ENG-001 reviewed and approved with SPEC-ENG-002 and the M2.1–M2.2 scope of SPEC-COL-001 (T-0040, #28); text bounds through a `TextExtents` provider and ranged `EditText`, by the maintainer's decision. Steps 1 – 10 in #29 – #37 and the closing pull request (T-0108 – T-0117). Every acceptance criterion of SPEC-ENG-001 and the phase file verified: unit tests T-1 – T-4, T-9, T-10; property tests T-5 and T-6 (512 cases) passing locally and in CI; T-7 at 1.4 ms for 10,020 nodes in a local release build (budget 5 ms), after replacing SipHash with an ID hasher (TD-31); WebAssembly build and Clippy for `chromavel-core`; `cargo doc` without warnings. |
 | 2026-12-15 | M1.4 | Done, closed by the maintainer without the device runs of T-0097 (no macOS, Windows or phone available); they continue as T-0107. ADR-003 accepted, and ADR-005's rendering half, on the Linux evidence of the spike report. Open: "The confirmation criteria in ADR-003 are met" stays unticked, since Safari and a second operating system are not verified. |
 | 2026-12-15 | M1.5 | Done: steps 5 – 10 in pull requests #18 – #23; every acceptance criterion of SPEC-EDT-010 and the phase file verified against the running build in Chromium, Firefox and WebKit (WebKit through Playwright's container locally, natively in CI). Open: the first visual snapshot baselines (T-0106), taken by the manual workflow once it is on `main`; Firefox axe gap TD-28; new limitation KL-19. Size: application JavaScript and CSS 166.0 kB Brotli of 350 kB (NFR-11). |

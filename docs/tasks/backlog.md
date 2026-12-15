@@ -30,8 +30,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators; split into T-0118 – T-0129, one per checklist step | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | In progress |
-| T-0129 | Verify acceptance criteria; update specification status, backlog and milestone | build | M2.2 | SPEC-ENG-002 §13 step 12 | S | T-0127, T-0133 | Not started |
 | T-0044 | Approve SPEC-ENG-003; implement session, command dispatch, view models, generated types; `Session::apply_remote` (decoding with `decode_transaction`, a rejection as `ApplyOutcome::Rejected`) and `subscribe_transactions` over the core remote apply (SPEC-COL-001 step 4) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | L (split) | T-0042, T-0022 | Not started |
 | T-0130 | Public construction of container nodes with children (for example `GroupData::with_children`), so that a caller outside `chromavel-core` can build an `InsertSubtree` carrying a whole subtree; today it must insert the container and then each child | build | M2.3 | SPEC-ENG-002 section 6, `InsertSubtree` | S | T-0042 | Not started |
 | T-0045 | Approve SPEC-RND-001; implement the compositor | build | M2.4 | [SPEC-RND-001](../specifications/rendering/compositor.md) §13 | L (split) | T-0029, T-0041, T-0035 | Not started |
@@ -136,6 +134,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | T-0119 | `PropPatch` with `CommonPatch`, `KindPatch` (artboard, shape, image, text) and extension changes; applying a patch captures the previous values of exactly the properties set and the mask of those that changed (SPEC-ENG-002 step 2) | 2026-12-16 |
 | T-0118 | `OpError` with the stable `op.*` codes; `Change`, `ChangeKind`, `PropMask` and `ChangeSet` with per-node merging; `Revision` on the document, outside structural equality (SPEC-ENG-002 step 1, T-12 in part) | 2026-12-16 |
 | T-0117 | Documentation pass; performance test T-7 in release through `just test-rust` (1.4 ms for 10,020 nodes after replacing SipHash with an ID hasher, TD-31); `chromavel-core` linted for WebAssembly in `just lint`; acceptance criteria verified; M2.1 closed (SPEC-ENG-001 step 10) | 2026-12-16 |
+| T-0129 | SPEC-ENG-002 acceptance criteria verified; specification Implemented, M2.2 Done | 2026-12-16 |
+| T-0042 | SPEC-ENG-002 (ops, transactions, history) implemented through T-0118 – T-0129, with T-0127 and T-0131 – T-0133 for SPEC-COL-001 | 2026-12-16 |
 | T-0041 | SPEC-ENG-001 (document model) implemented through T-0108 – T-0117 | 2026-12-16 |
 | T-0116 | Structural equality of documents; proptest generators of valid documents (`arb`: pages, every node kind, nesting to depth 8, assets for images) for reuse in M2.2; T-5 and T-6 at 512 cases (SPEC-ENG-001 step 9) | 2026-12-16 |
 | T-0115 | `NodeKind::Unknown` with its tag, members and children (in tree queries, bounds and validation); `ExtensionMap` and unknown members on document, page and node, as `serde_json::Value` (SPEC-ENG-001 step 8, T-10) | 2026-12-16 |

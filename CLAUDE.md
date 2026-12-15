@@ -81,7 +81,9 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 | `just test-wasm-browsers` | The same in headless Chrome and Firefox (needs `chromedriver` and `geckodriver`) |
 | `just size-check` | Production build sizes against the NFR-10 and NFR-11 budgets |
 | `just test-web` | `pnpm -r test` (Vitest) |
-| `just test-e2e` | Both web builds, then Playwright (SPEC-EDT-010 shell tests, which include SPEC-ENG-003 T-11 and T-12 as T-18 and T-19, and the M1.4 rendering spike) in Chromium, Firefox and WebKit; WebKit needs Playwright's system libraries (CI installs them); `CHROMAVEL_E2E_GPU=1` adds WebGPU in Chromium on a machine with a GPU; `CHROMAVEL_E2E_SNAPSHOTS=1` compares the visual snapshots, which CI does and local runs skip (baselines come from the manual "Visual snapshot baselines" workflow) |
+| `just test-golden` | Golden-image tests on the software adapter (needs Lavapipe); failure images in `target/golden/` |
+| `just golden-update <name>` | Rewrite the named golden references; explain the change in the pull request |
+| `just test-e2e` | Both web builds and the CLI, then Playwright (SPEC-EDT-010 shell tests, which include SPEC-ENG-003 T-11 and T-12 as T-18 and T-19, and the M1.4 rendering spike) in Chromium, Firefox and WebKit; WebKit needs Playwright's system libraries (CI installs them); `CHROMAVEL_E2E_GPU=1` adds WebGPU in Chromium on a machine with a GPU; `CHROMAVEL_E2E_SNAPSHOTS=1` compares the visual snapshots, which CI does and local runs skip (baselines come from the manual "Visual snapshot baselines" workflow) |
 | `just gen-types` / `just gen-types-check` | Regenerate the TypeScript bridge types from Rust / fail if the committed ones are stale |
 | `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
 | `just deps-check` | Crate dependency-direction rules |
@@ -91,7 +93,7 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 One test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 
-Not available yet: `just test-golden`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
+Not available yet: `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
 
 ## Keeping status current
 

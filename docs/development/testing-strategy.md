@@ -55,27 +55,33 @@ flowchart BT
 
 ## Golden image tests
 
-**Harness.** `chromavel-cli render` loads a scene (a `.chromavel` file or a builder script), renders with a fixed configuration, and compares with a reference PNG under `tests/golden/`. Introduced in [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness).
+**Harness.** Golden tests live in `crates/chromavel-cli/tests/golden.rs`. Each renders a scene with the headless renderer on the software adapter, at a device-pixel ratio of 1, and passes the image to `chromavel_cli::golden::Harness::check` with its reference name and a tolerance class; references are PNGs under `tests/golden/`. `chromavel render` draws the same scenes from the command line, and `chromavel compare <expected> <actual> --tolerance <class>` applies the same comparison to any two PNGs, which the browser test of the spike scene uses (`apps/web/e2e/render-spike.spec.ts`). Built-in scenes come first; documents follow with M2.4 and M2.8. Introduced in [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness).
 
 **Determinism.**
 
-- Canonical references are produced with a software GPU adapter (Lavapipe on Linux CI), a fixed device pixel ratio of 1 unless the test states otherwise, bundled fonts only, and no dependence on the clock or locale.
-- The adapter and its version are pinned in the CI image; upgrading it is a dedicated change that regenerates references.
+- References are produced with Lavapipe, Mesa's software Vulkan adapter, pinned in CI to Ubuntu 24.04's `mesa-vulkan-drivers` `24.0.5-1ubuntu1` (the release pocket, which never changes). Lavapipe renders the same scene identically on every run. Upgrading it is a dedicated change that regenerates the references.
+- A device-pixel ratio of 1 unless the test states otherwise, bundled fonts only, and no dependence on the clock or locale.
 
-**Tolerance.** Initial values, to be calibrated in M1.6 and then fixed here:
+**Tolerance.** A pixel *differs* when one of its channels differs by more than the class's per-channel allowance; a comparison passes when the share of differing pixels and the largest channel difference are within the class. Calibrated in M1.6 on the spike scene (256 × 256, 65,536 pixels):
 
-| Comparison | Passes when |
-| --- | --- |
-| Same backend as the reference (software adapter) | Every channel of every pixel differs by at most 1 (of 255) |
-| Other backends (WebGPU, WebGL2, native hardware) and browser versus native | At most 0.1% of pixels differ by more than 2 per channel, and no pixel differs by more than 16 |
-| Export versus screen at the equivalent zoom | Same as "other backends" |
-| With the 8-bit intermediate fallback ([OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2)) | Per-test tolerance stated in the test, never above 4 per channel |
+| Class | Comparison | Passes when | Calibration |
+| --- | --- | --- | --- |
+| Same backend (`SAME_BACKEND`) | Software adapter, as the reference | At most 0.1% of pixels differ at all, and none by more than 1 | Pinned Lavapipe: identical. Lavapipe from Mesa 26.3.1: 21 pixels differ, by 1. A one-shade change of one quad's colour: 1,355 pixels |
+| Cross backend (`CROSS_BACKEND`) | Other backends (WebGPU, WebGL2, native hardware), browser versus native | At most 0.1% of pixels differ by more than 2 per channel | Chromium's WebGL2 on SwiftShader: 24 pixels; Firefox's WebGL2 and native Vulkan on an AMD GPU: at most 1 pixel. Native hardware differs by at most 1 everywhere |
+| Export versus screen at the equivalent zoom | | Same as cross backend | |
+| With the 8-bit intermediate fallback ([OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2)) | | Per-test tolerance stated in the test, never above 4 per channel | Lavapipe, 8-bit against 16-bit float: at most 2 |
+
+Cross-backend comparisons do not cap how much a differing pixel may differ: the spike's quads are not anti-aliased, so a rasterizer may cover an edge pixel that another leaves to the backdrop (up to 165 per channel; [M1.4 report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 6). A cap returns with anti-aliased content ([TD-30](../tasks/technical-debt.md)).
 
 A test may declare a looser tolerance only with a comment giving the reason (for example a blur with a large radius on a different backend). Tolerances are never loosened to make a failing test pass without understanding the difference.
 
-**Failure output.** The harness writes the actual image, the expected image and a difference image, and CI uploads them as artifacts.
+**Failure output.** On a mismatch the harness writes `expected.png`, `actual.png` and `difference.png` to `target/golden/<name>/`, and the failure message gives the number of differing pixels and the largest difference. In the difference image, unchanged pixels are the reference in dark grey, differences within the per-channel allowance yellow and beyond it magenta, brighter when larger. CI uploads `target/golden/` as an artifact.
 
-**Updating references.** `just golden-update <name>` regenerates named references. The pull request must say why the output changed, and the reviewer looks at the image diff. Bulk regeneration without explanation is rejected.
+**Running.** `just test-golden` runs the golden tests; they need Lavapipe (`mesa-vulkan-drivers` on Debian and Ubuntu, `vulkan-swrast` on Arch). Plain `cargo test` skips them (`#[ignore]`), because the Rust job has no adapter. A Lavapipe other than the pinned one stays within the same-backend class on the current scenes; if it does not, trust CI.
+
+**Adding a golden test.** Add a test to `crates/chromavel-cli/tests/golden.rs` that renders one small scene (typically 256 × 256) and calls `Harness::for_repository().check("<name>", &image, Tolerance::SAME_BACKEND)`, marked `#[ignore = "needs Lavapipe; run with just test-golden"]` like the others. Create its reference with `just golden-update <name>` and commit `tests/golden/<name>.png`.
+
+**Updating references.** `just golden-update <name>[,<name>…]` rewrites only the named references, from this machine's software adapter; nothing is written without naming it. Commit references made with the pinned Lavapipe: CI's golden job ([CI gates](#ci-gates)) uploads the rendered images when a reference differs, and a reference can be taken from there. The pull request must say why the output changed, and the reviewer looks at the image diff. Bulk regeneration without explanation is rejected.
 
 **Scope discipline.** Scenes are small (typically 256 × 256) and test one thing. The reference document (defined in [non-functional-requirements.md](../product/non-functional-requirements.md#reference-environments)) is the only large scene.
 

@@ -118,9 +118,18 @@ size-check: build-web
 test-web:
     pnpm -r test
 
-# Browser tests (Playwright: Chromium, Firefox, WebKit) against the production and test-hooks builds of apps/web.
+# Browser tests (Playwright: Chromium, Firefox, WebKit) against the production and test-hooks builds of apps/web; the CLI compares the spike frame with its golden reference.
 test-e2e: build-web build-web-test-hooks
+    cargo build -p chromavel-cli
     pnpm --filter @chromavel/web exec playwright test
+
+# Golden-image tests on the software adapter (Lavapipe); on failure the images are in target/golden/<name>/.
+test-golden:
+    cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
+
+# Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
+golden-update names:
+    CHROMAVEL_GOLDEN_UPDATE="{{ names }}" cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
 
 # Regenerate the TypeScript bridge types from Rust (ADR-022) and format them.
 gen-types:

@@ -2,6 +2,12 @@
 // the canvas is not blank, forced WebGL2 matches WebGPU, a lost device recovers without
 // a reload, size and device-pixel ratio follow the canvas, and a browser without GPU
 // access gets the unsupported-device message. Measurements are printed for the report.
+// M1.6: the browser's frame matches the golden reference that `chromavel render` draws,
+// compared by `chromavel compare` (built by `just test-e2e`).
+import { spawnSync } from "node:child_process";
+import { writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
 import { chromium, expect, type Page, test } from "@playwright/test";
 
 const ROUTE = "/dev/render-spike";
@@ -18,6 +24,11 @@ const CHANNEL_TOLERANCE = 2;
  * rasterization rules may differ on edge pixels (M1.4 report: 0.09 % on SwiftShader).
  */
 const MAX_DIFFERING_CHANNEL_SHARE = 0.005;
+/** The CLI and the spike scene's golden reference (M1.6), rendered at the readback time and size. */
+const CLI = fileURLToPath(new URL("../../../target/debug/chromavel", import.meta.url));
+const SPIKE_REFERENCE = fileURLToPath(
+  new URL("../../../tests/golden/spike-scene.png", import.meta.url),
+);
 
 async function open(page: Page, query = ""): Promise<void> {
   await page.goto(`${ROUTE}${query}`);
@@ -122,6 +133,47 @@ test("forcing WebGL2 gives the same frame as WebGPU", async ({ browser }) => {
   }
   console.log(`webgpu vs webgl2: ${String(differing)} of ${String(webGpu.length)} channels differ`);
   expect(differing / webGpu.length).toBeLessThanOrEqual(MAX_DIFFERING_CHANNEL_SHARE);
+});
+
+test("the frame matches the golden reference drawn by chromavel render", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  const backend = await fact(page, "spike.fact.backend");
+  const rgba = await readFrame(page);
+  // Opaque everywhere, so the straight-alpha canvas below stores the pixels unchanged.
+  expect(rgba.filter((value, index) => index % 4 === 3 && value !== 255)).toHaveLength(0);
+  const png = await page.evaluate(
+    async ([pixels, size]) => {
+      const canvas = new OffscreenCanvas(size, size);
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("no 2D context");
+      context.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
+      const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+      return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+    },
+    [rgba, READBACK_SIZE_PX] as const,
+  );
+  const actual = testInfo.outputPath("spike-scene-actual.png");
+  await writeFile(actual, Buffer.from(png, "base64"));
+
+  const result = spawnSync(
+    CLI,
+    [
+      "compare",
+      SPIKE_REFERENCE,
+      actual,
+      "--tolerance",
+      "cross-backend",
+      "--difference",
+      testInfo.outputPath("spike-scene-difference.png"),
+    ],
+    { encoding: "utf8" },
+  );
+  expect(result.error, `run ${CLI}: build it with cargo build -p chromavel-cli`).toBeUndefined();
+  // Printed for the tolerance calibration in testing-strategy.md.
+  console.log(`${testInfo.project.name} (${backend}) vs golden: ${result.stdout}${result.stderr}`);
+  expect(result.status, result.stderr).toBe(0);
 });
 
 test("a lost device recovers without reloading the page", async ({ page }) => {

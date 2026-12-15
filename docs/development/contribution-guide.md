@@ -4,7 +4,7 @@ How to contribute to Chromavel. This is the detailed guide; the root [`CONTRIBUT
 
 ## Current state of the project
 
-Chromavel is at the start of implementation: the repository contains the documentation and the workspace scaffold ([M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)), but no feature code yet. The most useful contributions right now are:
+Chromavel is at the start of implementation: the repository contains the documentation, the workspace scaffold and CI ([M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold), [M1.2](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)), but no feature code yet. The most useful contributions right now are:
 
 - Reviewing the [architecture](../architecture/system-overview.md) and the [technical decisions](../architecture/technical-decisions.md), especially those marked `Proposed`.
 - Evidence or experience that helps resolve an [open question](../architecture/open-questions.md).
@@ -85,11 +85,11 @@ Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md) (Co
 
 ## Maintainers' recommendations for repository settings
 
-Recorded here so that they are applied when the repository opens for code (M1.2):
+Applied on 2026-12-15 with M1.2, except where noted:
 
 - Protect `main`: require pull requests and passing checks; disallow force pushes. While the project has one maintainer no approving review is required, because GitHub does not let authors approve their own pull requests; require one approving review once there is a second maintainer. The required checks are the jobs of `.github/workflows/ci.yml`: `Rust`, `TypeScript`, `Docs and crate rules`, `Dependency policy` and `DCO sign-off`.
-- Require linear history (squash merge).
-- Enable private vulnerability reporting (enabled 2026-12-15; [`SECURITY.md`](../../SECURITY.md) relies on it) and dependency alerts.
+- Require linear history (squash merge). Linear history is required; restricting the merge button to squash merge is not applied yet.
+- Enable private vulnerability reporting (enabled 2026-12-15; [`SECURITY.md`](../../SECURITY.md) relies on it) and dependency alerts (not enabled yet).
 - Workflows run with least-privilege tokens (`contents: read`) and actions pinned to full commit SHAs; workflows from forks do not receive secrets.
 - [`.github/CODEOWNERS`](../../.github/CODEOWNERS) maps `crates/chromavel-core`, the file-format code, the bridge, `docs/architecture` and the CI and dependency policy to their reviewers.
 

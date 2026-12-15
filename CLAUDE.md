@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working in this repository. Human contribu
 
 **Chromavel** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
 
-**Current state: M1.1 (scaffold) done; no feature code yet.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
+**Current state: M1.1 (scaffold) and M1.2 (CI and quality gates) done; no feature code yet.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, repository checks in `tools/`, the CI workflow in `.github/workflows/ci.yml`, `deny.toml`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
 
 ## Before you do anything
 

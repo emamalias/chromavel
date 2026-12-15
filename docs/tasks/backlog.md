@@ -20,12 +20,6 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0014 | CI workflows: Rust (format, Clippy, test, docs), TypeScript (types, lint, test), caching, least-privilege permissions | ops | M1.2 | [CI gates](../development/testing-strategy.md#ci-gates) | M | T-0012 | In review |
-| T-0015 | `cargo deny` configuration with the license allow-list; `pnpm audit` step | ops | M1.2 | [Adding a dependency](../development/development-guidelines.md#adding-a-dependency) | S | T-0014 | In review |
-| T-0016 | Crate dependency-direction check in CI | ops | M1.2 | [Crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | S | T-0014 | In review |
-| T-0017 | Markdown link and anchor check for `docs/`, `README.md`, `CLAUDE.md` in CI | ops | M1.2 | [docs/README.md](../README.md) | S | T-0014 | In review |
-| T-0018 | Pull request template with the definition of done, including the SPEC-COL-001 review item; DCO sign-off check ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)); `CODEOWNERS`; branch protection | ops | M1.2 | [Definition of done](../development/development-guidelines.md#definition-of-done) | S | T-0014 | In review |
-| T-0019 | Verify each gate by a deliberately failing change (then revert) | ops | M1.2 | M1.2 acceptance criteria | S | T-0014 – T-0018 | In progress |
 | T-0020 | `chromavel-wasm` crate; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0012 | Not started |
 | T-0093 | CI builds the static site of `apps/web` and uploads it as a workflow artifact (moved from M1.2: there is no web build before M1.3) | ops | M1.3 | [M1.2 scope](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates) | S | T-0020 | Not started |
 | T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0020 | Not started |
@@ -149,3 +143,9 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | T-0011 | pnpm workspace with `apps/web`, `packages/engine-client`, `packages/ui` (one test each); shared TypeScript (project references, strict), ESLint, Prettier and Vitest configuration; Node 26.15.0 and pnpm 12.29.0 pinned; held-back versions recorded as TD-21 and TD-22 | 2026-12-15 |
 | T-0013 | `SECURITY.md` (GitHub private vulnerability reporting, enabled on the repository), `CODE_OF_CONDUCT.md` (Contributor Covenant 3.0), root `CONTRIBUTING.md`, `.editorconfig`, `.gitignore` | 2026-12-15 |
 | T-0012 | Root `justfile` with `setup`, `build`, `check`, `fmt`, `fmt-check`, `lint`, `test-rust`, `test-web`; command table in the guidelines and `CLAUDE.md` lists the real commands and when the rest arrive. M1.1 verified: fresh clone passes `just setup` and `just check` | 2026-12-15 |
+| T-0014 | CI workflows: Rust (format, Clippy, test, docs), TypeScript (types, lint, test), caching, least-privilege permissions | 2026-12-15 |
+| T-0015 | `cargo deny` configuration with the license allow-list; `pnpm audit` step | 2026-12-15 |
+| T-0016 | Crate dependency-direction check in CI | 2026-12-15 |
+| T-0017 | Markdown link and anchor check for `docs/`, `README.md`, `CLAUDE.md` in CI | 2026-12-15 |
+| T-0018 | Pull request template with the definition of done, including the SPEC-COL-001 review item; DCO sign-off check ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)); `CODEOWNERS`; branch protection | 2026-12-15 |
+| T-0019 | Verify each gate by a deliberately failing change (then revert) | 2026-12-15 |

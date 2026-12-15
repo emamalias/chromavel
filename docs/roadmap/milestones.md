@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 1 |
+| v0.1 (MVP) | 29 | 2 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,14 +28,14 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M1.2 (M1.3 and M1.5 can also start).
+**Next milestone:** M1.3 (M1.5 can also start).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | Done |
-| M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | In progress |
+| M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Done |
 | M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Not started |
 | M1.5 | Application shell and design system base | v0.1 | M | M1.1 | SPEC-EDT-010 (planned) | Not started |
@@ -190,5 +190,6 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-15 | M1.2 | Done. Each gate was shown to fail in CI on a deliberately broken change (draft pull request #2, closed): rustfmt, Clippy, Rust test, rustdoc, Prettier, ESLint, type check, Vitest, crate dependency direction, broken link, broken anchor, GPL crate, GPL npm package, unsigned commit. Clean runs take under a minute per job. Branch protection on `main` requires the five CI checks. |
 | 2026-12-15 | M1.2 | Scope change: the static-site build artifact moves to M1.3 (T-0093), because `apps/web` has no build until the WebAssembly pipeline and Vite setup exist. |
 | 2026-12-15 | — | Roadmap created. No implementation started. |

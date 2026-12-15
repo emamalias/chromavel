@@ -34,6 +34,8 @@ unused-allowed-license = "allow"
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
+# This applies only to crates with `publish = false`. Workspace crates do not set it yet, so a
+# path dependency between them also needs a `version` (or the crates need `publish = false`).
 # Banned crates are added here with the reason.
 deny = []
 

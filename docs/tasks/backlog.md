@@ -20,17 +20,9 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0020 | `chromavel-engine` `protocol` module and `chromavel-wasm` adapter; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 step 1 | M | T-0012 | Done |
-| T-0093 | CI builds the static site of `apps/web` and uploads it as a workflow artifact (moved from M1.2: there is no web build before M1.3) | ops | M1.3 | [M1.2 scope](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates) | S | T-0020 | Done |
-| T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR; wire `just gen-types` and the staleness check | spike | M1.3 | [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge), SPEC-ENG-003 §13 step 2 | M | T-0020 | Done |
-| T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting; engine version shown in `apps/web` | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 steps 3 – 5 | M | T-0022 | Done |
-| T-0095 | `just dev` rebuilds the engine when Rust sources change (watch mode); measure the edit-to-reload loop | build | M1.3 | [M1.3 technical considerations](../roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap) | S | T-0021 | Done |
 | T-0096 | Manual check in Safari: the engine version appears, and a deliberate panic is reported (test-hooks build); record the Safari version and tick the M1.3 Safari criterion. WebKit already passes T-11 and T-12 in CI. Blocked: no macOS available (2026-12-15) | build | M1.3 follow-up | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §11 | S | T-0021 | Blocked |
-| T-0024 | WebAssembly and bundle size budgets enforced in CI, with a delta comment | ops | M1.3 | [NFR-10, NFR-11](../product/non-functional-requirements.md#loading-and-size) | S | T-0020 | Done |
-| T-0025 | `wasm-bindgen-test` job on headless Chromium and Firefox, including T-5 (in its own test binary) | ops | M1.3 | [testing-strategy.md](../development/testing-strategy.md) | S | T-0020 | Done |
 | T-0107 | Manual rendering-spike matrix, carried over from T-0097: Safari on macOS, Chrome and Edge on Windows, Firefox's default WebGPU on Windows, one phone; 60 fps and first-frame time on the reference laptop; add rows to the spike report, and reopen ADR-003 or ADR-005 if a result contradicts them. Blocked: no macOS, Windows or phone available (2026-12-15); resume when one is | spike | M1.4 follow-up | [Spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15) | S | — | Blocked |
 | T-0106 | Run the "Visual snapshot baselines" workflow on `main` and commit its PNGs into `apps/web/e2e/snapshots.spec.ts-snapshots/`, so that CI compares SPEC-EDT-010 T-15 | ops | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) T-15, open question 1 | S | T-0033 | Not started |
-| T-0034 | `chromavel-cli` with a `render` subcommand using the native software adapter | build | M1.6 | [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness) | M | T-0026 | Not started |
 | T-0035 | Golden-image harness: comparison, tolerance classes, artifact output, update command; calibrate tolerances and fix them in the testing strategy | build | M1.6 | [Golden image tests](../development/testing-strategy.md#golden-image-tests) | M | T-0034 | Not started |
 | T-0036 | Golden tests in CI with a pinned software adapter | ops | M1.6 | [CI gates](../development/testing-strategy.md#ci-gates) | S | T-0035 | Not started |
 
@@ -131,6 +123,14 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0034 | `chromavel-cli` with a `render` subcommand: the spike scene to PNG through a headless renderer on native `wgpu` (Vulkan, including the software adapter) | 2026-12-15 |
+| T-0025 | `wasm-bindgen-test` job on headless Chromium and Firefox, including T-5 (in its own test binary) | 2026-12-15 |
+| T-0024 | WebAssembly and bundle size budgets enforced in CI, with a delta comment | 2026-12-15 |
+| T-0095 | `just dev` rebuilds the engine when Rust sources change (watch mode); measure the edit-to-reload loop | 2026-12-15 |
+| T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting; engine version shown in `apps/web` | 2026-12-15 |
+| T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR; wire `just gen-types` and the staleness check | 2026-12-15 |
+| T-0093 | CI builds the static site of `apps/web` and uploads it as a workflow artifact (moved from M1.2: there is no web build before M1.3) | 2026-12-15 |
+| T-0020 | `chromavel-engine` `protocol` module and `chromavel-wasm` adapter; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | 2026-12-15 |
 | T-0097 | Manual rendering-spike matrix. Closed by the maintainer without the runs, which no device was available for; they continue as T-0107 | 2026-12-15 |
 | T-0029 | Record spike outcomes: report, OQ-05 and OQ-06 decisions and the ADR-009 fallback rule recorded; ADR-003 accepted and ADR-005's rendering half accepted by the maintainer on the Linux evidence, without the T-0097 runs | 2026-12-15 |
 | T-0104 | Verify M1.5 acceptance criteria against the running build; close the milestone | 2026-12-15 |

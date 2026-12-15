@@ -313,7 +313,7 @@ Each step is one pull request that leaves `just check` green; steps 5 – 9 also
 - [x] 1. (T-0098) The message catalog mechanism with ICU formatting, locale negotiation, English fallback and the pseudo-locale; existing messages migrated; the lint rule against hard-coded strings; TD-23 closed (T-1 – T-3).
 - [x] 2. (T-0031) Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and the pre-paint script with `localStorage`; frontend-architecture.md's preferences row updated (T-4).
 - [x] 3. (T-0099) Component-test setup (jsdom, Testing Library, axe in Vitest); base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover (T-5 for these).
-- [ ] 4. (T-0100) Base components, part 2: tabs, slider, number field, select, toast region and queue (T-5 for these).
+- [x] 4. (T-0100) Base components, part 2: tabs, slider, number field, select, toast region and queue (T-5 for these).
 - [ ] 5. (T-0101) Router and screens: TanStack Router, `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes including `/dev/components` (the gallery) and `/dev/render-spike` (T-9).
 - [ ] 6. (T-0102) Command registry, menu bar generation and the shortcut handler; theme and About commands; the About dialog; the engine state store (T-6).
 - [ ] 7. (T-0032) Editor layout: regions and landmarks, region cycling, panel toggles and empty states, the narrow overlay layout, the canvas host and the status bar (T-10, T-13).
@@ -323,7 +323,7 @@ Each step is one pull request that leaves `just check` green; steps 5 – 9 also
 
 ## Open questions
 
-Each had a proposal; the maintainer approved the specification on 2026-12-15 with every proposal accepted.
+Questions 1 – 7 had proposals, all accepted when the maintainer approved the specification on 2026-12-15. Question 8 arose during implementation.
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
@@ -334,6 +334,7 @@ Each had a proposal; the maintainer approved the specification on 2026-12-15 wit
 | 5 | Visual direction of the tokens: palette and accent color | Step 2 | Accepted (2026-12-15): neutral grays with one blue accent, chosen to meet the contrast targets in both themes; revisited with the product name and branding ([OQ-22](../../architecture/open-questions.md#oq-22-product-name-clearance)) |
 | 6 | Strings React Aria Components supplies internally (for example the increment and decrement labels of a number field) come from its own translations, not from our catalog | Step 3 | Accepted (2026-12-15): accepted where React Aria offers no prop to pass our own label, because they follow the negotiated locale; where a prop exists, the label comes from the catalog |
 | 7 | Show the unsupported-device screen for a missing graphics API now, although the main engine draws nothing until M2.4? | Step 8 | Accepted (2026-12-15): yes; [KL-12](../../tasks/known-limitations.md) already makes WebGL2 or WebGPU a requirement, and users should not start work they cannot finish |
+| 8 | React Aria's toast region is a landmark that React Aria's own landmark navigation reaches with F6 ([`useLandmark`](https://react-spectrum.adobe.com/react-aria/useLandmark.html)). How do the shell's region cycling (FR-12) and React Aria's landmark navigation work together, so that F6 neither skips the toasts nor moves twice? | Step 7 | Open: decided in step 7 by trying both: register the shell's regions as React Aria landmarks (one F6 handler), or keep the registry's handler and include the toast region in its cycle |
 
 ## Change log
 
@@ -344,3 +345,4 @@ Each had a proposal; the maintainer approved the specification on 2026-12-15 wit
 | 2026-12-15 | Step 1 done: no `useMessages()` hook, since the locale is fixed at start-up; `@formatjs/icu-messageformat-parser` added for the pseudo-locale; the component-test setup moves to step 3, where the first components need it |
 | 2026-12-15 | Step 2 done: tokens use `light-dark()` resolved by `color-scheme`, so the system preference needs no script; a unit test checks the TR-3 contrast pairs of the tokens in both themes |
 | 2026-12-15 | Step 3 done: button, icon button, toggle button (text or icon with tooltip), tooltip, menu (sections, separators, shortcuts, selection, submenus), modal dialog, alert dialog and popover, with keyboard and axe tests in jsdom |
+| 2026-12-15 | Step 4 done: tabs, slider, number field, select and toast region and queue. The toast uses React Aria's `UNSTABLE_` toast ([TD-26](../../tasks/technical-debt.md)); open question 8 added on how F6 region cycling meets React Aria's landmark navigation |

@@ -30,6 +30,27 @@ export {
   MenuTrigger,
   SubmenuTrigger,
 } from "./components/Menu";
+export { NumberField, type NumberFieldProps } from "./components/NumberField";
 export { Popover, type PopoverProps } from "./components/Popover";
+export { Select, SelectItem, type SelectItemProps, type SelectProps } from "./components/Select";
+export { Slider, type SliderProps } from "./components/Slider";
+export {
+  Tab,
+  TabList,
+  type TabListProps,
+  TabPanel,
+  type TabPanelProps,
+  type TabProps,
+  Tabs,
+  type TabsProps,
+} from "./components/Tabs";
+export {
+  TOAST_TIMEOUT_MS,
+  type ToastContentValue,
+  ToastQueue,
+  toastQueue,
+  ToastRegion,
+  type ToastRegionProps,
+} from "./components/Toast";
 export { ToggleButton, type ToggleButtonProps } from "./components/ToggleButton";
 export { Tooltip, type TooltipProps, TooltipTrigger } from "./components/Tooltip";

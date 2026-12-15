@@ -44,6 +44,7 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | TD-22 | TypeScript held at 6.0 because `typescript-eslint` 8 supports TypeScript below 6.1 only; TypeScript 7 (native compiler) not adopted | Tooling | M1.1 | `typescript-eslint` releases support for TypeScript 7 | Open |
 | TD-24 | The rendering spike (`chromavel_render::spike`, `RenderSpike` in `chromavel-wasm`) is compiled into every engine build, adding `wgpu` to the production binary before any feature renders | Rendering | M1.4 | The compositor of M2.4 replaces the spike | Open |
 | TD-25 | The spike worker wraps the canvas's `getContext` so that `wgpu` gets the first context again: Firefox throws on a second call in a worker ([spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 2) | Rendering | M1.4 | M2.4 decides how the renderer keeps one context per canvas, or Firefox returns the existing context | Open |
+| TD-26 | `packages/ui/src/components/Toast.tsx` uses React Aria Components' toast, which 1.23 exports only as `UNSTABLE_Toast`, `UNSTABLE_ToastRegion` and `UNSTABLE_ToastQueue`; its API may change in a minor release | Frontend | M1.5 | React Aria Components marks the toast stable, or an upgrade changes its API | Open |
 
 ## Notes on selected entries
 

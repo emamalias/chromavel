@@ -225,6 +225,7 @@ impl NodeKind {
     /// Children in back-to-front order; empty for leaf kinds.
     #[must_use]
     pub fn children(&self) -> &[NodeId] {
+        // TODO(TD-02): ordered arrays; position keys may replace them after M9.1.
         match self {
             Self::Artboard(data) => &data.children,
             Self::Group(data) => &data.children,

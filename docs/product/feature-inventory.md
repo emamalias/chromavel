@@ -38,15 +38,15 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
-| LY-01 | Image layers | P0 | v0.1 | M2.5 | |
-| LY-02 | Text layers | P0 | v0.1 | M2.7 | |
-| LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star |
+| LY-01 | Image layers | P0 | v0.1 | M2.5 | Image nodes exist as data since M2.1 |
+| LY-02 | Text layers | P0 | v0.1 | M2.7 | Text nodes exist as data since M2.1; bounds take the laid-out size from the engine |
+| LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star; data and bounds since M2.1 |
 | LY-04 | Vector (path) layers | P1 | v0.3 | M5.2 | |
-| LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind |
-| LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | |
+| LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind (in the model since M2.1) |
+| LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | M2.1: group nodes with bounds from their visible children; grouping commands and the layers panel in M3.7 |
 | LY-07 | Layer ordering | P0 | v0.1 | M3.7 | |
 | LY-08 | Layer properties | P0 | v0.1 | M3.8 | |
-| LY-09 | Opacity | P0 | v0.1 | M2.4 | |
+| LY-09 | Opacity | P0 | v0.1 | M2.4 | Node opacity in the model since M2.1 |
 | LY-10 | Blending modes | P1 | v0.2 | M4.4 | The 16 separable and non-separable modes of the W3C compositing specification |
 | LY-11 | Masks | P1 | v0.3 | M5.10, M8.5 | Vector masks first, painted raster masks in Phase 8 |
 | LY-12 | Clipping | P1 | v0.3 | M5.10 | Clip groups and image-in-shape frames |

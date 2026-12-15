@@ -5,9 +5,8 @@
 //! iteration order (TR-5). A document is changed only by ops (SPEC-ENG-002),
 //! so nothing here is publicly writable.
 
-use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap};
-use std::hash::BuildHasherDefault;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::asset::{AssetHash, AssetRef};
 use crate::extension::{ExtensionMap, UnknownMembers};
@@ -16,8 +15,40 @@ use crate::node::Node;
 #[cfg(test)]
 use crate::node::ParentRef;
 
-/// Hasher with fixed keys: lookups are the same on every run and platform.
-type FixedState = BuildHasherDefault<DefaultHasher>;
+/// Hasher for 128-bit IDs: folds the value to 64 bits and mixes it with one
+/// multiplication. It has no random state, so lookups behave the same on every
+/// run and platform, and it is several times faster than SipHash, which
+/// dominated the bounds pass (SPEC-ENG-001 T-7). Production IDs are random, so
+/// they need no stronger mixing.
+// TODO(TD-31): crafted IDs from untrusted files can collide; key per document if M2.8 shows it matters.
+#[derive(Debug, Default, Clone, Copy)]
+struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.write_u64(u64::from(byte));
+        }
+    }
+
+    #[allow(clippy::cast_possible_truncation)] // Folding to 64 bits is the point.
+    fn write_u128(&mut self, value: u128) {
+        self.write_u64((value as u64) ^ ((value >> 64) as u64));
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        // The multiplier of FxHash; the rotation spreads high bits into the low
+        // bits that select buckets.
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+/// Builds [`IdHasher`]s; no random state.
+type FixedState = BuildHasherDefault<IdHasher>;
 
 /// Color space of a document. Only sRGB exists in version 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

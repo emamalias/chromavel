@@ -48,7 +48,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 
 | ID | Specification | Milestones | Status |
 | --- | --- | --- | --- |
-| SPEC-ENG-001 | [Document model](engine/document-model.md) | M2.1 | Approved |
+| SPEC-ENG-001 | [Document model](engine/document-model.md) | M2.1 | Implemented |
 | SPEC-ENG-002 | [Operations and history](engine/operations-and-history.md) | M2.2 | Approved |
 | SPEC-ENG-003 | [Engine bridge](engine/engine-bridge.md) | M1.3, M2.3 | Approved: M1.3 scope implemented, Safari check open (T-0096); Draft (M2.3 scope) |
 | SPEC-ENG-004 | [Project file format](engine/project-file-format.md) | M2.8 | Draft |

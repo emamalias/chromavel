@@ -2,7 +2,6 @@
 // persists across reloads and is in place before the first frame; forced colors and
 // increased contrast pass axe; reduced motion removes transitions. Production build.
 import { expect, type Page, test } from "./fixtures";
-
 import { expectNoAxeViolations, openEditor } from "./shell";
 
 const background = (page: Page) =>

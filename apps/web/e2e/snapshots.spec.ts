@@ -6,7 +6,6 @@
 import { existsSync } from "node:fs";
 
 import { expect, test } from "./fixtures";
-
 import { openEditor } from "./shell";
 
 const enabled = process.env.CHROMAVEL_E2E_SNAPSHOTS === "1";

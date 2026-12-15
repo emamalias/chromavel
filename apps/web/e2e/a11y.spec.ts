@@ -2,7 +2,6 @@
 // collapsed), not-found, unsupported-device and recovery screens, the About and recovery
 // dialogs, open menus and the gallery, in light and dark themes. Test-hooks build.
 import { expect, test } from "./fixtures";
-
 import { expectNoAxeViolations, openEditor, panic, withoutOffscreenCanvas } from "./shell";
 
 // A full axe-core run crashes the content process of Playwright's Firefox on the editor

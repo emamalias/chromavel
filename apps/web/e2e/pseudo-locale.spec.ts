@@ -5,7 +5,6 @@
 // messages). Strings React Aria supplies itself are accepted by open question 6. Test-hooks
 // build.
 import { expect, type Page, test } from "./fixtures";
-
 import { openEditor, panic, withoutOffscreenCanvas } from "./shell";
 
 const PSEUDO = "?locale=en-XA";

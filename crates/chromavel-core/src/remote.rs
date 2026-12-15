@@ -341,6 +341,45 @@ mod tests {
         assert_eq!(sorted.len(), OP_TYPES.len());
     }
 
+    /// The T-3 replay and dump, shared with the native and WebAssembly tests.
+    mod determinism {
+        include!("../tests/support/determinism.rs");
+    }
+
+    /// Writes the T-3 fixtures: 150 random valid transactions, generated
+    /// from a fixed seed, and the document they produce.
+    #[test]
+    #[ignore = "rewrites the SPEC-COL-001 T-3 fixtures"]
+    fn write_determinism_fixtures() {
+        use proptest::strategy::ValueTree;
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+
+        let mut runner = TestRunner::new_with_rng(
+            Config::default(),
+            TestRng::deterministic_rng(RngAlgorithm::ChaCha),
+        );
+        let steps = prop::collection::vec(prop::collection::vec(op_plan(), 1..4), 150)
+            .new_tree(&mut runner)
+            .expect("a value")
+            .current();
+        let mut doc = determinism::initial_document();
+        let mut ids = FreshIds::default();
+        let mut log = String::new();
+        for plans in &steps {
+            let mut forward = local(valid_ops(&doc, plans, &mut ids));
+            forward.id = TransactionId::generate(&mut ids);
+            forward.base_revision = doc.revision();
+            doc.apply_transaction(&forward, ApplyMode::Strict, &mut ids)
+                .expect("valid");
+            log += &serde_json::to_string(&forward).expect("serializable");
+            log.push('\n');
+        }
+        assert_eq!(determinism::replay(&log), doc);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/determinism");
+        std::fs::write(dir.join("log.jsonl"), log).expect("writable");
+        std::fs::write(dir.join("final-state.json"), determinism::dump(&doc)).expect("writable");
+    }
+
     /// One step of the interleaving in T-6.
     #[derive(Debug, Clone)]
     enum Step {

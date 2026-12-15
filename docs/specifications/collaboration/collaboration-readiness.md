@@ -203,7 +203,7 @@ Carried out inside the milestones named, not as a separate milestone.
 - [x] 2. (M2.2) `Origin`, `Transaction`, `Revision`; serde for all ops with snapshot tests (T-2).
 - [x] 3. (M2.2) Defined outcomes for missing targets and out-of-range positions; `ApplyOutcome` (T-7).
 - [ ] 4. (M2.2) `apply_remote` and `subscribe_transactions`; undo stack filters by origin (T-6, T-8).
-- [ ] 5. (M2.2) Two-replica simulation harness in CI (T-5); determinism test across native and WebAssembly (T-3).
+- [x] 5. (M2.2) Two-replica simulation harness in CI (T-5); determinism test across native and WebAssembly (T-3).
 - [ ] 6. (M2.3) Selection and view models tolerate external changes (T-7).
 - [ ] 7. (M2.7, M3.6) Ranged text ops and caret adjustment (T-10).
 - [ ] 8. (M3.2) Interactions tolerate or cancel on external changes (T-7).

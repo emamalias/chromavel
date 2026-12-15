@@ -30,10 +30,16 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 | T-0025 | `wasm-bindgen-test` job on headless Chromium and Firefox, including T-5 (in its own test binary) | ops | M1.3 | [testing-strategy.md](../development/testing-strategy.md) | S | T-0020 | Done |
 | T-0097 | Manual rendering-spike matrix: Safari on macOS, Chrome and Edge on Windows, Firefox's default WebGPU on Windows, one phone; 60 fps and first-frame time on the reference laptop; add rows to the spike report. Blocked: no macOS, Windows or phone available (2026-12-15); resume when one is | spike | M1.4 | [Spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15) | S | — | Blocked |
 | T-0029 | Record spike outcomes: accept, amend or replace ADR-003, ADR-005, ADR-009; update rendering architecture if needed. Report, OQ-05 and OQ-06 decisions and the ADR-009 fallback rule recorded; accepting ADR-003 and ADR-005 waits for T-0097 | decision | M1.4 | [technical-decisions.md](../architecture/technical-decisions.md) | S | T-0097 | In progress |
-| T-0030 | Write SPEC-EDT-010 (application shell and design system) | spec | M1.5 | [specification index](../specifications/README.md) | M | — | Not started |
-| T-0031 | Design tokens, themes, base components on React Aria Components in `packages/ui` | build | M1.5 | SPEC-EDT-010 | L | T-0030, T-0011 | Not started |
-| T-0032 | Application shell: layout regions, canvas host element, command and menu skeleton, message catalog, error boundary | build | M1.5 | SPEC-EDT-010 | L | T-0031 | Not started |
-| T-0033 | Accessibility checks (axe) in component tests; keyboard navigation of the shell | build | M1.5 | [Accessibility tests](../development/testing-strategy.md#accessibility-tests) | S | T-0032 | Not started |
+| T-0098 | Dependencies and component-test setup; ICU message catalog with locale negotiation, English fallback and pseudo-locale; lint rule against hard-coded strings; close TD-23 | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 1 | M | T-0030 | Not started |
+| T-0031 | Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and pre-paint script | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 2 | M | T-0098 | Not started |
+| T-0099 | Base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 3 | M | T-0031 | Not started |
+| T-0100 | Base components, part 2: tabs, slider, number field, select, toast | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 4 | M | T-0099 | Not started |
+| T-0101 | Router and screens: `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes and the component gallery | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 5 | M | T-0100 | Not started |
+| T-0102 | Command registry, menu bar, shortcut handler; theme and About commands; About dialog; engine state store | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 6 | M | T-0101 | Not started |
+| T-0032 | Editor layout: regions, region cycling, panel toggles and empty states, narrow overlay layout, canvas host, status bar | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 7 | M | T-0102 | Not started |
+| T-0103 | Errors: app and region boundaries, recovery screen and dialog, unsupported-device screen; adapt SPEC-ENG-003 T-11 and T-12 | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 8 | M | T-0032 | Not started |
+| T-0033 | Browser checks: axe on every screen and dialog in both themes, theme emulation, layout shift, visual snapshots, pseudo-locale, size | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 9 | M | T-0103 | Not started |
+| T-0104 | Verify M1.5 acceptance criteria against the running build; close the milestone | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 10 | S | T-0033 | Not started |
 | T-0034 | `chromavel-cli` with a `render` subcommand using the native software adapter | build | M1.6 | [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness) | M | T-0026 | Not started |
 | T-0035 | Golden-image harness: comparison, tolerance classes, artifact output, update command; calibrate tolerances and fix them in the testing strategy | build | M1.6 | [Golden image tests](../development/testing-strategy.md#golden-image-tests) | M | T-0034 | Not started |
 | T-0036 | Golden tests in CI with a pinned software adapter | ops | M1.6 | [CI gates](../development/testing-strategy.md#ci-gates) | S | T-0035 | Not started |
@@ -77,6 +83,7 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0071 | Implement the tool system and input pipeline | build | M3.2 | SPEC-EDT-003 | L (split) | T-0060, T-0070, T-0054 | Not started |
 | T-0072 | Approve and implement SPEC-EDT-002, selection part (steps 1 – 6) | build | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | L (split) | T-0071 | Not started |
 | T-0073 | Implement SPEC-EDT-002, transform part (steps 7 – 16); resolve its open question 1 by prototype | build | M3.4 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | L (split) | T-0072 | Not started |
+| T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split) | T-0061, T-0073 | Not started |
 | T-0075 | Implement in-canvas text editing | build | M3.6 | SPEC-TYP-002 | L (split) | T-0062, T-0074 | Not started |
 | T-0076 | Implement the layers panel | build | M3.7 | SPEC-EDT-005 | L (split) | T-0063, T-0072 | Not started |
@@ -134,6 +141,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0030 | Write SPEC-EDT-010 (application shell and design system); approved with all seven open-question proposals accepted | 2026-12-15 |
 | T-0026 | Rendering spike: `chromavel-render` on an `OffscreenCanvas` in a worker on WebGPU and WebGL2 (textured, blended quads, float intermediate, custom post shader, readback), route `/dev/render-spike`; Chromium and Firefox on Linux; Safari moved to T-0097 | 2026-12-15 |
 | T-0027 | Float render targets: `Rgba16Float` renderable and blendable in every configuration tested; fallback rule recorded in OQ-06 and ADR-009; more devices in T-0097 | 2026-12-15 |
 | T-0028 | Device loss and recovery on both backends without reload; texture limits recorded; `wgpu` size contribution measured per backend (OQ-05) | 2026-12-15 |

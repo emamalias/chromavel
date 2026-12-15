@@ -1,0 +1,19 @@
+[package]
+name = "chromavel-cli"
+description = "Chromavel headless command-line tool: renders without a browser (M1.6)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "chromavel"
+path = "src/main.rs"
+
+[dependencies]
+chromavel-engine = { path = "../chromavel-engine", version = "0.1.0" }
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+png = { version = "0.18.1", default-features = false }
+
+[lints]
+workspace = true

@@ -111,6 +111,32 @@ impl PendingReadback {
         )
     }
 
+    /// Blocks until the mapping has completed and returns the image. Native only: in a
+    /// browser, mapping completes between tasks, so use [`Self::poll`].
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::Gpu`] if waiting or mapping failed, for example because the device
+    /// was lost.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn wait(self) -> Result<Image, RenderError> {
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|error| RenderError::Gpu(format!("readback: {error}")))?;
+        match self
+            .mapped
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            Some(Ok(())) => self.copy_out(),
+            Some(Err(error)) => Err(RenderError::Gpu(format!("readback: {error}"))),
+            None => Err(RenderError::Gpu(
+                "readback: mapping did not complete".to_owned(),
+            )),
+        }
+    }
+
     fn copy_out(&self) -> Result<Image, RenderError> {
         let data = self
             .buffer

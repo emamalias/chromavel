@@ -192,6 +192,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | Limitation | Detail |
 | --- | --- |
 | No server in v0.1 – v0.3 | The product is a static site; there is nothing to administer and nothing to back up centrally |
+| The command-line tool renders through Vulkan only (from v0.1) | `chromavel render` uses `wgpu`'s Vulkan backend, which covers hardware GPUs and the Lavapipe software adapter on Linux and Windows. Metal and DirectX 12 are not built in, so macOS needs a Vulkan implementation such as MoltenVK; this was only run on Linux. Adding those backends is a build change, made when a macOS or Windows user of the tool appears |
 | Server-side rendering needs a GPU or a software adapter (from v0.4) | Export jobs use the same GPU pipeline; without a GPU a software adapter is used, which is slow for large exports |
 | AI features need a provider | A server without a GPU cannot run heavy models at useful speed; see [SPEC-AI-001](../specifications/ai/provider-abstraction.md) |
 | No stable public API before 1.0 | The REST API, the Rust crates and the bridge protocol may change in any minor release |

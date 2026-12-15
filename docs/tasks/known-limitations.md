@@ -33,6 +33,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-16 | Very large documents are slower | v0.1 | v0.2 onward |
 | KL-17 | Raw camera files, HEIC and CMYK images are not supported | v0.1 | Undecided |
 | KL-18 | Opening a project in two tabs at once is restricted | v0.1 | v1.x |
+| KL-19 | Notifications (toasts) cannot be reached with F6 | v0.1 | When React Aria's toast region joins landmark navigation |
 
 ## Details
 
@@ -175,6 +176,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **Why.** Without a server there is no merging of concurrent edits; a single-writer lock prevents one tab from overwriting the other ([TD-16](technical-debt.md)).
 
 **Planned.** Real-time collaboration (M9.5) removes the restriction for cloud projects.
+
+### KL-19 — Notifications are not in the F6 cycle
+
+**What you experience.** F6 and Shift+F6 move between the editor's regions but never into a notification (toast), so a keyboard user cannot reach a toast's close button. Notifications are announced by screen readers, carry no actions, and close by themselves after five seconds.
+
+**Why.** The shell's regions use React Aria's landmark navigation ([SPEC-EDT-010](../specifications/editor/application-shell.md), open question 8). React Aria Components 1.23's toast region, which it still marks unstable ([TD-26](technical-debt.md)), does not take part in that navigation in practice (checked in Chromium and jsdom).
+
+**What to do.** Nothing is lost: a notification only confirms or reports what the page already shows.
+
+**Planned.** Revisited when React Aria marks its toast stable, or when a toast first needs an action.
 
 ## Limitations for self-hosters and integrators
 

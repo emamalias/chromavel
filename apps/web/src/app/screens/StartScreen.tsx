@@ -1,7 +1,7 @@
 // The start screen, `/` (SPEC-EDT-010 FR-1, FR-2): the empty state and "New design".
 // Stored designs and the project list arrive with M3.11.
 
-import { Button, Plus } from "@chromavel/ui";
+import { Button, Plus, Region } from "@chromavel/ui";
 
 import { appMenus } from "../../commands/app-commands";
 import { useCommandContext } from "../../commands/useCommands";
@@ -16,16 +16,14 @@ export function StartScreen() {
   const ctx = useCommandContext("app");
   return (
     <div className={styles.screen}>
-      <header className={styles.header}>
+      <Region role="banner" label={t("region.menuBar")} className={styles.header}>
         <h1 ref={heading} tabIndex={-1} className={styles.title}>
           {t("app.title")}
         </h1>
         <MenuBar menus={appMenus} ctx={ctx} />
-      </header>
-      <main className={styles.main} aria-labelledby="start-empty-title">
-        <h2 id="start-empty-title" className={styles.heading}>
-          {t("start.empty.title")}
-        </h2>
+      </Region>
+      <Region role="main" label={t("region.start")} className={styles.main}>
+        <h2 className={styles.heading}>{t("start.empty.title")}</h2>
         <p className={styles.text}>{t("start.empty.body")}</p>
         <Button
           variant="primary"
@@ -34,10 +32,10 @@ export function StartScreen() {
           <Plus aria-hidden size="1em" />
           {t("start.newDesign")}
         </Button>
-      </main>
-      <footer className={styles.footer}>
+      </Region>
+      <Region role="contentinfo" label={t("region.statusBar")} className={styles.footer}>
         <EngineStatus />
-      </footer>
+      </Region>
     </div>
   );
 }

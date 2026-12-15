@@ -1,6 +1,7 @@
 // The not-found screen (SPEC-EDT-010 FR-4): any path without a route, and in production
 // builds the development routes.
 
+import { Region } from "@chromavel/ui";
 import { Link } from "@tanstack/react-router";
 
 import { t } from "../../i18n/messages";
@@ -12,14 +13,13 @@ export function NotFoundScreen() {
   const heading = useScreen(title);
   return (
     <div className={styles.screen}>
-      <header className={styles.header} />
-      <main className={styles.main}>
+      <Region role="main" label={title} className={styles.main}>
         <h1 ref={heading} tabIndex={-1} className={styles.heading}>
           {title}
         </h1>
         <p className={styles.text}>{t("notFound.body")}</p>
         <Link to="/">{t("notFound.home")}</Link>
-      </main>
+      </Region>
     </div>
   );
 }

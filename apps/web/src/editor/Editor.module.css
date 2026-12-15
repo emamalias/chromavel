@@ -1,0 +1,154 @@
+/* The editor layout (SPEC-EDT-010 FR-7 – FR-13; frontend-architecture.md, "Editor screen
+   layout"): menu bar, a middle row of tool rail, panels and canvas host, and the status
+   bar. Below 800 CSS px of middle row, open panels overlay the canvas from their edge. */
+@layer features {
+  .editor {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+
+  .menuBar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-block-size: 2.5rem;
+    padding-inline: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .title {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--font-size-m);
+    font-weight: var(--font-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .panelToggles {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .middle {
+    container: middle / inline-size;
+    min-block-size: 0;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-areas: "rail left canvas right";
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    block-size: 100%;
+  }
+
+  .toolRail {
+    grid-area: rail;
+    inline-size: 2.75rem;
+    border-inline-end: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .panel {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    inline-size: 16rem;
+    padding: var(--space-4);
+    overflow: auto;
+    background: var(--color-surface);
+  }
+
+  .left {
+    grid-area: left;
+    border-inline-end: 1px solid var(--color-border);
+  }
+
+  .right {
+    grid-area: right;
+    border-inline-start: 1px solid var(--color-border);
+  }
+
+  .panelTitle {
+    margin: 0;
+    font-size: var(--font-size-m);
+    font-weight: var(--font-weight-strong);
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .canvasHost {
+    position: relative;
+    grid-area: canvas;
+    min-inline-size: 0;
+    overflow: hidden;
+    background: var(--color-surface-sunken);
+  }
+
+  .canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .liveRegion {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .statusBar {
+    display: flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+    padding-inline: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--font-size-s);
+    color: var(--color-text-muted);
+    background: var(--color-surface);
+  }
+
+  .statusBar p {
+    margin: 0;
+  }
+
+  @container middle (inline-size < 800px) {
+    .panel {
+      position: absolute;
+      z-index: 1;
+      inset-block: 0;
+      max-inline-size: 50%;
+      box-shadow: var(--shadow-raised);
+    }
+
+    .left {
+      inset-inline-start: 2.75rem;
+    }
+
+    .right {
+      inset-inline-end: 0;
+    }
+  }
+}

@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "lucide-react": "1.92.0",
+    "react-aria": "3.54.0",
     "react-aria-components": "1.23.0"
   },
   "peerDependencies": {

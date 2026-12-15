@@ -31,7 +31,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators; split into T-0118 – T-0129, one per checklist step | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | In progress |
-| T-0119 | `PropPatch`, `CommonPatch`, `KindPatch` and the per-kind patches; apply a patch to a node capturing the previous values | build | M2.2 | SPEC-ENG-002 §13 step 2 | S | T-0118 | Not started |
 | T-0120 | `Op::SetProps` with validation and inverse; `Document::apply` crate-visible; op generators; T-1 restricted to `SetProps`, T-10 | build | M2.2 | SPEC-ENG-002 §13 step 3 | M | T-0119 | Not started |
 | T-0121 | `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; ranged `EditText` | build | M2.2 | SPEC-ENG-002 §13 step 4 | M | T-0120 | Not started |
 | T-0122 | Page, document and asset ops | build | M2.2 | SPEC-ENG-002 §13 step 5 | S | T-0121 | Not started |
@@ -130,6 +129,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0119 | `PropPatch` with `CommonPatch`, `KindPatch` (artboard, shape, image, text) and extension changes; applying a patch captures the previous values of exactly the properties set and the mask of those that changed (SPEC-ENG-002 step 2) | 2026-12-16 |
 | T-0118 | `OpError` with the stable `op.*` codes; `Change`, `ChangeKind`, `PropMask` and `ChangeSet` with per-node merging; `Revision` on the document, outside structural equality (SPEC-ENG-002 step 1, T-12 in part) | 2026-12-16 |
 | T-0117 | Documentation pass; performance test T-7 in release through `just test-rust` (1.4 ms for 10,020 nodes after replacing SipHash with an ID hasher, TD-31); `chromavel-core` linted for WebAssembly in `just lint`; acceptance criteria verified; M2.1 closed (SPEC-ENG-001 step 10) | 2026-12-16 |
 | T-0041 | SPEC-ENG-001 (document model) implemented through T-0108 – T-0117 | 2026-12-16 |

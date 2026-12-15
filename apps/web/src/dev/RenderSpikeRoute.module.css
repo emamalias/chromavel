@@ -1,5 +1,9 @@
 /* Development route of the rendering spike (M1.4). */
 @layer features {
+  .page {
+    padding: var(--space-5);
+  }
+
   .stage {
     inline-size: 100%;
     block-size: min(70vh, 40rem);

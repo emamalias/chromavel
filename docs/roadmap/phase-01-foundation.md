@@ -94,7 +94,7 @@ flowchart LR
 - **Features:** PL-16; groundwork for ED-12, ED-13.
 - **Technical considerations:** React Aria Components wrapped in `packages/ui`; CSS Modules with cascade layers and custom properties; container queries for panel collapse; focus management and region navigation shortcut; lint rule against hard-coded strings.
 - **Dependencies:** M1.1.
-- **Deliverables:** `packages/ui` with documented components (a simple component gallery route in development builds); application shell; the planned specification SPEC-EDT-010 written before implementation.
+- **Deliverables:** `packages/ui` with documented components (a simple component gallery route in development builds); application shell; the specification [SPEC-EDT-010](../specifications/editor/application-shell.md) written before implementation.
 - **Testing:** component tests for keyboard behavior; automated accessibility checks on the shell and each component; visual snapshots in light and dark themes.
 - **Performance:** editor route JavaScript and CSS within [NFR-11](../product/non-functional-requirements.md#loading-and-size); no layout shift after first paint.
 - **Acceptance criteria:**

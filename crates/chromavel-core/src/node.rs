@@ -31,17 +31,17 @@ pub enum BlendMode {
 /// One element of the design tree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
-    id: NodeId,
-    name: String,
-    parent: ParentRef,
-    transform: Affine,
-    opacity: f32,
-    blend_mode: BlendMode,
-    visible: bool,
-    locked: bool,
-    kind: NodeKind,
-    extensions: ExtensionMap,
-    unknown: UnknownMembers,
+    pub(crate) id: NodeId,
+    pub(crate) name: String,
+    pub(crate) parent: ParentRef,
+    pub(crate) transform: Affine,
+    pub(crate) opacity: f32,
+    pub(crate) blend_mode: BlendMode,
+    pub(crate) visible: bool,
+    pub(crate) locked: bool,
+    pub(crate) kind: NodeKind,
+    pub(crate) extensions: ExtensionMap,
+    pub(crate) unknown: UnknownMembers,
 }
 
 impl Node {
@@ -285,10 +285,10 @@ impl UnknownKind {
 /// Data of an artboard.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArtboardData {
-    size: Size,
-    background: Option<Paint>,
-    clip_content: bool,
-    children: Vec<NodeId>,
+    pub(crate) size: Size,
+    pub(crate) background: Option<Paint>,
+    pub(crate) clip_content: bool,
+    pub(crate) children: Vec<NodeId>,
 }
 
 impl ArtboardData {
@@ -391,10 +391,10 @@ pub enum ShapeGeometry {
 /// Data of a shape.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShapeData {
-    geometry: ShapeGeometry,
-    size: Size,
-    fill: Option<Paint>,
-    stroke: Option<Stroke>,
+    pub(crate) geometry: ShapeGeometry,
+    pub(crate) size: Size,
+    pub(crate) fill: Option<Paint>,
+    pub(crate) stroke: Option<Stroke>,
 }
 
 impl ShapeData {
@@ -468,8 +468,8 @@ impl ShapeData {
 /// Data of an image node.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImageData {
-    asset: AssetHash,
-    size: Size,
+    pub(crate) asset: AssetHash,
+    pub(crate) size: Size,
 }
 
 impl ImageData {
@@ -609,10 +609,10 @@ impl TextStyle {
 /// from a `TextExtents` provider (SPEC-ENG-001 section 5).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextData {
-    content: String,
-    style: TextStyle,
-    box_mode: TextBoxMode,
-    align: TextAlign,
+    pub(crate) content: String,
+    pub(crate) style: TextStyle,
+    pub(crate) box_mode: TextBoxMode,
+    pub(crate) align: TextAlign,
 }
 
 impl TextData {

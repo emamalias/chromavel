@@ -20,6 +20,7 @@ pub mod id;
 pub mod node;
 pub mod op;
 pub mod paint;
+pub mod patch;
 #[cfg(test)]
 mod perf;
 pub mod tree;
@@ -38,5 +39,9 @@ pub use node::{
 };
 pub use op::{OpError, OpErrorCode};
 pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
+pub use patch::{
+    ArtboardPatch, CommonPatch, ExtensionsPatch, ImagePatch, KindPatch, PropPatch, ShapePatch,
+    TextPatch,
+};
 pub use tree::{Ancestors, Descendants};
 pub use validate::{Limits, Subject, ValidationError, Violation};

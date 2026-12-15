@@ -11,6 +11,7 @@
 pub mod asset;
 pub mod bounds;
 pub mod document;
+pub mod extension;
 pub mod geometry;
 pub mod id;
 pub mod node;
@@ -21,11 +22,12 @@ pub mod validate;
 pub use asset::{AssetHash, AssetRef};
 pub use bounds::{NoTextExtents, TextExtents};
 pub use document::{ColorSpace, Document, Page};
+pub use extension::{ExtensionMap, UnknownMembers, Value};
 pub use geometry::{Affine, Point, Rect, Size, Vec2};
 pub use id::{DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds};
 pub use node::{
     ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
-    ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle,
+    ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
 };
 pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
 pub use tree::{Ancestors, Descendants};

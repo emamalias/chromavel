@@ -344,7 +344,7 @@ impl Validator<'_> {
                     None
                 }
             }
-            NodeKind::Group(_) => None,
+            NodeKind::Group(_) | NodeKind::Unknown(_) => None,
             NodeKind::Shape(shape) => {
                 if !size(shape.size()) {
                     Some("shape size")

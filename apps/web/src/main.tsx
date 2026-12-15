@@ -2,6 +2,9 @@
 // Development and test-hooks builds also serve the rendering spike (M1.4) at
 // `/dev/render-spike`; routing proper arrives with M1.5.
 
+import "./styles/global.css";
+import "@chromavel/ui/tokens.css";
+
 import { startEngine } from "@chromavel/engine-client";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,6 +13,7 @@ import { EngineStatus } from "./app/EngineStatus";
 import { installTestHooks } from "./app/test-hooks";
 import { applyLocale } from "./i18n/locale";
 import { locales, t } from "./i18n/messages";
+import { browserStorage, createThemeStore, syncThemeAcrossTabs } from "./stores/theme";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root element");
@@ -23,6 +27,10 @@ const locale = applyLocale({
   search: location.search,
   allowPseudo: developmentBuild,
 });
+
+// The theme override was applied by public/theme-init.js; the store takes it from here.
+const theme = createThemeStore(browserStorage(), document.documentElement);
+syncThemeAcrossTabs(theme, window);
 
 // Time from start to `ready` (SPEC-ENG-003 TR-7), read by T-11 through the User Timing API.
 performance.mark("engine:start");

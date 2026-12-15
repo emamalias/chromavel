@@ -4,9 +4,15 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "exports": {
+    "./tokens.css": "./src/styles/tokens.css"
+  },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
   }
 }

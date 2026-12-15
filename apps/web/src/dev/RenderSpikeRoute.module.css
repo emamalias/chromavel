@@ -1,33 +1,35 @@
-/* Development route of the rendering spike (M1.4). Design tokens arrive with M1.5. */
-.stage {
-  inline-size: 100%;
-  block-size: min(70vh, 40rem);
-}
+/* Development route of the rendering spike (M1.4). */
+@layer features {
+  .stage {
+    inline-size: 100%;
+    block-size: min(70vh, 40rem);
+  }
 
-.stage canvas {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-}
+  .stage canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
 
-.options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-  padding: 0;
-  list-style: none;
-}
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+  }
 
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
-}
+  .facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-5);
+  }
 
-.fact {
-  display: contents;
-}
+  .fact {
+    display: contents;
+  }
 
-.facts dd {
-  margin: 0;
+  .facts dd {
+    margin: 0;
+  }
 }

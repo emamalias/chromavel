@@ -1,0 +1,88 @@
+// The command registry (SPEC-EDT-010 FR-15 – FR-18, section 7; frontend-architecture.md,
+// "Commands"). Every user-invocable action is a command registered here; the menu bar and
+// the shortcut handler are generated from the registry, and nothing else defines one.
+
+import { developmentBuild } from "../app/build";
+import type { MessageId } from "../i18n/messages";
+import type { CommandContext } from "./context";
+
+/** Which screens offer a command: every screen, or the editor only. */
+export type Scope = "app" | "editor";
+
+/**
+ * A key combination. `key` is a `KeyboardEvent.key` value; `mod` is Cmd on macOS and Ctrl
+ * elsewhere.
+ */
+export interface Shortcut {
+  key: string;
+  mod?: boolean;
+  shift?: boolean;
+  alt?: boolean;
+}
+
+/** Command IDs are namespaced by their menu, for example `file.newDesign`. */
+export type CommandId = `${string}.${string}`;
+
+export interface CommandSpec {
+  id: CommandId;
+  titleKey: MessageId;
+  scope: Scope;
+  defaultShortcut?: Shortcut[];
+  isEnabled: (ctx: CommandContext) => boolean;
+  /** Marks toggles and members of a choice, such as the selected theme, in menus. */
+  isChecked?: (ctx: CommandContext) => boolean;
+  run: (ctx: CommandContext) => void;
+}
+
+/** A menu: command IDs, submenus and separators, in order. */
+export interface MenuSpec {
+  id: string;
+  titleKey: MessageId;
+  /**
+   * How a run of checkable commands (those with `isChecked`) between separators is shown:
+   * as one choice (`single`, the default for a submenu of choices) or as independent
+   * toggles (`multiple`, the default).
+   */
+  selection?: "single" | "multiple";
+  items: MenuItemSpec[];
+}
+
+export type MenuItemSpec = CommandId | { submenu: MenuSpec } | "separator";
+
+export interface CommandRegistry {
+  /** Adds a command; registering an ID twice is a programming error. */
+  registerCommand: (spec: CommandSpec) => void;
+  getCommand: (id: string) => CommandSpec | undefined;
+  /** The commands offered on a screen of `scope`, in registration order. */
+  getCommands: (scope: Scope) => CommandSpec[];
+  /** Runs a command if the screen offers it and it is enabled; returns whether it ran. */
+  runCommand: (id: string, ctx: CommandContext) => boolean;
+}
+
+/** Whether a screen of `scope` offers `spec`. */
+export function offeredIn(spec: CommandSpec, scope: Scope): boolean {
+  return spec.scope === "app" || spec.scope === scope;
+}
+
+export function createCommandRegistry(): CommandRegistry {
+  const commands = new Map<string, CommandSpec>();
+  return {
+    registerCommand(spec) {
+      if (commands.has(spec.id)) {
+        // Tests and development builds catch the mistake; a production build keeps the
+        // first registration rather than stopping the application.
+        if (developmentBuild) throw new Error(`command ${spec.id} is already registered`);
+        return;
+      }
+      commands.set(spec.id, spec);
+    },
+    getCommand: (id) => commands.get(id),
+    getCommands: (scope) => [...commands.values()].filter((spec) => offeredIn(spec, scope)),
+    runCommand(id, ctx) {
+      const spec = commands.get(id);
+      if (spec === undefined || !offeredIn(spec, ctx.scope) || !spec.isEnabled(ctx)) return false;
+      spec.run(ctx);
+      return true;
+    },
+  };
+}

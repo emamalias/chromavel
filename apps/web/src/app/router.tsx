@@ -14,6 +14,7 @@ import {
 
 import { EditorScreen } from "../editor/EditorScreen";
 import { t } from "../i18n/messages";
+import { AboutDialog } from "./AboutDialog";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { StartScreen } from "./screens/StartScreen";
 
@@ -21,6 +22,7 @@ function RootLayout() {
   return (
     <>
       <Outlet />
+      <AboutDialog />
       <ToastRegion label={t("toast.region")} closeLabel={t("toast.close")} />
     </>
   );

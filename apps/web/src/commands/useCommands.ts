@@ -1,0 +1,36 @@
+// Commands in React: the context a screen gives its commands, and the screen's shortcut
+// listener (SPEC-EDT-010 FR-19).
+
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo } from "react";
+
+import { useServices } from "../app/services";
+import type { CommandContext } from "./context";
+import type { Scope } from "./registry";
+import { handleShortcut } from "./shortcuts";
+
+/** The command context of a screen of `scope`; also listens for the commands' shortcuts. */
+export function useCommandContext(scope: Scope): CommandContext {
+  const services = useServices();
+  const navigate = useNavigate();
+  const ctx = useMemo<CommandContext>(
+    () => ({
+      scope,
+      services,
+      openNewDesign: () => {
+        void navigate({ to: "/edit/$projectId", params: { projectId: crypto.randomUUID() } });
+      },
+    }),
+    [scope, services, navigate],
+  );
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      handleShortcut(event, services.commands, ctx, services.applePlatform, document);
+    };
+    document.addEventListener("keydown", listener);
+    return () => {
+      document.removeEventListener("keydown", listener);
+    };
+  }, [ctx, services]);
+  return ctx;
+}

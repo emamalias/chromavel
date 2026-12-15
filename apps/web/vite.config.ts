@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: "es" },
     build: { outDir: testHooks ? "dist-test-hooks" : "dist", target: "es2023" },
     // Playwright runs `e2e/`.
-    test: { include: ["src/**/*.test.{ts,tsx}"] },
+    // Component tests opt into jsdom per file (`@vitest-environment jsdom`).
+    test: { include: ["src/**/*.test.{ts,tsx}"], setupFiles: ["./src/test/setup.ts"] },
   };
 });

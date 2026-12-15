@@ -1,0 +1,8 @@
+/* Toolbar (SPEC-EDT-010 FR-32). */
+@layer components {
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+}

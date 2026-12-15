@@ -58,7 +58,7 @@ The task runner is [`just`](https://just.systems/), so that local and CI invocat
 | Purpose | Command | What it runs | Available |
 | --- | --- | --- | --- |
 | Install toolchains and dependencies | `just setup` | `rustup toolchain install` (toolchain and targets from `rust-toolchain.toml`), `pnpm install --frozen-lockfile` (includes `binaryen` for `wasm-opt`), `cargo install cargo-deny`, `cargo install wasm-bindgen-cli` (the version pinned for the `wasm-bindgen` crate), `playwright install chromium firefox webkit` (the browsers only; their system libraries need `playwright install-deps` as root, or the Playwright container image) | Now |
-| Run the web app in development | `just dev` | `build-wasm`, then the Vite development server for `apps/web`; rebuilding the engine on Rust changes (watch mode) follows in T-0095 | Now; watch mode with T-0095 |
+| Run the web app in development | `just dev` | `build-wasm`, then `tools/src/wasm-watch.ts` (rebuilds the engine when Rust sources or Cargo manifests change) next to the Vite development server for `apps/web`; the page reloads once per rebuild, about 2.5 s after an edit on a development machine | Now |
 | Build everything | `just build` | `build-web` (which runs `build-wasm`), then `cargo build --workspace` | Now |
 | Web app | `just build-web` | `build-wasm`, then `vite build` of `apps/web` into `apps/web/dist/` | Now |
 | Test-hooks builds | `just build-wasm-test-hooks`, `just build-web-test-hooks` | The engine with the `test-hooks` feature into `packages/engine-client/wasm-test-hooks/`, and `apps/web` against it (`vite build --mode test-hooks`) into `apps/web/dist-test-hooks/`; for browser tests only, never deployed ([SPEC-ENG-003](../specifications/engine/engine-bridge.md#m13-subset)) | Now |
@@ -68,7 +68,9 @@ The task runner is [`just`](https://just.systems/), so that local and CI invocat
 | Check formatting | `just fmt-check` | `fmt-check-rust` (`cargo fmt --all -- --check`) and `fmt-check-web` (`pnpm format:check`) | Now |
 | Lint | `just lint` | `lint-rust` (`cargo clippy --workspace --all-targets -- -D warnings`, again with `--all-features`, and for `chromavel-wasm` on `wasm32-unknown-unknown`) and `lint-web` (`pnpm -r lint`, `pnpm -r typecheck`; the type check needs `just build-wasm` first) | Now |
 | Rust tests | `just test-rust` | `cargo test --workspace`, then again with `--all-features` (enables `test-hooks`) | Now |
-| WebAssembly tests | `just test-wasm` | `cargo test -p chromavel-wasm --target wasm32-unknown-unknown`: `wasm-bindgen-test` in Node (`.cargo/config.toml` sets the runner); headless browsers follow in T-0025 | Now |
+| WebAssembly tests | `just test-wasm` | `cargo test -p chromavel-wasm --target wasm32-unknown-unknown`, without and with `--features test-hooks`: `wasm-bindgen-test` in Node (`.cargo/config.toml` sets the runner) | Now |
+| WebAssembly tests in browsers | `just test-wasm-browsers` | The same with `test-hooks`, in headless Chrome and then Firefox (`WASM_BINDGEN_USE_BROWSER`); needs the browsers and `chromedriver` and `geckodriver` on `PATH` or in `CHROMEDRIVER` and `GECKODRIVER`; CI uses the ones in the runner image | Now |
+| Size budgets | `just size-check` | `build-web`, then `tools/src/size-budget.ts`: Brotli sizes of the WebAssembly (NFR-10) and of the JavaScript and CSS (NFR-11) against the budgets read from [non-functional-requirements.md](../product/non-functional-requirements.md#loading-and-size); fails when over; writes `target/size-report/`; `SIZE_BASELINE=<report.json>` adds the change against main | Now |
 | TypeScript tests | `just test-web` | `pnpm -r test` (Vitest) | Now |
 | Rust documentation | `just doc-rust` | `cargo doc --workspace --no-deps` with warnings denied | Now |
 | Crate dependency rules | `just deps-check` | `tools/src/crate-deps.ts` over `cargo metadata`: the [crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | Now |

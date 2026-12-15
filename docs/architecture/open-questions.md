@@ -86,6 +86,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 **Investigation (M1.4, then tracked continuously):** measure the spike binary; apply size optimization (`opt-level`, link-time optimization, `wasm-opt`, removing unused `wgpu` backends and features, panic strategy); evaluate lazy-loading codecs and rarely used features as separate modules.
 
+**Baseline (M1.3, before rendering):** the release engine is 124.2 KiB raw and 44.1 kB with Brotli (`just size-check`; CI reports the change on every pull request).
+
 **Trigger for action:** compressed size over 3 MB.
 
 ## OQ-06: Float render targets on WebGL2

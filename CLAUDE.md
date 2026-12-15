@@ -68,7 +68,7 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 | Command | Runs |
 | --- | --- |
 | `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny`; `wasm-bindgen-cli`; Playwright's browsers |
-| `just dev` | `build-wasm`, then the Vite development server for `apps/web` (no engine rebuild on Rust changes yet: T-0095) |
+| `just dev` | `build-wasm`, then the Vite development server for `apps/web`, rebuilding the engine when Rust sources change |
 | `just build` | `build-web` (which runs `build-wasm`), then `cargo build --workspace` |
 | `just build-wasm` | Optimized WebAssembly engine into `packages/engine-client/wasm/`, with a Brotli size report |
 | `just build-wasm-test-hooks` / `just build-web-test-hooks` | The same with the `test-hooks` feature, into `wasm-test-hooks/` / `apps/web/dist-test-hooks/`; for browser tests only |
@@ -77,7 +77,9 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
 | `just lint` | Clippy with warnings denied (also with all features and for WebAssembly), ESLint, TypeScript type check (needs `just build-wasm` first) |
 | `just test-rust` | `cargo test --workspace`, with and without `--all-features` |
-| `just test-wasm` | `chromavel-wasm` tests compiled to WebAssembly, run in Node by `wasm-bindgen-test` |
+| `just test-wasm` | `chromavel-wasm` tests compiled to WebAssembly, run in Node by `wasm-bindgen-test`, without and with `test-hooks` |
+| `just test-wasm-browsers` | The same in headless Chrome and Firefox (needs `chromedriver` and `geckodriver`) |
+| `just size-check` | Production build sizes against the NFR-10 and NFR-11 budgets |
 | `just test-web` | `pnpm -r test` (Vitest) |
 | `just test-e2e` | Both web builds, then Playwright (T-11, T-12) in Chromium, Firefox and WebKit; WebKit needs Playwright's system libraries (CI installs them) |
 | `just gen-types` / `just gen-types-check` | Regenerate the TypeScript bridge types from Rust / fail if the committed ones are stale |

@@ -13,9 +13,13 @@ setup:
     cargo install wasm-bindgen-cli --locked --version 0.2.130
     pnpm --filter @chromavel/web exec playwright install chromium firefox webkit
 
-# TODO(T-0095): rebuild the engine on Rust changes (watch mode) and measure the edit-to-reload loop.
-# The web app on the Vite development server, with the release engine built once.
+# The web app on the Vite development server; the engine is rebuilt when Rust sources change.
 dev: build-wasm
+    #!/usr/bin/env bash
+    set -euo pipefail
+    node tools/src/wasm-watch.ts &
+    watcher=$!
+    trap 'kill "$watcher"' EXIT
     pnpm --filter @chromavel/web exec vite
 
 # Build the Rust workspace, the WebAssembly engine and the web app.
@@ -36,15 +40,22 @@ build-wasm: (_wasm "" "packages/engine-client/wasm")
 # The same engine with the `test-hooks` feature, for browser tests only (SPEC-ENG-003 T-12); never deployed.
 build-wasm-test-hooks: (_wasm "test-hooks" "packages/engine-client/wasm-test-hooks")
 
+# Builds in target/wasm-staging/ and then moves the finished files into `out`, so the
+# development server never reloads a half-written engine (T-0095); the glue code moves last.
 _wasm features out:
     CHROMAVEL_BUILD_HASH="$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)" \
         cargo build -p chromavel-wasm --target wasm32-unknown-unknown --profile wasm-release --locked \
         {{ if features == "" { "" } else { "--features " + features } }}
-    wasm-bindgen --target web --out-dir {{ out }} --out-name chromavel_engine \
+    rm -rf target/wasm-staging/{{ file_name(out) }}
+    wasm-bindgen --target web --out-dir target/wasm-staging/{{ file_name(out) }} --out-name chromavel_engine \
         target/wasm32-unknown-unknown/wasm-release/chromavel_wasm.wasm
     pnpm exec wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
         --enable-mutable-globals --enable-reference-types --enable-multivalue \
-        {{ out }}/chromavel_engine_bg.wasm -o {{ out }}/chromavel_engine_bg.wasm
+        target/wasm-staging/{{ file_name(out) }}/chromavel_engine_bg.wasm \
+        -o target/wasm-staging/{{ file_name(out) }}/chromavel_engine_bg.wasm
+    mkdir -p {{ out }}
+    mv target/wasm-staging/{{ file_name(out) }}/*.wasm target/wasm-staging/{{ file_name(out) }}/*.d.ts {{ out }}/
+    mv target/wasm-staging/{{ file_name(out) }}/chromavel_engine.js {{ out }}/
     node tools/src/wasm-size.ts {{ out }}/chromavel_engine_bg.wasm
 
 # The TypeScript type check needs the engine's bindings, so the engine is built first.
@@ -86,9 +97,22 @@ test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
 
-# The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test).
+# The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:
     cargo test -p chromavel-wasm --target wasm32-unknown-unknown
+    cargo test -p chromavel-wasm --target wasm32-unknown-unknown --features test-hooks
+
+# The same in headless Chrome and Firefox; needs both browsers and chromedriver and geckodriver (on PATH, or paths in CHROMEDRIVER and GECKODRIVER).
+test-wasm-browsers:
+    env -u GECKODRIVER WASM_BINDGEN_USE_BROWSER=1 CHROMEDRIVER="${CHROMEDRIVER:-chromedriver}" \
+        cargo test -p chromavel-wasm --target wasm32-unknown-unknown --features test-hooks
+    env -u CHROMEDRIVER WASM_BINDGEN_USE_BROWSER=1 GECKODRIVER="${GECKODRIVER:-geckodriver}" \
+        cargo test -p chromavel-wasm --target wasm32-unknown-unknown --features test-hooks
+
+# SIZE_BASELINE may name the report of main, for the change column; the report goes to target/size-report/.
+# Brotli sizes of the production build against the NFR-10 and NFR-11 budgets; fails when over (SPEC-ENG-003 T-13).
+size-check: build-web
+    node tools/src/size-budget.ts apps/web/dist --out target/size-report ${SIZE_BASELINE:+--baseline "$SIZE_BASELINE"}
 
 # TypeScript tests (Vitest).
 test-web:

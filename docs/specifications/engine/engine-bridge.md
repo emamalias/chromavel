@@ -286,7 +286,7 @@ View-model patches are applied to stores by the client package; components do no
 | T-2 | Integration (native) | Script of all initial commands against `Session`; assert view models and undo | FR-9 |
 | T-3 | Integration (browser) | Same script through `EngineClient` and a real worker | FR-2, FR-4, TR-5 |
 | T-4 | Integration | Rename one of 1,000 nodes: one `upsert` row, size under 1 kB | FR-5, TR-2 |
-| T-5 | Integration (WebAssembly) | `wasm-bindgen-test` in headless Chromium and Firefox: `DebugPanic` traps, the recorded message is available, subsequent calls are refused | FR-8 |
+| T-5 | Integration (WebAssembly) | `wasm-bindgen-test` in Node and in headless Chromium and Firefox, in a test binary of its own: with the panic reporter installed, `DebugPanic` traps with its message. A trap leaves the instance unusable, so that the reporter receives the message and later calls are refused is tested with the worker (T-7 suite) and in browsers by T-12 | FR-8 |
 | T-6 | Integration | Read-only session rejects each mutating command | FR-12 |
 | T-7 | Unit (TypeScript) | Client queues before ready, correlates results, recovers from revision gap | FR-2, FR-6 |
 | T-8 | Build | Generated types are up to date (CI regenerates and diffs) | FR-7 |
@@ -321,12 +321,12 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 
 M1.3:
 
-- [ ] 1. `chromavel-engine` with the `protocol` module (envelope, errors, `EngineInfo`, dispatcher); `chromavel-wasm` adapter; WebAssembly build pipeline with size-optimized profile, `wasm-opt` and Brotli size report (T-1, T-13).
+- [x] 1. `chromavel-engine` with the `protocol` module (envelope, errors, `EngineInfo`, dispatcher); `chromavel-wasm` adapter; WebAssembly build pipeline with size-optimized profile, `wasm-opt` and Brotli size report (T-1, T-13).
 - [x] 2. Type-generation spike ([OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge)) and ADR; generated types wired into `just gen-types` and a CI staleness check (T-8).
 - [x] 3. Worker entry, module loading, `init` and `ready` handshake with protocol check.
 - [x] 4. `EngineClient` with request correlation, status, queueing before ready, timeouts and load failure (T-7).
-- [ ] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12). Done except T-5, which comes with the headless-browser `wasm-bindgen-test` job (T-0025).
-- [ ] 6. CI: WebAssembly build, `wasm-bindgen-test` job, Playwright job, static-site artifact; record size and ready-time baselines.
+- [x] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12).
+- [x] 6. CI: WebAssembly build, `wasm-bindgen-test` job, Playwright job, static-site artifact; record size and ready-time baselines.
 
 M2.3:
 
@@ -357,4 +357,6 @@ M2.3:
 | 2026-12-15 | Approved by the maintainer for the M1.3 scope; the M2.3 scope stays Draft until reviewed against SPEC-ENG-001, SPEC-ENG-002 and the M1.4 spike results |
 | 2026-12-15 | Open question 3 resolved: protocol types live in `chromavel-engine` |
 | 2026-12-15 | ADR-022 (type generation and encoding): TR-9 added; section 5, dependencies and open question 1 updated; step 2 done |
+| 2026-12-15 | Step 6 done: CI runs the WebAssembly tests in headless Chrome and Firefox, the size budgets and Playwright, and uploads the static site; baselines in [milestones.md](../../roadmap/milestones.md#notes) |
+| 2026-12-15 | T-5 restated: a trap leaves the WebAssembly instance unusable, so T-5 checks the trap and its message in its own test binary; the reporter and the refusal of later calls are covered by the worker tests and T-12. Steps 1 and 5 done |
 | 2026-12-15 | Client API: requests reject with `EngineRequestError` carrying the `EngineError` (a rejection is an `Error`); `start`, `ready`, `onStatusChange`, `failure`, `info` and `capabilities` named; steps 3 and 4 done |

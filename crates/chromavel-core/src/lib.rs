@@ -14,6 +14,7 @@ pub mod geometry;
 pub mod id;
 pub mod node;
 pub mod paint;
+pub mod tree;
 
 pub use asset::{AssetHash, AssetRef};
 pub use document::{ColorSpace, Document, Page};
@@ -24,3 +25,4 @@ pub use node::{
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle,
 };
 pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
+pub use tree::{Ancestors, Descendants};

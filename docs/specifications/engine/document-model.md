@@ -336,7 +336,7 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 - [x] 2. Geometry primitives: re-export `kurbo` types (`Affine`, `Rect`, `Size`, `Point`); `Color`, `Paint`, `Stroke`.
 - [x] 3. `Node`, `NodeKind` and per-kind data with defaults and accessors; `AssetHash`, `AssetRef`.
 - [x] 4. `Document`, `Page`, storage and lookup; crate-private construction helpers for tests.
-- [ ] 5. Tree queries (parent, children, ancestors, descendants, artboard, page) with deterministic order.
+- [x] 5. Tree queries (parent, children, ancestors, descendants, artboard, page) with deterministic order.
 - [ ] 6. Transforms and bounds per kind, `TextExtents`; group bounds (T-1 – T-3).
 - [ ] 7. `validate()` with all invariants and violation reporting (T-4).
 - [ ] 8. `Unknown` kind, `ExtensionMap` and unknown members as opaque preserved values (T-10).

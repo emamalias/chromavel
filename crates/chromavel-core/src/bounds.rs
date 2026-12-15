@@ -147,12 +147,14 @@ impl Document {
             NodeKind::Image(image) => Some(image.size().to_rect()),
             NodeKind::Text(_) => text.text_size(id).map(Size::to_rect),
             NodeKind::Artboard(artboard) => Some(artboard.size().to_rect()),
-            NodeKind::Group(_) => self.visible_children(node).fold(None, |acc, child| {
-                let bounds = self
-                    .geometry_bounds_within(child.id(), text, budget)
-                    .map(|rect| child.transform().transform_rect_bbox(rect));
-                union(acc, bounds)
-            }),
+            NodeKind::Group(_) | NodeKind::Unknown(_) => {
+                self.visible_children(node).fold(None, |acc, child| {
+                    let bounds = self
+                        .geometry_bounds_within(child.id(), text, budget)
+                        .map(|rect| child.transform().transform_rect_bbox(rect));
+                    union(acc, bounds)
+                })
+            }
         }
     }
 
@@ -195,7 +197,7 @@ impl Document {
                     union(own, children(budget))
                 }
             }
-            NodeKind::Group(_) => children(budget),
+            NodeKind::Group(_) | NodeKind::Unknown(_) => children(budget),
         }
     }
 

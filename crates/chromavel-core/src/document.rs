@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::BuildHasherDefault;
 
 use crate::asset::{AssetHash, AssetRef};
+use crate::extension::{ExtensionMap, UnknownMembers};
 use crate::id::{DocumentId, IdGenerator, NodeId, PageId};
 use crate::node::Node;
 #[cfg(test)]
@@ -32,6 +33,8 @@ pub struct Page {
     id: PageId,
     name: String,
     children: Vec<NodeId>,
+    extensions: ExtensionMap,
+    unknown: UnknownMembers,
 }
 
 impl Page {
@@ -42,7 +45,23 @@ impl Page {
             id,
             name: name.into(),
             children: Vec::new(),
+            extensions: ExtensionMap::new(),
+            unknown: UnknownMembers::new(),
         }
+    }
+
+    /// The same page with these extensions.
+    #[must_use]
+    pub fn with_extensions(mut self, extensions: ExtensionMap) -> Self {
+        self.extensions = extensions;
+        self
+    }
+
+    /// The same page with these members that this build does not know.
+    #[must_use]
+    pub fn with_unknown_members(mut self, unknown: UnknownMembers) -> Self {
+        self.unknown = unknown;
+        self
     }
 
     /// Stable identifier.
@@ -62,6 +81,18 @@ impl Page {
     pub fn children(&self) -> &[NodeId] {
         &self.children
     }
+
+    /// Plugin and future data by namespace.
+    #[must_use]
+    pub fn extensions(&self) -> &ExtensionMap {
+        &self.extensions
+    }
+
+    /// Members of this page that this build does not know, kept for saving.
+    #[must_use]
+    pub fn unknown_members(&self) -> &UnknownMembers {
+        &self.unknown
+    }
 }
 
 /// A design: ordered pages, the nodes on them, and the assets they use.
@@ -75,6 +106,8 @@ pub struct Document {
     page_data: HashMap<PageId, Page, FixedState>,
     nodes: HashMap<NodeId, Node, FixedState>,
     assets: BTreeMap<AssetHash, AssetRef>,
+    extensions: ExtensionMap,
+    unknown: UnknownMembers,
 }
 
 impl Document {
@@ -101,6 +134,8 @@ impl Document {
             page_data,
             nodes: HashMap::default(),
             assets: BTreeMap::new(),
+            extensions: ExtensionMap::new(),
+            unknown: UnknownMembers::new(),
         }
     }
 
@@ -156,6 +191,18 @@ impl Document {
     #[must_use]
     pub fn asset(&self, hash: AssetHash) -> Option<&AssetRef> {
         self.assets.get(&hash)
+    }
+
+    /// Plugin and future data by namespace.
+    #[must_use]
+    pub fn extensions(&self) -> &ExtensionMap {
+        &self.extensions
+    }
+
+    /// Members of the document that this build does not know, kept for saving.
+    #[must_use]
+    pub fn unknown_members(&self) -> &UnknownMembers {
+        &self.unknown
     }
 
     /// Asset references, ordered by hash.

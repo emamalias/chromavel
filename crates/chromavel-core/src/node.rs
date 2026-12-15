@@ -5,6 +5,7 @@
 //! are therefore read-only outside the crate.
 
 use crate::asset::AssetHash;
+use crate::extension::{ExtensionMap, UnknownMembers, Value};
 use crate::geometry::{Affine, Size};
 use crate::id::{NodeId, PageId};
 use crate::paint::{Color, Paint, Stroke};
@@ -39,6 +40,8 @@ pub struct Node {
     visible: bool,
     locked: bool,
     kind: NodeKind,
+    extensions: ExtensionMap,
+    unknown: UnknownMembers,
 }
 
 impl Node {
@@ -56,7 +59,23 @@ impl Node {
             visible: true,
             locked: false,
             kind,
+            extensions: ExtensionMap::new(),
+            unknown: UnknownMembers::new(),
         }
+    }
+
+    /// The same node with these extensions.
+    #[must_use]
+    pub fn with_extensions(mut self, extensions: ExtensionMap) -> Self {
+        self.extensions = extensions;
+        self
+    }
+
+    /// The same node with these members that this build does not know.
+    #[must_use]
+    pub fn with_unknown_members(mut self, unknown: UnknownMembers) -> Self {
+        self.unknown = unknown;
+        self
     }
 
     /// The same node with another local-to-parent transform.
@@ -154,6 +173,18 @@ impl Node {
         self.kind.children()
     }
 
+    /// Plugin and future data by namespace.
+    #[must_use]
+    pub fn extensions(&self) -> &ExtensionMap {
+        &self.extensions
+    }
+
+    /// Members of this node that this build does not know, kept for saving.
+    #[must_use]
+    pub fn unknown_members(&self) -> &UnknownMembers {
+        &self.unknown
+    }
+
     /// The same node with another parent, for building corrupt trees in tests.
     #[cfg(test)]
     pub(crate) fn with_parent(mut self, parent: ParentRef) -> Self {
@@ -167,6 +198,7 @@ impl Node {
         match &mut self.kind {
             NodeKind::Artboard(data) => Some(&mut data.children),
             NodeKind::Group(data) => Some(&mut data.children),
+            NodeKind::Unknown(data) => Some(&mut data.children),
             NodeKind::Shape(_) | NodeKind::Image(_) | NodeKind::Text(_) => None,
         }
     }
@@ -185,6 +217,8 @@ pub enum NodeKind {
     Image(ImageData),
     /// A text box.
     Text(TextData),
+    /// A kind this build does not know, preserved verbatim.
+    Unknown(UnknownKind),
 }
 
 impl NodeKind {
@@ -194,8 +228,56 @@ impl NodeKind {
         match self {
             Self::Artboard(data) => &data.children,
             Self::Group(data) => &data.children,
+            Self::Unknown(data) => &data.children,
             Self::Shape(_) | Self::Image(_) | Self::Text(_) => &[],
         }
+    }
+}
+
+/// A node kind that this build does not know: its tag, its other members, and
+/// the children it was loaded with. It renders as a placeholder; its children
+/// stay in the tree.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UnknownKind {
+    kind: String,
+    data: UnknownMembers,
+    children: Vec<NodeId>,
+}
+
+impl UnknownKind {
+    /// An unknown node with this `kind` tag and these members (all except the
+    /// common ones and `children`), and no children yet.
+    #[must_use]
+    pub fn new(kind: impl Into<String>, data: UnknownMembers) -> Self {
+        Self {
+            kind: kind.into(),
+            data,
+            children: Vec::new(),
+        }
+    }
+
+    /// The unrecognized `kind` tag.
+    #[must_use]
+    pub fn kind(&self) -> &str {
+        &self.kind
+    }
+
+    /// The member with this name.
+    #[must_use]
+    pub fn member(&self, name: &str) -> Option<&Value> {
+        self.data.get(name)
+    }
+
+    /// All members except the common ones and `children`.
+    #[must_use]
+    pub fn data(&self) -> &UnknownMembers {
+        &self.data
+    }
+
+    /// Children in back-to-front order.
+    #[must_use]
+    pub fn children(&self) -> &[NodeId] {
+        &self.children
     }
 }
 

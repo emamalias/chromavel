@@ -139,6 +139,7 @@ name = "chromavel-core"
 version = "0.1.0"
 dependencies = [
  "kurbo",
+ "serde_json",
  "thiserror",
 ]
 

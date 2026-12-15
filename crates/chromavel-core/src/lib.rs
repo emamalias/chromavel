@@ -16,6 +16,7 @@ pub mod id;
 pub mod node;
 pub mod paint;
 pub mod tree;
+pub mod validate;
 
 pub use asset::{AssetHash, AssetRef};
 pub use bounds::{NoTextExtents, TextExtents};
@@ -28,3 +29,4 @@ pub use node::{
 };
 pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
 pub use tree::{Ancestors, Descendants};
+pub use validate::{Limits, Subject, ValidationError, Violation};

@@ -87,7 +87,7 @@ Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md) (Co
 
 Applied on 2026-12-15 with M1.2:
 
-- Protect `main`: require pull requests and passing checks; disallow force pushes. While the project has one maintainer no approving review is required, because GitHub does not let authors approve their own pull requests; require one approving review once there is a second maintainer. The required checks are the jobs of `.github/workflows/ci.yml`: `Rust`, `TypeScript`, `Docs and crate rules`, `Dependency policy`, `DCO sign-off` and, since 2026-12-15 (M1.3), `WebAssembly`.
+- Protect `main`: require pull requests and passing checks; disallow force pushes. While the project has one maintainer no approving review is required, because GitHub does not let authors approve their own pull requests; require one approving review once there is a second maintainer. The required checks are the jobs of `.github/workflows/ci.yml`: `Rust`, `TypeScript`, `Docs and crate rules`, `Dependency policy`, `DCO sign-off` and, since 2026-12-15 (M1.3), `WebAssembly` and `Browser tests`.
 - Require linear history (squash merge). Only squash merge is enabled; the squash commit takes the pull request title and description. Head branches are deleted automatically after merge (enabled 2026-12-15).
 - Enable private vulnerability reporting (enabled 2026-12-15; [`SECURITY.md`](../../SECURITY.md) relies on it) and dependency alerts (enabled 2026-12-15).
 - Workflows run with least-privilege tokens (`contents: read`) and actions pinned to full commit SHAs; workflows from forks do not receive secrets.

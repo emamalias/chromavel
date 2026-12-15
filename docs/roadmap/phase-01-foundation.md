@@ -80,11 +80,11 @@ flowchart LR
 - **Testing:** manual matrix across Chrome, Edge, Firefox and Safari on at least two operating systems, both backends where available; automated smoke test that the canvas is non-blank in a headless browser.
 - **Performance:** the test scene renders at 60 fps on the reference laptop on both backends; record first-frame time.
 - **Acceptance criteria:**
-  - [ ] The confirmation criteria in ADR-003 are met, or a replacement ADR is accepted.
-  - [ ] Forcing WebGL2 produces visually equivalent output to WebGPU.
-  - [ ] Losing the device and restoring it re-renders without reloading the page.
-  - [ ] With GPU access disabled, the app shows the unsupported-device screen.
-  - [ ] OQ-05 and OQ-06 have recorded measurements and decisions.
+  - [ ] The confirmation criteria in ADR-003 are met, or a replacement ADR is accepted. Met in Chromium and Firefox on Linux, both backends ([spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15)); Safari and a second operating system remain (T-0097).
+  - [x] Forcing WebGL2 produces visually equivalent output to WebGPU. Identical readbacks on hardware in Chromium and Firefox; checked by `render-spike.spec.ts` where WebGPU is available.
+  - [x] Losing the device and restoring it re-renders without reloading the page. Both backends in Chromium and Firefox; `render-spike.spec.ts` in CI.
+  - [x] With GPU access disabled, the app shows the unsupported-device screen. The spike route shows it on `gpu.unavailable` (Chromium with GPU and WebGL disabled, `render-spike.spec.ts`); the shell's screen of M1.5 uses the same result.
+  - [x] OQ-05 and OQ-06 have recorded measurements and decisions. Devices beyond the development machine are added by T-0097.
 - **Complexity:** Medium
 
 ## M1.5 — Application shell and design system base

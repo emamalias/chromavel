@@ -43,6 +43,8 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | TD-21 | ESLint held at 9 (deprecated) because `eslint-plugin-jsx-a11y` 6.10 supports ESLint only up to 9 | Tooling | M1.1 | `eslint-plugin-jsx-a11y` releases ESLint 10 support | Open |
 | TD-22 | TypeScript held at 6.0 because `typescript-eslint` 8 supports TypeScript below 6.1 only; TypeScript 7 (native compiler) not adopted | Tooling | M1.1 | `typescript-eslint` releases support for TypeScript 7 | Open |
 | TD-23 | Minimal English message catalog in `apps/web/src/i18n/messages.ts`: `{name}` placeholders only, no ICU plural or select, one language | Frontend | M1.3 | The message catalog mechanism of M1.5 | Open |
+| TD-24 | The rendering spike (`chromavel_render::spike`, `RenderSpike` in `chromavel-wasm`) is compiled into every engine build, adding `wgpu` to the production binary before any feature renders | Rendering | M1.4 | The compositor of M2.4 replaces the spike | Open |
+| TD-25 | The spike worker wraps the canvas's `getContext` so that `wgpu` gets the first context again: Firefox throws on a second call in a worker ([spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 2) | Rendering | M1.4 | M2.4 decides how the renderer keeps one context per canvas, or Firefox returns the existing context | Open |
 
 ## Notes on selected entries
 

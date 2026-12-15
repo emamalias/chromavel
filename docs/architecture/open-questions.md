@@ -12,8 +12,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | M2.6 | Shapes, text |
 | [OQ-03](#oq-03-text-stack) | Text stack | M2.7 | Text |
 | [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
-| [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | M1.4 | Load time |
-| [OQ-06](#oq-06-float-render-targets-on-webgl2) | Float render targets on WebGL2 | M1.4 | Adjustment quality |
+| [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | Measured in M1.4; tracked on every pull request | Load time |
+| [OQ-06](#oq-06-float-render-targets-on-webgl2) | Float render targets on WebGL2 | **Resolved: float where renderable, 8-bit with dithering otherwise** | — |
 | [OQ-07](#oq-07-type-generation-for-the-bridge) | Type generation for the bridge | **Resolved: ts-rs, structured clone** | — |
 | [OQ-08](#oq-08-large-image-strategy) | Large image strategy | M4.1, M8.1 | Photo editing |
 | [OQ-09](#oq-09-color-management-beyond-srgb) | Color management beyond sRGB | Before v1.0 format freeze | Print, wide gamut |
@@ -88,6 +88,19 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 
 **Baseline (M1.3, before rendering):** the release engine is 124.2 KiB raw and 44.1 kB with Brotli (`just size-check`; CI reports the change on every pull request).
 
+**Measured (M1.4 spike, `wgpu` 31.0.1, release profile, `wasm-opt -Oz`):**
+
+| Build | Raw | Brotli |
+| --- | --- | --- |
+| M1.3 baseline, no renderer | 124.2 KiB | 44.1 kB |
+| Spike, WebGPU and WebGL2 backends (shipped) | 2,067.2 KiB | 647.5 KiB |
+| Spike, WebGPU backend only | 266.6 KiB | 91.4 KiB |
+| Spike, WebGL2 backend only | 1,982.7 KiB | 625.7 KiB |
+
+The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL-to-GLSL translation) is about 85 % of the binary; the WebGPU path adds about 47 KiB, because the browser compiles WGSL itself.
+
+**Decision (M1.4):** no action; both backends stay in one module, at about a fifth of the 3 MB trigger. If the trigger approaches, the first measure is to load the WebGL2 backend only on devices without WebGPU (a second engine build chosen at start-up, or a separately loaded module), which would save about 556 KiB compressed on WebGPU devices. Tracking continues on every pull request.
+
 **Trigger for action:** compressed size over 3 MB.
 
 ## OQ-06: Float render targets on WebGL2
@@ -97,6 +110,10 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 **Investigation (M1.4):** check availability through `wgpu` on the WebGL2 backend across target browsers and devices.
 
 **Default if unavailable on a device:** fall back to 8-bit intermediates with dithering on that device and note the quality difference in [known-limitations.md](../tasks/known-limitations.md). Export remains correct if the export path can use float targets; otherwise the same limitation applies.
+
+**Measured (M1.4):** `Rgba16Float` was renderable and blendable in every configuration tested: Chromium's WebGL2 on ANGLE (Vulkan, AMD) and on SwiftShader, Firefox's WebGL2 (AMD), and WebGPU in Chromium and Firefox. The 8-bit fallback, forced with `?intermediate=unorm8`, renders the spike scene within one code value of the float path ([spike report](technical-decisions.md#spike-report-m14-2026-12-15)). Mobile and older GPUs are not yet measured ([T-0097](../tasks/backlog.md)).
+
+**Decision (M1.4):** the default above is the rule: an intermediate target is `Rgba16Float` when the adapter reports the format renderable and blendable, otherwise `Rgba8Unorm`, with dithering when writing 8-bit output. A known limitation is added when a supported device is found without float targets. Recorded in [ADR-009](technical-decisions.md#adr-009-color-pipeline).
 
 ## OQ-07: Type generation for the bridge
 

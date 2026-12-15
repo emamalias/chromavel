@@ -77,7 +77,7 @@ New records use this structure and the next free number:
 
 ## ADR-003: wgpu as the rendering backend
 
-**Status:** Proposed — confirm in [M1.4](../roadmap/phase-01-foundation.md#m14--rendering-spike) · **Date:** 2026-12-15
+**Status:** Proposed — evidence from the M1.4 spike in the [spike report](#spike-report-m14-2026-12-15); acceptance waits for the Safari and second-OS runs ([T-0097](../tasks/backlog.md)) · **Date:** 2026-12-15
 
 **Context:** Rendering must be GPU-accelerated, work in browsers and natively, and survive devices without WebGPU.
 
@@ -97,6 +97,40 @@ New records use this structure and the next free number:
 
 **Confirmation criteria:** the M1.4 spike renders textured, blended quads to an `OffscreenCanvas` inside a worker on both backends in Chrome, Firefox and Safari, with a 16-bit float intermediate target, and reports binary size and frame time.
 
+### Spike report (M1.4, 2026-12-15)
+
+**What ran.** `chromavel-render` (module `spike`, `wgpu` 31.0.1) on an `OffscreenCanvas` in a dedicated worker, driven through `RenderSpike` in `chromavel-wasm` by the spike worker in `packages/engine-client/src/render-spike/`, at the route `/dev/render-spike` of development and test-hooks builds. The scene draws six textured, rotated and scaled, semi-transparent quads (one instanced draw, premultiplied blending) into an intermediate target, then one custom fragment-shader pass (vignette in linear light, ordered dither) to the surface. It follows canvas size and device-pixel ratio, selects the backend at run time (`?backend=auto|webgpu|webgl2`), can force the 8-bit intermediate (`?intermediate=unorm8`), simulates device loss (WebGPU `device.destroy()`, WebGL2 `WEBGL_lose_context`) and reads frames back. Both backends get the WebGL2 limits (`Limits::downlevel_webgl2_defaults()`), so the WebGPU path cannot rely on more than the baseline. Tests: renderer unit tests and shader translation to GLSL ES 3.0 (`naga`), worker-logic unit tests, and the browser tests in `apps/web/e2e/render-spike.spec.ts`.
+
+**Browser and backend matrix.** Linux (Wayland), AMD Radeon RX 9060 XT, Playwright's headless browsers; canvas 1264 × 630 device pixels at ratio 1. First frame: from the worker receiving `start` to the first presented frame, development server, warm cache. Difference: channels of a 256 × 256 readback differing by more than 2 code values from Chromium on WebGPU, of 262,144. Recovery: from noticing the loss to the next presented frame; WebGL2 figures include the 200 ms the spike waits before restoring a simulated context loss.
+
+| Browser | Backend | Surface / intermediate | First frame | Frames per second (longest interval) | CPU per frame | Difference | Recovery |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Chromium 159.0.8154.6, GPU flags (see finding 7) | WebGPU | `Rgba8Unorm` / `Rgba16Float` | 27 ms | 60 (16.9 ms) | 0.1 ms | reference | 17 ms |
+| Chromium, GPU flags | WebGL2 (ANGLE, Vulkan) | `Rgba8Unorm` / `Rgba16Float` | 58 ms | 60 (17.0 ms) | 0.2 ms | 0 (identical) | 212 ms |
+| Chromium, GPU flags, `unorm8` forced | WebGL2 | `Rgba8Unorm` / `Rgba8Unorm` | 55 ms | 60 (17.1 ms) | 0.2 ms | 0 (at most 1 code value) | 213 ms |
+| Chromium, default headless | WebGL2 (SwiftShader) | `Rgba8Unorm` / `Rgba16Float` | 57 ms | 45 (29.5 ms) | 0.3 ms | 46 | 224 ms |
+| Firefox 159.0, `dom.webgpu.enabled` | WebGPU | `Bgra8Unorm` / `Rgba16Float` | 34 ms | 60 (18.0 ms) | 0.1 ms | 0 (identical) | 17 ms |
+| Firefox 159.0 | WebGL2 | `Rgba8Unorm` / `Rgba16Float` | 34 ms | 60 (18.0 ms) | 0.3 ms | 3 | 211 ms |
+
+Every configuration started, rendered, recovered from two device losses without a reload and, with GPU access disabled (Chromium with WebGL and the GPU turned off), reported `gpu.unavailable`. In the production test-hooks build the browser tests measured 53 to 100 ms from page start to first frame. Frame rates are display-limited; frame time on the reference laptop is not yet measured.
+
+**Not covered yet:** Safari, Chrome and Edge on macOS and Windows, mobile devices and the reference laptop ([T-0097](../tasks/backlog.md)). The browser tests also run on Playwright's WebKit in CI (Linux, software rendering), which is not Safari.
+
+**Binary size** ([OQ-05](open-questions.md#oq-05-webassembly-binary-size)): the release engine grew from 44.1 kB to 647.5 KiB with Brotli. The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL to GLSL translation) is most of it: a build with the WebGPU backend only is 91.4 KiB.
+
+**Findings.**
+
+1. **Surface formats.** Every backend offers an 8-bit non-sRGB format (`Rgba8Unorm`, or `Bgra8Unorm` on Firefox's WebGPU), so gamma-encoded values are stored as they are, as [SPEC-RND-001](../specifications/rendering/compositor.md) requires; readback swaps BGRA.
+2. **Firefox and `getContext`.** In a worker, Firefox throws `InvalidStateError` when `getContext` is called a second time on a transferred `OffscreenCanvas`; Chromium returns the existing context. `wgpu` calls it for every surface it creates, so re-creating a surface (device-loss recovery) fails in Firefox unless the first context is returned. The spike worker wraps the canvas's `getContext` ([TD-25](../tasks/technical-debt.md)).
+3. **WebGL2 context loss is not reported by `wgpu`.** The host must watch `webglcontextlost` (and call `preventDefault`, or the browser never restores the context) and `isContextLost()`, drop the renderer, and create a new one on `webglcontextrestored`. A lost context returns `null` from `getExtension`. A WebGPU loss arrives through the device-lost callback. Recovery creates a new adapter, device and surface on the same canvas in 15 to 17 ms.
+4. **Readback on WebGL2** completes only when the browser has returned to its event loop (fence status changes between tasks), so mapping is polled once per task; a future that polls in a loop would never finish.
+5. **Backend detection.** Headless Chromium on Linux exposes `navigator.gpu` without an adapter, so `auto` must request one (`wgpu::util::new_instance_with_webgpu_detection`). A forced backend that is unavailable fails with `gpu.unavailable`.
+6. **WebGL2 output matches WebGPU.** On hardware, both backends produce identical frames in Chromium and in Firefox. SwiftShader and Firefox's WebGL2 differ only on a few edge pixels of the quads, which are not anti-aliased; golden tolerances ([M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness)) need a differing-pixel budget for that.
+7. **WebGPU in automated tests.** Headless Chromium on Linux gets WebGPU only with `--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan` and a hardware GPU; Firefox needs the preference `dom.webgpu.enabled`. CI runners have no GPU, so CI covers WebGL2 on SwiftShader, and the WebGPU comparison runs locally with `CHROMAVEL_E2E_GPU=1` ([testing-strategy.md](../development/testing-strategy.md#ui-and-end-to-end-tests)).
+8. **Device-pixel size.** Safari lacks `devicePixelContentBoxSize`, and Playwright's device-scale emulation reports it in CSS pixels; the canvas host checks it against CSS size × ratio and falls back to that product.
+
+**Recommendation:** nothing found contradicts this decision or the rendering half of ADR-005. Accept both once T-0097 confirms Safari and a second operating system.
+
 ## ADR-004: Vector and text content rasterized into cached textures
 
 **Status:** Proposed — confirm in [M2.6](../roadmap/phase-02-core-engine.md#m26--vector-shape-rendering) · **Date:** 2026-12-15
@@ -111,7 +145,7 @@ New records use this structure and the next free number:
 
 ## ADR-005: Engine in a dedicated worker, single-threaded
 
-**Status:** Proposed — confirm in M1.4 (rendering) and [M3.1](../roadmap/phase-03-editor.md#m31--viewport-navigation) (input latency) · **Date:** 2026-12-15
+**Status:** Proposed — rendering in a worker shown by the M1.4 [spike report](#spike-report-m14-2026-12-15), pending the same runs as ADR-003; input latency confirmed in [M3.1](../roadmap/phase-03-editor.md#m31--viewport-navigation) · **Date:** 2026-12-15
 
 **Decision:** The engine and renderer run in one dedicated worker with an `OffscreenCanvas`. The engine is single-threaded. CPU-heavy jobs (decode, encode) run in additional workers with separate WebAssembly instances and transferable buffers. `SharedArrayBuffer` and WebAssembly threads are not used.
 
@@ -158,7 +192,7 @@ New records use this structure and the next free number:
 - Documents are sRGB, 8 bits per channel for stored raster assets. The document records its color space so others can be added.
 - Compositing and blend modes operate on **gamma-encoded** sRGB values with premultiplied alpha, matching CSS, SVG, PDF and the default behavior of mainstream design tools, so imported designs look as intended.
 - Operations that model light (blur, resampling, exposure, white balance) convert to **linear light** internally.
-- Intermediate render targets use 16-bit float where available to avoid banding in adjustment chains.
+- Intermediate render targets use 16-bit float where available to avoid banding in adjustment chains: `Rgba16Float` when the adapter reports it renderable and blendable, otherwise `Rgba8Unorm` with dithering in the final pass ([OQ-06](open-questions.md#oq-06-float-render-targets-on-webgl2), measured in M1.4).
 
 **Alternatives:** Linear-light compositing everywhere (physically nicer gradients and blurs; makes opacity and blend results differ from every reference tool and file format). 8-bit intermediates (banding after several adjustments).
 

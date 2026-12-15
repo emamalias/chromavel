@@ -235,3 +235,65 @@ fn malformed_ops_are_errors() {
         );
     }
 }
+
+/// Every member name in `value`, recursively.
+fn member_names(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, member) in map {
+                out.push(key.clone());
+                member_names(member, out);
+            }
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| member_names(item, out)),
+        _ => {}
+    }
+}
+
+// SPEC-COL-001 T-4: every op kind targets by ID; a position among siblings
+// always comes with the ID of what it positions.
+#[test]
+fn t4_every_op_targets_by_id() {
+    let value: serde_json::Value = serde_json::from_str(SNAPSHOT).expect("valid JSON");
+    let ops = value["ops"].as_array().expect("ops");
+    for op in ops {
+        let kind = op["type"].as_str().expect("type");
+        let has = |member: &str| op.get(member).is_some();
+        let targeted = has("id") || has("root") || has("hash") || has("asset") || has("page");
+        assert!(
+            targeted || kind == "set_document_props",
+            "{kind} has no ID target"
+        );
+        if has("index") {
+            assert!(
+                has("id") || has("root") || has("page"),
+                "{kind}: index without ID"
+            );
+        }
+    }
+    let kinds: std::collections::BTreeSet<&str> =
+        ops.iter().filter_map(|op| op["type"].as_str()).collect();
+    let all: std::collections::BTreeSet<&str> = chromavel_core::OP_TYPES.into_iter().collect();
+    assert_eq!(kinds, all, "the snapshot covers every op kind");
+}
+
+// SPEC-COL-001 T-9 (ops): no editor state is part of any op.
+#[test]
+fn t9_ops_carry_no_editor_state() {
+    let value: serde_json::Value = serde_json::from_str(SNAPSHOT).expect("valid JSON");
+    let mut names = Vec::new();
+    member_names(&value, &mut names);
+    for editor_state in [
+        "selection",
+        "viewport",
+        "active_tool",
+        "tool",
+        "caret",
+        "entered_group",
+    ] {
+        assert!(
+            !names.iter().any(|name| name == editor_state),
+            "{editor_state}"
+        );
+    }
+}

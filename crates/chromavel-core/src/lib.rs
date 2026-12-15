@@ -26,6 +26,7 @@ pub mod paint;
 pub mod patch;
 #[cfg(test)]
 mod perf;
+pub mod remote;
 pub mod transaction;
 pub mod tree;
 pub mod validate;
@@ -54,6 +55,7 @@ pub use patch::{
     ArtboardPatch, CommonPatch, DocumentPatch, ExtensionsPatch, ImagePatch, KindPatch, PagePatch,
     PropPatch, ShapePatch, TextPatch,
 };
+pub use remote::{OP_TYPES, RejectReason, decode_transaction};
 pub use transaction::{
     Adjustment, AdjustmentKind, Applied, ApplyMode, ApplyOutcome, Label, Origin, OriginKind,
     PluginId, Transaction,

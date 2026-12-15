@@ -31,7 +31,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators; split into T-0118 – T-0129, one per checklist step | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | In progress |
-| T-0124 | `History<S>` with commit, undo, redo and state; T-2, T-7 | build | M2.2 | SPEC-ENG-002 §13 step 7 | M | T-0123 | Not started |
 | T-0125 | Memory accounting of history entries and eviction under a budget; T-8; TR-3 accuracy test | build | M2.2 | SPEC-ENG-002 §13 step 8 | S | T-0124 | Not started |
 | T-0126 | `Interaction`: begin, update, commit, cancel; T-6 | build | M2.2 | SPEC-ENG-002 §13 step 9 | S | T-0124 | Not started |
 | T-0127 | Serde for ops and transactions (and the model types they carry); T-9 | build | M2.2 | SPEC-ENG-002 §13 step 10 | M | T-0122 | Not started |
@@ -127,6 +126,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | --- | --- | --- |
 | T-0122 | `SetPageProps`, `InsertPage` (with its nodes) and `RemovePage` (the last page cannot be removed), `MovePage`, `SetDocumentProps`, `AddAsset` and `RemoveAsset` (rejected while referenced); missing pages and assets report `op.node_not_found`; T-1 extended to every op kind, T-4 for their codes (SPEC-ENG-002 step 5) | 2026-12-16 |
 | T-0123 | `Transaction`, `Origin`, `Label`; `Document::apply_transaction` with rollback in strict mode, clamping and skipping with reported adjustments in tolerant mode, `ApplyOutcome`; one revision per applied transaction; T-5, T-12, T-13 (SPEC-ENG-002 step 6) | 2026-12-16 |
+| T-0124 | `History<S>` with `commit`, `undo` and `redo` in tolerant mode, `clear` and `HistoryState` (labels of the next steps); remote transactions neither recorded nor clearing, non-undoable ones clearing, no-op ones not recorded; T-2, T-7; TD-32 recorded (SPEC-ENG-002 step 7) | 2026-12-16 |
 | T-0121 | `InsertSubtree` (whole subtree checked: new unique IDs, links both ways, reachability, artboards only on pages, values, assets, limits), `RemoveNode` with a single `InsertSubtree` inverse, `MoveNode` (cycles, artboards, index after removal, depth), ranged `EditText` on character boundaries; op generators; T-1 for every node op (512 cases), T-4 for their codes (SPEC-ENG-002 step 4) | 2026-12-16 |
 | T-0120 | `Op::SetProps` and the crate-visible `Document::apply`: the patch is checked against the node (kind, values, assets) before anything changes; the inverse is the previous-value patch; patch generators for property tests; T-1 restricted to `SetProps` (512 cases), T-4 for its codes, T-10 (SPEC-ENG-002 step 3) | 2026-12-16 |
 | T-0119 | `PropPatch` with `CommonPatch`, `KindPatch` (artboard, shape, image, text) and extension changes; applying a patch captures the previous values of exactly the properties set and the mask of those that changed (SPEC-ENG-002 step 2) | 2026-12-16 |

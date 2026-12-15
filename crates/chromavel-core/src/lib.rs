@@ -16,6 +16,7 @@ pub mod change;
 pub mod document;
 pub mod extension;
 pub mod geometry;
+pub mod history;
 pub mod id;
 pub mod node;
 pub mod op;
@@ -33,6 +34,7 @@ pub use change::{Change, ChangeKind, ChangeSet, PropMask};
 pub use document::{ColorSpace, Document, Page, Revision};
 pub use extension::{ExtensionMap, UnknownMembers, Value};
 pub use geometry::{Affine, Point, Rect, Size, Vec2};
+pub use history::{History, HistoryError, HistoryState, Selections, Undone};
 pub use id::{
     ActorId, DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds, SessionId,
     TaskId, TransactionId,

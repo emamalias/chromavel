@@ -77,7 +77,7 @@ New records use this structure and the next free number:
 
 ## ADR-003: wgpu as the rendering backend
 
-**Status:** Proposed — evidence from the M1.4 spike in the [spike report](#spike-report-m14-2026-12-15); acceptance waits for the Safari and second-OS runs ([T-0097](../tasks/backlog.md)) · **Date:** 2026-12-15
+**Status:** Accepted by the maintainer on the evidence of the M1.4 [spike report](#spike-report-m14-2026-12-15) (Chromium and Firefox on Linux, both backends), without the Safari and second-OS runs; those runs ([T-0107](../tasks/backlog.md)) reopen this decision if they contradict it · **Date:** 2026-12-15
 
 **Context:** Rendering must be GPU-accelerated, work in browsers and natively, and survive devices without WebGPU.
 
@@ -114,7 +114,7 @@ New records use this structure and the next free number:
 
 Every configuration started, rendered, recovered from two device losses without a reload and, with GPU access disabled (Chromium with WebGL and the GPU turned off), reported `gpu.unavailable`. In the production test-hooks build the browser tests measured 53 to 100 ms from page start to first frame. Frame rates are display-limited; frame time on the reference laptop is not yet measured.
 
-**Not covered yet:** Safari, Chrome and Edge on macOS and Windows, mobile devices and the reference laptop ([T-0097](../tasks/backlog.md)). In CI (Linux, no GPU) the rendering tests run in Chromium only: Firefox and Playwright's WebKit cannot render in a worker there (finding 9). Playwright's WebKit is not Safari in any case.
+**Not covered yet:** Safari, Chrome and Edge on macOS and Windows, mobile devices and the reference laptop ([T-0107](../tasks/backlog.md)). In CI (Linux, no GPU) the rendering tests run in Chromium only: Firefox and Playwright's WebKit cannot render in a worker there (finding 9). Playwright's WebKit is not Safari in any case.
 
 **Binary size** ([OQ-05](open-questions.md#oq-05-webassembly-binary-size)): the release engine grew from 44.1 kB to 647.5 KiB with Brotli. The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL to GLSL translation) is most of it: a build with the WebGPU backend only is 91.4 KiB.
 
@@ -130,7 +130,7 @@ Every configuration started, rendered, recovered from two device losses without 
 8. **Device-pixel size.** Safari lacks `devicePixelContentBoxSize`, and Playwright's device-scale emulation reports it in CSS pixels; the canvas host checks it against CSS size × ratio and falls back to that product.
 9. **No software WebGL2 in workers outside Chromium.** On a Linux machine without a GPU (the CI runners), Firefox offers no WebGL2 at all, and Playwright's WebKit offers it on the main thread but not in a worker; only Chromium has a software adapter (SwiftShader) everywhere. Both browsers then get `gpu.unavailable` and the unsupported-device message, which is the intended behavior ([KL-12](../tasks/known-limitations.md#kl-12--gpu-required)). The rendering tests skip themselves in that case, except in Chromium. Whether Safari renders in a worker is part of T-0097.
 
-**Recommendation:** nothing found contradicts this decision or the rendering half of ADR-005. Accept both once T-0097 confirms Safari and a second operating system.
+**Recommendation:** nothing found contradicts this decision or the rendering half of ADR-005. Accept both once T-0097 confirms Safari and a second operating system. (The maintainer accepted them on 2026-12-15 without those runs, which continue as T-0107.)
 
 ## ADR-004: Vector and text content rasterized into cached textures
 
@@ -146,7 +146,7 @@ Every configuration started, rendered, recovered from two device losses without 
 
 ## ADR-005: Engine in a dedicated worker, single-threaded
 
-**Status:** Proposed — rendering in a worker shown by the M1.4 [spike report](#spike-report-m14-2026-12-15), pending the same runs as ADR-003; input latency confirmed in [M3.1](../roadmap/phase-03-editor.md#m31--viewport-navigation) · **Date:** 2026-12-15
+**Status:** Proposed — rendering in a worker accepted with ADR-003 on the M1.4 [spike report](#spike-report-m14-2026-12-15), subject to the same device runs (T-0107); input latency confirmed in [M3.1](../roadmap/phase-03-editor.md#m31--viewport-navigation) · **Date:** 2026-12-15
 
 **Decision:** The engine and renderer run in one dedicated worker with an `OffscreenCanvas`. The engine is single-threaded. CPU-heavy jobs (decode, encode) run in additional workers with separate WebAssembly instances and transferable buffers. `SharedArrayBuffer` and WebAssembly threads are not used.
 

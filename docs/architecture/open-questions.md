@@ -111,7 +111,7 @@ The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL-to-GLSL tra
 
 **Default if unavailable on a device:** fall back to 8-bit intermediates with dithering on that device and note the quality difference in [known-limitations.md](../tasks/known-limitations.md). Export remains correct if the export path can use float targets; otherwise the same limitation applies.
 
-**Measured (M1.4):** `Rgba16Float` was renderable and blendable in every configuration tested: Chromium's WebGL2 on ANGLE (Vulkan, AMD) and on SwiftShader, Firefox's WebGL2 (AMD), and WebGPU in Chromium and Firefox. The 8-bit fallback, forced with `?intermediate=unorm8`, renders the spike scene within one code value of the float path ([spike report](technical-decisions.md#spike-report-m14-2026-12-15)). Mobile and older GPUs are not yet measured ([T-0097](../tasks/backlog.md)).
+**Measured (M1.4):** `Rgba16Float` was renderable and blendable in every configuration tested: Chromium's WebGL2 on ANGLE (Vulkan, AMD) and on SwiftShader, Firefox's WebGL2 (AMD), and WebGPU in Chromium and Firefox. The 8-bit fallback, forced with `?intermediate=unorm8`, renders the spike scene within one code value of the float path ([spike report](technical-decisions.md#spike-report-m14-2026-12-15)). Mobile and older GPUs are not yet measured ([T-0107](../tasks/backlog.md)).
 
 **Decision (M1.4):** the default above is the rule: an intermediate target is `Rgba16Float` when the adapter reports the format renderable and blendable, otherwise `Rgba8Unorm`, with dithering when writing 8-bit output. A known limitation is added when a supported device is found without float targets. Recorded in [ADR-009](technical-decisions.md#adr-009-color-pipeline).
 

@@ -181,37 +181,72 @@ impl Document {
         mode: ApplyMode,
         ids: &mut dyn IdGenerator,
     ) -> Result<Applied, OpError> {
+        match mode {
+            ApplyMode::Strict => self.apply_strict(tx, ids),
+            ApplyMode::Tolerant => Ok(self.apply_tolerant(tx, ids)),
+        }
+    }
+
+    fn apply_strict(
+        &mut self,
+        tx: &Transaction,
+        ids: &mut dyn IdGenerator,
+    ) -> Result<Applied, OpError> {
+        let mut inverses = Vec::with_capacity(tx.ops.len());
+        let mut changes = ChangeSet::new();
+        for (index, op) in tx.ops.iter().enumerate() {
+            match self.apply(op.clone()) {
+                Ok((inverse, op_changes)) => {
+                    inverses.push(inverse);
+                    changes.merge(&op_changes);
+                }
+                Err(error) => {
+                    self.roll_back(inverses);
+                    return Err(error.at_op(index));
+                }
+            }
+        }
+        Ok(self.finish(tx, inverses, changes, Vec::new(), ids))
+    }
+
+    /// [`Document::apply_transaction`] in tolerant mode, which cannot fail.
+    pub(crate) fn apply_tolerant(
+        &mut self,
+        tx: &Transaction,
+        ids: &mut dyn IdGenerator,
+    ) -> Applied {
         let mut inverses = Vec::with_capacity(tx.ops.len());
         let mut changes = ChangeSet::new();
         let mut adjustments = Vec::new();
         for (index, op) in tx.ops.iter().enumerate() {
-            let (op, clamped) = match mode {
-                ApplyMode::Strict => (op.clone(), false),
-                ApplyMode::Tolerant => self.clamp(op.clone()),
-            };
-            match self.apply(op) {
+            let (op, clamped) = self.clamp(op.clone());
+            let kind = match self.apply(op) {
                 Ok((inverse, op_changes)) => {
                     inverses.push(inverse);
                     changes.merge(&op_changes);
-                    if clamped {
-                        adjustments.push(Adjustment {
-                            op_index: index,
-                            kind: AdjustmentKind::Clamped,
-                        });
-                    }
+                    clamped.then_some(AdjustmentKind::Clamped)
                 }
-                Err(error) => match mode {
-                    ApplyMode::Strict => {
-                        self.roll_back(inverses);
-                        return Err(error.at_op(index));
-                    }
-                    ApplyMode::Tolerant => adjustments.push(Adjustment {
-                        op_index: index,
-                        kind: AdjustmentKind::Skipped(error.code()),
-                    }),
-                },
+                Err(error) => Some(AdjustmentKind::Skipped(error.code())),
+            };
+            if let Some(kind) = kind {
+                adjustments.push(Adjustment {
+                    op_index: index,
+                    kind,
+                });
             }
         }
+        self.finish(tx, inverses, changes, adjustments, ids)
+    }
+
+    /// Advances the revision and builds the result of applying `tx`.
+    fn finish(
+        &mut self,
+        tx: &Transaction,
+        mut inverses: Vec<Op>,
+        changes: ChangeSet,
+        adjustments: Vec<Adjustment>,
+        ids: &mut dyn IdGenerator,
+    ) -> Applied {
         self.advance_revision();
         inverses.reverse();
         let inverse = Transaction {
@@ -227,11 +262,11 @@ impl Document {
         } else {
             ApplyOutcome::AppliedWithAdjustments(adjustments)
         };
-        Ok(Applied {
+        Applied {
             inverse,
             changes,
             outcome,
-        })
+        }
     }
 
     /// Reverts applied ops by applying their inverses, last first. The inverse

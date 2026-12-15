@@ -296,7 +296,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::arb::{FreshIds, document, op_plan};
+    use crate::arb::{FreshIds, cases, document, op_plan};
     use crate::asset::{AssetHash, AssetRef};
     use crate::geometry::{Affine, Size};
     use crate::id::{PageId, SequentialIds};
@@ -772,7 +772,7 @@ mod tests {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig::with_cases(512))]
+        #![proptest_config(ProptestConfig::with_cases(cases(512)))]
 
         // T-1: random document, random valid op of any kind (node, page,
         // document and asset ops); apply then its inverse equals the original,

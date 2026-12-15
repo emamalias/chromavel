@@ -76,7 +76,7 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 | `just check` | `fmt-check`, `build-wasm`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `gen-types-check`, `deps-check`, `docs-check`: run this before reporting work as done |
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
 | `just lint` | Clippy with warnings denied (also with all features, and for WebAssembly: `chromavel-wasm` and `chromavel-core`), ESLint, TypeScript type check (needs `just build-wasm` first) |
-| `just test-rust` | `cargo test --workspace`, with and without `--all-features`; then the performance tests (`perf::` in `chromavel-core`) in release |
+| `just test-rust` | `cargo test --workspace`, with and without `--all-features`; then `chromavel-core` in release, including the performance tests (`perf::`) and the SPEC-ENG-002 property tests at 10,000 cases |
 | `just test-wasm` | `chromavel-wasm` tests compiled to WebAssembly, run in Node by `wasm-bindgen-test`, without and with `test-hooks` |
 | `just test-wasm-browsers` | The same in headless Chrome and Firefox (needs `chromedriver` and `geckodriver`) |
 | `just size-check` | Production build sizes against the NFR-10 and NFR-11 budgets |

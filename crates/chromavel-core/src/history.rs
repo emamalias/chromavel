@@ -304,7 +304,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::arb::{FreshIds, document, op_plan, valid_ops};
+    use crate::arb::{FreshIds, cases, document, op_plan, valid_ops};
     use crate::document::Revision;
     use crate::id::{ActorId, NodeId, SequentialIds, SessionId, TransactionId};
     use crate::node::{GroupData, Node, NodeKind, ParentRef};
@@ -663,7 +663,7 @@ mod tests {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig::with_cases(256))]
+        #![proptest_config(ProptestConfig::with_cases(cases(256)))]
 
         // T-2: undo restores the original document and redo the applied one.
         #[test]

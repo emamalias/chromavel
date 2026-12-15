@@ -94,12 +94,13 @@ lint-web:
     pnpm -r lint
     pnpm -r typecheck
 
-# Rust tests, natively with and without optional features; then the performance tests, which are
-# ignored in debug builds, in release (SPEC-ENG-001 T-7).
+# Rust tests, natively with and without optional features; then chromavel-core in release, with
+# the performance tests (ignored in debug builds; SPEC-ENG-001 T-7, SPEC-ENG-002 T-11) and the
+# SPEC-ENG-002 property tests at 10,000 cases.
 test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
-    cargo test -p chromavel-core --release perf::
+    CHROMAVEL_PROPTEST_CASES=10000 cargo test -p chromavel-core --release -- --include-ignored
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:

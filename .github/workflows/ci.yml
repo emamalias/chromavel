@@ -137,6 +137,39 @@ jobs:
       - run: just lint-web
       - run: just test-web
 
+  golden:
+    name: Golden images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: just@1.59.0
+      # The software adapter of the references, pinned to Ubuntu 24.04's release pocket,
+      # which never changes; upgrading it regenerates the references (testing-strategy.md).
+      - name: Install the pinned software adapter (Lavapipe)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends --allow-downgrades \
+            mesa-vulkan-drivers=24.0.5-1ubuntu1 libvulkan1
+      - run: just test-golden
+        env:
+          # The golden tests fail if another adapter or version renders.
+          CHROMAVEL_GOLDEN_DRIVER: Mesa 24.0.5-1ubuntu1
+      - name: Upload the images of failed golden tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-failures
+          path: target/golden/
+          if-no-files-found: ignore
+
   e2e:
     name: Browser tests
     runs-on: ubuntu-24.04

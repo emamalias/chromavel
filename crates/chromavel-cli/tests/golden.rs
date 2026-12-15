@@ -30,6 +30,14 @@ fn software_renderer() -> HeadlessRenderer {
         });
     let info = renderer.info();
     eprintln!("golden adapter: {} ({})", info.adapter, info.driver);
+    // CI names the pinned adapter, so that an unnoticed upgrade cannot change the references.
+    if let Ok(expected) = std::env::var("CHROMAVEL_GOLDEN_DRIVER") {
+        assert!(
+            info.driver.contains(&expected),
+            "golden adapter is {}, not the pinned {expected}",
+            info.driver
+        );
+    }
     renderer
 }
 

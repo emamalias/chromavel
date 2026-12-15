@@ -10,6 +10,8 @@
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
+
 use crate::change::ChangeSet;
 use crate::document::{Document, Revision};
 use crate::extension::Value;
@@ -18,7 +20,8 @@ use crate::node::NodeKind;
 use crate::op::{Op, OpError, OpErrorCode};
 
 /// Identifies a plugin by its namespace, such as `com.example.plugin`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct PluginId(String);
 
 impl PluginId {
@@ -36,7 +39,8 @@ impl PluginId {
 }
 
 /// What produced a transaction.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(into = "OriginKindRepr", from = "OriginKindRepr")]
 pub enum OriginKind {
     /// A command of the local user.
     User,
@@ -50,8 +54,44 @@ pub enum OriginKind {
     Plugin(PluginId),
 }
 
+/// An [`OriginKind`] as written: a tagged union.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum OriginKindRepr {
+    User,
+    Remote,
+    System,
+    AiTask { task: TaskId },
+    Plugin { plugin: PluginId },
+}
+
+impl From<OriginKind> for OriginKindRepr {
+    fn from(kind: OriginKind) -> Self {
+        match kind {
+            OriginKind::User => Self::User,
+            OriginKind::Remote => Self::Remote,
+            OriginKind::System => Self::System,
+            OriginKind::AiTask(task) => Self::AiTask { task },
+            OriginKind::Plugin(plugin) => Self::Plugin { plugin },
+        }
+    }
+}
+
+impl From<OriginKindRepr> for OriginKind {
+    fn from(kind: OriginKindRepr) -> Self {
+        match kind {
+            OriginKindRepr::User => Self::User,
+            OriginKindRepr::Remote => Self::Remote,
+            OriginKindRepr::System => Self::System,
+            OriginKindRepr::AiTask { task } => Self::AiTask(task),
+            OriginKindRepr::Plugin { plugin } => Self::Plugin(plugin),
+        }
+    }
+}
+
 /// Who made a transaction, and through what (SPEC-COL-001 FR-6).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Origin {
     /// The user identity; the local user in the MVP.
     pub actor: ActorId,
@@ -73,11 +113,13 @@ impl Origin {
 /// The name of a transaction for the history: a message code such as
 /// `transform.move`, and its parameters. The UI formats it through the
 /// message catalog; it plays no part in applying the transaction.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Label {
     /// Message code.
     pub code: String,
     /// Parameters of the message.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub params: BTreeMap<String, Value>,
 }
 
@@ -642,6 +684,20 @@ mod tests {
                 .expect("inverse is valid");
             prop_assert_eq!(&changed, &doc);
             prop_assert_eq!(changed.revision(), Revision(2));
+        }
+
+        // T-9: a random valid transaction, of any op kinds, serializes to
+        // JSON and back unchanged (FR-13).
+        #[test]
+        fn t9_transactions_round_trip_through_json(
+            doc in document(),
+            plans in prop::collection::vec(op_plan(), 0..6),
+        ) {
+            let mut ids = FreshIds::default();
+            let transaction = tx(valid_ops(&doc, &plans, &mut ids));
+            let json = serde_json::to_string(&transaction).expect("serializable");
+            let back: Transaction = serde_json::from_str(&json).expect("deserializable");
+            prop_assert_eq!(&back, &transaction, "{}", json);
         }
 
         // T-3: random sequences of transactions, most ops in them broken, in

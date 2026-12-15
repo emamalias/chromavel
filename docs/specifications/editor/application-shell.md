@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M1.5](../../roadmap/phase-01-foundation.md#m15--application-shell-and-design-system-base) |
 | **Features** | PL-16; groundwork for ED-12, ED-13 |
 | **Priority** | P1 (PL-16) |
@@ -286,15 +286,15 @@ Component tests run in Vitest with jsdom and Testing Library; axe-core runs on t
 
 The first five are the milestone's criteria.
 
-- [ ] All shell regions are reachable and operable by keyboard with visible focus (T-10).
-- [ ] Automated accessibility checks report no violations (T-5, T-11, T-12).
-- [ ] The theme follows the system preference and can be overridden, without a flash of the other theme on reload (T-12).
-- [ ] No user-visible string is hard-coded outside the catalog: the lint rule passes and the pseudo-locale check finds nothing untransformed (T-3, T-17).
-- [ ] The layout remains usable at 1024 × 768 and at 200% zoom (T-13).
-- [ ] "New design" on the start screen opens the editor; unknown paths show the not-found screen (T-9).
-- [ ] Every base component of FR-32 is in the gallery with its states, in both themes (T-15, by inspection of the development build).
-- [ ] A deliberate engine panic opens the recovery dialog, and a browser without `OffscreenCanvas` gets the unsupported-device screen (T-16, T-19). This also verifies SPEC-ENG-003's criterion "A deliberate engine panic leads to the recovery screen, not a frozen UI".
-- [ ] The editor route is within NFR-11 and loads with no layout shift (T-14, T-20).
+- [x] All shell regions are reachable and operable by keyboard with visible focus (T-10). Verified 2026-12-15: T-10 passes in Chromium, Firefox and WebKit.
+- [x] Automated accessibility checks report no violations (T-5, T-11, T-12). Verified 2026-12-15: T-5 in jsdom; T-11 and T-12 in Chromium and WebKit on every screen and dialog in both themes, and in Firefox except the editor and the recovery dialog, where axe crashes the browser ([TD-28](../../tasks/technical-debt.md)). Two rules are off with reasons in `apps/web/e2e/shell.ts` and `theme.spec.ts`: `label-content-name-mismatch` (menu shortcuts), and `color-contrast` under forced colors only.
+- [x] The theme follows the system preference and can be overridden, without a flash of the other theme on reload (T-12). Verified 2026-12-15: T-12 in Chromium, Firefox and WebKit; the override is in place in the first animation frame after reload.
+- [x] No user-visible string is hard-coded outside the catalog: the lint rule passes and the pseudo-locale check finds nothing untransformed (T-3, T-17). Verified 2026-12-15: `just lint` passes; T-17 passes in Chromium, Firefox and WebKit.
+- [x] The layout remains usable at 1024 × 768 and at 200% zoom (T-13). Verified 2026-12-15: T-13 in Chromium, Firefox and WebKit.
+- [x] "New design" on the start screen opens the editor; unknown paths show the not-found screen (T-9). Verified 2026-12-15: T-9 in Chromium, Firefox and WebKit.
+- [x] Every base component of FR-32 is in the gallery with its states, in both themes (T-15, by inspection of the development build). Verified 2026-12-15 by inspecting screenshots of `/dev/components` in light and dark (Chromium); the inspection found the submenu opening over its menu, fixed in step 10. CI compares T-15 once its baselines are committed (T-0106).
+- [x] A deliberate engine panic opens the recovery dialog, and a browser without `OffscreenCanvas` gets the unsupported-device screen (T-16, T-19). This also verifies SPEC-ENG-003's criterion "A deliberate engine panic leads to the recovery screen, not a frozen UI". Verified 2026-12-15: T-16 and T-19 in Chromium, Firefox and WebKit.
+- [x] The editor route is within NFR-11 and loads with no layout shift (T-14, T-20). Verified 2026-12-15: `just size-check` 166.0 kB of 350 kB (Brotli); T-14 records no layout shift in Chromium on `/` and `/edit/<id>`.
 
 ## 12. Dependencies
 
@@ -319,7 +319,7 @@ Each step is one pull request that leaves `just check` green; steps 5 – 9 also
 - [x] 7. (T-0032) Editor layout: regions and landmarks, region cycling, panel toggles and empty states, the narrow overlay layout, the canvas host and the status bar (T-10, T-13).
 - [x] 8. (T-0103) Errors: the app and region error boundaries, the recovery screen and dialog, "Copy details", the unsupported-device check and screen; SPEC-ENG-003 T-11 and T-12 adapted and its change log updated (T-7, T-8, T-16, T-18, T-19).
 - [x] 9. (T-0033) Browser checks across screens: axe in both themes, theme emulation, layout shift, visual snapshots, pseudo-locale (T-11, T-12, T-14, T-15, T-17, T-20).
-- [ ] 10. (T-0104) Verify the acceptance criteria against the running build; update this specification's status, the milestone, the feature inventory (PL-16), and the debt and limitation registers.
+- [x] 10. (T-0104) Verify the acceptance criteria against the running build; update this specification's status, the milestone, the feature inventory (PL-16), and the debt and limitation registers.
 
 ## Open questions
 
@@ -351,3 +351,4 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 | 2026-12-15 | Step 7 done: editor layout with six landmarks (tool rail as a named `region`), panel toggles in the menu bar and the View menu, empty states, overlay panels below 800 px of middle row (container query), canvas host with its live region and loading state, status bar. Open question 8 resolved: regions are React Aria landmarks; FR-12 amended so that F6 returns to the last focused element of a region; toasts are not in the cycle (KL-19). `Region` and `cx` added to the `packages/ui` exports; the not-found screen has no empty header. Debt TD-27 |
 | 2026-12-15 | Step 8 done: router error component and an outer boundary show the recovery screen; each editor region has its own boundary with "Try again"; the recovery alert dialog opens on engine failure, closing About and open menus; "Copy details" with success and failure toasts; `checkSupport` before the engine starts, skipped on development routes, which check the device themselves; status text per FR-14; SPEC-ENG-003 T-11 and T-12 adapted as T-18 and T-19 |
 | 2026-12-15 | Step 9 done: axe in Playwright on every screen and dialog of T-11 in both themes, theme emulation, layout shift, snapshots and the pseudo-locale. Findings fixed: a selected toggle button now uses the text color on the selected background (the accent was 4.17:1 in the dark theme). Checks adjusted: axe's experimental `label-content-name-mismatch` is off, since it counts a menu item's shortcut as part of its label; under forced colors `color-contrast` is off, since the colors are the user's system colors; in Firefox, T-11 skips the editor and the recovery dialog ([TD-28](../../tasks/technical-debt.md)). FR-5 gains `/dev/recovery`. T-15 compares snapshots only once baselines are committed: they are taken by the manual "Visual snapshot baselines" workflow (T-0106) |
+| 2026-12-15 | Step 10 done: every acceptance criterion verified against the running build and ticked; inspecting the gallery found submenus opening over their menu, fixed (`Menu` takes `isSubmenu`, with a browser check). Status Implemented |

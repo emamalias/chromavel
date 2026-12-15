@@ -117,7 +117,7 @@ export function GalleryRoute() {
             <MenuSeparator />
             <SubmenuTrigger>
               <MenuItem id="theme">{t("gallery.menu.theme")}</MenuItem>
-              <Menu selectionMode="single" selectedKeys={[choice]}>
+              <Menu isSubmenu selectionMode="single" selectedKeys={[choice]}>
                 <MenuSection title={t("gallery.menu.appearance")}>
                   <MenuItem id="system">{t("gallery.theme.system")}</MenuItem>
                   <MenuItem id="light">{t("gallery.theme.light")}</MenuItem>

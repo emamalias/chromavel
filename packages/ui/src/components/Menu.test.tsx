@@ -29,6 +29,7 @@ function ViewMenu({
         <SubmenuTrigger>
           <MenuItem id="theme">Theme</MenuItem>
           <Menu
+            isSubmenu
             aria-label="Theme"
             selectionMode="single"
             selectedKeys={[theme]}

@@ -43,3 +43,17 @@ test("menus run commands from the keyboard; About shows the engine", async ({ pa
     "Help",
   ]);
 });
+
+test("a submenu opens beside its item, not over its menu", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "View" }).click();
+  const theme = page.getByRole("menuitem", { name: "Theme" });
+  await theme.hover();
+  const submenu = page.getByRole("menu").filter({ has: page.getByRole("menuitemradio") });
+  await expect(submenu).toBeVisible();
+  const parent = await page.getByRole("menu").first().boundingBox();
+  const child = await submenu.boundingBox();
+  if (parent === null || child === null) throw new Error("menus not laid out");
+  // Beside the parent menu: on its end side, overlapping it by at most a few pixels.
+  expect(child.x).toBeGreaterThanOrEqual(parent.x + parent.width - 8);
+});

@@ -30,12 +30,6 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 | T-0025 | `wasm-bindgen-test` job on headless Chromium and Firefox, including T-5 (in its own test binary) | ops | M1.3 | [testing-strategy.md](../development/testing-strategy.md) | S | T-0020 | Done |
 | T-0097 | Manual rendering-spike matrix: Safari on macOS, Chrome and Edge on Windows, Firefox's default WebGPU on Windows, one phone; 60 fps and first-frame time on the reference laptop; add rows to the spike report. Blocked: no macOS, Windows or phone available (2026-12-15); resume when one is | spike | M1.4 | [Spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15) | S | — | Blocked |
 | T-0029 | Record spike outcomes: accept, amend or replace ADR-003, ADR-005, ADR-009; update rendering architecture if needed. Report, OQ-05 and OQ-06 decisions and the ADR-009 fallback rule recorded; accepting ADR-003 and ADR-005 waits for T-0097 | decision | M1.4 | [technical-decisions.md](../architecture/technical-decisions.md) | S | T-0097 | In progress |
-| T-0101 | Router and screens: `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes and the component gallery | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 5 | M | T-0100 | In review |
-| T-0102 | Command registry, menu bar, shortcut handler; theme and About commands; About dialog; engine state store | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 6 | M | T-0101 | In review |
-| T-0032 | Editor layout: regions, region cycling, panel toggles and empty states, narrow overlay layout, canvas host, status bar | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 7 | M | T-0102 | In review |
-| T-0103 | Errors: app and region boundaries, recovery screen and dialog, unsupported-device screen; adapt SPEC-ENG-003 T-11 and T-12 | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 8 | M | T-0032 | In review |
-| T-0033 | Browser checks: axe on every screen and dialog in both themes, theme emulation, layout shift, visual snapshots, pseudo-locale, size | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 9 | M | T-0103 | In review |
-| T-0104 | Verify M1.5 acceptance criteria against the running build; close the milestone | build | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §13 step 10 | S | T-0033 | Not started |
 | T-0106 | Run the "Visual snapshot baselines" workflow on `main` and commit its PNGs into `apps/web/e2e/snapshots.spec.ts-snapshots/`, so that CI compares SPEC-EDT-010 T-15 | ops | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) T-15, open question 1 | S | T-0033 | Not started |
 | T-0034 | `chromavel-cli` with a `render` subcommand using the native software adapter | build | M1.6 | [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness) | M | T-0026 | Not started |
 | T-0035 | Golden-image harness: comparison, tolerance classes, artifact output, update command; calibrate tolerances and fix them in the testing strategy | build | M1.6 | [Golden image tests](../development/testing-strategy.md#golden-image-tests) | M | T-0034 | Not started |
@@ -138,6 +132,12 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0104 | Verify M1.5 acceptance criteria against the running build; close the milestone | 2026-12-15 |
+| T-0033 | Browser checks: axe on every screen and dialog in both themes, theme emulation, layout shift, visual snapshots, pseudo-locale, size | 2026-12-15 |
+| T-0103 | Errors: app and region boundaries, recovery screen and dialog, unsupported-device screen; adapt SPEC-ENG-003 T-11 and T-12 | 2026-12-15 |
+| T-0032 | Editor layout: regions, region cycling, panel toggles and empty states, narrow overlay layout, canvas host, status bar | 2026-12-15 |
+| T-0102 | Command registry, menu bar, shortcut handler; theme and About commands; About dialog; engine state store | 2026-12-15 |
+| T-0101 | Router and screens: `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes and the component gallery | 2026-12-15 |
 | T-0100 | Base components, part 2: tabs, slider, number field, select, toast | 2026-12-15 |
 | T-0099 | Component-test setup (jsdom, Testing Library, axe); base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover | 2026-12-15 |
 | T-0031 | Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and pre-paint script | 2026-12-15 |

@@ -8,6 +8,8 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(test)]
+mod arb;
 pub mod asset;
 pub mod bounds;
 pub mod document;

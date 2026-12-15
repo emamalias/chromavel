@@ -1,0 +1,338 @@
+//! Generators of random valid documents for property tests (SPEC-ENG-001
+//! checklist step 9), reused by the op and history tests of M2.2.
+//!
+//! A [`DocPlan`] is a list of node specifications. Building it places each node
+//! under a page or an earlier container chosen by an index, respecting every
+//! invariant: artboards only on pages, depth within the limit, values in range,
+//! and an asset entry for every image.
+
+use std::f64::consts::PI;
+
+use proptest::prelude::*;
+use serde_json::json;
+
+use crate::asset::{AssetHash, AssetRef};
+use crate::document::{Document, Page};
+use crate::extension::UnknownMembers;
+use crate::geometry::{Affine, Size};
+use crate::id::{IdGenerator, NodeId, PageId, SequentialIds};
+use crate::node::{
+    ArtboardData, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData, ShapeGeometry,
+    TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
+};
+use crate::paint::{Color, LineCap, LineJoin, Paint, Stroke};
+
+/// Deepest node a generated document contains; below the default limit.
+pub(crate) const MAX_GENERATED_DEPTH: usize = 8;
+
+/// One node to place.
+#[derive(Debug, Clone)]
+pub(crate) struct NodeSpec {
+    parent_pick: usize,
+    kind: NodeKind,
+    transform: Affine,
+    opacity: f32,
+    visible: bool,
+    locked: bool,
+}
+
+/// Everything needed to build one document.
+#[derive(Debug, Clone)]
+pub(crate) struct DocPlan {
+    pages: usize,
+    nodes: Vec<NodeSpec>,
+}
+
+impl DocPlan {
+    /// Builds the document, drawing every ID from `ids`.
+    pub(crate) fn build(&self, ids: &mut dyn IdGenerator) -> Document {
+        let mut doc = Document::new(ids, "Generated", "Page 1");
+        for index in 1..self.pages {
+            doc.push_page(Page::new(
+                PageId::generate(ids),
+                format!("Page {}", index + 1),
+            ));
+        }
+        let pages: Vec<ParentRef> = doc.pages().iter().map(|&p| ParentRef::Page(p)).collect();
+        // Containers that may receive children, with their depth.
+        let mut containers: Vec<(ParentRef, usize)> = Vec::new();
+        for spec in &self.nodes {
+            let (parent, depth) = if matches!(spec.kind, NodeKind::Artboard(_)) {
+                (pages[spec.parent_pick % pages.len()], 1)
+            } else {
+                let open: Vec<(ParentRef, usize)> = pages
+                    .iter()
+                    .map(|&p| (p, 0))
+                    .chain(
+                        containers
+                            .iter()
+                            .copied()
+                            .filter(|&(_, depth)| depth < MAX_GENERATED_DEPTH),
+                    )
+                    .collect();
+                let (parent, parent_depth) = open[spec.parent_pick % open.len()];
+                (parent, parent_depth + 1)
+            };
+            let id = NodeId::generate(ids);
+            if let NodeKind::Image(image) = &spec.kind {
+                doc.push_asset(AssetRef::new(image.asset(), "image/png", 64));
+            }
+            if matches!(
+                spec.kind,
+                NodeKind::Artboard(_) | NodeKind::Group(_) | NodeKind::Unknown(_)
+            ) {
+                containers.push((ParentRef::Node(id), depth));
+            }
+            doc.push_node(
+                Node::new(id, parent, "Node", spec.kind.clone())
+                    .with_transform(spec.transform)
+                    .with_opacity(spec.opacity)
+                    .with_visible(spec.visible)
+                    .with_locked(spec.locked),
+            );
+        }
+        doc
+    }
+}
+
+fn color() -> impl Strategy<Value = Color> {
+    (0.0f32..=1.0, 0.0f32..=1.0, 0.0f32..=1.0, 0.0f32..=1.0)
+        .prop_map(|(r, g, b, a)| Color::new(r, g, b, a))
+}
+
+fn paint() -> impl Strategy<Value = Paint> {
+    color().prop_map(Paint::Solid)
+}
+
+fn stroke() -> impl Strategy<Value = Stroke> {
+    (
+        paint(),
+        0.0f64..50.0,
+        prop_oneof![
+            Just(LineCap::Butt),
+            Just(LineCap::Round),
+            Just(LineCap::Square)
+        ],
+        prop_oneof![
+            Just(LineJoin::Miter),
+            Just(LineJoin::Round),
+            Just(LineJoin::Bevel)
+        ],
+        1.0f64..10.0,
+    )
+        .prop_map(|(paint, width, cap, join, miter)| {
+            Stroke::new(paint, width)
+                .with_cap(cap)
+                .with_join(join)
+                .with_miter_limit(miter)
+        })
+}
+
+fn size(min: f64) -> impl Strategy<Value = Size> {
+    (min..2000.0, min..2000.0).prop_map(|(w, h)| Size::new(w, h))
+}
+
+fn geometry() -> impl Strategy<Value = ShapeGeometry> {
+    prop_oneof![
+        prop::array::uniform4(0.0f64..100.0)
+            .prop_map(|corner_radii| ShapeGeometry::Rectangle { corner_radii }),
+        Just(ShapeGeometry::Ellipse),
+        Just(ShapeGeometry::Line),
+        (3u32..=64).prop_map(|sides| ShapeGeometry::Polygon { sides }),
+        (3u32..=64, 0.05f64..=0.95).prop_map(|(points, inner_ratio)| ShapeGeometry::Star {
+            points,
+            inner_ratio
+        }),
+    ]
+}
+
+fn members() -> impl Strategy<Value = UnknownMembers> {
+    prop::collection::btree_map(
+        "[a-z]{1,8}",
+        prop_oneof![
+            any::<i32>().prop_map(|v| json!(v)),
+            "[a-z ]{0,10}".prop_map(|v| json!(v)),
+            any::<bool>().prop_map(|v| json!({ "flag": v, "list": [1, 2] })),
+        ],
+        0..3,
+    )
+}
+
+fn kind() -> impl Strategy<Value = NodeKind> {
+    prop_oneof![
+        (size(1.0), proptest::option::of(paint()), any::<bool>()).prop_map(
+            |(size, background, clip)| NodeKind::Artboard(
+                ArtboardData::new(size)
+                    .with_background(background)
+                    .with_clip_content(clip)
+            )
+        ),
+        Just(NodeKind::Group(GroupData::new())),
+        Just(NodeKind::Group(GroupData::new())),
+        (
+            geometry(),
+            size(0.0),
+            proptest::option::of(paint()),
+            proptest::option::of(stroke())
+        )
+            .prop_map(|(geometry, size, fill, stroke)| NodeKind::Shape(
+                ShapeData::new(geometry, size)
+                    .with_fill(fill)
+                    .with_stroke(stroke)
+            )),
+        (0u8..4, size(0.0)).prop_map(|(asset, size)| NodeKind::Image(ImageData::new(
+            AssetHash::from_bytes([asset; 32]),
+            size
+        ))),
+        (
+            ".{0,40}",
+            "[A-Za-z ]{1,20}",
+            100u16..=900,
+            any::<bool>(),
+            1.0f64..=2000.0,
+            paint(),
+            proptest::option::of(1.0f64..2000.0),
+            prop_oneof![
+                Just(TextAlign::Start),
+                Just(TextAlign::Center),
+                Just(TextAlign::End),
+                Just(TextAlign::Justify)
+            ],
+        )
+            .prop_map(
+                |(content, family, weight, italic, size, fill, width, align)| {
+                    let style = TextStyle::new(family)
+                        .with_weight(weight)
+                        .with_italic(italic)
+                        .with_size(size)
+                        .with_fill(fill);
+                    let box_mode = width.map_or(TextBoxMode::AutoWidth, |width| {
+                        TextBoxMode::FixedWidth { width }
+                    });
+                    NodeKind::Text(
+                        TextData::new(content, style)
+                            .with_box_mode(box_mode)
+                            .with_align(align),
+                    )
+                }
+            ),
+        ("[a-z]{3,10}", members())
+            .prop_map(|(tag, data)| NodeKind::Unknown(UnknownKind::new(tag, data))),
+    ]
+}
+
+/// An invertible transform: translation, rotation and a non-zero scale, possibly flipped.
+fn transform() -> impl Strategy<Value = Affine> {
+    (
+        -1e4f64..1e4,
+        -1e4f64..1e4,
+        -PI..PI,
+        0.1f64..10.0,
+        0.1f64..10.0,
+        any::<bool>(),
+    )
+        .prop_map(|(x, y, angle, sx, sy, flip)| {
+            let sx = if flip { -sx } else { sx };
+            Affine::translate((x, y)) * Affine::rotate(angle) * Affine::scale_non_uniform(sx, sy)
+        })
+}
+
+fn node_spec() -> impl Strategy<Value = NodeSpec> {
+    (
+        any::<usize>(),
+        kind(),
+        transform(),
+        0.0f32..=1.0,
+        prop::bool::weighted(0.85),
+        any::<bool>(),
+    )
+        .prop_map(
+            |(parent_pick, kind, transform, opacity, visible, locked)| NodeSpec {
+                parent_pick,
+                kind,
+                transform,
+                opacity,
+                visible,
+                locked,
+            },
+        )
+}
+
+/// Plans for documents with 1 to 3 pages and up to `max_nodes` nodes.
+pub(crate) fn doc_plan(max_nodes: usize) -> impl Strategy<Value = DocPlan> {
+    (
+        1usize..=3,
+        prop::collection::vec(node_spec(), 0..=max_nodes),
+    )
+        .prop_map(|(pages, nodes)| DocPlan { pages, nodes })
+}
+
+/// Random valid documents with up to 60 nodes, built with sequential IDs.
+pub(crate) fn document() -> impl Strategy<Value = Document> {
+    doc_plan(60).prop_map(|plan| plan.build(&mut SequentialIds::new()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    /// Reference pre-order of the subtree below `id`, back to front.
+    fn reference_descendants(doc: &Document, id: NodeId, out: &mut Vec<NodeId>) {
+        for &child in doc.node(id).map(Node::children).unwrap_or_default() {
+            out.push(child);
+            reference_descendants(doc, child, out);
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+
+        // T-5: randomly generated valid trees pass validate().
+        #[test]
+        fn t5_generated_documents_are_valid(doc in document()) {
+            prop_assert_eq!(doc.validate(), Ok(()));
+        }
+
+        // T-6: descendants visit each node once, in back-to-front pre-order.
+        #[test]
+        fn t6_descendants_visit_each_node_once_in_pre_order(doc in document()) {
+            let mut seen = HashSet::new();
+            for &page in doc.pages() {
+                for &top in doc.children(ParentRef::Page(page)) {
+                    let mut expected = Vec::new();
+                    reference_descendants(&doc, top, &mut expected);
+                    let actual: Vec<NodeId> = doc.descendants(top).collect();
+                    prop_assert_eq!(&actual, &expected);
+                    prop_assert!(seen.insert(top));
+                    for id in actual {
+                        prop_assert!(seen.insert(id), "visited twice: {}", id);
+                    }
+                }
+            }
+            prop_assert_eq!(seen.len(), doc.node_count());
+        }
+
+        // FR-12: equality is structural and deterministic.
+        #[test]
+        fn equal_plans_build_equal_documents(plan in doc_plan(30)) {
+            let a = plan.build(&mut SequentialIds::new());
+            let b = plan.build(&mut SequentialIds::new());
+            prop_assert_eq!(&a, &b);
+            prop_assert_eq!(a.clone(), a);
+        }
+    }
+
+    #[test]
+    fn documents_with_different_content_are_not_equal() {
+        let mut ids = SequentialIds::new();
+        let a = Document::new(&mut ids, "Doc", "Page 1");
+        let mut b = a.clone();
+        b.push_page(Page::new(PageId::from_raw(99), "Page 2"));
+        assert_ne!(a, b);
+        let mut c = a.clone();
+        c.set_dpi(72.0);
+        assert_ne!(a, c);
+    }
+}

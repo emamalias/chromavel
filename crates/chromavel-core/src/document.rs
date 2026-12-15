@@ -96,7 +96,11 @@ impl Page {
 }
 
 /// A design: ordered pages, the nodes on them, and the assets they use.
-#[derive(Debug, Clone)]
+///
+/// Equality is structural (SPEC-ENG-001 FR-12): two documents are equal when
+/// they hold the same pages, nodes, assets and preserved data, whatever order
+/// their maps were filled in.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Document {
     id: DocumentId,
     name: String,

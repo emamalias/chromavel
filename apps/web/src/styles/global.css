@@ -1,0 +1,49 @@
+/*
+ * Global styles of apps/web (SPEC-EDT-010 TR-7). The cascade layers are declared here,
+ * once and first, so that every stylesheet's layer takes this order; then the reset and
+ * base element styles. Tokens come from @chromavel/ui/tokens.css.
+ */
+@layer reset, tokens, components, features, overrides;
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    font-family: var(--font-family);
+    font-size: var(--font-size-m);
+    line-height: var(--line-height);
+    color: var(--color-text);
+    background: var(--color-bg);
+  }
+
+  a {
+    color: var(--color-accent);
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* Reduced motion (FR-23); important in the lowest layer wins over every later layer. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

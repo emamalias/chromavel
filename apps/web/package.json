@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "@chromavel/engine-client": "workspace:*",
+    "@chromavel/ui": "workspace:*",
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "intl-messageformat": "12.2.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

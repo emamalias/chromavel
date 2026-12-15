@@ -1,0 +1,135 @@
+/*
+ * Design tokens (SPEC-EDT-010 FR-34; frontend-architecture.md, "Design system").
+ * Semantic custom properties only: components and features use these, never raw values.
+ *
+ * Themes: each color is `light-dark(<light>, <dark>)`, resolved by `color-scheme`. The
+ * root follows the system (`light dark`) unless `data-theme` overrides it; the pre-paint
+ * script in apps/web sets that attribute from the stored choice (FR-21, FR-22).
+ * Contrast targets (TR-3) are checked by tokens.test.ts: text 4.5:1, focus ring and
+ * control boundaries 3:1, in both themes and with increased contrast.
+ */
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* Color: surfaces, from the page background up to overlays. */
+    --color-bg: light-dark(#f4f5f7, #16181c);
+    --color-surface: light-dark(#ffffff, #1e2126);
+    --color-surface-raised: light-dark(#ffffff, #262a30);
+    --color-surface-sunken: light-dark(#e9ebef, #101114);
+    --color-backdrop: light-dark(rgb(27 29 33 / 40%), rgb(0 0 0 / 60%));
+
+    /* Color: text. */
+    --color-text: light-dark(#1b1d21, #e8eaee);
+    --color-text-muted: light-dark(#585e6c, #a2a8b4);
+    --color-text-disabled: light-dark(#8a909c, #6b717c);
+    --color-text-on-accent: light-dark(#ffffff, #0b1220);
+
+    /* Color: lines. `border` separates regions; `border-strong` bounds controls (3:1). */
+    --color-border: light-dark(#d4d7de, #363b44);
+    --color-border-strong: light-dark(#7a8192, #858c99);
+
+    /* Color: interaction. */
+    --color-accent: light-dark(#2f5fd0, #6d9bff);
+    --color-accent-hover: light-dark(#2752b8, #86adff);
+    --color-accent-pressed: light-dark(#1f4699, #5a89ee);
+    --color-hover: light-dark(rgb(27 29 33 / 6%), rgb(232 234 238 / 8%));
+    --color-pressed: light-dark(rgb(27 29 33 / 12%), rgb(232 234 238 / 14%));
+    --color-selected: light-dark(#dfe8fb, #263a63);
+    --color-focus: light-dark(#2f5fd0, #86adff);
+    --color-danger: light-dark(#c4302b, #ff8a82);
+
+    /* Spacing, in rem so that it scales with the user's font size. */
+    --space-1: 0.125rem;
+    --space-2: 0.25rem;
+    --space-3: 0.5rem;
+    --space-4: 0.75rem;
+    --space-5: 1rem;
+    --space-6: 1.5rem;
+    --space-7: 2rem;
+    --space-8: 3rem;
+
+    /* Radius. */
+    --radius-s: 0.25rem;
+    --radius-m: 0.375rem;
+    --radius-l: 0.5rem;
+    --radius-full: 999rem;
+
+    /* Typography: the system font stack, so that no web font shifts the layout (TR-2). */
+    --font-family:
+      system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-family-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --font-size-s: 0.75rem;
+    --font-size-m: 0.8125rem;
+    --font-size-l: 1rem;
+    --font-size-xl: 1.375rem;
+    --line-height: 1.4;
+    --font-weight-regular: 400;
+    --font-weight-strong: 600;
+
+    /* Elevation. */
+    --shadow-raised: 0 1px 2px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
+    --shadow-overlay:
+      0 4px 16px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 60%)),
+      0 0 0 1px light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 6%));
+
+    /* Motion (UI requirements: at most 150 ms; none under reduced motion). */
+    --motion-duration-short: 100ms;
+    --motion-duration-medium: 150ms;
+    --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+
+    /* Focus ring (TR-5) and minimum pointer target (NFR-54). */
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 2px;
+    --target-size-min: 24px;
+    --control-height: 1.75rem;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /* Increased contrast (FR-23): stronger text, lines and focus. */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-text-muted: light-dark(#30343c, #d2d6dd);
+      --color-border: light-dark(#7a8192, #858c99);
+      --color-border-strong: light-dark(#30343c, #d2d6dd);
+      --color-focus: light-dark(#1b1d21, #e8eaee);
+    }
+  }
+
+  /* Forced colors (FR-23): system colors; the focus ring stays visible. */
+  @media (forced-colors: active) {
+    :root {
+      --color-bg: Canvas;
+      --color-surface: Canvas;
+      --color-surface-raised: Canvas;
+      --color-surface-sunken: Canvas;
+      --color-text: CanvasText;
+      --color-text-muted: CanvasText;
+      --color-text-disabled: GrayText;
+      --color-text-on-accent: HighlightText;
+      --color-border: CanvasText;
+      --color-border-strong: CanvasText;
+      --color-accent: Highlight;
+      --color-accent-hover: Highlight;
+      --color-accent-pressed: Highlight;
+      --color-selected: Highlight;
+      --color-focus: Highlight;
+      --color-danger: CanvasText;
+    }
+  }
+
+  /* Reduced motion (FR-23). */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --motion-duration-short: 0ms;
+      --motion-duration-medium: 0ms;
+    }
+  }
+}

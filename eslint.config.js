@@ -52,6 +52,11 @@ export default defineConfig(
     },
   },
   {
+    // Classic scripts served as they are, such as the pre-paint theme script.
+    files: ["apps/web/public/**/*.js"],
+    languageOptions: { globals: globals.browser, sourceType: "script" },
+  },
+  {
     // Tool configuration files are required to default-export and run in Node.
     files: ["**/*.config.{js,ts}"],
     languageOptions: { globals: globals.node },

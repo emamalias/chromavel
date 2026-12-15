@@ -326,7 +326,7 @@ M1.3:
 - [x] 3. Worker entry, module loading, `init` and `ready` handshake with protocol check.
 - [x] 4. `EngineClient` with request correlation, status, queueing before ready, timeouts and load failure (T-7).
 - [x] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12).
-- [ ] 6. CI: WebAssembly build, `wasm-bindgen-test` job, Playwright job, static-site artifact; record size and ready-time baselines.
+- [x] 6. CI: WebAssembly build, `wasm-bindgen-test` job, Playwright job, static-site artifact; record size and ready-time baselines.
 
 M2.3:
 
@@ -357,5 +357,6 @@ M2.3:
 | 2026-12-15 | Approved by the maintainer for the M1.3 scope; the M2.3 scope stays Draft until reviewed against SPEC-ENG-001, SPEC-ENG-002 and the M1.4 spike results |
 | 2026-12-15 | Open question 3 resolved: protocol types live in `chromavel-engine` |
 | 2026-12-15 | ADR-022 (type generation and encoding): TR-9 added; section 5, dependencies and open question 1 updated; step 2 done |
+| 2026-12-15 | Step 6 done: CI runs the WebAssembly tests in headless Chrome and Firefox, the size budgets and Playwright, and uploads the static site; baselines in [milestones.md](../../roadmap/milestones.md#notes) |
 | 2026-12-15 | T-5 restated: a trap leaves the WebAssembly instance unusable, so T-5 checks the trap and its message in its own test binary; the reporter and the refusal of later calls are covered by the worker tests and T-12. Steps 1 and 5 done |
 | 2026-12-15 | Client API: requests reject with `EngineRequestError` carrying the `EngineError` (a rejection is an `Error`); `start`, `ready`, `onStatusChange`, `failure`, `info` and `capabilities` named; steps 3 and 4 done |

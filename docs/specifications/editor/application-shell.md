@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved |
 | **Milestone** | [M1.5](../../roadmap/phase-01-foundation.md#m15--application-shell-and-design-system-base) |
 | **Features** | PL-16; groundwork for ED-12, ED-13 |
 | **Priority** | P1 (PL-16) |
@@ -15,7 +15,7 @@ The frame of the application, with no editing features: the routes, the start sc
 
 Out of scope, and where it is handled:
 
-- Panel content (layers, properties): M3.7, M3.8. Panel resizing and remembered panel layout: also M3.7 and M3.8 (backlog task added on approval).
+- Panel content (layers, properties): M3.7, M3.8. Panel resizing and remembered panel layout: also M3.7 and M3.8 ([T-0105](../../tasks/backlog.md)).
 - Drawing on the canvas, transferring it to the engine, and canvas input: M2.4 and M3.1 ([SPEC-EDT-001](viewport-navigation.md)).
 - Stored projects, the project list and the new-design dialog with size presets: M3.11.
 - Shortcut customization, context menus and the command palette: M3.10 (SPEC-EDT-008, planned), v0.3 for customization.
@@ -134,7 +134,7 @@ The layout, state rules, command registry, design system, accessibility and erro
 - **Message catalog.** Catalogs are TypeScript modules in `apps/web/src/i18n/` mapping dotted keys to ICU messages; English is the source and its keys type the message IDs. Messages are compiled with `intl-messageformat`. A `useMessages()` hook and a non-React `t()` read the active locale from one provider. This replaces the placeholder-only catalog of [TD-23](../../tasks/technical-debt.md). Development routes keep their strings in a catalog module of their own, loaded with them, so that production catalogs do not carry them.
 - **Pseudo-locale for verification.** Tests (component and end-to-end) can select a pseudo-locale derived from English at run time (accented letters, wrapped in brackets, placeholders untouched). Text in the running application that is not transformed is hard-coded; T-17 uses this to verify NFR-94. The pseudo-locale is available in development and test-hooks builds only.
 - **Theme persistence.** The architecture keeps persistent preferences in IndexedDB, which is asynchronous and cannot be read before first paint. The theme override alone is kept in `localStorage` (key `chromavel.theme`, values `light` or `dark`), read synchronously by the pre-paint script; frontend-architecture.md records this exception in the same change (open question 2).
-- **Unsupported-device check.** Runs on the main thread before `startEngine`. `navigator.gpu` being present does not prove an adapter exists (M1.4 [spike report](../../architecture/technical-decisions.md), finding 5); an adapter is the engine's to request, and its failure is `gpu.unavailable` once the renderer exists (M2.4).
+- **Unsupported-device check.** Runs on the main thread before `startEngine`. `navigator.gpu` being present does not prove an adapter exists (M1.4 [spike report](../../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 5); an adapter is the engine's to request, and its failure is `gpu.unavailable` once the renderer exists (M2.4).
 - **Engine state in the UI.** A small store mirrors the client's status, failure and `GetEngineInfo` result, written by one subscription made at bootstrap. The recovery dialog, status bar, About dialog and canvas host's loading state read it.
 - **Existing tests.** T-11 and T-12 of [SPEC-ENG-003](../engine/engine-bridge.md) move to the shell: the engine version is read from the status region and the About dialog, and the panic report is the recovery alert dialog. SPEC-ENG-003's change log records this when step 8 changes them.
 
@@ -309,33 +309,34 @@ The first five are the milestone's criteria.
 
 Each step is one pull request that leaves `just check` green; steps 5 – 9 also run `just test-e2e`.
 
-- [ ] 1. Dependencies and test setup (jsdom, Testing Library, axe in Vitest); the message catalog mechanism with ICU formatting, locale negotiation, English fallback and the pseudo-locale; existing messages migrated; the lint rule against hard-coded strings; TD-23 closed (T-1 – T-3).
-- [ ] 2. Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and the pre-paint script with `localStorage`; frontend-architecture.md's preferences row updated (T-4).
-- [ ] 3. Base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover (T-5 for these).
-- [ ] 4. Base components, part 2: tabs, slider, number field, select, toast region and queue (T-5 for these).
-- [ ] 5. Router and screens: TanStack Router, `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes including `/dev/components` (the gallery) and `/dev/render-spike` (T-9).
-- [ ] 6. Command registry, menu bar generation and the shortcut handler; theme and About commands; the About dialog; the engine state store (T-6).
-- [ ] 7. Editor layout: regions and landmarks, region cycling, panel toggles and empty states, the narrow overlay layout, the canvas host and the status bar (T-10, T-13).
-- [ ] 8. Errors: the app and region error boundaries, the recovery screen and dialog, "Copy details", the unsupported-device check and screen; SPEC-ENG-003 T-11 and T-12 adapted and its change log updated (T-7, T-8, T-16, T-18, T-19).
-- [ ] 9. Browser checks across screens: axe in both themes, theme emulation, layout shift, visual snapshots, pseudo-locale (T-11, T-12, T-14, T-15, T-17, T-20).
-- [ ] 10. Verify the acceptance criteria against the running build; update this specification's status, the milestone, the feature inventory (PL-16), and the debt and limitation registers.
+- [ ] 1. (T-0098) Dependencies and test setup (jsdom, Testing Library, axe in Vitest); the message catalog mechanism with ICU formatting, locale negotiation, English fallback and the pseudo-locale; existing messages migrated; the lint rule against hard-coded strings; TD-23 closed (T-1 – T-3).
+- [ ] 2. (T-0031) Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and the pre-paint script with `localStorage`; frontend-architecture.md's preferences row updated (T-4).
+- [ ] 3. (T-0099) Base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover (T-5 for these).
+- [ ] 4. (T-0100) Base components, part 2: tabs, slider, number field, select, toast region and queue (T-5 for these).
+- [ ] 5. (T-0101) Router and screens: TanStack Router, `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes including `/dev/components` (the gallery) and `/dev/render-spike` (T-9).
+- [ ] 6. (T-0102) Command registry, menu bar generation and the shortcut handler; theme and About commands; the About dialog; the engine state store (T-6).
+- [ ] 7. (T-0032) Editor layout: regions and landmarks, region cycling, panel toggles and empty states, the narrow overlay layout, the canvas host and the status bar (T-10, T-13).
+- [ ] 8. (T-0103) Errors: the app and region error boundaries, the recovery screen and dialog, "Copy details", the unsupported-device check and screen; SPEC-ENG-003 T-11 and T-12 adapted and its change log updated (T-7, T-8, T-16, T-18, T-19).
+- [ ] 9. (T-0033) Browser checks across screens: axe in both themes, theme emulation, layout shift, visual snapshots, pseudo-locale (T-11, T-12, T-14, T-15, T-17, T-20).
+- [ ] 10. (T-0104) Verify the acceptance criteria against the running build; update this specification's status, the milestone, the feature inventory (PL-16), and the debt and limitation registers.
 
 ## Open questions
 
-Each has a proposal; approving the specification accepts the proposals unless the reviewer says otherwise.
+Each had a proposal; the maintainer approved the specification on 2026-12-15 with every proposal accepted.
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Visual snapshots depend on the fonts and rendering of the machine that takes them; the maintainer's Linux machine and the CI runner differ. Where are baselines produced? | Step 9 | Proposal: snapshots are compared only in CI (Chromium on the CI image); baselines are produced by a manually triggered CI job and committed; local runs skip them unless `CHROMAVEL_E2E_SNAPSHOTS=1` |
-| 2 | Keep the theme override in `localStorage`, an exception to "persistent preferences in IndexedDB", so that it applies before first paint? | Step 2 | Proposal: yes, theme only; recorded in frontend-architecture.md in step 2. Every other preference stays in IndexedDB |
-| 3 | Menu bar as a toolbar of menu buttons (React Aria has no menu bar) rather than an ARIA `menubar`. Acceptable? | Step 6 | Proposal: yes. Both are keyboard operable; the toolbar pattern is what React Aria supports and tests. Revisit if screen-reader testing finds it confusing |
-| 4 | No default shortcuts for new design, panel toggles and theme in M1.5, because the obvious ones (Ctrl+N, Ctrl+Shift+…) are reserved by browsers ([KL-08](../../tasks/known-limitations.md)) | Step 6 | Proposal: only F6 and Shift+F6 now; SPEC-EDT-008 (M3.10) assigns the rest with the full shortcut map |
-| 5 | Visual direction of the tokens: palette and accent color | Step 2 | Proposal: neutral grays with one blue accent, chosen to meet the contrast targets in both themes; revisited with the product name and branding ([OQ-22](../../architecture/open-questions.md#oq-22-product-name-clearance)) |
-| 6 | Strings React Aria Components supplies internally (for example the increment and decrement labels of a number field) come from its own translations, not from our catalog | Step 3 | Proposal: accepted where React Aria offers no prop to pass our own label, because they follow the negotiated locale; where a prop exists, the label comes from the catalog |
-| 7 | Show the unsupported-device screen for a missing graphics API now, although the main engine draws nothing until M2.4? | Step 8 | Proposal: yes; [KL-12](../../tasks/known-limitations.md) already makes WebGL2 or WebGPU a requirement, and users should not start work they cannot finish |
+| 1 | Visual snapshots depend on the fonts and rendering of the machine that takes them; the maintainer's Linux machine and the CI runner differ. Where are baselines produced? | Step 9 | Accepted (2026-12-15): snapshots are compared only in CI (Chromium on the CI image); baselines are produced by a manually triggered CI job and committed; local runs skip them unless `CHROMAVEL_E2E_SNAPSHOTS=1` |
+| 2 | Keep the theme override in `localStorage`, an exception to "persistent preferences in IndexedDB", so that it applies before first paint? | Step 2 | Accepted (2026-12-15): yes, theme only; recorded in frontend-architecture.md in step 2. Every other preference stays in IndexedDB |
+| 3 | Menu bar as a toolbar of menu buttons (React Aria has no menu bar) rather than an ARIA `menubar`. Acceptable? | Step 6 | Accepted (2026-12-15): yes. Both are keyboard operable; the toolbar pattern is what React Aria supports and tests. Revisit if screen-reader testing finds it confusing |
+| 4 | No default shortcuts for new design, panel toggles and theme in M1.5, because the obvious ones (Ctrl+N, Ctrl+Shift+…) are reserved by browsers ([KL-08](../../tasks/known-limitations.md)) | Step 6 | Accepted (2026-12-15): only F6 and Shift+F6 now; SPEC-EDT-008 (M3.10) assigns the rest with the full shortcut map |
+| 5 | Visual direction of the tokens: palette and accent color | Step 2 | Accepted (2026-12-15): neutral grays with one blue accent, chosen to meet the contrast targets in both themes; revisited with the product name and branding ([OQ-22](../../architecture/open-questions.md#oq-22-product-name-clearance)) |
+| 6 | Strings React Aria Components supplies internally (for example the increment and decrement labels of a number field) come from its own translations, not from our catalog | Step 3 | Accepted (2026-12-15): accepted where React Aria offers no prop to pass our own label, because they follow the negotiated locale; where a prop exists, the label comes from the catalog |
+| 7 | Show the unsupported-device screen for a missing graphics API now, although the main engine draws nothing until M2.4? | Step 8 | Accepted (2026-12-15): yes; [KL-12](../../tasks/known-limitations.md) already makes WebGL2 or WebGPU a requirement, and users should not start work they cannot finish |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created (T-0030) |
+| 2026-12-15 | Approved by the maintainer with every open-question proposal accepted; checklist steps mapped to backlog tasks T-0098 – T-0104 and T-0031 – T-0033; panel resizing as T-0105 |

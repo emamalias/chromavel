@@ -11,9 +11,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use crate::asset::{AssetHash, AssetRef};
 use crate::extension::{ExtensionMap, UnknownMembers};
 use crate::id::{DocumentId, IdGenerator, NodeId, PageId};
-use crate::node::Node;
-#[cfg(test)]
-use crate::node::ParentRef;
+use crate::node::{Node, ParentRef};
 
 /// Hasher for 128-bit IDs: folds the value to 64 bits and mixes it with one
 /// multiplication. It has no random state, so lookups behave the same on every
@@ -315,6 +313,25 @@ impl Document {
     /// The node with this ID, for ops to change.
     pub(crate) fn node_mut(&mut self, id: NodeId) -> Option<&mut Node> {
         self.nodes.get_mut(&id)
+    }
+
+    /// The child list of a page, or of a container node; `None` for leaves
+    /// and unknown parents.
+    pub(crate) fn children_mut(&mut self, parent: ParentRef) -> Option<&mut Vec<NodeId>> {
+        match parent {
+            ParentRef::Page(page) => self.page_data.get_mut(&page).map(|p| &mut p.children),
+            ParentRef::Node(node) => self.nodes.get_mut(&node).and_then(Node::children_mut),
+        }
+    }
+
+    /// Puts a node into the map, without linking it into a child list.
+    pub(crate) fn put_node(&mut self, node: Node) {
+        self.nodes.insert(node.id(), node);
+    }
+
+    /// Takes a node out of the map, leaving any child list that names it.
+    pub(crate) fn take_node(&mut self, id: NodeId) -> Option<Node> {
+        self.nodes.remove(&id)
     }
 
     /// Moves to the next revision, once per applied transaction.

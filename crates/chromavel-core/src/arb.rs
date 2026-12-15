@@ -20,6 +20,7 @@ use crate::node::{
     ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
 };
+use crate::op::Op;
 use crate::paint::{Color, LineCap, LineJoin, Paint, Stroke};
 use crate::patch::{
     ArtboardPatch, CommonPatch, ExtensionsPatch, ImagePatch, KindPatch, PropPatch, ShapePatch,
@@ -442,6 +443,187 @@ pub(crate) fn patch_plan() -> impl Strategy<Value = PatchPlan> {
             kind,
             extensions,
         })
+}
+
+/// IDs for nodes that ops insert, far above those of generated documents.
+#[derive(Debug, Clone)]
+pub(crate) struct FreshIds(u128);
+
+impl Default for FreshIds {
+    fn default() -> Self {
+        Self(1 << 64)
+    }
+}
+
+impl IdGenerator for FreshIds {
+    fn next_id(&mut self) -> u128 {
+        self.0 += 1;
+        self.0
+    }
+}
+
+/// Random choices for one valid node op, resolved against a document by
+/// [`OpPlan::build`].
+#[derive(Debug, Clone)]
+pub(crate) struct OpPlan {
+    choice: u8,
+    picks: [usize; 3],
+    patch: PatchPlan,
+    leaves: Vec<NodeKind>,
+    text: String,
+}
+
+/// Leaf kinds that need no asset.
+fn leaf_kind() -> impl Strategy<Value = NodeKind> {
+    prop_oneof![
+        (geometry(), size(0.0)).prop_map(|(g, s)| NodeKind::Shape(ShapeData::new(g, s))),
+        ".{0,8}".prop_map(|t| NodeKind::Text(TextData::new(t, TextStyle::new("Inter")))),
+    ]
+}
+
+/// Plans for valid `SetProps`, `InsertSubtree`, `RemoveNode`, `MoveNode` and
+/// `EditText` ops.
+pub(crate) fn op_plan() -> impl Strategy<Value = OpPlan> {
+    (
+        0u8..5,
+        any::<[usize; 3]>(),
+        patch_plan(),
+        prop::collection::vec(leaf_kind(), 0..4),
+        ".{0,6}",
+    )
+        .prop_map(|(choice, picks, patch, leaves, text)| OpPlan {
+            choice,
+            picks,
+            patch,
+            leaves,
+            text,
+        })
+}
+
+impl OpPlan {
+    /// A valid op on `doc`. Falls back to inserting at a page when the chosen
+    /// kind of op has no target (no nodes, no text).
+    pub(crate) fn build(&self, doc: &Document, ids: &mut dyn IdGenerator) -> Op {
+        let [a, b, c] = self.picks;
+        let nodes = all_nodes(doc);
+        let pick = |list: &[NodeId], at: usize| list.get(at % list.len().max(1)).copied();
+        let built = match self.choice {
+            0 => pick(&nodes, a).and_then(|id| {
+                let node = doc.node(id)?;
+                Some(Op::SetProps {
+                    id,
+                    patch: self.patch.for_node(doc, node),
+                })
+            }),
+            1 => None,
+            2 => pick(&nodes, a).map(|id| Op::RemoveNode { id }),
+            3 => pick(&nodes, a).and_then(|id| self.move_op(doc, id, b, c)),
+            _ => {
+                let texts: Vec<NodeId> = nodes
+                    .iter()
+                    .copied()
+                    .filter(|&id| matches!(doc.node(id).map(Node::kind), Some(NodeKind::Text(_))))
+                    .collect();
+                pick(&texts, a).and_then(|id| self.edit_op(doc, id, b, c))
+            }
+        };
+        built.unwrap_or_else(|| self.insert_op(doc, ids, a, b, c))
+    }
+
+    /// Inserts a group with the plan's leaves (or a single leaf, or on a page
+    /// sometimes an artboard) into a page or container.
+    fn insert_op(
+        &self,
+        doc: &Document,
+        ids: &mut dyn IdGenerator,
+        a: usize,
+        b: usize,
+        c: usize,
+    ) -> Op {
+        let mut parents: Vec<ParentRef> = doc.pages().iter().map(|&p| ParentRef::Page(p)).collect();
+        parents.extend(
+            all_nodes(doc)
+                .into_iter()
+                .filter(|&id| doc.node(id).is_some_and(|n| n.kind().is_container()))
+                .map(ParentRef::Node),
+        );
+        let parent = parents[a % parents.len()];
+        let index = b % (doc.children(parent).len() + 1);
+        let root = NodeId::generate(ids);
+        let artboard = matches!(parent, ParentRef::Page(_)) && c.is_multiple_of(4);
+        let mut nodes = Vec::new();
+        let root_kind = match (&self.leaves[..], artboard) {
+            (_, true) => NodeKind::Artboard(ArtboardData::new(Size::new(100.0, 100.0))),
+            ([single], false) => single.clone(),
+            _ => NodeKind::Group(GroupData::new()),
+        };
+        let mut root_node = Node::new(root, parent, "Inserted", root_kind);
+        if root_node.kind().is_container() {
+            for kind in &self.leaves {
+                let child = NodeId::generate(ids);
+                nodes.push(Node::new(
+                    child,
+                    ParentRef::Node(root),
+                    "Leaf",
+                    kind.clone(),
+                ));
+                if let Some(children) = root_node.children_mut() {
+                    children.push(child);
+                }
+            }
+        }
+        nodes.push(root_node);
+        Op::InsertSubtree {
+            nodes,
+            root,
+            parent,
+            index,
+        }
+    }
+
+    /// Moves `id` to a page or to a container outside its own subtree.
+    fn move_op(&self, doc: &Document, id: NodeId, b: usize, c: usize) -> Option<Op> {
+        let node = doc.node(id)?;
+        let mut parents: Vec<ParentRef> = doc.pages().iter().map(|&p| ParentRef::Page(p)).collect();
+        if !matches!(node.kind(), NodeKind::Artboard(_)) {
+            parents.extend(
+                all_nodes(doc)
+                    .into_iter()
+                    .filter(|&target| {
+                        target != id
+                            && doc.node(target).is_some_and(|n| n.kind().is_container())
+                            && !doc.ancestors(target).any(|ancestor| ancestor == id)
+                    })
+                    .map(ParentRef::Node),
+            );
+        }
+        let parent = parents[b % parents.len()];
+        let len = doc.children(parent).len() - usize::from(parent == node.parent());
+        Some(Op::MoveNode {
+            id,
+            parent,
+            index: c % (len + 1),
+        })
+    }
+
+    /// Replaces a range between two character boundaries of a text node.
+    fn edit_op(&self, doc: &Document, id: NodeId, b: usize, c: usize) -> Option<Op> {
+        let NodeKind::Text(text) = doc.node(id)?.kind() else {
+            return None;
+        };
+        let content = text.content();
+        let bounds: Vec<usize> = content
+            .char_indices()
+            .map(|(i, _)| i)
+            .chain(std::iter::once(content.len()))
+            .collect();
+        let (x, y) = (bounds[b % bounds.len()], bounds[c % bounds.len()]);
+        Some(Op::EditText {
+            id,
+            range: x.min(y)..x.max(y),
+            insert: self.text.clone(),
+        })
+    }
 }
 
 #[cfg(test)]

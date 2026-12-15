@@ -193,7 +193,6 @@ impl Node {
     }
 
     /// Mutable child list for container kinds; `None` for leaves.
-    #[cfg(test)]
     pub(crate) fn children_mut(&mut self) -> Option<&mut Vec<NodeId>> {
         match &mut self.kind {
             NodeKind::Artboard(data) => Some(&mut data.children),
@@ -222,6 +221,13 @@ pub enum NodeKind {
 }
 
 impl NodeKind {
+    /// Whether nodes of this kind hold children: artboards, groups and
+    /// unknown kinds.
+    #[must_use]
+    pub fn is_container(&self) -> bool {
+        matches!(self, Self::Artboard(_) | Self::Group(_) | Self::Unknown(_))
+    }
+
     /// Children in back-to-front order; empty for leaf kinds.
     #[must_use]
     pub fn children(&self) -> &[NodeId] {

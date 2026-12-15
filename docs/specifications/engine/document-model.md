@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved (2026-12-16, T-0040) |
+| **Status** | Implemented (2026-12-16, M2.1) |
 | **Milestone** | [M2.1](../../roadmap/phase-02-core-engine.md#m21--document-model) |
 | **Features** | LY-01 – LY-09 (data side), ED-01, ED-02 (data side) |
 | **Priority** | P0 |
@@ -312,14 +312,14 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 
 ## 11. Acceptance criteria
 
-- [ ] All types in section 6 exist with the stated fields and defaults.
-- [ ] Mutable state is not publicly writable from outside `chromavel-core`.
-- [ ] `validate()` detects every invariant violation in tests T-4.
-- [ ] Bounds and transforms match hand-computed values in tests T-1 – T-3.
-- [ ] Property tests T-5 and T-6 pass in CI.
-- [ ] The full bounds pass on 10,000 nodes completes in under 5 ms (T-7).
-- [ ] The crate compiles for `wasm32-unknown-unknown` and native targets, and `cargo doc` builds without warnings (T-8).
-- [ ] The crate has no dependencies outside the list in section 12.
+- [x] All types in section 6 exist with the stated fields and defaults.
+- [x] Mutable state is not publicly writable from outside `chromavel-core`.
+- [x] `validate()` detects every invariant violation in tests T-4.
+- [x] Bounds and transforms match hand-computed values in tests T-1 – T-3.
+- [x] Property tests T-5 and T-6 pass in CI.
+- [x] The full bounds pass on 10,000 nodes completes in under 5 ms (T-7).
+- [x] The crate compiles for `wasm32-unknown-unknown` and native targets, and `cargo doc` builds without warnings (T-8).
+- [x] The crate has no dependencies outside the list in section 12.
 
 ## 12. Dependencies
 
@@ -341,7 +341,7 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 - [x] 7. `validate()` with all invariants and violation reporting (T-4).
 - [x] 8. `Unknown` kind, `ExtensionMap` and unknown members as opaque preserved values (T-10).
 - [x] 9. Structural equality; proptest generators for valid documents, reused by later specifications (T-5, T-6).
-- [ ] 10. Documentation pass; performance test (T-7); WebAssembly build (T-8); update this specification's status and the milestone.
+- [x] 10. Documentation pass; performance test (T-7); WebAssembly build (T-8); update this specification's status and the milestone.
 
 ## Open questions
 
@@ -359,3 +359,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against the spike results and SPEC-COL-001 (T-0040). Deferred page guides, image crop and adjustments, and blend modes other than normal to the milestones that introduce them. Added `TextStyle` fields, unknown members, `AssetRef` fields for M2.1, `Limits`, a bounds section with `Option<Rect>` bounds and the `TextExtents` provider, invariant I-11 and clarified I-6, I-7 and I-10. Added `parent`, `page_of`, `pages` and `validate_with`. Added tests T-9 and T-10 and the performance and build criteria from M2.1. Chose `serde_json::Value` for opaque data. Resolved open question 1; added 3 and 4 |
 | 2026-12-16 | Approved by the maintainer; open question 3 resolved with the `TextExtents` provider |
+| 2026-12-16 | Implemented in M2.1 (T-0108 – T-0117); every acceptance criterion verified. The node and page maps use an unkeyed ID hasher for speed (TD-31) |

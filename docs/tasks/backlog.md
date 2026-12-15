@@ -30,8 +30,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0041 | Implement SPEC-ENG-001 (document model); split into T-0108 – T-0117, one per checklist step | build | M2.1 | SPEC-ENG-001 §13 | L (split) | T-0040 | In progress |
-| T-0117 | Documentation pass, performance test (T-7), WebAssembly build (T-8); verify and close M2.1 | build | M2.1 | SPEC-ENG-001 §13 step 10 | S | T-0113, T-0115, T-0116 | Not started |
 | T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | Not started |
 | T-0043 | Collaboration-readiness harness: `apply_remote`, two-replica simulation, determinism test native versus WebAssembly | build | M2.2 | [SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md) §13 steps 2 – 5 | M | T-0042 | Not started |
 | T-0044 | Approve SPEC-ENG-003; implement session, command dispatch, view models, generated types | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | L (split) | T-0042, T-0022 | Not started |
@@ -121,6 +119,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0117 | Documentation pass; performance test T-7 in release through `just test-rust` (1.4 ms for 10,020 nodes after replacing SipHash with an ID hasher, TD-31); `chromavel-core` linted for WebAssembly in `just lint`; acceptance criteria verified; M2.1 closed (SPEC-ENG-001 step 10) | 2026-12-16 |
+| T-0041 | SPEC-ENG-001 (document model) implemented through T-0108 – T-0117 | 2026-12-16 |
 | T-0116 | Structural equality of documents; proptest generators of valid documents (`arb`: pages, every node kind, nesting to depth 8, assets for images) for reuse in M2.2; T-5 and T-6 at 512 cases (SPEC-ENG-001 step 9) | 2026-12-16 |
 | T-0115 | `NodeKind::Unknown` with its tag, members and children (in tree queries, bounds and validation); `ExtensionMap` and unknown members on document, page and node, as `serde_json::Value` (SPEC-ENG-001 step 8, T-10) | 2026-12-16 |
 | T-0114 | `validate()` and `validate_with(Limits)` checking I-1 to I-11; every violation reported with its invariant number and subject, in a deterministic order; `document.invalid` (SPEC-ENG-001 step 7, T-4) | 2026-12-16 |

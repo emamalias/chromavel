@@ -81,21 +81,25 @@ fmt-check-web:
 # Clippy with warnings denied, ESLint and the TypeScript type check.
 lint: lint-rust lint-web
 
-# Clippy with warnings denied, natively with and without optional features, and for WebAssembly.
+# Clippy with warnings denied, natively with and without optional features, and for WebAssembly
+# (the adapter, and the document model on its own: SPEC-ENG-001 T-8).
 lint-rust:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo clippy --workspace --all-targets --all-features -- -D warnings
     cargo clippy -p chromavel-wasm --all-targets --all-features --target wasm32-unknown-unknown -- -D warnings
+    cargo clippy -p chromavel-core --target wasm32-unknown-unknown -- -D warnings
 
 # ESLint and the TypeScript type check; the type check needs `just build-wasm` first.
 lint-web:
     pnpm -r lint
     pnpm -r typecheck
 
-# Rust tests, natively with and without optional features.
+# Rust tests, natively with and without optional features; then the performance tests, which are
+# ignored in debug builds, in release (SPEC-ENG-001 T-7).
 test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
+    cargo test -p chromavel-core --release perf::
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:

@@ -18,6 +18,8 @@ pub mod geometry;
 pub mod id;
 pub mod node;
 pub mod paint;
+#[cfg(test)]
+mod perf;
 pub mod tree;
 pub mod validate;
 

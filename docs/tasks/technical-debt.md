@@ -21,7 +21,7 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | ID | Shortcut | Area | Introduced | Trigger to revisit | Status |
 | --- | --- | --- | --- | --- | --- |
 | TD-01 | History kept in memory only; lost on reload | Engine | M2.2 | Version history (M9.4) or user demand for persistent undo | Planned |
-| TD-02 | Children stored as ordered arrays; ops address a position by parent ID and index | Document model | M2.1 | Collaboration model decision (M9.1) | Planned |
+| TD-02 | Children stored as ordered arrays; ops address a position by parent ID and index | Document model | M2.1 | Collaboration model decision (M9.1) | Open |
 | TD-03 | `document.json` is one JSON text, parsed and written whole | File format | M2.8 | Load or save of a real document exceeds 500 ms, or documents exceed about 20,000 nodes | Planned |
 | TD-04 | Autosave rewrites the whole project container | Storage | M3.11 | Autosave of the reference document exceeds 1 s, or raster layers arrive (M8.1) | Planned |
 | TD-05 | No spatial index: scene update, culling, hit testing and snapping candidates scan the page | Engine, rendering | M2.4, M2.9 | Large-document target (NFR-07, v0.2) not met, or snapping (M3.13) exceeds its budget | Planned |
@@ -49,6 +49,7 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | TD-28 | SPEC-EDT-010 T-11 skips the editor and the recovery dialog in Firefox (`apps/web/e2e/a11y.spec.ts`): a full axe-core 4.14 run there crashes the content process of Playwright 1.65's Firefox, though no single rule does and the same states pass in Chromium and WebKit. Firefox runs axe on every other screen | Testing | M1.5 | A Playwright or axe-core upgrade; retry by removing the skips | Open |
 | TD-29 | Without a GPU, as on CI's runners, Firefox has neither WebGPU nor WebGL2, so the application-shell browser tests define an empty `navigator.gpu` in such a browser (`apps/web/e2e/fixtures.ts`) to get past the unsupported-device check; the shell does not draw yet, so the stand-in is never used | Testing | M1.5 | The shell renders (M2.4), so its tests need real graphics: a GPU runner, or Firefox's software WebGL | Open |
 | TD-30 | The cross-backend golden tolerance (`Tolerance::CROSS_BACKEND` in `crates/chromavel-cli/src/golden.rs`) has no cap on how much a differing pixel may differ, because the spike's quads are not anti-aliased and backends cover edge pixels differently (up to 165 per channel). Any difference confined to 0.1% of pixels passes | Testing | M1.6 | Anti-aliased content in golden scenes (M2.4, M2.6): measure again and restore a per-pixel cap (initially 16) | Open |
+| TD-31 | The node and page maps of `Document` use an unkeyed hasher (`IdHasher` in `crates/chromavel-core/src/document.rs`), chosen for speed and determinism. IDs read from a crafted file could be chosen to collide and slow lookups; the fixed-key SipHash it replaced had the same exposure | Document model | M2.1 | File loading (M2.8): its fuzz target or a crafted-collision test shows load or query time growing faster than linearly; then key the hasher per document from the host's random source | Open |
 
 ## Notes on selected entries
 

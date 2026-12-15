@@ -35,10 +35,10 @@ flowchart LR
 - **Testing:** unit tests for bounds and world transforms including rotated and nested cases; property tests that randomly built trees satisfy invariants; validation rejects cycles, dangling parents, duplicate IDs.
 - **Performance:** world-transform and bounds queries for a 10,000-node document complete in under 5 ms; node lookup is constant time.
 - **Acceptance criteria:**
-  - [ ] All structures in SPEC-ENG-001 exist with the specified fields and defaults.
-  - [ ] `validate()` enforces every listed invariant.
-  - [ ] Public items are documented; `cargo doc` builds without warnings.
-  - [ ] The crate compiles for `wasm32-unknown-unknown` and native targets.
+  - [x] All structures in SPEC-ENG-001 exist with the specified fields and defaults.
+  - [x] `validate()` enforces every listed invariant.
+  - [x] Public items are documented; `cargo doc` builds without warnings.
+  - [x] The crate compiles for `wasm32-unknown-unknown` and native targets.
 - **Complexity:** Large
 
 ## M2.2 — Ops, transactions and history

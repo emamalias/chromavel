@@ -1,0 +1,103 @@
+/* Button, IconButton and ToggleButton (SPEC-EDT-010 FR-32). */
+@layer components {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-height);
+    min-inline-size: var(--target-size-min);
+    padding-block: 0;
+    padding-inline: var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-m);
+    font: inherit;
+    font-weight: var(--font-weight-strong);
+    color: var(--color-text);
+    background: transparent;
+    cursor: default;
+    transition:
+      background-color var(--motion-duration-short) var(--motion-easing),
+      border-color var(--motion-duration-short) var(--motion-easing);
+    outline: none;
+  }
+
+  .button[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .button[data-disabled] {
+    color: var(--color-text-disabled);
+  }
+
+  .primary {
+    color: var(--color-text-on-accent);
+    background: var(--color-accent);
+  }
+
+  .primary[data-hovered] {
+    background: var(--color-accent-hover);
+  }
+
+  .primary[data-pressed] {
+    background: var(--color-accent-pressed);
+  }
+
+  .primary[data-disabled] {
+    color: var(--color-text-disabled);
+    background: var(--color-surface-sunken);
+  }
+
+  .secondary {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
+  }
+
+  .secondary[data-hovered],
+  .quiet[data-hovered] {
+    background: var(--color-hover);
+  }
+
+  .secondary[data-pressed],
+  .quiet[data-pressed] {
+    background: var(--color-pressed);
+  }
+
+  .secondary[data-disabled] {
+    border-color: var(--color-border);
+    background: transparent;
+  }
+
+  /* Icon-only: square, at least the minimum target size (NFR-54). */
+  .icon {
+    inline-size: var(--control-height);
+    padding-inline: 0;
+    font-size: var(--font-size-l);
+  }
+
+  /* ToggleButton: the selected state is marked by color and a border, so that it stays
+     distinguishable in forced-colors mode. */
+  .button[data-selected] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    background: var(--color-selected);
+  }
+
+  @media (forced-colors: active) {
+    .button {
+      border-color: ButtonText;
+    }
+
+    .button[data-selected] {
+      border-color: Highlight;
+      color: HighlightText;
+      background: Highlight;
+    }
+
+    .button[data-disabled] {
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
+}

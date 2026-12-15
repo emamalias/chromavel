@@ -1,30 +1,66 @@
-// The editor, `/edit/:projectId` (SPEC-EDT-010 FR-3). Any identifier shows the same empty
-// editor until stored projects arrive (M3.11).
+// The editor, `/edit/:projectId` (SPEC-EDT-010 FR-3, FR-7 – FR-14). Any identifier shows
+// the same empty editor until stored projects arrive (M3.11). Each region is a landmark
+// that F6 and Shift+F6 reach (FR-12).
 
+import { PanelLeft, PanelRight, Region } from "@chromavel/ui";
+import { useRef } from "react";
+import { useStore } from "zustand";
+
+import { CommandToggle } from "../app/CommandToggle";
 import { EngineStatus } from "../app/EngineStatus";
 import { MenuBar } from "../app/MenuBar";
-import styles from "../app/screens/Screen.module.css";
 import { useScreen } from "../app/useScreen";
 import { appMenus } from "../commands/app-commands";
 import { useCommandContext } from "../commands/useCommands";
 import { t } from "../i18n/messages";
+import { CanvasHost } from "./CanvasHost";
+import styles from "./Editor.module.css";
+import { Panel } from "./Panel";
 
 export function EditorScreen() {
   const title = t("editor.untitled");
   const heading = useScreen(title);
   const ctx = useCommandContext("editor");
+  const panels = useStore(ctx.services.ui, (state) => state.panels);
+  const canvasHost = useRef<HTMLElement>(null);
+  const focusCanvas = () => canvasHost.current?.focus();
   return (
-    <div className={styles.screen}>
-      <header className={styles.header}>
+    <div className={styles.editor}>
+      <Region role="banner" label={t("region.menuBar")} className={styles.menuBar}>
         <MenuBar menus={appMenus} ctx={ctx} />
         <h1 ref={heading} tabIndex={-1} className={styles.title}>
           {title}
         </h1>
-      </header>
-      <main className={styles.main} aria-label={t("editor.region.canvas")} />
-      <footer className={styles.footer}>
+        <div className={styles.panelToggles}>
+          <CommandToggle id="view.toggleLayersPanel" icon={PanelLeft} ctx={ctx} />
+          <CommandToggle id="view.togglePropertiesPanel" icon={PanelRight} ctx={ctx} />
+        </div>
+      </Region>
+      <div className={styles.middle}>
+        <div className={styles.row}>
+          <Region role="region" label={t("editor.region.tools")} className={styles.toolRail} />
+          {panels.left && (
+            <Panel
+              side="left"
+              title={t("editor.region.layers")}
+              empty={t("editor.layers.empty")}
+              onFocusLost={focusCanvas}
+            />
+          )}
+          <CanvasHost ref={canvasHost} />
+          {panels.right && (
+            <Panel
+              side="right"
+              title={t("editor.region.properties")}
+              empty={t("editor.properties.empty")}
+              onFocusLost={focusCanvas}
+            />
+          )}
+        </div>
+      </div>
+      <Region role="contentinfo" label={t("region.statusBar")} className={styles.statusBar}>
         <EngineStatus />
-      </footer>
+      </Region>
     </div>
   );
 }

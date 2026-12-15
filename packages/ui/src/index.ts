@@ -9,6 +9,7 @@ export {
   IconButton,
   type IconButtonProps,
 } from "./components/Button";
+export { cx } from "./components/cx";
 export {
   AlertDialog,
   type AlertDialogProps,
@@ -32,6 +33,7 @@ export {
 } from "./components/Menu";
 export { NumberField, type NumberFieldProps } from "./components/NumberField";
 export { Popover, type PopoverProps } from "./components/Popover";
+export { focusRegion, Region, type RegionProps, type RegionRole } from "./components/Region";
 export { Select, SelectItem, type SelectItemProps, type SelectProps } from "./components/Select";
 export { Slider, type SliderProps } from "./components/Slider";
 export {

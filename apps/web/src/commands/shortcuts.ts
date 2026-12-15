@@ -4,6 +4,7 @@
 
 import { t } from "../i18n/messages";
 import type { CommandContext } from "./context";
+import { isOwnEvent } from "./regions";
 import type { CommandRegistry, Shortcut } from "./registry";
 
 /** Whether the platform's command modifier is Cmd (macOS, iOS) rather than Ctrl. */
@@ -70,7 +71,7 @@ export function handleShortcut(
   apple: boolean,
   document: Document,
 ): boolean {
-  if (event.defaultPrevented || shortcutsSuspended(document)) return false;
+  if (isOwnEvent(event) || event.defaultPrevented || shortcutsSuspended(document)) return false;
   for (const spec of registry.getCommands(ctx.scope)) {
     if (!(spec.defaultShortcut ?? []).some((shortcut) => matchesShortcut(event, shortcut, apple))) {
       continue;

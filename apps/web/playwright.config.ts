@@ -1,6 +1,7 @@
 // End-to-end tests of apps/web (testing-strategy.md). Each suite runs against a
 // production build served by `vite preview`: `engine.spec.ts` (T-11), `routes.spec.ts`
-// (SPEC-EDT-010 T-9) and `commands.spec.ts` (FR-15 – FR-20) against `dist/`;
+// (SPEC-EDT-010 T-9), `commands.spec.ts` (FR-15 – FR-20) and `editor.spec.ts` (T-10, T-13)
+// against `dist/`;
 // `test-hooks.spec.ts` (T-12), `render-spike.spec.ts` (M1.4) and `gallery.spec.ts`
 // (SPEC-EDT-010 FR-35) against the test-hooks build `dist-test-hooks/`. Build both first:
 // `just test-e2e` does.
@@ -32,7 +33,7 @@ export default defineConfig({
   projects: browsers.flatMap(({ name, use }) => [
     {
       name,
-      testMatch: ["engine.spec.ts", "routes.spec.ts", "commands.spec.ts"],
+      testMatch: ["engine.spec.ts", "routes.spec.ts", "commands.spec.ts", "editor.spec.ts"],
       use: { ...use, baseURL: release },
     },
     {

@@ -4,7 +4,7 @@
 // start to `ready` is recorded (SPEC-ENG-003 TR-7).
 import { readFileSync } from "node:fs";
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 /** The workspace version in the root Cargo.toml, which `chromavel-engine` inherits. */
 const version = /^version = "([^"]+)"$/m.exec(

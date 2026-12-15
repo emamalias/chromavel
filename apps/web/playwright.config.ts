@@ -4,6 +4,8 @@
 // `editor.spec.ts` (T-10, T-13) and `unsupported.spec.ts` (T-16). Against the test-hooks
 // build `dist-test-hooks/`: `test-hooks.spec.ts` (T-19), `render-spike.spec.ts` (M1.4) and
 // `gallery.spec.ts` (FR-35). Build both first: `just test-e2e` does.
+// The shell suites import `test` from `e2e/fixtures.ts`, which stands in for graphics
+// where a browser has none (TD-29); `render-spike.spec.ts` does not.
 // CHROMAVEL_E2E_GPU=1 gives headless Chromium the GPU flags WebGPU needs on Linux; it
 // needs a real GPU, so CI leaves it unset and the WebGPU comparison is skipped there.
 import { defineConfig, devices } from "@playwright/test";

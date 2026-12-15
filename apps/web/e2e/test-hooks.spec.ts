@@ -2,7 +2,7 @@
 // `DebugPanic` makes the client status `failed` and opens the recovery alert dialog with
 // the panic message under Details; Escape does not close it; the next request rejects
 // with `bridge.session_poisoned`.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures";
 
 /**
  * Sends a query through the test hooks; returns "resolved", or the message of the

@@ -1,6 +1,6 @@
 // SPEC-EDT-010 T-10 and T-13 on a production build: the editor's keyboard journey without
 // a pointer, and its layout at 1024 × 768 and at 200% zoom of that size.
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./fixtures";
 
 const regions = [
   ["banner", "Menu bar"],
@@ -108,34 +108,32 @@ for (const { width, height, narrow } of [
   { width: 1024, height: 768, narrow: false },
   { width: 512, height: 384, narrow: true },
 ]) {
-  test(`t13 layout at ${String(width)} × ${String(height)}`, async ({ browser }) => {
-    const context = await browser.newContext({
-      viewport: { width, height },
-      deviceScaleFactor: 2,
+  test.describe(`t13 layout at ${String(width)} × ${String(height)}`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: 2 });
+
+    test("fits the window", async ({ page }) => {
+      await openEditor(page);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      for (const [role, name] of regions) {
+        await expect(page.getByRole(role, { name })).toBeInViewport();
+      }
+      const canvas = await page.getByRole("main", { name: "Canvas" }).boundingBox();
+      const layers = await page.getByRole("complementary", { name: "Layers" }).boundingBox();
+      const row = await page.locator("main").evaluate((main) => {
+        const box = main.parentElement?.getBoundingClientRect();
+        return box?.width ?? 0;
+      });
+      if (canvas === null || layers === null) throw new Error("no layout");
+      if (narrow) {
+        // Panels overlay the canvas, each at most half of the row.
+        expect(layers.x + layers.width).toBeGreaterThan(canvas.x);
+        expect(layers.width).toBeLessThanOrEqual(row / 2 + 0.5);
+      } else {
+        expect(layers.x + layers.width).toBeLessThanOrEqual(canvas.x + 0.5);
+      }
     });
-    const page = await context.newPage();
-    await openEditor(page);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
-    for (const [role, name] of regions) {
-      await expect(page.getByRole(role, { name })).toBeInViewport();
-    }
-    const canvas = await page.getByRole("main", { name: "Canvas" }).boundingBox();
-    const layers = await page.getByRole("complementary", { name: "Layers" }).boundingBox();
-    const row = await page.locator("main").evaluate((main) => {
-      const box = main.parentElement?.getBoundingClientRect();
-      return box?.width ?? 0;
-    });
-    if (canvas === null || layers === null) throw new Error("no layout");
-    if (narrow) {
-      // Panels overlay the canvas, each at most half of the row.
-      expect(layers.x + layers.width).toBeGreaterThan(canvas.x);
-      expect(layers.width).toBeLessThanOrEqual(row / 2 + 0.5);
-    } else {
-      expect(layers.x + layers.width).toBeLessThanOrEqual(canvas.x + 0.5);
-    }
-    await context.close();
   });
 }

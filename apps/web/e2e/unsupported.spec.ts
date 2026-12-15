@@ -1,6 +1,6 @@
 // SPEC-EDT-010 T-16: with `OffscreenCanvas` removed before the page's scripts run, the
 // unsupported-device screen lists it and the engine's worker never starts.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("t16 a browser without OffscreenCanvas gets the unsupported-device screen", async ({
   page,

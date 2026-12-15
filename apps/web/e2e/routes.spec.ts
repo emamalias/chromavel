@@ -1,7 +1,7 @@
 // T-9 of SPEC-EDT-010: the routes of a production build. `/` shows the start screen,
 // "New design" opens `/edit/<id>`, unknown paths show the not-found screen, the main
 // heading takes focus after navigation, and development routes do not exist.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the start screen opens an editor route for a new design", async ({ page }) => {
   await page.goto("/");

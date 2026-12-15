@@ -8,6 +8,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasherDefault, Hasher};
 
+use serde::{Deserialize, Serialize};
+
 use crate::asset::{AssetHash, AssetRef};
 use crate::extension::{ExtensionMap, UnknownMembers};
 use crate::id::{DocumentId, IdGenerator, NodeId, PageId};
@@ -57,12 +59,15 @@ pub enum ColorSpace {
 }
 
 /// One page: an unbounded canvas holding top-level nodes.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Page {
     pub(crate) id: PageId,
     pub(crate) name: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) children: Vec<NodeId>,
+    #[serde(default, skip_serializing_if = "ExtensionMap::is_empty")]
     pub(crate) extensions: ExtensionMap,
+    #[serde(default, skip_serializing_if = "UnknownMembers::is_empty")]
     pub(crate) unknown: UnknownMembers,
 }
 
@@ -127,7 +132,9 @@ impl Page {
 /// Document-local revision: advances by one with every applied transaction
 /// (SPEC-ENG-002 FR-14, SPEC-COL-001 FR-16), so that a change can name the
 /// state it was based on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
+)]
 pub struct Revision(pub u64);
 
 impl Revision {

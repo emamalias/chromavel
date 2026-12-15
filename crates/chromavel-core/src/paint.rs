@@ -3,6 +3,8 @@
 //! Values are not checked on construction: ranges are invariants of the
 //! document (I-6), checked by validation and by the ops that change a document.
 
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
 /// A color in sRGB with straight (non-premultiplied) alpha, each component
 /// in `0.0..=1.0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,7 +74,8 @@ pub enum Paint {
 }
 
 /// Shape at the open ends of a stroked line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LineCap {
     /// Ends exactly at the end point.
     #[default]
@@ -84,7 +87,8 @@ pub enum LineCap {
 }
 
 /// Shape where two stroked segments meet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LineJoin {
     /// A sharp corner, cut to a bevel beyond the miter limit.
     #[default]
@@ -96,7 +100,8 @@ pub enum LineJoin {
 }
 
 /// A solid, center-aligned stroke. Alignment and dashes arrive in M5.1.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Stroke {
     paint: Paint,
     width: f64,
@@ -205,5 +210,42 @@ mod tests {
             (LineCap::Round, LineJoin::Bevel)
         );
         assert!((round.miter_limit() - 1.5).abs() < f64::EPSILON);
+    }
+}
+
+impl Serialize for Color {
+    /// As `[r, g, b, a]`.
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.components().serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Color {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let [r, g, b, a] = <[f32; 4]>::deserialize(d)?;
+        Ok(Self::new(r, g, b, a))
+    }
+}
+
+/// A paint as written: a tagged union.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum PaintRepr {
+    Solid { color: Color },
+}
+
+impl Serialize for Paint {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match *self {
+            Self::Solid(color) => PaintRepr::Solid { color }.serialize(s),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Paint {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match PaintRepr::deserialize(d)? {
+            PaintRepr::Solid { color } => Ok(Self::Solid(color)),
+        }
     }
 }

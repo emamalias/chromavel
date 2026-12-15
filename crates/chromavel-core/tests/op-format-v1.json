@@ -1,0 +1,296 @@
+{
+  "format": 1,
+  "id": "0f3c9a1e5b7d4c2a9e8f7a6b5c4d3e2f",
+  "origin": {
+    "actor": "0000000000000000000000000000000a",
+    "session": "0000000000000000000000000000000b",
+    "kind": {
+      "type": "ai_task",
+      "task": "0000000000000000000000000000000c"
+    }
+  },
+  "base_revision": 41,
+  "label": {
+    "code": "transform.move",
+    "params": {
+      "count": 2
+    }
+  },
+  "undoable": true,
+  "ops": [
+    {
+      "type": "set_props",
+      "id": "00000000000000000000000000000011",
+      "patch": {
+        "name": "Banner 2",
+        "transform": [
+          1.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "opacity": 1.0,
+        "kind": "shape",
+        "fill": null,
+        "stroke": {
+          "paint": {
+            "type": "solid",
+            "color": [
+              1.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "width": 4.0,
+          "cap": "butt",
+          "join": "miter",
+          "miter_limit": 4.0
+        },
+        "extensions": [
+          {
+            "namespace": "com.example.a",
+            "value": null
+          },
+          {
+            "namespace": "com.example.b"
+          }
+        ]
+      }
+    },
+    {
+      "type": "set_props",
+      "id": "00000000000000000000000000000010",
+      "patch": {
+        "kind": "artboard",
+        "clip_content": false
+      }
+    },
+    {
+      "type": "insert_subtree",
+      "nodes": [
+        {
+          "id": "00000000000000000000000000000010",
+          "name": "Post",
+          "parent": {
+            "page": "00000000000000000000000000000001"
+          },
+          "kind": "artboard",
+          "size": [
+            1080.0,
+            1080.0
+          ],
+          "clip_content": true
+        },
+        {
+          "id": "00000000000000000000000000000011",
+          "name": "Banner",
+          "parent": {
+            "node": "00000000000000000000000000000010"
+          },
+          "transform": [
+            1.0,
+            0.0,
+            0.0,
+            1.0,
+            90.0,
+            760.0
+          ],
+          "opacity": 0.5,
+          "locked": true,
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [
+              24.0,
+              24.0,
+              0.0,
+              0.0
+            ]
+          },
+          "size": [
+            900.0,
+            200.0
+          ],
+          "fill": {
+            "type": "solid",
+            "color": [
+              1.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [
+                1.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            },
+            "width": 2.0,
+            "cap": "round",
+            "join": "miter",
+            "miter_limit": 4.0
+          }
+        }
+      ],
+      "root": "00000000000000000000000000000010",
+      "parent": {
+        "page": "00000000000000000000000000000001"
+      },
+      "index": 0
+    },
+    {
+      "type": "remove_node",
+      "id": "00000000000000000000000000000011"
+    },
+    {
+      "type": "move_node",
+      "id": "00000000000000000000000000000011",
+      "parent": {
+        "node": "00000000000000000000000000000010"
+      },
+      "index": 2
+    },
+    {
+      "type": "edit_text",
+      "id": "00000000000000000000000000000012",
+      "range": [
+        0,
+        6
+      ],
+      "insert": "Winter"
+    },
+    {
+      "type": "set_page_props",
+      "id": "00000000000000000000000000000001",
+      "patch": {
+        "name": "Cover"
+      }
+    },
+    {
+      "type": "insert_page",
+      "page": {
+        "id": "00000000000000000000000000000002",
+        "name": "Page 2",
+        "unknown": {
+          "future_member": {
+            "kept": true
+          }
+        }
+      },
+      "nodes": [
+        {
+          "id": "00000000000000000000000000000012",
+          "name": "Headline",
+          "parent": {
+            "page": "00000000000000000000000000000002"
+          },
+          "visible": false,
+          "kind": "text",
+          "content": "Summer sale",
+          "style": {
+            "family": "Inter",
+            "weight": 700,
+            "italic": false,
+            "size": 32.0,
+            "fill": {
+              "type": "solid",
+              "color": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+              ]
+            }
+          },
+          "box": {
+            "mode": "fixed_width",
+            "width": 820.0
+          },
+          "align": "center",
+          "extensions": {
+            "com.example.notes": "draft"
+          }
+        },
+        {
+          "id": "00000000000000000000000000000013",
+          "name": "Photo",
+          "parent": {
+            "page": "00000000000000000000000000000002"
+          },
+          "kind": "image",
+          "asset": "abababababababababababababababababababababababababababababababab",
+          "size": [
+            4032.0,
+            3024.0
+          ]
+        },
+        {
+          "id": "00000000000000000000000000000014",
+          "name": "From the future",
+          "parent": {
+            "page": "00000000000000000000000000000002"
+          },
+          "kind": "unknown",
+          "unknown_kind": "com.example.sticker",
+          "data": {
+            "emoji": "sun"
+          }
+        },
+        {
+          "id": "00000000000000000000000000000015",
+          "name": "Group",
+          "parent": {
+            "page": "00000000000000000000000000000002"
+          },
+          "kind": "group"
+        }
+      ],
+      "index": 1
+    },
+    {
+      "type": "remove_page",
+      "id": "00000000000000000000000000000002"
+    },
+    {
+      "type": "move_page",
+      "id": "00000000000000000000000000000001",
+      "index": 0
+    },
+    {
+      "type": "set_document_props",
+      "patch": {
+        "name": "Summer sale",
+        "dpi": 300.0,
+        "extensions": [
+          {
+            "namespace": "com.example.c",
+            "value": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "add_asset",
+      "asset": {
+        "hash": "abababababababababababababababababababababababababababababababab",
+        "media_type": "image/jpeg",
+        "byte_length": 2481930
+      }
+    },
+    {
+      "type": "remove_asset",
+      "hash": "abababababababababababababababababababababababababababababababab"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ mod perf;
 pub mod transaction;
 pub mod tree;
 pub mod validate;
+pub mod wire;
 
 pub use asset::{AssetHash, AssetRef};
 pub use bounds::{NoTextExtents, TextExtents};
@@ -59,3 +60,4 @@ pub use transaction::{
 };
 pub use tree::{Ancestors, Descendants};
 pub use validate::{Limits, Subject, ValidationError, Violation};
+pub use wire::OP_FORMAT_VERSION;

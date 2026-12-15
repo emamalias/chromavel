@@ -10,6 +10,8 @@
 //! properties that were set, which is its inverse, and the mask of the
 //! properties whose value actually changed.
 
+use serde::{Deserialize, Serialize};
+
 use crate::asset::AssetHash;
 use crate::change::PropMask;
 use crate::document::{Document, Page};
@@ -17,13 +19,16 @@ use crate::extension::{ExtensionMap, Value};
 use crate::geometry::{Affine, Size};
 use crate::node::{BlendMode, Node, NodeKind, ShapeGeometry, TextAlign, TextBoxMode, TextStyle};
 use crate::paint::{Paint, Stroke};
+use crate::wire;
 
 /// Changes to extension data, applied in order: each namespace is set to a
 /// value, or removed with `None`.
 pub type ExtensionsPatch = Vec<(String, Option<Value>)>;
 
-/// Changes to the properties of a node.
-#[derive(Debug, Clone, PartialEq, Default)]
+/// Changes to the properties of a node. Written as one flat object: the
+/// common properties, `kind` with the kind's properties, and `extensions`.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(into = "PropPatchRepr", try_from = "PropPatchRepr")]
 pub struct PropPatch {
     /// Properties every node has.
     pub common: CommonPatch,
@@ -108,22 +113,37 @@ pub struct TextPatch {
 }
 
 /// Changes to the properties of a page.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PagePatch {
     /// Name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Extension data.
+    #[serde(
+        default,
+        with = "wire::extension_edits",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub extensions: ExtensionsPatch,
 }
 
 /// Changes to the properties of the document.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentPatch {
     /// Name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Resolution; positive and finite.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dpi: Option<f64>,
     /// Extension data.
+    #[serde(
+        default,
+        with = "wire::extension_edits",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub extensions: ExtensionsPatch,
 }
 
@@ -535,5 +555,202 @@ mod tests {
             })
             .is_empty()
         );
+    }
+}
+
+/// The kinds a [`PropPatch`] can address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PatchKind {
+    Artboard,
+    Shape,
+    Image,
+    Text,
+}
+
+/// A [`PropPatch`] as written: every member optional, and the kind's members
+/// allowed only with the matching `kind`.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PropPatchRepr {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    #[serde(
+        default,
+        with = "wire::opt_affine",
+        skip_serializing_if = "Option::is_none"
+    )]
+    transform: Option<Affine>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opacity: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    blend_mode: Option<BlendMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    visible: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    locked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kind: Option<PatchKind>,
+    #[serde(
+        default,
+        with = "wire::opt_size",
+        skip_serializing_if = "Option::is_none"
+    )]
+    size: Option<Size>,
+    #[serde(
+        default,
+        deserialize_with = "wire::double",
+        skip_serializing_if = "Option::is_none"
+    )]
+    background: Option<Option<Paint>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clip_content: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    geometry: Option<ShapeGeometry>,
+    #[serde(
+        default,
+        deserialize_with = "wire::double",
+        skip_serializing_if = "Option::is_none"
+    )]
+    fill: Option<Option<Paint>>,
+    #[serde(
+        default,
+        deserialize_with = "wire::double",
+        skip_serializing_if = "Option::is_none"
+    )]
+    stroke: Option<Option<Stroke>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    asset: Option<AssetHash>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    style: Option<TextStyle>,
+    #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
+    box_mode: Option<TextBoxMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    align: Option<TextAlign>,
+    #[serde(
+        default,
+        with = "wire::extension_edits",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    extensions: ExtensionsPatch,
+}
+
+impl From<PropPatch> for PropPatchRepr {
+    fn from(patch: PropPatch) -> Self {
+        let CommonPatch {
+            name,
+            transform,
+            opacity,
+            blend_mode,
+            visible,
+            locked,
+        } = patch.common;
+        let mut repr = Self {
+            name,
+            transform,
+            opacity,
+            blend_mode,
+            visible,
+            locked,
+            extensions: patch.extensions,
+            ..Self::default()
+        };
+        match patch.kind {
+            None => {}
+            Some(KindPatch::Artboard(p)) => {
+                repr.kind = Some(PatchKind::Artboard);
+                repr.size = p.size;
+                repr.background = p.background;
+                repr.clip_content = p.clip_content;
+            }
+            Some(KindPatch::Shape(p)) => {
+                repr.kind = Some(PatchKind::Shape);
+                repr.geometry = p.geometry;
+                repr.size = p.size;
+                repr.fill = p.fill;
+                repr.stroke = p.stroke;
+            }
+            Some(KindPatch::Image(p)) => {
+                repr.kind = Some(PatchKind::Image);
+                repr.asset = p.asset;
+                repr.size = p.size;
+            }
+            Some(KindPatch::Text(p)) => {
+                repr.kind = Some(PatchKind::Text);
+                repr.style = p.style;
+                repr.box_mode = p.box_mode;
+                repr.align = p.align;
+            }
+        }
+        repr
+    }
+}
+
+impl TryFrom<PropPatchRepr> for PropPatch {
+    type Error = String;
+
+    fn try_from(repr: PropPatchRepr) -> Result<Self, Self::Error> {
+        let present = |set: &[(&'static str, bool)]| -> Vec<&'static str> {
+            set.iter()
+                .filter(|(_, is)| *is)
+                .map(|(name, _)| *name)
+                .collect()
+        };
+        let members = [
+            ("size", repr.size.is_some()),
+            ("background", repr.background.is_some()),
+            ("clip_content", repr.clip_content.is_some()),
+            ("geometry", repr.geometry.is_some()),
+            ("fill", repr.fill.is_some()),
+            ("stroke", repr.stroke.is_some()),
+            ("asset", repr.asset.is_some()),
+            ("style", repr.style.is_some()),
+            ("box", repr.box_mode.is_some()),
+            ("align", repr.align.is_some()),
+        ];
+        let allowed: &[&str] = match repr.kind {
+            None => &[],
+            Some(PatchKind::Artboard) => &["size", "background", "clip_content"],
+            Some(PatchKind::Shape) => &["geometry", "size", "fill", "stroke"],
+            Some(PatchKind::Image) => &["asset", "size"],
+            Some(PatchKind::Text) => &["style", "box", "align"],
+        };
+        if let Some(member) = present(&members).into_iter().find(|m| !allowed.contains(m)) {
+            return Err(format!("patch member `{member}` needs a matching `kind`"));
+        }
+        let kind = repr.kind.map(|kind| match kind {
+            PatchKind::Artboard => KindPatch::Artboard(ArtboardPatch {
+                size: repr.size,
+                background: repr.background,
+                clip_content: repr.clip_content,
+            }),
+            PatchKind::Shape => KindPatch::Shape(ShapePatch {
+                geometry: repr.geometry,
+                size: repr.size,
+                fill: repr.fill,
+                stroke: repr.stroke,
+            }),
+            PatchKind::Image => KindPatch::Image(ImagePatch {
+                asset: repr.asset,
+                size: repr.size,
+            }),
+            PatchKind::Text => KindPatch::Text(TextPatch {
+                style: repr.style,
+                box_mode: repr.box_mode,
+                align: repr.align,
+            }),
+        });
+        Ok(Self {
+            common: CommonPatch {
+                name: repr.name,
+                transform: repr.transform,
+                opacity: repr.opacity,
+                blend_mode: repr.blend_mode,
+                visible: repr.visible,
+                locked: repr.locked,
+            },
+            kind,
+            extensions: repr.extensions,
+        })
     }
 }

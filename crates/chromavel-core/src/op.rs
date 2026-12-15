@@ -25,7 +25,8 @@ use crate::validate::{
 ///
 /// Ops are deterministic: they carry every value they set, and contain no
 /// clock, random value or environment lookup (SPEC-COL-001 FR-4).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Op {
     /// Sets the properties named by `patch` on node `id`.
     SetProps {
@@ -69,6 +70,7 @@ pub enum Op {
         /// The text node.
         id: NodeId,
         /// Byte range to replace.
+        #[serde(with = "crate::wire::range")]
         range: Range<usize>,
         /// Text to put in its place.
         insert: String,

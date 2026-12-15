@@ -327,7 +327,7 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | --- | --- |
 | Requires | M1.1 |
 | Requires (decisions) | ADR-007 (accepted) |
-| Third-party libraries | `kurbo` (geometry; MIT OR Apache-2.0), `serde_json` (opaque values only; MIT OR Apache-2.0), `thiserror` (MIT OR Apache-2.0). `serde` derives arrive with op serialization in M2.2. Test-only: `proptest` (MIT OR Apache-2.0) |
+| Third-party libraries | `kurbo` (geometry; MIT OR Apache-2.0), `serde_json` (opaque values only; MIT OR Apache-2.0), `thiserror` (MIT OR Apache-2.0); `serde` (MIT OR Apache-2.0), whose derives on the model types carry the op format of SPEC-ENG-002 (M2.2). Test-only: `proptest` (MIT OR Apache-2.0) |
 | Enables | SPEC-ENG-002, SPEC-ENG-004, SPEC-RND-001, hit testing |
 
 ## 13. Implementation checklist

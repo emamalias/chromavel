@@ -4,14 +4,18 @@
 //! only the document (through ops, M2.2) links them into its tree. Child lists
 //! are therefore read-only outside the crate.
 
+use serde::{Deserialize, Serialize};
+
 use crate::asset::AssetHash;
 use crate::extension::{ExtensionMap, UnknownMembers, Value};
 use crate::geometry::{Affine, Size};
 use crate::id::{NodeId, PageId};
 use crate::paint::{Color, Paint, Stroke};
+use crate::wire;
 
 /// The owner of a node's child list: a page, or an artboard or group node.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ParentRef {
     /// A top-level node of this page.
     Page(PageId),
@@ -21,7 +25,8 @@ pub enum ParentRef {
 
 /// How a node's content is combined with what lies below it. Only `Normal`
 /// exists in version 1; M4.4 adds the other modes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum BlendMode {
     /// Source-over compositing.
     #[default]
@@ -29,18 +34,30 @@ pub enum BlendMode {
 }
 
 /// One element of the design tree.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Node {
     pub(crate) id: NodeId,
     pub(crate) name: String,
     pub(crate) parent: ParentRef,
+    #[serde(
+        with = "wire::affine",
+        default = "wire::identity",
+        skip_serializing_if = "wire::is_identity"
+    )]
     pub(crate) transform: Affine,
+    #[serde(default = "wire::one", skip_serializing_if = "wire::is_one")]
     pub(crate) opacity: f32,
+    #[serde(default, skip_serializing_if = "wire::is_default")]
     pub(crate) blend_mode: BlendMode,
+    #[serde(default = "wire::yes", skip_serializing_if = "wire::is_true")]
     pub(crate) visible: bool,
+    #[serde(default, skip_serializing_if = "wire::is_false")]
     pub(crate) locked: bool,
+    #[serde(flatten)]
     pub(crate) kind: NodeKind,
+    #[serde(default, skip_serializing_if = "ExtensionMap::is_empty")]
     pub(crate) extensions: ExtensionMap,
+    #[serde(default, skip_serializing_if = "UnknownMembers::is_empty")]
     pub(crate) unknown: UnknownMembers,
 }
 
@@ -204,7 +221,8 @@ impl Node {
 }
 
 /// The kind of a node, with its kind-specific data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NodeKind {
     /// A frame at the top level of a page.
     Artboard(ArtboardData),
@@ -244,10 +262,13 @@ impl NodeKind {
 /// A node kind that this build does not know: its tag, its other members, and
 /// the children it was loaded with. It renders as a placeholder; its children
 /// stay in the tree.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnknownKind {
+    #[serde(rename = "unknown_kind")]
     pub(crate) kind: String,
+    #[serde(default, skip_serializing_if = "UnknownMembers::is_empty")]
     pub(crate) data: UnknownMembers,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) children: Vec<NodeId>,
 }
 
@@ -289,11 +310,14 @@ impl UnknownKind {
 }
 
 /// Data of an artboard.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArtboardData {
+    #[serde(with = "wire::size")]
     pub(crate) size: Size,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) background: Option<Paint>,
     pub(crate) clip_content: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) children: Vec<NodeId>,
 }
 
@@ -349,8 +373,9 @@ impl ArtboardData {
 }
 
 /// Data of a group: only its children.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct GroupData {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) children: Vec<NodeId>,
 }
 
@@ -369,7 +394,8 @@ impl GroupData {
 }
 
 /// Parametric geometry of a shape, fitted to the shape's size.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum ShapeGeometry {
     /// A rectangle with corner radii, top-left, top-right, bottom-right, bottom-left.
     Rectangle {
@@ -395,11 +421,14 @@ pub enum ShapeGeometry {
 }
 
 /// Data of a shape.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ShapeData {
     pub(crate) geometry: ShapeGeometry,
+    #[serde(with = "wire::size")]
     pub(crate) size: Size,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) fill: Option<Paint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) stroke: Option<Stroke>,
 }
 
@@ -472,9 +501,10 @@ impl ShapeData {
 }
 
 /// Data of an image node.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImageData {
     pub(crate) asset: AssetHash,
+    #[serde(with = "wire::size")]
     pub(crate) size: Size,
 }
 
@@ -499,7 +529,8 @@ impl ImageData {
 }
 
 /// How a text box is sized.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
 pub enum TextBoxMode {
     /// One line per paragraph; the box grows with the text.
     AutoWidth,
@@ -511,7 +542,8 @@ pub enum TextBoxMode {
 }
 
 /// Horizontal alignment of text lines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TextAlign {
     /// Aligned to the start of the line (left for left-to-right text).
     #[default]
@@ -525,7 +557,8 @@ pub enum TextAlign {
 }
 
 /// The single style of a text node in version 1 (runs arrive in M5.5).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TextStyle {
     pub(crate) family: String,
     weight: u16,
@@ -613,10 +646,11 @@ impl TextStyle {
 
 /// Data of a text node. Its laid-out size is not stored: bounds queries get it
 /// from a `TextExtents` provider (SPEC-ENG-001 section 5).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TextData {
     pub(crate) content: String,
     pub(crate) style: TextStyle,
+    #[serde(rename = "box")]
     pub(crate) box_mode: TextBoxMode,
     pub(crate) align: TextAlign,
 }

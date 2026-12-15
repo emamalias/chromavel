@@ -1,4 +1,6 @@
 target/
+# wasm-bindgen output, built by `just build-wasm`.
+packages/engine-client/wasm/
 pnpm-lock.yaml
 # Markdown is hand-formatted; Prettier would pad every table row. Docs have their own check (T-0017).
 *.md

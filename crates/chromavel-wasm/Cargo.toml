@@ -1,0 +1,29 @@
+[package]
+name = "chromavel-wasm"
+description = "Chromavel WebAssembly bindings: carries bridge messages between JavaScript and the engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Builds the test-hooks binary used by browser tests (SPEC-ENG-003 T-5, T-12); never deployed.
+test-hooks = ["chromavel-engine/test-hooks"]
+
+[dependencies]
+chromavel-engine = { path = "../chromavel-engine" }
+js-sys = "0.3.107"
+serde = "1.0.230"
+serde-wasm-bindgen = "0.6.5"
+# Pinned exactly: the `wasm-bindgen` CLI version must match (justfile `setup`).
+wasm-bindgen = "=0.2.130"
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3.80"
+
+[lints]
+workspace = true

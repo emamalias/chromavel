@@ -57,14 +57,16 @@ The task runner is [`just`](https://just.systems/), so that local and CI invocat
 
 | Purpose | Command | What it runs | Available |
 | --- | --- | --- | --- |
-| Install toolchains and dependencies | `just setup` | `rustup toolchain install` (toolchain and targets from `rust-toolchain.toml`), `pnpm install --frozen-lockfile`, `cargo install cargo-deny`; later also `wasm-bindgen-cli` | Now; `wasm-bindgen-cli` with M1.3 |
+| Install toolchains and dependencies | `just setup` | `rustup toolchain install` (toolchain and targets from `rust-toolchain.toml`), `pnpm install --frozen-lockfile` (includes `binaryen` for `wasm-opt`), `cargo install cargo-deny`, `cargo install wasm-bindgen-cli` (the version pinned for the `wasm-bindgen` crate) | Now |
 | Run the web app in development | `just dev` | WebAssembly build in watch mode and the Vite dev server | M1.3 |
-| Build everything | `just build` | `cargo build --workspace`; later the WebAssembly release build and `pnpm -r build` | Now; web build with M1.3 |
-| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`, `doc-rust`, `deps-check`, `docs-check` (the dependency policy is separate: `just deny`) | Now |
+| Build everything | `just build` | `build-wasm`, then `cargo build --workspace`; later `pnpm -r build` | Now; web build with M1.3 |
+| WebAssembly engine | `just build-wasm` | Release build of `chromavel-wasm` with the `wasm-release` profile, `wasm-bindgen` into `packages/engine-client/wasm/` (not committed), `wasm-opt -Oz`, then `tools/src/wasm-size.ts` prints the raw and Brotli size | Now |
+| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `deps-check`, `docs-check` (the dependency policy is separate: `just deny`) | Now |
 | Format | `just fmt` | `cargo fmt --all`, `pnpm format` (Prettier; Markdown is excluded) | Now |
 | Check formatting | `just fmt-check` | `fmt-check-rust` (`cargo fmt --all -- --check`) and `fmt-check-web` (`pnpm format:check`) | Now |
-| Lint | `just lint` | `lint-rust` (`cargo clippy --workspace --all-targets -- -D warnings`) and `lint-web` (`pnpm -r lint`, `pnpm -r typecheck`) | Now |
-| Rust tests | `just test-rust` | `cargo test --workspace` | Now |
+| Lint | `just lint` | `lint-rust` (`cargo clippy --workspace --all-targets -- -D warnings`, again with `--all-features`, and for `chromavel-wasm` on `wasm32-unknown-unknown`) and `lint-web` (`pnpm -r lint`, `pnpm -r typecheck`) | Now |
+| Rust tests | `just test-rust` | `cargo test --workspace`, then again with `--all-features` (enables `test-hooks`) | Now |
+| WebAssembly tests | `just test-wasm` | `cargo test -p chromavel-wasm --target wasm32-unknown-unknown`: `wasm-bindgen-test` in Node (`.cargo/config.toml` sets the runner); headless browsers follow in T-0025 | Now |
 | TypeScript tests | `just test-web` | `pnpm -r test` (Vitest) | Now |
 | Rust documentation | `just doc-rust` | `cargo doc --workspace --no-deps` with warnings denied | Now |
 | Crate dependency rules | `just deps-check` | `tools/src/crate-deps.ts` over `cargo metadata`: the [crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | Now |

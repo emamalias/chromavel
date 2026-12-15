@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working in this repository. Human contribu
 
 **Chromavel** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
 
-**Current state: M1.1 (scaffold) and M1.2 (CI and quality gates) done; no feature code yet.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, repository checks in `tools/`, the CI workflow in `.github/workflows/ci.yml`, `deny.toml`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
+**Current state: M1.1 (scaffold) and M1.2 (CI and quality gates) done; M1.3 (WebAssembly pipeline and worker bootstrap) in progress.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, `chromavel-engine` holding only the bridge protocol, the `chromavel-wasm` adapter and its WebAssembly build, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, repository checks in `tools/`, the CI workflow in `.github/workflows/ci.yml`, `deny.toml`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
 
 ## Before you do anything
 
@@ -67,12 +67,14 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 | Command | Runs |
 | --- | --- |
-| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny` |
-| `just build` | `cargo build --workspace` |
-| `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`, `doc-rust`, `deps-check`, `docs-check`: run this before reporting work as done |
+| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny`; `wasm-bindgen-cli` |
+| `just build` | `build-wasm`, then `cargo build --workspace` |
+| `just build-wasm` | Optimized WebAssembly engine into `packages/engine-client/wasm/`, with a Brotli size report |
+| `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `deps-check`, `docs-check`: run this before reporting work as done |
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
-| `just lint` | Clippy with warnings denied, ESLint, TypeScript type check |
-| `just test-rust` | `cargo test --workspace` |
+| `just lint` | Clippy with warnings denied (also with all features and for WebAssembly), ESLint, TypeScript type check |
+| `just test-rust` | `cargo test --workspace`, with and without `--all-features` |
+| `just test-wasm` | `chromavel-wasm` tests compiled to WebAssembly, run in Node by `wasm-bindgen-test` |
 | `just test-web` | `pnpm -r test` (Vitest) |
 | `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
 | `just deps-check` | Crate dependency-direction rules |

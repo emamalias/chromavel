@@ -1,0 +1,4 @@
+# `cargo test --target wasm32-unknown-unknown` runs tests through wasm-bindgen-test
+# (installed by `just setup`; the version matches the `wasm-bindgen` crate).
+[target.wasm32-unknown-unknown]
+runner = "wasm-bindgen-test-runner"

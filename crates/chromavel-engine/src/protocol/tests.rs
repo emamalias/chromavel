@@ -1,0 +1,428 @@
+//! SPEC-ENG-003 T-1: every message variant encodes and decodes; the handshake and
+//! rejection rules produce the specified errors.
+
+use serde_json::{Value, json};
+
+use super::*;
+
+fn encode<T: Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).unwrap()
+}
+
+fn decode<T: for<'de> Deserialize<'de>>(value: Value) -> T {
+    serde_json::from_value(value).unwrap()
+}
+
+fn round_trip<T>(value: &T, wire: Value)
+where
+    T: Serialize + for<'de> Deserialize<'de> + PartialEq + std::fmt::Debug,
+{
+    assert_eq!(encode(value), wire, "encoding");
+    assert_eq!(&decode::<T>(wire), value, "decoding");
+}
+
+fn info_wire() -> Value {
+    json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "buildHash": option_env!("CHROMAVEL_BUILD_HASH").unwrap_or("unknown"),
+        "protocol": 1,
+        "graphicsBackend": "none",
+    })
+}
+
+fn ready_bridge() -> Bridge {
+    let mut bridge = Bridge::new();
+    let replies = bridge.handle(ToEngine::Init {
+        protocol: PROTOCOL_VERSION,
+        config: SessionConfig::default(),
+    });
+    assert!(matches!(replies.as_slice(), [FromEngine::Ready { .. }]));
+    bridge
+}
+
+fn error_code(message: &FromEngine) -> &str {
+    match message {
+        FromEngine::Result {
+            outcome: Outcome::Err { error, .. },
+            ..
+        }
+        | FromEngine::Fatal { error }
+        | FromEngine::Event {
+            event: EngineEvent::Notice { notice: error },
+        } => &error.code,
+        other => panic!("expected an error, got {other:?}"),
+    }
+}
+
+#[test]
+fn t1_to_engine_variants_round_trip() {
+    round_trip(
+        &ToEngine::Init {
+            protocol: 1,
+            config: SessionConfig {
+                locale: "de-DE".to_owned(),
+                debug: true,
+            },
+        },
+        json!({ "kind": "init", "protocol": 1, "config": { "locale": "de-DE", "debug": true } }),
+    );
+    round_trip(
+        &ToEngine::Command {
+            id: RequestId(3),
+            command: Command::Unregistered,
+        },
+        json!({ "kind": "command", "id": 3, "command": { "type": "Unregistered" } }),
+    );
+    round_trip(
+        &ToEngine::Query {
+            id: RequestId(4),
+            query: Query::GetEngineInfo,
+        },
+        json!({ "kind": "query", "id": 4, "query": { "type": "GetEngineInfo" } }),
+    );
+    round_trip(&ToEngine::Dispose, json!({ "kind": "dispose" }));
+}
+
+#[test]
+fn t1_from_engine_variants_round_trip() {
+    round_trip(
+        &FromEngine::Ready {
+            protocol: 1,
+            info: EngineInfo::current(),
+            capabilities: Capabilities { test_hooks: false },
+        },
+        json!({
+            "kind": "ready",
+            "protocol": 1,
+            "info": info_wire(),
+            "capabilities": { "testHooks": false },
+        }),
+    );
+    let mut info = info_wire();
+    info["type"] = json!("EngineInfo");
+    round_trip(
+        &FromEngine::ok(RequestId(7), QueryResult::EngineInfo(EngineInfo::current())),
+        json!({ "kind": "result", "id": 7, "ok": true, "value": info }),
+    );
+    round_trip(
+        &FromEngine::err(
+            RequestId(8),
+            EngineError::new(codes::UNKNOWN_COMMAND, Severity::Error)
+                .with_param("name", ErrorParam::Text("Frobnicate".to_owned()))
+                .with_param("count", ErrorParam::Number(2.0))
+                .with_param("retry", ErrorParam::Bool(false))
+                .with_debug("detail"),
+        ),
+        json!({
+            "kind": "result",
+            "id": 8,
+            "ok": false,
+            "error": {
+                "code": "bridge.unknown_command",
+                "params": { "count": 2.0, "name": "Frobnicate", "retry": false },
+                "severity": "error",
+                "debug": "detail",
+            },
+        }),
+    );
+    round_trip(
+        &FromEngine::notice(EngineError::new(
+            codes::MALFORMED_MESSAGE,
+            Severity::Warning,
+        )),
+        json!({
+            "kind": "event",
+            "event": { "type": "Notice", "notice": { "code": "bridge.malformed_message", "severity": "warning" } },
+        }),
+    );
+    round_trip(
+        &FromEngine::Fatal {
+            error: EngineError::new(codes::ENGINE_PANIC, Severity::Fatal).with_debug("boom"),
+        },
+        json!({
+            "kind": "fatal",
+            "error": { "code": "engine.panic", "severity": "fatal", "debug": "boom" },
+        }),
+    );
+}
+
+#[test]
+fn t1_every_graphics_backend_and_severity_encodes_as_specified() {
+    let backends = [
+        (GraphicsBackend::WebGpu, "webgpu"),
+        (GraphicsBackend::WebGl2, "webgl2"),
+        (GraphicsBackend::Software, "software"),
+        (GraphicsBackend::None, "none"),
+    ];
+    for (backend, wire) in backends {
+        round_trip(&backend, json!(wire));
+    }
+    let severities = [
+        (Severity::Info, "info"),
+        (Severity::Warning, "warning"),
+        (Severity::Error, "error"),
+        (Severity::Fatal, "fatal"),
+    ];
+    for (severity, wire) in severities {
+        round_trip(&severity, json!(wire));
+    }
+}
+
+#[test]
+fn t1_result_with_mismatched_ok_field_does_not_decode() {
+    let wire = json!({ "kind": "result", "id": 1, "ok": true, "error": { "code": "x", "severity": "error" } });
+    assert!(serde_json::from_value::<FromEngine>(wire).is_err());
+}
+
+#[test]
+fn t1_unknown_message_kind_does_not_decode() {
+    let wire = json!({ "kind": "teleport", "id": 1 });
+    assert!(serde_json::from_value::<ToEngine>(wire).is_err());
+}
+
+#[test]
+fn t1_unknown_command_and_query_names_decode_as_unregistered() {
+    let command: ToEngine = decode(
+        json!({ "kind": "command", "id": 1, "command": { "type": "AlignSelection", "edge": "left" } }),
+    );
+    assert_eq!(
+        command,
+        ToEngine::Command {
+            id: RequestId(1),
+            command: Command::Unregistered
+        }
+    );
+    let query: ToEngine =
+        decode(json!({ "kind": "query", "id": 2, "query": { "type": "GetMemoryStats" } }));
+    assert_eq!(
+        query,
+        ToEngine::Query {
+            id: RequestId(2),
+            query: Query::Unregistered
+        }
+    );
+}
+
+#[test]
+fn t1_session_config_fields_default_when_missing() {
+    let message: ToEngine = decode(json!({ "kind": "init", "protocol": 1, "config": {} }));
+    assert_eq!(
+        message,
+        ToEngine::Init {
+            protocol: 1,
+            config: SessionConfig::default()
+        }
+    );
+}
+
+#[test]
+fn t1_init_answers_ready_with_engine_info() {
+    let mut bridge = Bridge::new();
+    let replies = bridge.handle(ToEngine::Init {
+        protocol: PROTOCOL_VERSION,
+        config: SessionConfig::default(),
+    });
+    assert_eq!(
+        replies,
+        vec![FromEngine::Ready {
+            protocol: PROTOCOL_VERSION,
+            info: EngineInfo::current(),
+            capabilities: Capabilities { test_hooks: false },
+        }]
+    );
+}
+
+#[test]
+fn t1_protocol_mismatch_is_fatal_and_closes_the_session() {
+    let mut bridge = Bridge::new();
+    let replies = bridge.handle(ToEngine::Init {
+        protocol: PROTOCOL_VERSION + 1,
+        config: SessionConfig::default(),
+    });
+    assert_eq!(replies.len(), 1);
+    assert_eq!(error_code(&replies[0]), codes::PROTOCOL_MISMATCH);
+    let FromEngine::Fatal { error } = &replies[0] else {
+        panic!("expected fatal");
+    };
+    assert_eq!(error.severity, Severity::Fatal);
+    let params = error.params.as_ref().unwrap();
+    assert_eq!(
+        params["engine"],
+        ErrorParam::Number(f64::from(PROTOCOL_VERSION))
+    );
+    assert_eq!(
+        params["client"],
+        ErrorParam::Number(f64::from(PROTOCOL_VERSION + 1))
+    );
+
+    let after = bridge.handle(ToEngine::Query {
+        id: RequestId(1),
+        query: Query::GetEngineInfo,
+    });
+    assert_eq!(error_code(&after[0]), codes::SESSION_POISONED);
+}
+
+#[test]
+fn t1_duplicate_init_is_malformed_and_session_continues() {
+    let mut bridge = ready_bridge();
+    let replies = bridge.handle(ToEngine::Init {
+        protocol: PROTOCOL_VERSION,
+        config: SessionConfig::default(),
+    });
+    assert!(matches!(replies.as_slice(), [FromEngine::Event { .. }]));
+    assert_eq!(error_code(&replies[0]), codes::MALFORMED_MESSAGE);
+
+    let info = bridge.handle(ToEngine::Query {
+        id: RequestId(1),
+        query: Query::GetEngineInfo,
+    });
+    assert_eq!(
+        info,
+        vec![FromEngine::ok(
+            RequestId(1),
+            QueryResult::EngineInfo(EngineInfo::current())
+        )]
+    );
+}
+
+#[test]
+fn t1_get_engine_info_answers_with_the_request_id() {
+    let mut bridge = ready_bridge();
+    let replies = bridge.handle(ToEngine::Query {
+        id: RequestId(42),
+        query: Query::GetEngineInfo,
+    });
+    assert_eq!(
+        replies,
+        vec![FromEngine::ok(
+            RequestId(42),
+            QueryResult::EngineInfo(EngineInfo::current())
+        )]
+    );
+}
+
+#[test]
+fn t1_unregistered_command_and_query_are_unknown() {
+    let mut bridge = ready_bridge();
+    let command = bridge.handle(ToEngine::Command {
+        id: RequestId(1),
+        command: Command::Unregistered,
+    });
+    let query = bridge.handle(ToEngine::Query {
+        id: RequestId(2),
+        query: Query::Unregistered,
+    });
+    assert!(matches!(
+        command.as_slice(),
+        [FromEngine::Result {
+            id: RequestId(1),
+            ..
+        }]
+    ));
+    assert!(matches!(
+        query.as_slice(),
+        [FromEngine::Result {
+            id: RequestId(2),
+            ..
+        }]
+    ));
+    assert_eq!(error_code(&command[0]), codes::UNKNOWN_COMMAND);
+    assert_eq!(error_code(&query[0]), codes::UNKNOWN_COMMAND);
+}
+
+#[test]
+fn t1_request_before_init_is_malformed_with_its_id() {
+    let mut bridge = Bridge::new();
+    let replies = bridge.handle(ToEngine::Query {
+        id: RequestId(5),
+        query: Query::GetEngineInfo,
+    });
+    assert!(matches!(
+        replies.as_slice(),
+        [FromEngine::Result {
+            id: RequestId(5),
+            ..
+        }]
+    ));
+    assert_eq!(error_code(&replies[0]), codes::MALFORMED_MESSAGE);
+}
+
+#[test]
+fn t1_requests_after_dispose_are_poisoned() {
+    let mut bridge = ready_bridge();
+    assert!(bridge.handle(ToEngine::Dispose).is_empty());
+    let replies = bridge.handle(ToEngine::Query {
+        id: RequestId(9),
+        query: Query::GetEngineInfo,
+    });
+    assert!(matches!(
+        replies.as_slice(),
+        [FromEngine::Result {
+            id: RequestId(9),
+            ..
+        }]
+    ));
+    assert_eq!(error_code(&replies[0]), codes::SESSION_POISONED);
+}
+
+#[test]
+fn t1_malformed_uses_result_with_id_or_notice_without() {
+    assert!(matches!(
+        Bridge::malformed(Some(RequestId(3)), "bad"),
+        FromEngine::Result {
+            id: RequestId(3),
+            ..
+        }
+    ));
+    assert!(matches!(
+        Bridge::malformed(None, "bad"),
+        FromEngine::Event { .. }
+    ));
+}
+
+#[cfg(not(feature = "test-hooks"))]
+#[test]
+fn t1_debug_panic_does_not_exist_without_test_hooks() {
+    let query: Query = decode(json!({ "type": "DebugPanic" }));
+    assert_eq!(query, Query::Unregistered);
+}
+
+#[cfg(feature = "test-hooks")]
+mod test_hooks {
+    use super::*;
+
+    fn debug_bridge() -> Bridge {
+        let mut bridge = Bridge::new();
+        let replies = bridge.handle(ToEngine::Init {
+            protocol: PROTOCOL_VERSION,
+            config: SessionConfig {
+                debug: true,
+                ..SessionConfig::default()
+            },
+        });
+        let [FromEngine::Ready { capabilities, .. }] = replies.as_slice() else {
+            panic!("expected ready");
+        };
+        assert!(capabilities.test_hooks);
+        bridge
+    }
+
+    #[test]
+    #[should_panic(expected = "DebugPanic requested")]
+    fn t5_debug_panic_panics_in_a_debug_session() {
+        debug_bridge().handle(ToEngine::Query {
+            id: RequestId(1),
+            query: Query::DebugPanic,
+        });
+    }
+
+    #[test]
+    fn t5_debug_panic_is_unknown_outside_a_debug_session() {
+        let mut bridge = ready_bridge();
+        let replies = bridge.handle(ToEngine::Query {
+            id: RequestId(1),
+            query: Query::DebugPanic,
+        });
+        assert_eq!(error_code(&replies[0]), codes::UNKNOWN_COMMAND);
+    }
+}

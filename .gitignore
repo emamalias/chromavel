@@ -1,5 +1,8 @@
 # Cargo build output
 /target/
 
+# WebAssembly build output (`just build-wasm`)
+/packages/engine-client/wasm/
+
 # pnpm dependencies
 node_modules/

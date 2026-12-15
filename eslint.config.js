@@ -10,7 +10,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/node_modules/", "target/"]),
+  globalIgnores(["**/dist/", "**/node_modules/", "target/", "packages/engine-client/wasm/"]),
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],

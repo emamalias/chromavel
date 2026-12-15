@@ -10,13 +10,25 @@ setup:
     rustup toolchain install
     pnpm install --frozen-lockfile
     cargo install cargo-deny --locked --version 0.22.3
+    cargo install wasm-bindgen-cli --locked --version 0.2.130
 
-# Build the Rust workspace.
-build:
+# Build the Rust workspace and the WebAssembly engine.
+build: build-wasm
     cargo build --workspace
 
+# Release WebAssembly engine into packages/engine-client/wasm/, optimized, with a size report (SPEC-ENG-003 TR-8).
+build-wasm:
+    CHROMAVEL_BUILD_HASH="$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)" \
+        cargo build -p chromavel-wasm --target wasm32-unknown-unknown --profile wasm-release --locked
+    wasm-bindgen --target web --out-dir packages/engine-client/wasm --out-name chromavel_engine \
+        target/wasm32-unknown-unknown/wasm-release/chromavel_wasm.wasm
+    pnpm exec wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
+        --enable-mutable-globals --enable-reference-types --enable-multivalue \
+        packages/engine-client/wasm/chromavel_engine_bg.wasm -o packages/engine-client/wasm/chromavel_engine_bg.wasm
+    node tools/src/wasm-size.ts packages/engine-client/wasm/chromavel_engine_bg.wasm
+
 # Run every check, as CI runs them (the dependency policy is separate: `just deny`).
-check: fmt-check lint test-rust test-web doc-rust deps-check docs-check
+check: fmt-check lint test-rust test-wasm test-web doc-rust deps-check docs-check
 
 # Format Rust and TypeScript sources.
 fmt:
@@ -37,18 +49,25 @@ fmt-check-web:
 # Clippy with warnings denied, ESLint and the TypeScript type check.
 lint: lint-rust lint-web
 
-# Clippy with warnings denied.
+# Clippy with warnings denied, natively with and without optional features, and for WebAssembly.
 lint-rust:
     cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy -p chromavel-wasm --all-targets --all-features --target wasm32-unknown-unknown -- -D warnings
 
 # ESLint and the TypeScript type check.
 lint-web:
     pnpm -r lint
     pnpm -r typecheck
 
-# Rust tests.
+# Rust tests, natively with and without optional features.
 test-rust:
     cargo test --workspace
+    cargo test --workspace --all-features
+
+# The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test).
+test-wasm:
+    cargo test -p chromavel-wasm --target wasm32-unknown-unknown
 
 # TypeScript tests (Vitest).
 test-web:

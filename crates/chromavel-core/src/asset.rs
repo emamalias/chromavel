@@ -35,7 +35,7 @@ impl fmt::Display for AssetHash {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssetRef {
     hash: AssetHash,
-    media_type: String,
+    pub(crate) media_type: String,
     byte_length: u64,
 }
 

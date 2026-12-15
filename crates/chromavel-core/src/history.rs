@@ -1,12 +1,17 @@
-//! Undo and redo history (SPEC-ENG-002 FR-6 – FR-8, FR-10, FR-12).
+//! Undo and redo history (SPEC-ENG-002 FR-6 – FR-8, FR-10 – FR-12).
 //!
 //! The session owns a [`History`] and records each transaction it applies.
 //! `S` is the session's selection type: history stores it and gives it back
 //! but never looks inside, so the core holds no editor state (SPEC-COL-001
-//! FR-10).
+//! FR-10). History is bounded by a memory budget; the oldest steps are
+//! dropped first (NFR-35).
+
+use std::collections::VecDeque;
+use std::mem::size_of;
 
 use crate::change::ChangeSet;
 use crate::document::Document;
+use crate::heap::HeapSize;
 use crate::id::IdGenerator;
 use crate::transaction::{Applied, ApplyOutcome, Label, Transaction};
 
@@ -27,6 +32,18 @@ struct HistoryEntry<S> {
     /// What undo applies.
     inverse: Transaction,
     selections: Selections<S>,
+    /// Memory held by this entry, its inline size included.
+    bytes: usize,
+}
+
+impl<S: HeapSize> HistoryEntry<S> {
+    fn measure(&mut self) {
+        self.bytes = size_of::<Self>()
+            + self.forward.heap_size()
+            + self.inverse.heap_size()
+            + self.selections.before.heap_size()
+            + self.selections.after.heap_size();
+    }
 }
 
 /// Why undo or redo did nothing.
@@ -75,28 +92,50 @@ pub struct HistoryState {
     pub undo_label: Option<Label>,
     /// Label of the step redo would reapply.
     pub redo_label: Option<Label>,
+    /// The last step was larger than the whole budget: it applied, was not
+    /// recorded, and history was cleared. Reset by the next recorded step.
+    pub last_step_unrecorded: bool,
 }
 
-/// Undo and redo stacks of one session.
+/// Undo and redo stacks of one session, within a memory budget.
 #[derive(Debug, Clone, PartialEq)]
 pub struct History<S> {
-    undo: Vec<HistoryEntry<S>>,
-    redo: Vec<HistoryEntry<S>>,
+    /// Oldest first.
+    undo: VecDeque<HistoryEntry<S>>,
+    /// Furthest from the current state first.
+    redo: VecDeque<HistoryEntry<S>>,
+    budget: usize,
+    /// Sum of the entries' `bytes`.
+    bytes: usize,
+    last_step_unrecorded: bool,
 }
 
-impl<S: Clone> Default for History<S> {
+impl<S: Clone + HeapSize> Default for History<S> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<S: Clone> History<S> {
-    /// An empty history.
+impl<S: Clone + HeapSize> History<S> {
+    /// Budget of [`History::new`]: 64 MiB, room for thousands of non-pixel
+    /// steps (NFR-35 asks for at least 200).
+    pub const DEFAULT_BUDGET: usize = 64 * 1024 * 1024;
+
+    /// An empty history with the default budget.
     #[must_use]
     pub const fn new() -> Self {
+        Self::with_budget(Self::DEFAULT_BUDGET)
+    }
+
+    /// An empty history that holds at most `budget` bytes of steps.
+    #[must_use]
+    pub const fn with_budget(budget: usize) -> Self {
         Self {
-            undo: Vec::new(),
-            redo: Vec::new(),
+            undo: VecDeque::new(),
+            redo: VecDeque::new(),
+            budget,
+            bytes: 0,
+            last_step_unrecorded: false,
         }
     }
 
@@ -107,7 +146,11 @@ impl<S: Clone> History<S> {
     /// - A non-undoable transaction clears history (FR-12).
     /// - A transaction that changed nothing is not recorded and keeps the
     ///   redo stack (FR-10).
-    /// - Otherwise the step is recorded and the redo stack discarded (FR-8).
+    /// - A step larger than the whole budget is not recorded and clears
+    ///   history, since the steps before it no longer lead to the current
+    ///   state; [`HistoryState::last_step_unrecorded`] reports it.
+    /// - Otherwise the step is recorded, the redo stack discarded (FR-8), and
+    ///   the oldest steps dropped while history exceeds its budget (FR-11).
     pub fn commit(
         &mut self,
         applied: Applied,
@@ -129,12 +172,23 @@ impl<S: Clone> History<S> {
         if changes.is_empty() {
             return changes;
         }
-        self.redo.clear();
-        self.undo.push(HistoryEntry {
+        let mut entry = HistoryEntry {
             forward,
             inverse,
             selections,
-        });
+            bytes: 0,
+        };
+        entry.measure();
+        if entry.bytes > self.budget {
+            self.clear();
+            self.last_step_unrecorded = true;
+            return changes;
+        }
+        self.redo.clear();
+        self.bytes = self.undo.iter().map(|e| e.bytes).sum::<usize>() + entry.bytes;
+        self.undo.push_back(entry);
+        self.last_step_unrecorded = false;
+        self.evict();
         changes
     }
 
@@ -148,11 +202,13 @@ impl<S: Clone> History<S> {
         doc: &mut Document,
         ids: &mut dyn IdGenerator,
     ) -> Result<Undone<S>, HistoryError> {
-        let mut entry = self.undo.pop().ok_or(HistoryError::NothingToUndo)?;
+        let mut entry = self.undo.pop_back().ok_or(HistoryError::NothingToUndo)?;
         let applied = doc.apply_tolerant(&entry.inverse, ids);
         let selection = entry.selections.before.clone();
         entry.forward = applied.inverse;
-        self.redo.push(entry);
+        self.remeasure(&mut entry);
+        self.redo.push_back(entry);
+        self.evict();
         Ok(Undone {
             changes: applied.changes,
             selection,
@@ -170,11 +226,13 @@ impl<S: Clone> History<S> {
         doc: &mut Document,
         ids: &mut dyn IdGenerator,
     ) -> Result<Undone<S>, HistoryError> {
-        let mut entry = self.redo.pop().ok_or(HistoryError::NothingToRedo)?;
+        let mut entry = self.redo.pop_back().ok_or(HistoryError::NothingToRedo)?;
         let applied = doc.apply_tolerant(&entry.forward, ids);
         let selection = entry.selections.after.clone();
         entry.inverse = applied.inverse;
-        self.undo.push(entry);
+        self.remeasure(&mut entry);
+        self.undo.push_back(entry);
+        self.evict();
         Ok(Undone {
             changes: applied.changes,
             selection,
@@ -184,8 +242,10 @@ impl<S: Clone> History<S> {
 
     /// Drops every step.
     pub fn clear(&mut self) {
-        self.undo.clear();
-        self.redo.clear();
+        self.undo = VecDeque::new();
+        self.redo = VecDeque::new();
+        self.bytes = 0;
+        self.last_step_unrecorded = false;
     }
 
     /// Whether undo and redo are available, and their labels.
@@ -194,8 +254,47 @@ impl<S: Clone> History<S> {
         HistoryState {
             can_undo: !self.undo.is_empty(),
             can_redo: !self.redo.is_empty(),
-            undo_label: self.undo.last().map(|e| e.forward.label.clone()),
-            redo_label: self.redo.last().map(|e| e.forward.label.clone()),
+            undo_label: self.undo.back().map(|e| e.forward.label.clone()),
+            redo_label: self.redo.back().map(|e| e.forward.label.clone()),
+            last_step_unrecorded: self.last_step_unrecorded,
+        }
+    }
+
+    /// The budget in bytes.
+    #[must_use]
+    pub const fn budget(&self) -> usize {
+        self.budget
+    }
+
+    /// Memory held by the recorded steps, kept within the budget.
+    #[must_use]
+    pub const fn bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// Memory held by the history: its steps and the spare capacity of its
+    /// stacks (TR-3).
+    #[must_use]
+    pub fn memory(&self) -> usize {
+        let spare = self.undo.capacity() - self.undo.len() + self.redo.capacity() - self.redo.len();
+        self.bytes + spare * size_of::<HistoryEntry<S>>()
+    }
+
+    /// Measures `entry` again after one of its transactions was replaced.
+    fn remeasure(&mut self, entry: &mut HistoryEntry<S>) {
+        self.bytes -= entry.bytes;
+        entry.measure();
+        self.bytes += entry.bytes;
+    }
+
+    /// Drops the oldest undo steps, then the furthest redo steps, until
+    /// history fits its budget.
+    fn evict(&mut self) {
+        while self.bytes > self.budget {
+            let Some(entry) = self.undo.pop_front().or_else(|| self.redo.pop_front()) else {
+                break;
+            };
+            self.bytes -= entry.bytes;
         }
     }
 }
@@ -303,6 +402,7 @@ mod tests {
                 can_redo: false,
                 undo_label: Some(Label::new("edit.rename")),
                 redo_label: None,
+                ..HistoryState::default()
             }
         );
 
@@ -379,6 +479,7 @@ mod tests {
                     can_redo: true,
                     undo_label: None,
                     redo_label: Some(Label::new("edit.rename")),
+                    ..HistoryState::default()
                 }
             );
         }
@@ -436,6 +537,129 @@ mod tests {
         ));
         assert_eq!(undone.selection, vec![group], "the session filters it");
         assert_eq!(doc.validate(), Ok(()));
+    }
+
+    /// A transaction that renames `group` to a name of `len` characters.
+    fn long_rename(group: NodeId, step: usize, len: usize) -> Transaction {
+        let name = format!("{step:0len$}");
+        tx("edit.rename", vec![rename(group, &name)])
+    }
+
+    // T-8: eviction drops the oldest steps; the remaining ones still undo
+    // correctly, back to the state after the last dropped step.
+    #[test]
+    fn t8_budget_eviction_keeps_later_undo_steps_valid() {
+        let (mut doc, group) = fixture();
+        let mut ids = FreshIds::default();
+        // A step's size once both its names are long.
+        let mut sizer = History::new();
+        let mut scratch = doc.clone();
+        run(
+            &mut scratch,
+            &mut sizer,
+            &mut ids,
+            long_rename(group, 0, 1000),
+            sel(&[], &[]),
+        );
+        let first = sizer.bytes();
+        run(
+            &mut scratch,
+            &mut sizer,
+            &mut ids,
+            long_rename(group, 1, 1000),
+            sel(&[], &[]),
+        );
+        let step = sizer.bytes() - first;
+        let mut history = History::with_budget(step * 5 + step / 2);
+        let mut states = vec![doc.clone()];
+        for i in 1..=12 {
+            run(
+                &mut doc,
+                &mut history,
+                &mut ids,
+                long_rename(group, i, 1000),
+                sel(&[], &[]),
+            );
+            states.push(doc.clone());
+            assert!(history.bytes() <= history.budget());
+        }
+        let mut undone = 0;
+        while history.undo(&mut doc, &mut ids).is_ok() {
+            undone += 1;
+            assert_eq!(doc, states[12 - undone]);
+            assert!(history.bytes() <= history.budget());
+        }
+        assert_eq!(undone, 5, "the five newest steps fit the budget");
+        assert_eq!(doc.validate(), Ok(()));
+        while history.redo(&mut doc, &mut ids).is_ok() {}
+        assert_eq!(doc, states[12]);
+    }
+
+    #[test]
+    fn a_step_larger_than_the_budget_applies_and_clears_history() {
+        let (mut doc, group) = fixture();
+        let mut ids = FreshIds::default();
+        let mut history = History::with_budget(4096);
+        run(
+            &mut doc,
+            &mut history,
+            &mut ids,
+            long_rename(group, 1, 10),
+            sel(&[], &[]),
+        );
+        assert!(history.state().can_undo);
+        run(
+            &mut doc,
+            &mut history,
+            &mut ids,
+            long_rename(group, 2, 10_000),
+            sel(&[], &[]),
+        );
+        assert_eq!(name(&doc, group).len(), 10_000, "the step applied");
+        assert_eq!(
+            history.state(),
+            HistoryState {
+                last_step_unrecorded: true,
+                ..HistoryState::default()
+            }
+        );
+        assert_eq!(history.bytes(), 0);
+        let mut patch = PropPatch::default();
+        patch.common.visible = Some(false);
+        let hide = tx("edit.hide", vec![Op::SetProps { id: group, patch }]);
+        run(&mut doc, &mut history, &mut ids, hide, sel(&[], &[]));
+        let state = history.state();
+        assert!(state.can_undo);
+        assert!(!state.last_step_unrecorded);
+    }
+
+    #[test]
+    fn the_default_budget_holds_at_least_200_steps() {
+        let (mut doc, group) = fixture();
+        let mut ids = FreshIds::default();
+        let mut history = History::new();
+        for i in 0..250_u32 {
+            let step = if i % 2 == 0 {
+                long_rename(group, i as usize, 40)
+            } else {
+                let mut patch = PropPatch::default();
+                patch.common.transform =
+                    Some(crate::geometry::Affine::translate((f64::from(i), 1.0)));
+                tx("transform.move", vec![Op::SetProps { id: group, patch }])
+            };
+            run(
+                &mut doc,
+                &mut history,
+                &mut ids,
+                step,
+                sel(&[group], &[group]),
+            );
+        }
+        let mut steps = 0;
+        while history.undo(&mut doc, &mut ids).is_ok() {
+            steps += 1;
+        }
+        assert_eq!(steps, 250, "NFR-35");
     }
 
     proptest! {

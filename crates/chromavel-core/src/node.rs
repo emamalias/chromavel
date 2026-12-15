@@ -246,9 +246,9 @@ impl NodeKind {
 /// stay in the tree.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UnknownKind {
-    kind: String,
-    data: UnknownMembers,
-    children: Vec<NodeId>,
+    pub(crate) kind: String,
+    pub(crate) data: UnknownMembers,
+    pub(crate) children: Vec<NodeId>,
 }
 
 impl UnknownKind {
@@ -351,7 +351,7 @@ impl ArtboardData {
 /// Data of a group: only its children.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct GroupData {
-    children: Vec<NodeId>,
+    pub(crate) children: Vec<NodeId>,
 }
 
 impl GroupData {
@@ -527,7 +527,7 @@ pub enum TextAlign {
 /// The single style of a text node in version 1 (runs arrive in M5.5).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextStyle {
-    family: String,
+    pub(crate) family: String,
     weight: u16,
     italic: bool,
     size: f64,

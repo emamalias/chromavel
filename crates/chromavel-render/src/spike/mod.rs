@@ -44,7 +44,9 @@ pub struct RendererInfo {
     pub backend: wgpu::Backend,
     /// The adapter's name as the browser reports it; may be empty or generic.
     pub adapter: String,
-    /// Format of the surface the frames are presented to.
+    /// Driver name and version where the platform reports them (native), else empty.
+    pub driver: String,
+    /// Format of the surface the frames are presented to, or of the headless output.
     pub surface_format: wgpu::TextureFormat,
     /// Format of the intermediate target.
     pub intermediate_format: wgpu::TextureFormat,
@@ -178,15 +180,22 @@ impl DeviceErrors {
     }
 }
 
-/// The spike renderer for one canvas.
-pub struct SpikeRenderer {
+/// Which native adapter a [`HeadlessRenderer`] uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdapterPreference {
+    /// The most capable adapter available, hardware when there is one.
+    Any,
+    /// A software (CPU) adapter only, such as Lavapipe: the adapter of golden images (M1.6).
+    Software,
+}
+
+/// The device, pipelines and buffers that draw the scene, shared by the surface and the
+/// headless renderer.
+struct Core {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    surface: wgpu::Surface<'static>,
-    surface_config: wgpu::SurfaceConfiguration,
     info: RendererInfo,
     errors: Arc<DeviceErrors>,
-    viewport: Viewport,
     scene_pipeline: wgpu::RenderPipeline,
     post_pipeline: wgpu::RenderPipeline,
     post_layout: wgpu::BindGroupLayout,
@@ -194,34 +203,15 @@ pub struct SpikeRenderer {
     viewport_buffer: wgpu::Buffer,
     post_buffer: wgpu::Buffer,
     instance_buffer: wgpu::Buffer,
-    intermediate: Intermediate,
 }
 
-impl SpikeRenderer {
-    /// Requests an adapter and a device for `surface` and prepares the scene.
-    /// `width_px` and `height_px` are the canvas size in device pixels.
-    ///
-    /// # Errors
-    ///
-    /// [`RenderError::Unavailable`] if no adapter or device can be had, or the surface
-    /// offers no usable format.
-    pub async fn new(
-        instance: &wgpu::Instance,
-        surface: wgpu::Surface<'static>,
+impl Core {
+    /// Requests a device on `adapter` and prepares the scene for output in `output_format`.
+    async fn new(
+        adapter: &wgpu::Adapter,
+        output_format: wgpu::TextureFormat,
         intermediate_preference: IntermediatePreference,
-        width_px: u32,
-        height_px: u32,
-        device_pixel_ratio: f32,
     ) -> Result<Self, RenderError> {
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: false,
-                compatible_surface: Some(&surface),
-                apply_limit_buckets: false,
-            })
-            .await
-            .map_err(|error| RenderError::Unavailable(error.to_string()))?;
         // The WebGL2 limits on every backend, so that the WebGPU path cannot depend on
         // more than the baseline (ADR-003).
         let (device, queue) = adapter
@@ -249,35 +239,7 @@ impl SpikeRenderer {
                 .get_or_insert_with(|| error.to_string());
         }));
 
-        let capabilities = surface.get_capabilities(&adapter);
-        // Blending happens on gamma-encoded values, so the surface must store them as
-        // they are: a non-sRGB format (SPEC-RND-001, "Surface format").
-        let surface_format = capabilities
-            .formats
-            .iter()
-            .copied()
-            .find(|format| {
-                matches!(
-                    format,
-                    wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
-                )
-            })
-            .ok_or_else(|| {
-                RenderError::Unavailable(format!(
-                    "no 8-bit non-sRGB surface format in {:?}",
-                    capabilities.formats
-                ))
-            })?;
-        let alpha_mode = if capabilities
-            .alpha_modes
-            .contains(&wgpu::CompositeAlphaMode::Opaque)
-        {
-            wgpu::CompositeAlphaMode::Opaque
-        } else {
-            wgpu::CompositeAlphaMode::Auto
-        };
-
-        let float16_renderable = is_float16_renderable(&adapter);
+        let float16_renderable = is_float16_renderable(adapter);
         let intermediate_format =
             if float16_renderable && intermediate_preference == IntermediatePreference::Auto {
                 wgpu::TextureFormat::Rgba16Float
@@ -285,36 +247,19 @@ impl SpikeRenderer {
                 wgpu::TextureFormat::Rgba8Unorm
             };
         let adapter_info = adapter.get_info();
-        let max_texture_dimension_2d = device.limits().max_texture_dimension_2d;
         let info = RendererInfo {
             backend: adapter_info.backend,
             adapter: adapter_info.name,
-            surface_format,
+            driver: format!("{} {}", adapter_info.driver, adapter_info.driver_info)
+                .trim()
+                .to_owned(),
+            surface_format: output_format,
             intermediate_format,
             float16_renderable,
-            max_texture_dimension_2d,
+            max_texture_dimension_2d: device.limits().max_texture_dimension_2d,
         };
 
-        let viewport = clamp_viewport(
-            width_px,
-            height_px,
-            device_pixel_ratio,
-            max_texture_dimension_2d,
-        );
-        let surface_config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format: surface_format,
-            width: viewport.width_px,
-            height: viewport.height_px,
-            present_mode: wgpu::PresentMode::Fifo,
-            desired_maximum_frame_latency: 2,
-            alpha_mode,
-            view_formats: Vec::new(),
-            color_space: wgpu::SurfaceColorSpace::Auto,
-        };
-        surface.configure(&device, &surface_config);
-
-        let pipelines = Pipelines::new(&device, intermediate_format, surface_format);
+        let pipelines = Pipelines::new(&device, intermediate_format, output_format);
         let viewport_buffer = uniform_buffer(&device, "spike viewport", VIEWPORT_UNIFORM_BYTES);
         let post_buffer = uniform_buffer(&device, "spike post", POST_UNIFORM_BYTES);
         let instance_buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -348,22 +293,11 @@ impl SpikeRenderer {
                 },
             ],
         });
-        let intermediate = create_intermediate(
-            &device,
-            &pipelines.post_layout,
-            &post_buffer,
-            intermediate_format,
-            viewport,
-        );
-
-        let renderer = Self {
+        Ok(Self {
             device,
             queue,
-            surface,
-            surface_config,
             info,
             errors,
-            viewport,
             scene_pipeline: pipelines.scene,
             post_pipeline: pipelines.post,
             post_layout: pipelines.post_layout,
@@ -371,103 +305,20 @@ impl SpikeRenderer {
             viewport_buffer,
             post_buffer,
             instance_buffer,
-            intermediate,
-        };
-        renderer.errors.take()?;
-        Ok(renderer)
+        })
     }
 
-    /// What the renderer runs on.
-    #[must_use]
-    pub fn info(&self) -> &RendererInfo {
-        &self.info
-    }
-
-    /// Follows a change of the canvas size (device pixels) or device-pixel ratio.
-    /// Sizes are clamped to at least one pixel and at most the device's texture limit.
-    pub fn resize(&mut self, width_px: u32, height_px: u32, device_pixel_ratio: f32) {
-        let viewport = clamp_viewport(
-            width_px,
-            height_px,
-            device_pixel_ratio,
-            self.info.max_texture_dimension_2d,
-        );
-        if viewport == self.viewport {
-            return;
-        }
-        self.viewport = viewport;
-        self.surface_config.width = viewport.width_px;
-        self.surface_config.height = viewport.height_px;
-        self.surface.configure(&self.device, &self.surface_config);
-        self.intermediate = create_intermediate(
+    fn intermediate(&self, viewport: Viewport) -> Intermediate {
+        create_intermediate(
             &self.device,
             &self.post_layout,
             &self.post_buffer,
             self.info.intermediate_format,
             viewport,
-        );
+        )
     }
 
-    /// The current target size in device pixels.
-    #[must_use]
-    pub fn size_px(&self) -> (u32, u32) {
-        (self.viewport.width_px, self.viewport.height_px)
-    }
-
-    /// Renders and presents the scene at `time_seconds`. A frame the surface cannot
-    /// take at the moment (timeout, occluded, outdated) is skipped and `Ok(false)`
-    /// returned; `Ok(true)` means it was presented.
-    ///
-    /// # Errors
-    ///
-    /// [`RenderError::DeviceLost`] once the device is lost; [`RenderError::Gpu`] on a
-    /// validation error or a lost surface.
-    pub fn render(&mut self, time_seconds: f32) -> Result<bool, RenderError> {
-        self.errors.take()?;
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(false);
-            }
-            wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.device, &self.surface_config);
-                return Ok(false);
-            }
-            wgpu::CurrentSurfaceTexture::Lost => {
-                return Err(RenderError::Gpu("surface lost".to_owned()));
-            }
-            wgpu::CurrentSurfaceTexture::Validation => {
-                self.errors.take()?;
-                return Err(RenderError::Gpu("surface validation error".to_owned()));
-            }
-        };
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        self.encode(
-            &mut encoder,
-            &self.intermediate,
-            &view,
-            self.viewport,
-            time_seconds,
-        );
-        self.queue.submit([encoder.finish()]);
-        self.queue.present(frame);
-        self.errors.take()?;
-        Ok(true)
-    }
-
-    /// Renders the scene at `time_seconds` into an offscreen target of the given size
-    /// and starts reading it back; poll the result until it is ready.
-    ///
-    /// # Errors
-    ///
-    /// [`RenderError::DeviceLost`] once the device is lost.
-    pub fn read_frame(
+    fn read_frame(
         &self,
         time_seconds: f32,
         width_px: u32,
@@ -475,13 +326,7 @@ impl SpikeRenderer {
     ) -> Result<PendingReadback, RenderError> {
         self.errors.take()?;
         let viewport = clamp_viewport(width_px, height_px, 1.0, self.info.max_texture_dimension_2d);
-        let intermediate = create_intermediate(
-            &self.device,
-            &self.post_layout,
-            &self.post_buffer,
-            self.info.intermediate_format,
-            viewport,
-        );
+        let intermediate = self.intermediate(viewport);
         let target = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("spike readback"),
             size: extent(viewport),
@@ -507,12 +352,6 @@ impl SpikeRenderer {
         self.queue.submit([encoder.finish()]);
         pending.map();
         Ok(pending)
-    }
-
-    /// Destroys the device, as a driver reset would; the next [`Self::render`] reports
-    /// [`RenderError::DeviceLost`]. For testing recovery.
-    pub fn destroy_device(&self) {
-        self.device.destroy();
     }
 
     fn write_uniforms(&self, viewport: Viewport) {
@@ -579,6 +418,269 @@ impl SpikeRenderer {
             pass.set_bind_group(0, &intermediate.post_bind_group, &[]);
             pass.draw(0..3, 0..1);
         }
+    }
+}
+
+/// The spike renderer for one canvas.
+pub struct SpikeRenderer {
+    core: Core,
+    surface: wgpu::Surface<'static>,
+    surface_config: wgpu::SurfaceConfiguration,
+    viewport: Viewport,
+    intermediate: Intermediate,
+}
+
+impl SpikeRenderer {
+    /// Requests an adapter and a device for `surface` and prepares the scene.
+    /// `width_px` and `height_px` are the canvas size in device pixels.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::Unavailable`] if no adapter or device can be had, or the surface
+    /// offers no usable format.
+    pub async fn new(
+        instance: &wgpu::Instance,
+        surface: wgpu::Surface<'static>,
+        intermediate_preference: IntermediatePreference,
+        width_px: u32,
+        height_px: u32,
+        device_pixel_ratio: f32,
+    ) -> Result<Self, RenderError> {
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                force_fallback_adapter: false,
+                compatible_surface: Some(&surface),
+                apply_limit_buckets: false,
+            })
+            .await
+            .map_err(|error| RenderError::Unavailable(error.to_string()))?;
+
+        let capabilities = surface.get_capabilities(&adapter);
+        // Blending happens on gamma-encoded values, so the surface must store them as
+        // they are: a non-sRGB format (SPEC-RND-001, "Surface format").
+        let surface_format = capabilities
+            .formats
+            .iter()
+            .copied()
+            .find(|format| {
+                matches!(
+                    format,
+                    wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
+                )
+            })
+            .ok_or_else(|| {
+                RenderError::Unavailable(format!(
+                    "no 8-bit non-sRGB surface format in {:?}",
+                    capabilities.formats
+                ))
+            })?;
+        let alpha_mode = if capabilities
+            .alpha_modes
+            .contains(&wgpu::CompositeAlphaMode::Opaque)
+        {
+            wgpu::CompositeAlphaMode::Opaque
+        } else {
+            wgpu::CompositeAlphaMode::Auto
+        };
+
+        let core = Core::new(&adapter, surface_format, intermediate_preference).await?;
+        let viewport = clamp_viewport(
+            width_px,
+            height_px,
+            device_pixel_ratio,
+            core.info.max_texture_dimension_2d,
+        );
+        let surface_config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format: surface_format,
+            width: viewport.width_px,
+            height: viewport.height_px,
+            present_mode: wgpu::PresentMode::Fifo,
+            desired_maximum_frame_latency: 2,
+            alpha_mode,
+            view_formats: Vec::new(),
+            color_space: wgpu::SurfaceColorSpace::Auto,
+        };
+        surface.configure(&core.device, &surface_config);
+        let intermediate = core.intermediate(viewport);
+        core.errors.take()?;
+        Ok(Self {
+            core,
+            surface,
+            surface_config,
+            viewport,
+            intermediate,
+        })
+    }
+
+    /// What the renderer runs on.
+    #[must_use]
+    pub fn info(&self) -> &RendererInfo {
+        &self.core.info
+    }
+
+    /// Follows a change of the canvas size (device pixels) or device-pixel ratio.
+    /// Sizes are clamped to at least one pixel and at most the device's texture limit.
+    pub fn resize(&mut self, width_px: u32, height_px: u32, device_pixel_ratio: f32) {
+        let viewport = clamp_viewport(
+            width_px,
+            height_px,
+            device_pixel_ratio,
+            self.core.info.max_texture_dimension_2d,
+        );
+        if viewport == self.viewport {
+            return;
+        }
+        self.viewport = viewport;
+        self.surface_config.width = viewport.width_px;
+        self.surface_config.height = viewport.height_px;
+        self.surface
+            .configure(&self.core.device, &self.surface_config);
+        self.intermediate = self.core.intermediate(viewport);
+    }
+
+    /// The current target size in device pixels.
+    #[must_use]
+    pub fn size_px(&self) -> (u32, u32) {
+        (self.viewport.width_px, self.viewport.height_px)
+    }
+
+    /// Renders and presents the scene at `time_seconds`. A frame the surface cannot
+    /// take at the moment (timeout, occluded, outdated) is skipped and `Ok(false)`
+    /// returned; `Ok(true)` means it was presented.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::DeviceLost`] once the device is lost; [`RenderError::Gpu`] on a
+    /// validation error or a lost surface.
+    pub fn render(&mut self, time_seconds: f32) -> Result<bool, RenderError> {
+        let core = &self.core;
+        core.errors.take()?;
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(false);
+            }
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.surface.configure(&core.device, &self.surface_config);
+                return Ok(false);
+            }
+            wgpu::CurrentSurfaceTexture::Lost => {
+                return Err(RenderError::Gpu("surface lost".to_owned()));
+            }
+            wgpu::CurrentSurfaceTexture::Validation => {
+                core.errors.take()?;
+                return Err(RenderError::Gpu("surface validation error".to_owned()));
+            }
+        };
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = core
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        core.encode(
+            &mut encoder,
+            &self.intermediate,
+            &view,
+            self.viewport,
+            time_seconds,
+        );
+        core.queue.submit([encoder.finish()]);
+        core.queue.present(frame);
+        core.errors.take()?;
+        Ok(true)
+    }
+
+    /// Renders the scene at `time_seconds` into an offscreen target of the given size
+    /// and starts reading it back; poll the result until it is ready.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::DeviceLost`] once the device is lost.
+    pub fn read_frame(
+        &self,
+        time_seconds: f32,
+        width_px: u32,
+        height_px: u32,
+    ) -> Result<PendingReadback, RenderError> {
+        self.core.read_frame(time_seconds, width_px, height_px)
+    }
+
+    /// Destroys the device, as a driver reset would; the next [`Self::render`] reports
+    /// [`RenderError::DeviceLost`]. For testing recovery.
+    pub fn destroy_device(&self) {
+        self.core.device.destroy();
+    }
+}
+
+/// The spike scene rendered offscreen with native `wgpu`, without a window: the
+/// renderer of `chromavel render` and the golden-image tests (M1.6). Output is
+/// `Rgba8Unorm`, as on a browser surface.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct HeadlessRenderer {
+    core: Core,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl HeadlessRenderer {
+    /// Requests a native adapter (Vulkan; `WGPU_BACKEND` may narrow the choice) and a
+    /// device, and prepares the scene.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::Unavailable`] if no adapter matches `adapter` or no device can be had.
+    pub fn new(
+        adapter: AdapterPreference,
+        intermediate_preference: IntermediatePreference,
+    ) -> Result<Self, RenderError> {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::PRIMARY.with_env();
+        let instance = wgpu::Instance::new(descriptor);
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            force_fallback_adapter: adapter == AdapterPreference::Software,
+            compatible_surface: None,
+            apply_limit_buckets: false,
+        }))
+        .map_err(|error| RenderError::Unavailable(error.to_string()))?;
+        let core = pollster::block_on(Core::new(
+            &adapter,
+            wgpu::TextureFormat::Rgba8Unorm,
+            intermediate_preference,
+        ))?;
+        core.errors.take()?;
+        Ok(Self { core })
+    }
+
+    /// What the renderer runs on.
+    #[must_use]
+    pub fn info(&self) -> &RendererInfo {
+        &self.core.info
+    }
+
+    /// Renders the scene at `time_seconds` at the given size in device pixels, at a
+    /// device-pixel ratio of 1, and waits for the pixels. Sizes are clamped to at least
+    /// one pixel and at most the device's texture limit.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::DeviceLost`] if the device is lost; [`RenderError::Gpu`] on a GPU
+    /// error or a failed readback.
+    pub fn render(
+        &self,
+        time_seconds: f32,
+        width_px: u32,
+        height_px: u32,
+    ) -> Result<Image, RenderError> {
+        let image = self
+            .core
+            .read_frame(time_seconds, width_px, height_px)?
+            .wait()?;
+        self.core.errors.take()?;
+        Ok(image)
     }
 }
 

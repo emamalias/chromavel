@@ -7,8 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-# Browser backends only until the CLI needs native ones (M1.6).
+# Browser backends (WebGPU, WebGL2 fallback); native targets add Vulkan below.
 wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+
+# Native rendering for the CLI and golden-image tests (M1.6): Vulkan, which includes the
+# Lavapipe software adapter, and a blocking executor for wgpu's futures.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "31.0.1", default-features = false, features = ["vulkan"] }
+pollster = "0.4.0"
 
 [dev-dependencies]
 # Validates the shaders and translates them to GLSL ES 3.0, the WebGL2 baseline (coding standards, "Shaders").

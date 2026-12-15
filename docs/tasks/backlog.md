@@ -23,7 +23,6 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 | T-0096 | Manual check in Safari: the engine version appears, and a deliberate panic is reported (test-hooks build); record the Safari version and tick the M1.3 Safari criterion. WebKit already passes T-11 and T-12 in CI. Blocked: no macOS available (2026-12-15) | build | M1.3 follow-up | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §11 | S | T-0021 | Blocked |
 | T-0107 | Manual rendering-spike matrix, carried over from T-0097: Safari on macOS, Chrome and Edge on Windows, Firefox's default WebGPU on Windows, one phone; 60 fps and first-frame time on the reference laptop; add rows to the spike report, and reopen ADR-003 or ADR-005 if a result contradicts them. Blocked: no macOS, Windows or phone available (2026-12-15); resume when one is | spike | M1.4 follow-up | [Spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15) | S | — | Blocked |
 | T-0106 | Run the "Visual snapshot baselines" workflow on `main` and commit its PNGs into `apps/web/e2e/snapshots.spec.ts-snapshots/`, so that CI compares SPEC-EDT-010 T-15 | ops | M1.5 | [SPEC-EDT-010](../specifications/editor/application-shell.md) T-15, open question 1 | S | T-0033 | Not started |
-| T-0035 | Golden-image harness: comparison, tolerance classes, artifact output, update command; calibrate tolerances and fix them in the testing strategy | build | M1.6 | [Golden image tests](../development/testing-strategy.md#golden-image-tests) | M | T-0034 | Not started |
 | T-0036 | Golden tests in CI with a pinned software adapter | ops | M1.6 | [CI gates](../development/testing-strategy.md#ci-gates) | S | T-0035 | Not started |
 
 ## Next: Phase 2 — Core engine
@@ -123,6 +122,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0035 | Golden-image harness: comparison with tolerance classes, failure images, `just test-golden` and `just golden-update`, `chromavel compare`; spike-scene reference; browser frame compared with it; tolerances calibrated and fixed in the testing strategy | 2026-12-15 |
 | T-0034 | `chromavel-cli` with a `render` subcommand: the spike scene to PNG through a headless renderer on native `wgpu` (Vulkan, including the software adapter) | 2026-12-15 |
 | T-0025 | `wasm-bindgen-test` job on headless Chromium and Firefox, including T-5 (in its own test binary) | 2026-12-15 |
 | T-0024 | WebAssembly and bundle size budgets enforced in CI, with a delta comment | 2026-12-15 |

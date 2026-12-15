@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod golden;
 pub mod image_file;
 
 use std::fmt;
@@ -31,6 +32,41 @@ pub struct Cli {
 pub enum Command {
     /// Render a built-in test scene to a PNG.
     Render(RenderArgs),
+    /// Compare an image with a reference, as golden tests do; fails beyond the tolerance.
+    Compare(CompareArgs),
+}
+
+/// Arguments of `chromavel compare`.
+#[derive(Debug, clap::Args)]
+pub struct CompareArgs {
+    /// The reference PNG.
+    pub expected: PathBuf,
+    /// The PNG to check.
+    pub actual: PathBuf,
+    /// Which tolerance class applies (testing-strategy.md, "Golden image tests").
+    #[arg(long, value_enum, default_value_t = ToleranceClass::SameBackend)]
+    pub tolerance: ToleranceClass,
+    /// Where to write a difference image when the comparison fails.
+    #[arg(long)]
+    pub difference: Option<PathBuf>,
+}
+
+/// The `--tolerance` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ToleranceClass {
+    /// Same backend and adapter as the reference: identical.
+    SameBackend,
+    /// Another backend, adapter or browser.
+    CrossBackend,
+}
+
+impl ToleranceClass {
+    fn tolerance(self) -> golden::Tolerance {
+        match self {
+            Self::SameBackend => golden::Tolerance::SAME_BACKEND,
+            Self::CrossBackend => golden::Tolerance::CROSS_BACKEND,
+        }
+    }
 }
 
 /// Arguments of `chromavel render`.
@@ -91,6 +127,8 @@ pub enum CliError {
     Render(RenderError),
     /// An image file could not be read or written.
     Image(image_file::ImageFileError),
+    /// `compare` found the images different beyond the tolerance; the report says how.
+    Mismatch(String),
 }
 
 impl fmt::Display for CliError {
@@ -98,6 +136,7 @@ impl fmt::Display for CliError {
         match self {
             Self::Render(error) => error.fmt(formatter),
             Self::Image(error) => error.fmt(formatter),
+            Self::Mismatch(report) => write!(formatter, "image.mismatch: {report}"),
         }
     }
 }
@@ -120,11 +159,35 @@ impl From<image_file::ImageFileError> for CliError {
 ///
 /// # Errors
 ///
-/// [`CliError`] if rendering or writing the output fails.
+/// [`CliError`] if rendering fails, a file cannot be read or written, or `compare`
+/// finds the images different beyond the tolerance.
 pub fn run(command: &Command) -> Result<String, CliError> {
     match command {
         Command::Render(args) => render(args),
+        Command::Compare(args) => compare(args),
     }
+}
+
+fn compare(args: &CompareArgs) -> Result<String, CliError> {
+    let expected = image_file::read_png(&args.expected)?;
+    let actual = image_file::read_png(&args.actual)?;
+    let tolerance = args.tolerance.tolerance();
+    let Some(difference) = golden::compare(&expected, &actual, tolerance) else {
+        return Err(CliError::Mismatch(format!(
+            "sizes differ: {} × {} expected, {} × {} actual",
+            expected.width, expected.height, actual.width, actual.height
+        )));
+    };
+    if difference.passes(tolerance) {
+        return Ok(difference.to_string());
+    }
+    if let Some(path) = &args.difference {
+        image_file::write_png(
+            path,
+            &golden::difference_image(&expected, &actual, tolerance),
+        )?;
+    }
+    Err(CliError::Mismatch(difference.to_string()))
 }
 
 fn render(args: &RenderArgs) -> Result<String, CliError> {
@@ -161,7 +224,9 @@ mod tests {
     #[test]
     fn render_defaults_to_the_spike_scene_at_256_pixels() {
         let cli = Cli::try_parse_from(["chromavel", "render", "-o", "out.png"]).unwrap();
-        let Command::Render(args) = cli.command;
+        let Command::Render(args) = cli.command else {
+            panic!("not render");
+        };
         assert_eq!(args.scene, Scene::Spike);
         assert_eq!((args.width, args.height), (256, 256));
         assert_eq!(args.adapter, Adapter::Any);
@@ -187,11 +252,38 @@ mod tests {
             "out.png",
         ])
         .unwrap();
-        let Command::Render(args) = cli.command;
+        let Command::Render(args) = cli.command else {
+            panic!("not render");
+        };
         assert!((args.time - 1.5).abs() < f32::EPSILON);
         assert_eq!((args.width, args.height), (64, 32));
         assert_eq!(args.adapter, Adapter::Software);
         assert_eq!(args.intermediate, Intermediate::Unorm8);
+    }
+
+    #[test]
+    fn compare_takes_two_images_a_tolerance_and_a_difference_path() {
+        let cli = Cli::try_parse_from([
+            "chromavel",
+            "compare",
+            "a.png",
+            "b.png",
+            "--tolerance",
+            "cross-backend",
+            "--difference",
+            "d.png",
+        ])
+        .unwrap();
+        let Command::Compare(args) = cli.command else {
+            panic!("not compare");
+        };
+        assert_eq!(args.tolerance, ToleranceClass::CrossBackend);
+        assert_eq!(args.difference, Some(PathBuf::from("d.png")));
+        let defaults = Cli::try_parse_from(["chromavel", "compare", "a.png", "b.png"]).unwrap();
+        let Command::Compare(args) = defaults.command else {
+            panic!("not compare");
+        };
+        assert_eq!(args.tolerance, ToleranceClass::SameBackend);
     }
 
     #[test]

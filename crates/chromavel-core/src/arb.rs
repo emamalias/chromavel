@@ -455,6 +455,14 @@ impl Default for FreshIds {
     }
 }
 
+impl FreshIds {
+    /// IDs above `start`, for a second generator whose IDs must not collide
+    /// with those of the default one.
+    pub(crate) const fn starting_at(start: u128) -> Self {
+        Self(start)
+    }
+}
+
 impl IdGenerator for FreshIds {
     fn next_id(&mut self) -> u128 {
         self.0 += 1;

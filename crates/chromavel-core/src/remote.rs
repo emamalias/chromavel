@@ -359,8 +359,110 @@ mod tests {
         ]
     }
 
+    /// One replica of the T-5 simulation: its document, the local
+    /// transactions the server has not yet ordered back to it (each with the
+    /// inverse of its current application), and how much of the server's log
+    /// it has received.
+    struct Replica {
+        doc: Document,
+        ids: FreshIds,
+        pending: Vec<(Transaction, Transaction)>,
+        received: usize,
+    }
+
+    impl Replica {
+        /// Applies a local command and sends it to the server's log.
+        fn command(
+            &mut self,
+            plans: &[crate::arb::OpPlan],
+            log: &mut Vec<(usize, Transaction)>,
+            me: usize,
+        ) {
+            let forward = local(valid_ops(&self.doc, plans, &mut self.ids));
+            let applied = self
+                .doc
+                .apply_transaction(&forward, ApplyMode::Strict, &mut self.ids)
+                .expect("valid local command");
+            log.push((me, forward.clone()));
+            self.pending.push((forward, applied.inverse));
+        }
+
+        /// Receives the next transaction of the server's log, if any. Its own
+        /// transactions arrive in the order it sent them and are confirmed;
+        /// another replica's is applied under the pending ones, which are
+        /// reverted and then reapplied on top (a client rebase).
+        fn receive(&mut self, log: &[(usize, Transaction)], me: usize) -> bool {
+            let Some((from, tx)) = log.get(self.received) else {
+                return false;
+            };
+            self.received += 1;
+            if *from == me {
+                let (confirmed, _) = self.pending.remove(0);
+                assert_eq!(&confirmed, tx, "own transactions return in order");
+                return true;
+            }
+            for (_, inverse) in self.pending.iter().rev() {
+                self.doc.apply_remote(inverse, &mut self.ids);
+            }
+            self.doc.apply_remote(tx, &mut self.ids);
+            for (forward, inverse) in &mut self.pending {
+                *inverse = self.doc.apply_remote(forward, &mut self.ids).inverse;
+            }
+            true
+        }
+    }
+
+    /// One step of the T-5 simulation.
+    #[derive(Debug, Clone)]
+    enum SimStep {
+        Command(usize, Vec<crate::arb::OpPlan>),
+        Receive(usize),
+    }
+
+    fn sim_step() -> impl Strategy<Value = SimStep> {
+        prop_oneof![
+            (0..2_usize, prop::collection::vec(op_plan(), 1..3))
+                .prop_map(|(replica, plans)| SimStep::Command(replica, plans)),
+            (0..2_usize).prop_map(SimStep::Receive),
+        ]
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(cases(256)))]
+
+        // SPEC-COL-001 T-5: two replicas start from one document and edit it
+        // concurrently; a server stub orders every transaction, and each
+        // replica rebases its pending ones over what it receives. Nothing
+        // panics, both documents stay valid, and once everything is delivered
+        // they are equal.
+        #[test]
+        fn t5_two_replicas_converge(
+            doc in document(),
+            steps in prop::collection::vec(sim_step(), 1..30),
+        ) {
+            let mut replicas = [
+                Replica { doc: doc.clone(), ids: FreshIds::default(), pending: Vec::new(), received: 0 },
+                Replica { doc, ids: FreshIds::starting_at(1 << 100), pending: Vec::new(), received: 0 },
+            ];
+            let mut log = Vec::new();
+            for step in &steps {
+                match step {
+                    SimStep::Command(r, plans) => replicas[*r].command(plans, &mut log, *r),
+                    SimStep::Receive(r) => {
+                        replicas[*r].receive(&log, *r);
+                    }
+                }
+                for replica in &replicas {
+                    prop_assert_eq!(replica.doc.validate(), Ok(()));
+                }
+            }
+            for (r, replica) in replicas.iter_mut().enumerate() {
+                while replica.receive(&log, r) {}
+                prop_assert!(replica.pending.is_empty());
+                prop_assert_eq!(replica.doc.validate(), Ok(()));
+            }
+            prop_assert_eq!(&replicas[0].doc, &replicas[1].doc);
+        }
 
         // SPEC-COL-001 T-8: apply_remote produces the same document and change
         // records as a local apply of the same ops.

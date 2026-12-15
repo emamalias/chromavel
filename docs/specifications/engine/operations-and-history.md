@@ -143,7 +143,7 @@ Properties map to mask bits as follows: the transform to `TRANSFORM`; sizes, sha
 | `History::undo(&mut self, doc) -> Result<Undone, HistoryError>` | Core | Returns change set and selection to restore |
 | `History::redo(…)` | Core | Symmetric |
 | `History::state() -> HistoryState` | Core | `can_undo`, `can_redo`, labels of next undo and redo |
-| `Interaction::begin(doc)`, `update(tx)`, `commit()`, `cancel()` | Core | Preview mechanics |
+| `Interaction::begin(selection)`, `update(doc, tx, ids)`, `commit(history, selection_after)`, `cancel(doc, ids)` | Core | Preview mechanics |
 | `Undo`, `Redo` | Command | Session-level commands wrapping history |
 
 ### Interaction semantics
@@ -237,7 +237,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 - [x] 6. `Transaction`, `Origin` and application with rollback, strict and tolerant modes; tests T-5, T-13.
 - [x] 7. `History` with commit, undo, redo, state; tests T-2, T-7.
 - [x] 8. Memory accounting and eviction; test T-8.
-- [ ] 9. `Interaction`; test T-6.
+- [x] 9. `Interaction`; test T-6.
 - [ ] 10. Serialization of ops and transactions; test T-9.
 - [ ] 11. Full property suite T-3; performance test T-11.
 - [ ] 12. Update specification status, backlog and milestone.
@@ -256,6 +256,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
 | 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |
+| 2026-12-16 | Step 9 (T-0126): `Interaction` signatures in section 7; an update applies the revert of the previous preview and the new preview as one strict transaction, so it is atomic, advances the revision once, and on failure leaves the previous preview applied; the committed entry's change set is everything any preview changed (an interaction that ends where it began is recorded, TD-32) |
 | 2026-12-16 | Step 8 (T-0125): the selection type implements `HeapSize`, which estimates heap bytes for the budget; the default budget is 64 MiB; eviction drops the oldest undo steps, then the redo steps furthest from the current state; a step larger than the whole budget is applied, not recorded, and clears history, since earlier steps no longer lead to the current state, and `HistoryState::last_step_unrecorded` reports it |
 | 2026-12-16 | Step 7 (T-0124): `History::commit(applied, forward, selections)` returns the change set it was given, so the session keeps it after recording; a no-op transaction keeps the redo stack; FR-10's net no-op is detected from the merged change set (TD-32) |
 | 2026-12-16 | Step 6 (T-0123): `apply_transaction` takes the session's `IdGenerator`, because the inverse transaction needs a fresh `TransactionId` and the core has no randomness; tolerant mode clamps an index beyond the end to the end and a text range to the content, moved back to character boundaries |

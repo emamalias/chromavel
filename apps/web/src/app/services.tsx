@@ -1,15 +1,21 @@
 // The application's long-lived services, created once at start-up (main.tsx) and given to
 // components through context, so that tests can supply their own.
 
-import type { EngineClient } from "@chromavel/engine-client";
 import { createContext, useContext } from "react";
 import type { StoreApi } from "zustand/vanilla";
 
+import type { CommandRegistry } from "../commands/registry";
+import type { EngineState } from "../stores/engine";
 import type { ThemeState } from "../stores/theme";
+import type { UiState } from "../stores/ui";
 
 export interface Services {
-  client: EngineClient;
+  engine: StoreApi<EngineState>;
   theme: StoreApi<ThemeState>;
+  ui: StoreApi<UiState>;
+  commands: CommandRegistry;
+  /** Whether the command modifier is Cmd rather than Ctrl. */
+  applePlatform: boolean;
 }
 
 export const ServicesContext = createContext<Services | null>(null);

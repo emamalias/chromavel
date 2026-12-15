@@ -53,5 +53,6 @@ export {
   type ToastRegionProps,
 } from "./components/Toast";
 export { ToggleButton, type ToggleButtonProps } from "./components/ToggleButton";
+export { Toolbar, type ToolbarProps } from "./components/Toolbar";
 export { Tooltip, type TooltipProps, TooltipTrigger } from "./components/Tooltip";
 export * from "./icons";

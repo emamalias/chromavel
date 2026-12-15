@@ -13,9 +13,14 @@ import { developmentBuild } from "./app/build";
 import { createAppRouter } from "./app/router";
 import { ServicesContext } from "./app/services";
 import { installTestHooks } from "./app/test-hooks";
+import { registerAppCommands } from "./commands/app-commands";
+import { createCommandRegistry } from "./commands/registry";
+import { isApplePlatform } from "./commands/shortcuts";
 import { applyLocale } from "./i18n/locale";
 import { locales } from "./i18n/messages";
+import { createEngineStore } from "./stores/engine";
 import { browserStorage, createThemeStore, syncThemeAcrossTabs } from "./stores/theme";
+import { createUiStore } from "./stores/ui";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root element");
@@ -45,8 +50,17 @@ client.ready.then(
 );
 installTestHooks(client);
 
+const commands = createCommandRegistry();
+registerAppCommands(commands);
+
 const router = createAppRouter();
-const services = { client, theme };
+const services = {
+  engine: createEngineStore(client),
+  theme,
+  ui: createUiStore(),
+  commands,
+  applePlatform: isApplePlatform(navigator.platform),
+};
 
 createRoot(root).render(
   <StrictMode>

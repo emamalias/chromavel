@@ -1,33 +1,15 @@
 // Shows the engine's status and the information from `GetEngineInfo` (SPEC-ENG-003
-// section 8, M1.3). The full-screen recovery dialog arrives with M1.5.
+// section 8, M1.3), read from the engine store. The status bar's wording (SPEC-EDT-010
+// FR-14) and the recovery dialog (FR-29) replace this with steps 7 and 8.
 
-import type { EngineClient, EngineInfo } from "@chromavel/engine-client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useStore } from "zustand";
 
 import { errorMessage, t } from "../i18n/messages";
+import { useServices } from "./services";
 
-export function EngineStatus({ client }: { client: EngineClient }) {
-  const status = useSyncExternalStore(
-    (onChange) => client.onStatusChange(onChange),
-    () => client.status,
-  );
-  const [info, setInfo] = useState<EngineInfo | null>(null);
-
-  useEffect(() => {
-    let current = true;
-    // A rejection means the client failed; `status` reports that.
-    client.query({ type: "GetEngineInfo" }).then(
-      (result) => {
-        if (current) setInfo(result);
-      },
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [client]);
-
-  const failure = client.failure;
+export function EngineStatus() {
+  const { engine } = useServices();
+  const { status, info, failure } = useStore(engine);
   if (status === "failed" && failure !== null) {
     return (
       <section role="alert" aria-labelledby="engine-failed-title">

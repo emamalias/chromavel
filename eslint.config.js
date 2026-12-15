@@ -9,6 +9,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import { noHardCodedStrings } from "./tools/src/no-hard-coded-strings.ts";
+
 export default defineConfig(
   globalIgnores([
     "**/dist/",
@@ -33,6 +35,12 @@ export default defineConfig(
     files: ["**/*.tsx"],
     extends: [reactHooks.configs.flat["recommended-latest"], jsxA11y.flatConfigs.strict],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // No user-visible string outside the message catalogs (NFR-94, SPEC-EDT-010 TR-9).
+    files: ["**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: noHardCodedStrings,
   },
   {
     plugins: { "simple-import-sort": simpleImportSort },

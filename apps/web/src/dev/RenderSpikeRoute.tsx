@@ -18,7 +18,9 @@ import {
 } from "@chromavel/engine-client";
 import { useEffect, useReducer, useRef } from "react";
 
-import { errorMessage, type MessageId, t } from "../i18n/messages";
+import { activeLocale } from "../i18n/catalog";
+import { errorMessage } from "../i18n/messages";
+import { type DevMessageId, t } from "./messages";
 import styles from "./RenderSpikeRoute.module.css";
 
 interface View {
@@ -143,10 +145,20 @@ export function RenderSpikeRoute() {
     <>
       <h2>{t("spike.title")}</h2>
       <nav aria-label={t("spike.options")}>
-        <a href="?backend=auto">{t("spike.backend.auto")}</a> ·{" "}
-        <a href="?backend=webgpu">{t("spike.backend.webgpu")}</a> ·{" "}
-        <a href="?backend=webgl2">{t("spike.backend.webgl2")}</a> ·{" "}
-        <a href="?intermediate=unorm8">{t("spike.intermediate.unorm8")}</a>
+        <ul className={styles.options}>
+          <li>
+            <a href="?backend=auto">{t("spike.backend.auto")}</a>
+          </li>
+          <li>
+            <a href="?backend=webgpu">{t("spike.backend.webgpu")}</a>
+          </li>
+          <li>
+            <a href="?backend=webgl2">{t("spike.backend.webgl2")}</a>
+          </li>
+          <li>
+            <a href="?intermediate=unorm8">{t("spike.intermediate.unorm8")}</a>
+          </li>
+        </ul>
       </nav>
       {view.status === "failed" && view.error !== undefined && (
         <section role="alert" aria-labelledby="spike-failed-title">
@@ -157,7 +169,7 @@ export function RenderSpikeRoute() {
           </h3>
           {unsupported && <p>{t("spike.unsupported.body")}</p>}
           <details>
-            <summary>{t("engine.failed.details")}</summary>
+            <summary>{t("spike.details")}</summary>
             <pre data-testid="spike-failure-detail">{view.error.debug}</pre>
           </details>
         </section>
@@ -178,7 +190,7 @@ export function RenderSpikeRoute() {
   );
 }
 
-const statusMessage: Record<View["status"], MessageId> = {
+const statusMessage: Record<View["status"], DevMessageId> = {
   starting: "spike.status.starting",
   running: "spike.status.running",
   recovering: "spike.status.recovering",
@@ -186,10 +198,10 @@ const statusMessage: Record<View["status"], MessageId> = {
 };
 
 function Facts({ view, info }: { view: View; info: RenderSpikeInfo }) {
-  const number = new Intl.NumberFormat(navigator.language, { maximumFractionDigits: 1 });
+  const number = new Intl.NumberFormat(activeLocale(), { maximumFractionDigits: 1 });
   const ms = (value: number | undefined) =>
     value === undefined ? "–" : t("spike.ms", { value: number.format(value) });
-  const rows: [MessageId, string][] = [
+  const rows: [DevMessageId, string][] = [
     ["spike.fact.backend", info.backend],
     ["spike.fact.adapter", info.adapter || "–"],
     ["spike.fact.surfaceFormat", info.surfaceFormat],

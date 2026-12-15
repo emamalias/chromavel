@@ -6,7 +6,30 @@
 
 use std::fmt;
 
-use crate::validate::Subject;
+use crate::change::{Change, ChangeKind, ChangeSet};
+use crate::document::Document;
+use crate::id::NodeId;
+use crate::node::Node;
+use crate::patch::{KindPatch, PropPatch};
+use crate::validate::{
+    Subject, geometry, positive_size, size, valid_box_mode, valid_opacity, valid_paint,
+    valid_stroke, valid_text_style, valid_transform,
+};
+
+/// One reversible, ID-addressed change to a document (SPEC-ENG-002 section 6).
+///
+/// Ops are deterministic: they carry every value they set, and contain no
+/// clock, random value or environment lookup (SPEC-COL-001 FR-4).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Op {
+    /// Sets the properties named by `patch` on node `id`.
+    SetProps {
+        /// The node to change.
+        id: NodeId,
+        /// The properties to set.
+        patch: PropPatch,
+    },
+}
 
 /// Why an op was rejected; each has a stable code (SPEC-ENG-002 section 7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -134,6 +157,92 @@ impl OpError {
     }
 }
 
+impl Document {
+    /// Applies one op: validates it against the current document, then changes
+    /// the document. Returns the inverse op and the change records. On error
+    /// nothing has changed (SPEC-ENG-002 FR-2, FR-3).
+    ///
+    /// This is the only function that changes a document. It is crate-visible:
+    /// everything outside the crate changes a document through transactions.
+    // Removed in step 6, when transactions call it; `expect` would not keep its
+    // callees alive.
+    #[cfg_attr(
+        not(test),
+        allow(dead_code, reason = "called by transactions, SPEC-ENG-002 step 6")
+    )]
+    pub(crate) fn apply(&mut self, op: Op) -> Result<(Op, ChangeSet), OpError> {
+        match op {
+            Op::SetProps { id, patch } => self.set_props(id, patch),
+        }
+    }
+
+    fn set_props(&mut self, id: NodeId, patch: PropPatch) -> Result<(Op, ChangeSet), OpError> {
+        let not_found = || OpError::new(OpErrorCode::NodeNotFound, Subject::Node(id));
+        let node = self.node(id).ok_or_else(not_found)?;
+        self.check_patch(node, &patch)?;
+        let node = self.node_mut(id).ok_or_else(not_found)?;
+        let (previous, mask) = patch.apply_to(node);
+        let mut changes = ChangeSet::new();
+        changes.push(Change::node(id, ChangeKind::Props(mask)));
+        Ok((
+            Op::SetProps {
+                id,
+                patch: previous,
+            },
+            changes,
+        ))
+    }
+
+    /// Checks that `patch` can be applied to `node`: its kind patch matches,
+    /// every value it sets keeps the invariants, and an image asset it sets is
+    /// in the asset table.
+    fn check_patch(&self, node: &Node, patch: &PropPatch) -> Result<(), OpError> {
+        let error = |code| OpError::new(code, Subject::Node(node.id()));
+        let common = &patch.common;
+        let common_ok = common.transform.is_none_or(valid_transform)
+            && common.opacity.is_none_or(valid_opacity);
+        if !common_ok {
+            return Err(error(OpErrorCode::InvalidValue));
+        }
+        let Some(kind) = &patch.kind else {
+            return Ok(());
+        };
+        if !kind.matches(node.kind()) {
+            return Err(error(OpErrorCode::KindMismatch));
+        }
+        let paint_ok = |paint: &Option<Option<_>>| {
+            paint
+                .as_ref()
+                .is_none_or(|paint: &Option<_>| paint.as_ref().is_none_or(valid_paint))
+        };
+        let kind_ok = match kind {
+            KindPatch::Artboard(p) => p.size.is_none_or(positive_size) && paint_ok(&p.background),
+            KindPatch::Shape(p) => {
+                p.geometry.is_none_or(geometry)
+                    && p.size.is_none_or(size)
+                    && paint_ok(&p.fill)
+                    && p.stroke
+                        .as_ref()
+                        .is_none_or(|stroke| stroke.as_ref().is_none_or(valid_stroke))
+            }
+            KindPatch::Image(p) => p.size.is_none_or(size),
+            KindPatch::Text(p) => {
+                p.style.as_ref().is_none_or(valid_text_style)
+                    && p.box_mode.is_none_or(valid_box_mode)
+            }
+        };
+        if !kind_ok {
+            return Err(error(OpErrorCode::InvalidValue));
+        }
+        if let KindPatch::Image(p) = kind
+            && p.asset.is_some_and(|hash| self.asset(hash).is_none())
+        {
+            return Err(error(OpErrorCode::AssetMissing));
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
@@ -189,5 +298,407 @@ mod tests {
         );
         let doc = OpError::new(OpErrorCode::InvalidValue, Subject::Document);
         assert_eq!(doc.to_string(), "op.invalid_value: document");
+    }
+}
+
+#[cfg(test)]
+mod apply_tests {
+    use proptest::prelude::*;
+
+    use super::*;
+    use crate::arb::{all_nodes, document, patch_plan};
+    use crate::asset::{AssetHash, AssetRef};
+    use crate::change::PropMask;
+    use crate::geometry::{Affine, Size};
+    use crate::id::SequentialIds;
+    use crate::node::{
+        ArtboardData, ImageData, NodeKind, ParentRef, ShapeData, ShapeGeometry, TextBoxMode,
+        TextData, TextStyle,
+    };
+    use crate::paint::{Color, Paint, Stroke};
+    use crate::patch::{ArtboardPatch, CommonPatch, ImagePatch, KindPatch, ShapePatch, TextPatch};
+
+    struct Fixture {
+        doc: Document,
+        artboard: NodeId,
+        shape: NodeId,
+        image: NodeId,
+        text: NodeId,
+    }
+
+    const ASSET: AssetHash = AssetHash::from_bytes([3; 32]);
+
+    fn fixture() -> Fixture {
+        let mut ids = SequentialIds::new();
+        let mut doc = Document::new(&mut ids, "Doc", "Page 1");
+        let page = doc.pages()[0];
+        let mut add = |doc: &mut Document, parent, kind| {
+            let id = NodeId::generate(&mut ids);
+            doc.push_node(Node::new(id, parent, "Node", kind));
+            id
+        };
+        let artboard = add(
+            &mut doc,
+            ParentRef::Page(page),
+            NodeKind::Artboard(ArtboardData::new(Size::new(100.0, 100.0))),
+        );
+        let inside = ParentRef::Node(artboard);
+        let shape = add(
+            &mut doc,
+            inside,
+            NodeKind::Shape(ShapeData::new(
+                ShapeGeometry::Ellipse,
+                Size::new(10.0, 10.0),
+            )),
+        );
+        doc.push_asset(AssetRef::new(ASSET, "image/png", 8));
+        let image = add(
+            &mut doc,
+            inside,
+            NodeKind::Image(ImageData::new(ASSET, Size::new(4.0, 4.0))),
+        );
+        let text = add(
+            &mut doc,
+            inside,
+            NodeKind::Text(TextData::new("Hello", TextStyle::new("Inter"))),
+        );
+        Fixture {
+            doc,
+            artboard,
+            shape,
+            image,
+            text,
+        }
+    }
+
+    fn set(id: NodeId, patch: PropPatch) -> Op {
+        Op::SetProps { id, patch }
+    }
+
+    fn common(common: CommonPatch) -> PropPatch {
+        PropPatch {
+            common,
+            ..PropPatch::default()
+        }
+    }
+
+    fn kind(kind: KindPatch) -> PropPatch {
+        PropPatch {
+            kind: Some(kind),
+            ..PropPatch::default()
+        }
+    }
+
+    /// Applies `op`, expecting `code`, and checks that nothing changed.
+    fn assert_rejected(doc: &mut Document, op: &Op, code: OpErrorCode) {
+        let before = doc.clone();
+        let error = doc.apply(op.clone()).expect_err("op must be rejected");
+        assert_eq!(error.code(), code, "{op:?}");
+        assert_eq!(doc, &before, "a rejected op changes nothing");
+    }
+
+    // T-4 (SetProps): each error code from a minimal failing case.
+    #[test]
+    fn t4_set_props_rejects_invalid_ops_with_specific_codes() {
+        let Fixture {
+            mut doc,
+            artboard,
+            shape,
+            image,
+            text,
+        } = fixture();
+        let doc = &mut doc;
+        assert_rejected(
+            doc,
+            &set(NodeId::from_raw(999), PropPatch::default()),
+            OpErrorCode::NodeNotFound,
+        );
+        assert_rejected(
+            doc,
+            &set(shape, kind(KindPatch::Text(TextPatch::default()))),
+            OpErrorCode::KindMismatch,
+        );
+        let invalid = [
+            (
+                shape,
+                common(CommonPatch {
+                    opacity: Some(1.5),
+                    ..CommonPatch::default()
+                }),
+            ),
+            (
+                shape,
+                common(CommonPatch {
+                    transform: Some(Affine::scale(0.0)),
+                    ..CommonPatch::default()
+                }),
+            ),
+            (
+                shape,
+                common(CommonPatch {
+                    transform: Some(Affine::translate((f64::NAN, 0.0))),
+                    ..CommonPatch::default()
+                }),
+            ),
+            (
+                shape,
+                kind(KindPatch::Shape(ShapePatch {
+                    size: Some(Size::new(-1.0, 1.0)),
+                    ..ShapePatch::default()
+                })),
+            ),
+            (
+                shape,
+                kind(KindPatch::Shape(ShapePatch {
+                    geometry: Some(ShapeGeometry::Polygon { sides: 2 }),
+                    ..ShapePatch::default()
+                })),
+            ),
+            (
+                shape,
+                kind(KindPatch::Shape(ShapePatch {
+                    stroke: Some(Some(
+                        Stroke::new(Paint::Solid(Color::BLACK), 1.0).with_miter_limit(0.5),
+                    )),
+                    ..ShapePatch::default()
+                })),
+            ),
+            (
+                shape,
+                kind(KindPatch::Shape(ShapePatch {
+                    fill: Some(Some(Paint::Solid(Color::new(2.0, 0.0, 0.0, 1.0)))),
+                    ..ShapePatch::default()
+                })),
+            ),
+            (
+                artboard,
+                kind(KindPatch::Artboard(ArtboardPatch {
+                    size: Some(Size::new(0.0, 10.0)),
+                    ..ArtboardPatch::default()
+                })),
+            ),
+            (
+                image,
+                kind(KindPatch::Image(ImagePatch {
+                    size: Some(Size::new(f64::INFINITY, 1.0)),
+                    ..ImagePatch::default()
+                })),
+            ),
+            (
+                text,
+                kind(KindPatch::Text(TextPatch {
+                    style: Some(TextStyle::new("Inter").with_weight(50)),
+                    ..TextPatch::default()
+                })),
+            ),
+            (
+                text,
+                kind(KindPatch::Text(TextPatch {
+                    box_mode: Some(TextBoxMode::FixedWidth { width: 0.0 }),
+                    ..TextPatch::default()
+                })),
+            ),
+        ];
+        for (id, patch) in invalid {
+            assert_rejected(doc, &set(id, patch), OpErrorCode::InvalidValue);
+        }
+        assert_rejected(
+            doc,
+            &set(
+                image,
+                kind(KindPatch::Image(ImagePatch {
+                    asset: Some(AssetHash::from_bytes([9; 32])),
+                    ..ImagePatch::default()
+                })),
+            ),
+            OpErrorCode::AssetMissing,
+        );
+        assert_eq!(doc.validate(), Ok(()));
+    }
+
+    /// Applies `patch` to `id` and returns the records.
+    fn changes(doc: &mut Document, id: NodeId, patch: PropPatch) -> Vec<Change> {
+        let (_, changes) = doc.apply(set(id, patch)).expect("valid op");
+        changes.iter().collect()
+    }
+
+    // T-10: change masks are minimal: a rename yields only NAME, a move only TRANSFORM.
+    #[test]
+    fn t10_change_masks_are_minimal_per_property_class() {
+        let Fixture {
+            mut doc,
+            artboard,
+            shape,
+            image,
+            text,
+        } = fixture();
+        let only = |id, mask| vec![Change::node(id, ChangeKind::Props(mask))];
+        let rename = common(CommonPatch {
+            name: Some("Banner".into()),
+            ..CommonPatch::default()
+        });
+        assert_eq!(
+            changes(&mut doc, shape, rename),
+            only(shape, PropMask::NAME)
+        );
+        let moved = common(CommonPatch {
+            transform: Some(Affine::translate((10.0, 0.0))),
+            ..CommonPatch::default()
+        });
+        assert_eq!(
+            changes(&mut doc, shape, moved),
+            only(shape, PropMask::TRANSFORM)
+        );
+        let cases = [
+            (
+                shape,
+                common(CommonPatch {
+                    opacity: Some(0.5),
+                    ..CommonPatch::default()
+                }),
+                PropMask::OPACITY,
+            ),
+            (
+                shape,
+                common(CommonPatch {
+                    visible: Some(false),
+                    ..CommonPatch::default()
+                }),
+                PropMask::VISIBILITY,
+            ),
+            (
+                shape,
+                common(CommonPatch {
+                    locked: Some(true),
+                    ..CommonPatch::default()
+                }),
+                PropMask::LOCK,
+            ),
+            (
+                shape,
+                kind(KindPatch::Shape(ShapePatch {
+                    size: Some(Size::new(20.0, 5.0)),
+                    ..ShapePatch::default()
+                })),
+                PropMask::GEOMETRY,
+            ),
+            (
+                shape,
+                kind(KindPatch::Shape(ShapePatch {
+                    fill: Some(None),
+                    ..ShapePatch::default()
+                })),
+                PropMask::PAINT,
+            ),
+            (
+                artboard,
+                kind(KindPatch::Artboard(ArtboardPatch {
+                    clip_content: Some(false),
+                    ..ArtboardPatch::default()
+                })),
+                PropMask::GEOMETRY,
+            ),
+            (
+                image,
+                kind(KindPatch::Image(ImagePatch {
+                    size: Some(Size::new(8.0, 8.0)),
+                    ..ImagePatch::default()
+                })),
+                PropMask::GEOMETRY,
+            ),
+            (
+                text,
+                kind(KindPatch::Text(TextPatch {
+                    style: Some(TextStyle::new("Inter").with_size(12.0)),
+                    ..TextPatch::default()
+                })),
+                PropMask::TEXT,
+            ),
+            (
+                text,
+                PropPatch {
+                    extensions: vec![("org.example".into(), Some(serde_json::json!(true)))],
+                    ..PropPatch::default()
+                },
+                PropMask::EXTENSIONS,
+            ),
+        ];
+        for (id, patch, mask) in cases {
+            assert_eq!(
+                changes(&mut doc, id, patch.clone()),
+                only(id, mask),
+                "{patch:?}"
+            );
+        }
+        assert_eq!(doc.validate(), Ok(()));
+    }
+
+    #[test]
+    fn setting_equal_values_succeeds_without_change_records() {
+        let Fixture { mut doc, shape, .. } = fixture();
+        let before = doc.clone();
+        let patch = common(CommonPatch {
+            name: Some("Node".into()),
+            opacity: Some(1.0),
+            ..CommonPatch::default()
+        });
+        let (inverse, changes) = doc.apply(set(shape, patch.clone())).expect("valid op");
+        assert!(changes.is_empty());
+        assert_eq!(inverse, set(shape, patch));
+        assert_eq!(doc, before);
+    }
+
+    #[test]
+    fn group_accepts_common_patches_but_no_kind_patch() {
+        let Fixture {
+            mut doc, artboard, ..
+        } = fixture();
+        let group = NodeId::from_raw(1000);
+        doc.push_node(Node::new(
+            group,
+            ParentRef::Node(artboard),
+            "Group",
+            NodeKind::Group(crate::node::GroupData::new()),
+        ));
+        let rename = common(CommonPatch {
+            name: Some("G".into()),
+            ..CommonPatch::default()
+        });
+        assert_eq!(
+            changes(&mut doc, group, rename),
+            [Change::node(group, ChangeKind::Props(PropMask::NAME))]
+        );
+        assert_rejected(
+            &mut doc,
+            &set(group, kind(KindPatch::Shape(ShapePatch::default()))),
+            OpErrorCode::KindMismatch,
+        );
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+
+        // T-1, restricted to SetProps until step 4: random document, random
+        // valid op; apply then its inverse equals the original.
+        #[test]
+        fn t1_set_props_then_inverse_restores_the_document(
+            doc in document(),
+            pick in any::<prop::sample::Index>(),
+            plan in patch_plan(),
+        ) {
+            let nodes = all_nodes(&doc);
+            prop_assume!(!nodes.is_empty());
+            let id = nodes[pick.index(nodes.len())];
+            let node = doc.node(id).expect("listed node exists");
+            let patch = plan.for_node(&doc, node);
+            let mut changed = doc.clone();
+            let (inverse, changes) = changed.apply(set(id, patch)).expect("generated op is valid");
+            prop_assert_eq!(changed.validate(), Ok(()));
+            prop_assert!(changes.iter().all(|c| c.node == Some(id)));
+            prop_assert_eq!(changes.is_empty(), changed == doc);
+            let (_, back) = changed.apply(inverse).expect("inverse is valid");
+            prop_assert_eq!(&changed, &doc);
+            prop_assert_eq!(back, changes);
+        }
     }
 }

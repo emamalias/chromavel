@@ -17,10 +17,14 @@ use crate::extension::UnknownMembers;
 use crate::geometry::{Affine, Size};
 use crate::id::{IdGenerator, NodeId, PageId, SequentialIds};
 use crate::node::{
-    ArtboardData, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData, ShapeGeometry,
-    TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
+    ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
+    ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
 };
 use crate::paint::{Color, LineCap, LineJoin, Paint, Stroke};
+use crate::patch::{
+    ArtboardPatch, CommonPatch, ExtensionsPatch, ImagePatch, KindPatch, PropPatch, ShapePatch,
+    TextPatch,
+};
 
 /// Deepest node a generated document contains; below the default limit.
 pub(crate) const MAX_GENERATED_DEPTH: usize = 8;
@@ -270,6 +274,174 @@ pub(crate) fn doc_plan(max_nodes: usize) -> impl Strategy<Value = DocPlan> {
 /// Random valid documents with up to 60 nodes, built with sequential IDs.
 pub(crate) fn document() -> impl Strategy<Value = Document> {
     doc_plan(60).prop_map(|plan| plan.build(&mut SequentialIds::new()))
+}
+
+/// Every node of `doc` in tree order: pages in order, each subtree back to
+/// front in pre-order.
+pub(crate) fn all_nodes(doc: &Document) -> Vec<NodeId> {
+    doc.pages()
+        .iter()
+        .flat_map(|&page| doc.children(ParentRef::Page(page)).to_vec())
+        .flat_map(|top| std::iter::once(top).chain(doc.descendants(top)))
+        .collect()
+}
+
+/// Valid values for a patch of each kind; [`PatchPlan::for_node`] keeps the
+/// one that matches a node.
+#[derive(Debug, Clone)]
+pub(crate) struct PatchPlan {
+    common: CommonPatch,
+    kind: Option<KindChoices>,
+    extensions: ExtensionsPatch,
+}
+
+#[derive(Debug, Clone)]
+struct KindChoices {
+    artboard: ArtboardPatch,
+    shape: ShapePatch,
+    image_size: Option<Size>,
+    image_asset: Option<usize>,
+    text: TextPatch,
+}
+
+impl PatchPlan {
+    /// The patch for `node`: the common and extension changes, and the kind
+    /// patch matching its kind. An image's asset is picked from the document's
+    /// asset table.
+    pub(crate) fn for_node(&self, doc: &Document, node: &Node) -> PropPatch {
+        let kind = self.kind.as_ref().and_then(|k| match node.kind() {
+            NodeKind::Artboard(_) => Some(KindPatch::Artboard(k.artboard.clone())),
+            NodeKind::Shape(_) => Some(KindPatch::Shape(k.shape.clone())),
+            NodeKind::Image(_) => {
+                let assets: Vec<AssetHash> = doc.assets().map(AssetRef::hash).collect();
+                let asset = k
+                    .image_asset
+                    .and_then(|pick| assets.get(pick % assets.len().max(1)).copied());
+                Some(KindPatch::Image(ImagePatch {
+                    asset,
+                    size: k.image_size,
+                }))
+            }
+            NodeKind::Text(_) => Some(KindPatch::Text(k.text.clone())),
+            NodeKind::Group(_) | NodeKind::Unknown(_) => None,
+        });
+        PropPatch {
+            common: self.common.clone(),
+            kind,
+            extensions: self.extensions.clone(),
+        }
+    }
+}
+
+fn text_style() -> impl Strategy<Value = TextStyle> {
+    (
+        "[A-Za-z ]{1,20}",
+        100u16..=900,
+        any::<bool>(),
+        1.0f64..=2000.0,
+        paint(),
+    )
+        .prop_map(|(family, weight, italic, size, fill)| {
+            TextStyle::new(family)
+                .with_weight(weight)
+                .with_italic(italic)
+                .with_size(size)
+                .with_fill(fill)
+        })
+}
+
+fn common_patch() -> impl Strategy<Value = CommonPatch> {
+    use proptest::option::of;
+    (
+        of("[A-Za-z0-9 ]{0,12}"),
+        of(transform()),
+        of(0.0f32..=1.0),
+        of(Just(BlendMode::Normal)),
+        of(any::<bool>()),
+        of(any::<bool>()),
+    )
+        .prop_map(
+            |(name, transform, opacity, blend_mode, visible, locked)| CommonPatch {
+                name,
+                transform,
+                opacity,
+                blend_mode,
+                visible,
+                locked,
+            },
+        )
+}
+
+fn kind_choices() -> impl Strategy<Value = KindChoices> {
+    use proptest::option::of;
+    let artboard = (of(size(1.0)), of(of(paint())), of(any::<bool>())).prop_map(
+        |(size, background, clip_content)| ArtboardPatch {
+            size,
+            background,
+            clip_content,
+        },
+    );
+    let shape = (
+        of(geometry()),
+        of(size(0.0)),
+        of(of(paint())),
+        of(of(stroke())),
+    )
+        .prop_map(|(geometry, size, fill, stroke)| ShapePatch {
+            geometry,
+            size,
+            fill,
+            stroke,
+        });
+    let text = (
+        of(text_style()),
+        of(prop_oneof![
+            Just(TextBoxMode::AutoWidth),
+            (1.0f64..2000.0).prop_map(|width| TextBoxMode::FixedWidth { width }),
+        ]),
+        of(prop_oneof![
+            Just(TextAlign::Start),
+            Just(TextAlign::Justify)
+        ]),
+    )
+        .prop_map(|(style, box_mode, align)| TextPatch {
+            style,
+            box_mode,
+            align,
+        });
+    (artboard, shape, of(size(0.0)), of(any::<usize>()), text).prop_map(
+        |(artboard, shape, image_size, image_asset, text)| KindChoices {
+            artboard,
+            shape,
+            image_size,
+            image_asset,
+            text,
+        },
+    )
+}
+
+fn extensions_patch() -> impl Strategy<Value = ExtensionsPatch> {
+    prop::collection::vec(
+        (
+            prop_oneof![Just("org.a".to_owned()), Just("org.b".to_owned())],
+            proptest::option::of(any::<i32>().prop_map(|v| json!(v))),
+        ),
+        0..3,
+    )
+}
+
+/// Plans for valid patches.
+pub(crate) fn patch_plan() -> impl Strategy<Value = PatchPlan> {
+    (
+        common_patch(),
+        proptest::option::of(kind_choices()),
+        extensions_patch(),
+    )
+        .prop_map(|(common, kind, extensions)| PatchPlan {
+            common,
+            kind,
+            extensions,
+        })
 }
 
 #[cfg(test)]

@@ -312,6 +312,11 @@ impl Document {
         self.page_data.keys().copied()
     }
 
+    /// The node with this ID, for ops to change.
+    pub(crate) fn node_mut(&mut self, id: NodeId) -> Option<&mut Node> {
+        self.nodes.get_mut(&id)
+    }
+
     /// Moves to the next revision, once per applied transaction.
     #[cfg_attr(
         not(test),

@@ -122,10 +122,6 @@ impl PropPatch {
     /// The caller has checked the patch against the node (SPEC-ENG-002 FR-2);
     /// a kind patch that does not match the node's kind is not applied and has
     /// no previous values.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "called by SetProps, SPEC-ENG-002 step 3")
-    )]
     pub(crate) fn apply_to(self, node: &mut Node) -> (Self, PropMask) {
         let mut mask = PropMask::EMPTY;
         let m = &mut mask;
@@ -225,9 +221,9 @@ fn apply_kind(kind: &mut NodeKind, patch: KindPatch, m: &mut PropMask) -> Option
     })
 }
 
-/// Applies extension changes in order, adding `EXTENSIONS` to `mask` when a
-/// value changes. Returns the previous values in reverse order, so applying
-/// them restores the map even when a namespace appears twice.
+/// Applies extension changes in order, adding `EXTENSIONS` to `mask` when the
+/// map differs afterwards. Returns the previous values in reverse order, so
+/// applying them restores the map even when a namespace appears twice.
 pub(crate) fn apply_extensions(
     map: &mut ExtensionMap,
     changes: ExtensionsPatch,
@@ -236,9 +232,6 @@ pub(crate) fn apply_extensions(
     let mut previous: ExtensionsPatch = changes
         .into_iter()
         .map(|(namespace, value)| {
-            if map.get(&namespace) != value.as_ref() {
-                *mask |= PropMask::EXTENSIONS;
-            }
             let old = match value {
                 Some(value) => map.insert(namespace.clone(), value),
                 None => map.remove(&namespace),
@@ -247,6 +240,16 @@ pub(crate) fn apply_extensions(
         })
         .collect();
     previous.reverse();
+    // After the reversal, the last entry for a namespace holds its value from
+    // before the patch.
+    let changed = previous
+        .iter()
+        .enumerate()
+        .filter(|(i, (namespace, _))| !previous[i + 1..].iter().any(|(n, _)| n == namespace))
+        .any(|(_, (namespace, before))| map.get(namespace) != before.as_ref());
+    if changed {
+        *mask |= PropMask::EXTENSIONS;
+    }
     previous
 }
 
@@ -455,6 +458,18 @@ mod tests {
             ..PropPatch::default()
         };
         assert_eq!(round_trip(&shape, patch), PropMask::EXTENSIONS);
+    }
+
+    #[test]
+    fn extensions_set_and_removed_again_change_nothing() {
+        let shape = rect();
+        let mut changed = shape.clone();
+        let (_, mask) = PropPatch {
+            extensions: vec![("a".into(), Some(json!(1))), ("a".into(), None)],
+            ..PropPatch::default()
+        }
+        .apply_to(&mut changed);
+        assert_eq!((changed, mask), (shape, PropMask::EMPTY));
     }
 
     #[test]

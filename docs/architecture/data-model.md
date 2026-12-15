@@ -8,7 +8,7 @@ Three related models: the in-memory **document** (engine), the **project file fo
 classDiagram
     class Document {
         id: DocumentId
-        schema_version: u32
+        revision: Revision
         name: String
         color_space: ColorSpace
         pages: Vec~PageId~

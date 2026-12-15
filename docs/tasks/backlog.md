@@ -30,7 +30,7 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0040 | Review SPEC-ENG-001 and SPEC-ENG-002 against spike results and SPEC-COL-001; mark Approved | spec | M2.1, M2.2 | [SPEC-ENG-001](../specifications/engine/document-model.md), [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | S | T-0029 | Not started |
+| T-0040 | Review SPEC-ENG-001 and SPEC-ENG-002 against spike results and SPEC-COL-001; mark Approved | spec | M2.1, M2.2 | [SPEC-ENG-001](../specifications/engine/document-model.md), [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | S | T-0029 | In review |
 | T-0041 | Implement SPEC-ENG-001 (document model), checklist steps 1 – end | build | M2.1 | SPEC-ENG-001 §13 | L (split) | T-0040 | Not started |
 | T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | Not started |
 | T-0043 | Collaboration-readiness harness: `apply_remote`, two-replica simulation, determinism test native versus WebAssembly | build | M2.2 | [SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md) §13 steps 2 – 5 | M | T-0042 | Not started |

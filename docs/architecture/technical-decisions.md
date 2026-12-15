@@ -174,6 +174,8 @@ Every configuration started, rendered, recovered from two device losses without 
 
 **Consequences:** Undo, collaboration, plugins and change tracking share one mechanism. Ops are property-level so they can later be synchronized. Pixel edits need a specialized op carrying tile deltas (Phase 8).
 
+**Note (2026-12-16, T-0040):** the decision is unchanged; the op names above are the original sketch. The op set is defined in [SPEC-ENG-002](../specifications/engine/operations-and-history.md#6-data-structures): insertion is `InsertSubtree`, which carries a whole subtree so that the inverse of `RemoveNode` is one op; pages have their own ops; text content changes through the ranged `EditText`.
+
 ## ADR-008: Project file is a ZIP container with JSON and content-addressed assets
 
 **Status:** Accepted · **Date:** 2026-12-15

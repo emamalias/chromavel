@@ -22,28 +22,37 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen(typescript_custom_section)]
 const PROTOCOL_IMPORT: &str = r#"import type { FromEngine } from "../src/generated/protocol";"#;
 
+/// The panic hook is installed once; later calls only replace the reporter.
+static INSTALL_HOOK: std::sync::Once = std::sync::Once::new();
+
 thread_local! {
     static PANIC_REPORTER: RefCell<Option<js_sys::Function>> = const { RefCell::new(None) };
 }
 
 /// Registers `reporter`, called with the panic message (a string) when the engine
-/// panics, just before the call that panicked traps.
+/// panics, just before the call that panicked traps. Calling it again replaces the reporter.
 #[wasm_bindgen(js_name = setPanicReporter)]
 pub fn set_panic_reporter(
     #[wasm_bindgen(unchecked_param_type = "(message: string) => void")] reporter: js_sys::Function,
 ) {
     PANIC_REPORTER.with(|slot| *slot.borrow_mut() = Some(reporter));
-    std::panic::set_hook(Box::new(|info| {
-        let message = JsValue::from_str(&info.to_string());
-        PANIC_REPORTER.with(|slot| {
-            if let Ok(slot) = slot.try_borrow()
-                && let Some(reporter) = slot.as_ref()
-            {
-                // Nothing can be done if the reporter itself throws: the trap follows anyway.
-                let _ = reporter.call1(&JsValue::NULL, &message);
-            }
-        });
-    }));
+    INSTALL_HOOK.call_once(|| {
+        // The hook that was installed before (the default one, or a test harness's) still
+        // runs after the reporter, so its output is kept.
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let message = JsValue::from_str(&info.to_string());
+            PANIC_REPORTER.with(|slot| {
+                if let Ok(slot) = slot.try_borrow()
+                    && let Some(reporter) = slot.as_ref()
+                {
+                    // Nothing can be done if the reporter itself throws: the trap follows anyway.
+                    let _ = reporter.call1(&JsValue::NULL, &message);
+                }
+            });
+            previous(info);
+        }));
+    });
 }
 
 /// One engine session, driven by protocol messages.

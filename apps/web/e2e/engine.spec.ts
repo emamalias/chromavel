@@ -24,6 +24,8 @@ test("t11 the page shows the engine information from GetEngineInfo", async ({ pa
   );
   expect(readyMs).not.toBeNull();
   testInfo.annotations.push({ type: "engine ready (ms)", description: String(readyMs) });
+  // Printed so the time to `ready` (TR-7) is in the CI log for every browser.
+  console.log(`${testInfo.project.name}: engine ready in ${String(readyMs)} ms`);
 });
 
 test("t11 test hooks are absent from the production build", async ({ page }) => {

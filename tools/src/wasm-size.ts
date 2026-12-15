@@ -1,6 +1,6 @@
 // WebAssembly size report (T-0020; SPEC-ENG-003 TR-8). Prints the raw and the
-// Brotli-compressed size of a binary; NFR-10 budgets the compressed size. Budget
-// enforcement in CI is T-0024.
+// Brotli-compressed size of a binary; NFR-10 budgets the compressed size, which
+// `size-budget.ts` enforces (T-0024).
 //
 // Usage: node tools/src/wasm-size.ts <file.wasm>
 

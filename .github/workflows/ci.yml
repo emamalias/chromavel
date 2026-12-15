@@ -45,6 +45,12 @@ jobs:
     name: WebAssembly
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Read the size report of the last build of main, for the change column.
+      actions: read
+      # Comment the size report on the pull request.
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,8 +68,48 @@ jobs:
         with:
           tool: just@1.59.0,wasm-bindgen@0.2.130
       - run: just test-wasm
-      - run: just build-wasm
+      # Chrome, Firefox and their drivers come with the runner image.
+      - name: WebAssembly tests in headless Chrome and Firefox
+        run: |
+          export CHROMEDRIVER="$CHROMEWEBDRIVER/chromedriver" GECKODRIVER="$GECKOWEBDRIVER/geckodriver"
+          just test-wasm-browsers
       - run: just gen-types-check
+      - name: Fetch the size report of main
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name size-report --dir target/size-baseline
+      - name: Size budgets (NFR-10, NFR-11)
+        run: SIZE_BASELINE=target/size-baseline/report.json just size-check
+      - name: Report sizes
+        if: ${{ !cancelled() && hashFiles('target/size-report/report.md') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          cat target/size-report/report.md >> "$GITHUB_STEP_SUMMARY"
+          # Pull requests from forks get a read-only token: the job summary is their report.
+          if [ "$EVENT" = pull_request ] && [ "$SAME_REPOSITORY" = true ]; then
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file target/size-report/report.md \
+              --edit-last --create-if-none
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: size-report
+          path: target/size-report/report.json
+          if-no-files-found: error
+      # The production build of apps/web as a static site (T-0093); not deployed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-static-site
+          path: apps/web/dist/
+          if-no-files-found: error
 
   web:
     name: TypeScript

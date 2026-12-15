@@ -376,10 +376,6 @@ impl ChangeSet {
     }
 
     /// Adds every record of `other`, in its order, merging as [`Self::push`] does.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "called by transactions, SPEC-ENG-002 step 6")
-    )]
     pub(crate) fn merge(&mut self, other: &Self) {
         for change in other.iter() {
             self.push(change);

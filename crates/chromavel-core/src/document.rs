@@ -335,10 +335,6 @@ impl Document {
     }
 
     /// Moves to the next revision, once per applied transaction.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "called by transactions, SPEC-ENG-002 step 6")
-    )]
     pub(crate) fn advance_revision(&mut self) {
         self.revision = self.revision.next();
     }

@@ -19,6 +19,7 @@ pub mod geometry;
 pub mod heap;
 pub mod history;
 pub mod id;
+pub mod interaction;
 pub mod node;
 pub mod op;
 pub mod paint;
@@ -41,6 +42,7 @@ pub use id::{
     ActorId, DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds, SessionId,
     TaskId, TransactionId,
 };
+pub use interaction::Interaction;
 pub use node::{
     ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,

@@ -30,7 +30,18 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | Not started |
+| T-0042 | Implement SPEC-ENG-002 (ops, transactions, history), including the property-test generators; split into T-0118 – T-0129, one per checklist step | build | M2.2 | SPEC-ENG-002 §13 | L (split) | T-0041 | In progress |
+| T-0119 | `PropPatch`, `CommonPatch`, `KindPatch` and the per-kind patches; apply a patch to a node capturing the previous values | build | M2.2 | SPEC-ENG-002 §13 step 2 | S | T-0118 | Not started |
+| T-0120 | `Op::SetProps` with validation and inverse; `Document::apply` crate-visible; op generators; T-1 restricted to `SetProps`, T-10 | build | M2.2 | SPEC-ENG-002 §13 step 3 | M | T-0119 | Not started |
+| T-0121 | `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; ranged `EditText` | build | M2.2 | SPEC-ENG-002 §13 step 4 | M | T-0120 | Not started |
+| T-0122 | Page, document and asset ops | build | M2.2 | SPEC-ENG-002 §13 step 5 | S | T-0121 | Not started |
+| T-0123 | `Transaction`, `Origin`, `Label`; application with rollback, strict and tolerant modes, `ApplyOutcome`; revision per transaction; T-5, T-12, T-13 | build | M2.2 | SPEC-ENG-002 §13 step 6 | M | T-0122 | Not started |
+| T-0124 | `History<S>` with commit, undo, redo and state; T-2, T-7 | build | M2.2 | SPEC-ENG-002 §13 step 7 | M | T-0123 | Not started |
+| T-0125 | Memory accounting of history entries and eviction under a budget; T-8; TR-3 accuracy test | build | M2.2 | SPEC-ENG-002 §13 step 8 | S | T-0124 | Not started |
+| T-0126 | `Interaction`: begin, update, commit, cancel; T-6 | build | M2.2 | SPEC-ENG-002 §13 step 9 | S | T-0124 | Not started |
+| T-0127 | Serde for ops and transactions (and the model types they carry); T-9 | build | M2.2 | SPEC-ENG-002 §13 step 10 | M | T-0122 | Not started |
+| T-0128 | Full property suite T-3 with T-1, T-2 and T-9 at 10,000 cases in CI; performance test T-11 | build | M2.2 | SPEC-ENG-002 §13 step 11 | S | T-0127 | Not started |
+| T-0129 | Verify acceptance criteria; update specification status, backlog and milestone | build | M2.2 | SPEC-ENG-002 §13 step 12 | S | T-0128, T-0043 | Not started |
 | T-0043 | Collaboration-readiness harness: `apply_remote`, two-replica simulation, determinism test native versus WebAssembly | build | M2.2 | [SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md) §13 steps 2 – 5 | M | T-0042 | Not started |
 | T-0044 | Approve SPEC-ENG-003; implement session, command dispatch, view models, generated types | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | L (split) | T-0042, T-0022 | Not started |
 | T-0045 | Approve SPEC-RND-001; implement the compositor | build | M2.4 | [SPEC-RND-001](../specifications/rendering/compositor.md) §13 | L (split) | T-0029, T-0041, T-0035 | Not started |
@@ -119,6 +130,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0118 | `OpError` with the stable `op.*` codes; `Change`, `ChangeKind`, `PropMask` and `ChangeSet` with per-node merging; `Revision` on the document, outside structural equality (SPEC-ENG-002 step 1, T-12 in part) | 2026-12-16 |
 | T-0117 | Documentation pass; performance test T-7 in release through `just test-rust` (1.4 ms for 10,020 nodes after replacing SipHash with an ID hasher, TD-31); `chromavel-core` linted for WebAssembly in `just lint`; acceptance criteria verified; M2.1 closed (SPEC-ENG-001 step 10) | 2026-12-16 |
 | T-0041 | SPEC-ENG-001 (document model) implemented through T-0108 – T-0117 | 2026-12-16 |
 | T-0116 | Structural equality of documents; proptest generators of valid documents (`arb`: pages, every node kind, nesting to depth 8, assets for images) for reuse in M2.2; T-5 and T-6 at 512 cases (SPEC-ENG-001 step 9) | 2026-12-16 |

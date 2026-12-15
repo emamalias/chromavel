@@ -126,14 +126,31 @@ impl Page {
     }
 }
 
+/// Document-local revision: advances by one with every applied transaction
+/// (SPEC-ENG-002 FR-14, SPEC-COL-001 FR-16), so that a change can name the
+/// state it was based on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Revision(pub u64);
+
+impl Revision {
+    /// The revision after this one. Wraps after `u64::MAX` transactions, which
+    /// no session reaches.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
 /// A design: ordered pages, the nodes on them, and the assets they use.
 ///
 /// Equality is structural (SPEC-ENG-001 FR-12): two documents are equal when
 /// they hold the same pages, nodes, assets and preserved data, whatever order
-/// their maps were filled in.
-#[derive(Debug, Clone, PartialEq)]
+/// their maps were filled in. The [`Revision`] is not part of equality, so a
+/// change followed by its inverse compares equal (SPEC-ENG-002 FR-14).
+#[derive(Debug, Clone)]
 pub struct Document {
     id: DocumentId,
+    revision: Revision,
     name: String,
     color_space: ColorSpace,
     dpi: f64,
@@ -162,6 +179,7 @@ impl Document {
         page_data.insert(page.id, page);
         Self {
             id,
+            revision: Revision::default(),
             name: name.into(),
             color_space: ColorSpace::Srgb,
             dpi: Self::DEFAULT_DPI,
@@ -178,6 +196,12 @@ impl Document {
     #[must_use]
     pub fn id(&self) -> DocumentId {
         self.id
+    }
+
+    /// Current revision; 0 for a new document.
+    #[must_use]
+    pub fn revision(&self) -> Revision {
+        self.revision
     }
 
     /// Document name.
@@ -246,6 +270,35 @@ impl Document {
     }
 }
 
+impl PartialEq for Document {
+    fn eq(&self, other: &Self) -> bool {
+        // Every field except `revision`.
+        let Self {
+            id,
+            revision: _,
+            name,
+            color_space,
+            dpi,
+            pages,
+            page_data,
+            nodes,
+            assets,
+            extensions,
+            unknown,
+        } = self;
+        *id == other.id
+            && *name == other.name
+            && *color_space == other.color_space
+            && *dpi == other.dpi
+            && *pages == other.pages
+            && *page_data == other.page_data
+            && *nodes == other.nodes
+            && *assets == other.assets
+            && *extensions == other.extensions
+            && *unknown == other.unknown
+    }
+}
+
 /// Unordered access for internal passes, such as validation, that impose their
 /// own order on the result.
 impl Document {
@@ -257,6 +310,15 @@ impl Document {
     /// Every page ID that has page data, in map order.
     pub(crate) fn page_ids_unordered(&self) -> impl Iterator<Item = PageId> + '_ {
         self.page_data.keys().copied()
+    }
+
+    /// Moves to the next revision, once per applied transaction.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "called by transactions, SPEC-ENG-002 step 6")
+    )]
+    pub(crate) fn advance_revision(&mut self) {
+        self.revision = self.revision.next();
     }
 }
 
@@ -342,6 +404,20 @@ mod tests {
         assert_eq!((page.name(), page.children()), ("Page 1", &[][..]));
         assert_eq!(doc.node_count(), 0);
         assert_eq!(doc.assets().len(), 0);
+    }
+
+    // T-12 (part): structural equality ignores the revision.
+    #[test]
+    fn t12_revision_starts_at_zero_and_is_not_part_of_equality() {
+        let mut ids = SequentialIds::new();
+        let doc = Document::new(&mut ids, "Doc", "Page 1");
+        assert_eq!(doc.revision(), Revision(0));
+        let mut advanced = doc.clone();
+        advanced.advance_revision();
+        advanced.advance_revision();
+        assert_eq!(advanced.revision(), Revision(2));
+        assert_eq!(advanced, doc);
+        assert_eq!(Revision(u64::MAX).next(), Revision(0));
     }
 
     #[test]

@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use crate::asset::AssetHash;
 use crate::document::Document;
 use crate::geometry::{Affine, Size};
 use crate::id::{NodeId, PageId};
@@ -37,7 +38,7 @@ impl Default for Limits {
     }
 }
 
-/// What a violation is about.
+/// What a violation or an op error is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Subject {
     /// The document as a whole.
@@ -46,6 +47,9 @@ pub enum Subject {
     Page(PageId),
     /// A node (which may be missing from the document, for a dangling reference).
     Node(NodeId),
+    /// An asset reference (op errors only; validation reports missing assets
+    /// on the node that uses them).
+    Asset(AssetHash),
 }
 
 /// One broken invariant.
@@ -66,6 +70,7 @@ impl fmt::Display for Violation {
             Subject::Document => write!(f, "document")?,
             Subject::Page(id) => write!(f, "page {id}")?,
             Subject::Node(id) => write!(f, "node {id}")?,
+            Subject::Asset(hash) => write!(f, "asset {hash}")?,
         }
         write!(f, ": {}", self.detail)
     }

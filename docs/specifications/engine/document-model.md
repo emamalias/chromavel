@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft — reviewed in T-0040, awaiting approval |
+| **Status** | Approved (2026-12-16, T-0040) |
 | **Milestone** | [M2.1](../../roadmap/phase-02-core-engine.md#m21--document-model) |
 | **Features** | LY-01 – LY-09 (data side), ED-01, ED-02 (data side) |
 | **Priority** | P0 |
@@ -349,7 +349,7 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | --- | --- | --- | --- |
 | 1 | Should `name` uniqueness be encouraged for automation (J8), or should automation address nodes by a separate optional `key` property? | M12.5 | Resolved in T-0040: no `key` in version 1. An optional field with a default is an additive change that needs no format version bump, so M12.5 adds it when its specification defines how it is used |
 | 2 | Is `f32` sufficient for colors when wide gamut arrives ([OQ-09](../../architecture/open-questions.md#oq-09-color-management-beyond-srgb))? | v1.0 format freeze | Open |
-| 3 | Where does a text node's size come from? [SPEC-TYP-001](../typography/text-foundation.md) section 5 stores the last computed size in the model, written by a system-origin transaction, which conflicts with SPEC-COL-001 FR-17 (no derived data written by ops) | M2.1 (bounds) | Proposed in T-0040: bounds queries take a `TextExtents` provider (section 5); the model stores no layout result; SPEC-TYP-001 section 5 changes when it is approved (T-0051). Awaiting the maintainer's decision |
+| 3 | Where does a text node's size come from? [SPEC-TYP-001](../typography/text-foundation.md) section 5 stores the last computed size in the model, written by a system-origin transaction, which conflicts with SPEC-COL-001 FR-17 (no derived data written by ops) | M2.1 (bounds) | Resolved in T-0040 by the maintainer: bounds queries take a `TextExtents` provider (section 5); the model stores no layout result; SPEC-TYP-001 section 5 changes when it is approved (T-0051) |
 | 4 | How are unknown members inside known nested values (a paint, a stroke, a text style) and unknown variants of known enumerations (a newer paint type) preserved? This specification preserves unknown data at document, page and node level only | M2.8 | Open; decide with SPEC-ENG-004 |
 
 ## Change log
@@ -358,3 +358,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against the spike results and SPEC-COL-001 (T-0040). Deferred page guides, image crop and adjustments, and blend modes other than normal to the milestones that introduce them. Added `TextStyle` fields, unknown members, `AssetRef` fields for M2.1, `Limits`, a bounds section with `Option<Rect>` bounds and the `TextExtents` provider, invariant I-11 and clarified I-6, I-7 and I-10. Added `parent`, `page_of`, `pages` and `validate_with`. Added tests T-9 and T-10 and the performance and build criteria from M2.1. Chose `serde_json::Value` for opaque data. Resolved open question 1; added 3 and 4 |
+| 2026-12-16 | Approved by the maintainer; open question 3 resolved with the `TextExtents` provider |

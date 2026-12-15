@@ -204,7 +204,7 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | 1 | Color emoji format support in the chosen glyph renderer | M2.7 spike | Open |
 | 2 | Should the stored `size` on text nodes be omitted from files and recomputed on load? | M2.8 | Leaning: store it, so files render sensibly in tools without the font |
 | 3 | Hyphenation | M5.5 | Not in the MVP |
-| 4 | Section 5 and open question 2 store the laid-out size in the model, and section 7 sets content through `TextPatch`. The T-0040 review proposes instead that bounds queries take a layout-size provider ([SPEC-ENG-001](../engine/document-model.md#open-questions) open question 3) and that content changes through the ranged `EditText` op ([SPEC-ENG-002](../engine/operations-and-history.md#open-questions) open question 1), both following SPEC-COL-001 | Approval of this specification (T-0051) | Apply the maintainer's decision on those two questions to sections 5 and 7 |
+| 4 | Section 5 and open question 2 store the laid-out size in the model, and section 7 sets content through `TextPatch`. The T-0040 review proposes instead that bounds queries take a layout-size provider ([SPEC-ENG-001](../engine/document-model.md#open-questions) open question 3) and that content changes through the ranged `EditText` op ([SPEC-ENG-002](../engine/operations-and-history.md#open-questions) open question 1), both following SPEC-COL-001 | Approval of this specification (T-0051) | The maintainer chose the provider and `EditText` in T-0040 (2026-12-16); sections 5 and 7 and open question 2 change accordingly when this specification is approved |
 
 ## Change log
 

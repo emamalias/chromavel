@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.1 (document model), which starts with T-0040, the review and approval of SPEC-ENG-001 and SPEC-ENG-002.
+**Next milestone:** M2.1 (document model): SPEC-ENG-001 approved (T-0040); implementation is T-0108 – T-0117.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -45,7 +45,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Not started |
+| M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Spec ready |
 | M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Not started |
 | M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Not started |

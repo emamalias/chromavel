@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft — reviewed in T-0040, awaiting approval |
+| **Status** | Approved (2026-12-16, T-0040) |
 | **Milestone** | [M2.2](../../roadmap/phase-02-core-engine.md#m22--ops-transactions-and-history) |
 | **Features** | ED-10 |
 | **Priority** | P0 |
@@ -244,7 +244,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Should text content changes be a range-based op from the start rather than replacing the string in `TextPatch`? | M3.6 at the latest; collaboration needs it | Proposed in T-0040: `EditText { id, range, insert }` is in the op set from M2.2 and `TextPatch` has no `content`, because SPEC-COL-001 FR-15 rules out whole-string replacement; programmatic sets use a full-range `EditText`. Awaiting the maintainer's decision |
+| 1 | Should text content changes be a range-based op from the start rather than replacing the string in `TextPatch`? | M3.6 at the latest; collaboration needs it | Proposed in T-0040: `EditText { id, range, insert }` is in the op set from M2.2 and `TextPatch` has no `content`, because SPEC-COL-001 FR-15 rules out whole-string replacement; programmatic sets use a full-range `EditText`. Decided by the maintainer in T-0040 |
 | 2 | Index-based positions versus position keys | M9.1 | [OQ-18](../../architecture/open-questions.md#oq-18-child-ordering-representation) |
 
 ## Change log
@@ -253,3 +253,4 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
+| 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |

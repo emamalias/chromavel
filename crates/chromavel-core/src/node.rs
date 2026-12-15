@@ -154,6 +154,13 @@ impl Node {
         self.kind.children()
     }
 
+    /// The same node with another parent, for building corrupt trees in tests.
+    #[cfg(test)]
+    pub(crate) fn with_parent(mut self, parent: ParentRef) -> Self {
+        self.parent = parent;
+        self
+    }
+
     /// Mutable child list for container kinds; `None` for leaves.
     #[cfg(test)]
     pub(crate) fn children_mut(&mut self) -> Option<&mut Vec<NodeId>> {

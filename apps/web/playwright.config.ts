@@ -1,9 +1,12 @@
 // End-to-end tests of apps/web (testing-strategy.md). Each suite runs against a
 // production build served by `vite preview`. Against `dist/`: `engine.spec.ts`
 // (SPEC-EDT-010 T-18), `routes.spec.ts` (T-9), `commands.spec.ts` (FR-15 – FR-20),
-// `editor.spec.ts` (T-10, T-13) and `unsupported.spec.ts` (T-16). Against the test-hooks
-// build `dist-test-hooks/`: `test-hooks.spec.ts` (T-19), `render-spike.spec.ts` (M1.4) and
-// `gallery.spec.ts` (FR-35). Build both first: `just test-e2e` does.
+// `editor.spec.ts` (T-10, T-13), `unsupported.spec.ts` (T-16), `theme.spec.ts` (T-12) and
+// `layout-shift.spec.ts` (T-14). Against the test-hooks build `dist-test-hooks/`, which has
+// the development routes and the pseudo-locale: `test-hooks.spec.ts` (T-19),
+// `render-spike.spec.ts` (M1.4), `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11),
+// `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17). Build both first:
+// `just test-e2e` does.
 // The shell suites import `test` from `e2e/fixtures.ts`, which stands in for graphics
 // where a browser has none (TD-29); `render-spike.spec.ts` does not.
 // CHROMAVEL_E2E_GPU=1 gives headless Chromium the GPU flags WebGPU needs on Linux; it
@@ -40,12 +43,21 @@ export default defineConfig({
         "commands.spec.ts",
         "editor.spec.ts",
         "unsupported.spec.ts",
+        "theme.spec.ts",
+        "layout-shift.spec.ts",
       ],
       use: { ...use, baseURL: release },
     },
     {
       name: `${name}-test-hooks`,
-      testMatch: ["test-hooks.spec.ts", "render-spike.spec.ts", "gallery.spec.ts"],
+      testMatch: [
+        "test-hooks.spec.ts",
+        "render-spike.spec.ts",
+        "gallery.spec.ts",
+        "a11y.spec.ts",
+        "snapshots.spec.ts",
+        "pseudo-locale.spec.ts",
+      ],
       use: { ...use, baseURL: testHooks },
     },
   ]),

@@ -76,11 +76,12 @@
     font-size: var(--font-size-l);
   }
 
-  /* ToggleButton: the selected state is marked by color and a border, so that it stays
-     distinguishable in forced-colors mode. */
+  /* ToggleButton: the selected state is marked by a background and an accent border, so
+     that it stays distinguishable in forced-colors mode; the text keeps the contrast of
+     text on the selected background (TR-3). */
   .button[data-selected] {
     border-color: var(--color-accent);
-    color: var(--color-accent);
+    color: var(--color-text);
     background: var(--color-selected);
   }
 

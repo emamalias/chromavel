@@ -160,6 +160,9 @@ jobs:
       - name: Install Playwright browsers and their system dependencies
         run: pnpm --filter @chromavel/web exec playwright install --with-deps chromium firefox webkit
       - run: just test-e2e
+        env:
+          # Compare visual snapshots against the committed baselines (SPEC-EDT-010 T-15).
+          CHROMAVEL_E2E_SNAPSHOTS: "1"
 
   repository:
     name: Docs and crate rules

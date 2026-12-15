@@ -1,0 +1,49 @@
+# Visual snapshot baselines (SPEC-EDT-010 T-15, open question 1). Snapshots depend on the
+# fonts and rendering of the machine that takes them, so baselines are taken on the image
+# CI compares them on. Run this by hand after a visual change; download the artifact and
+# commit its files into apps/web/e2e/snapshots.spec.ts-snapshots/.
+name: Visual snapshot baselines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baselines:
+    name: Take baselines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: just@1.59.0,wasm-bindgen@0.2.130
+      - name: Install Playwright's Chromium and its system dependencies
+        run: pnpm --filter @chromavel/web exec playwright install --with-deps chromium
+      # Playwright serves both builds.
+      - run: just build-web build-web-test-hooks
+      - name: Take the snapshots
+        env:
+          CHROMAVEL_E2E_SNAPSHOTS: "1"
+          CHROMAVEL_E2E_SNAPSHOTS_UPDATE: "1"
+        run: >-
+          pnpm --filter @chromavel/web exec playwright test snapshots.spec.ts
+          --project=chromium-test-hooks --update-snapshots=all
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snapshot-baselines
+          path: apps/web/e2e/snapshots.spec.ts-snapshots/
+          if-no-files-found: error

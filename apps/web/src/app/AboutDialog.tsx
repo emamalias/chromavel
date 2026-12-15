@@ -21,9 +21,9 @@ function EngineDetails() {
   return (
     <dl>
       <dt>{t("about.engine.version")}</dt>
-      <dd>{info.version}</dd>
+      <dd translate="no">{info.version}</dd>
       <dt>{t("about.engine.build")}</dt>
-      <dd>{info.buildHash}</dd>
+      <dd translate="no">{info.buildHash}</dd>
       <dt>{t("about.engine.protocol")}</dt>
       <dd>{t("about.engine.protocolValue", { protocol: info.protocol })}</dd>
       <dt>{t("about.engine.graphicsBackend")}</dt>

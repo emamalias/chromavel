@@ -137,6 +137,9 @@ dependencies = [
 [[package]]
 name = "chromavel-core"
 version = "0.1.0"
+dependencies = [
+ "thiserror",
+]
 
 [[package]]
 name = "chromavel-engine"

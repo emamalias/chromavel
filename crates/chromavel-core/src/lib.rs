@@ -2,14 +2,12 @@
 //!
 //! This crate has no I/O, GPU, clock, randomness or platform dependencies;
 //! see `docs/architecture/system-overview.md#crate-dependency-rules`.
+//! The document model is specified in
+//! `docs/specifications/engine/document-model.md` (SPEC-ENG-001).
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn crate_is_built_as_chromavel_core() {
-        assert_eq!(env!("CARGO_PKG_NAME"), "chromavel-core");
-    }
-}
+pub mod id;
+
+pub use id::{DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds};

@@ -3,6 +3,13 @@
 
 # WebAssembly build output (`just build-wasm`)
 /packages/engine-client/wasm/
+/packages/engine-client/wasm-test-hooks/
+
+# Web app builds and Playwright output (`just build-web`, `just test-e2e`)
+/apps/web/dist/
+/apps/web/dist-test-hooks/
+/apps/web/test-results/
+/apps/web/playwright-report/
 
 # pnpm dependencies
 node_modules/

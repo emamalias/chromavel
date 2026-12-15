@@ -5,30 +5,51 @@
 default:
     @just --list
 
-# Install the pinned Rust toolchain and targets, the JavaScript dependencies and cargo-deny.
+# Install the pinned Rust toolchain and targets, the JavaScript dependencies, cargo-deny, wasm-bindgen and Playwright's browsers.
 setup:
     rustup toolchain install
     pnpm install --frozen-lockfile
     cargo install cargo-deny --locked --version 0.22.3
     cargo install wasm-bindgen-cli --locked --version 0.2.130
+    pnpm --filter @chromavel/web exec playwright install chromium firefox webkit
 
-# Build the Rust workspace and the WebAssembly engine.
-build: build-wasm
+# TODO(T-0095): rebuild the engine on Rust changes (watch mode) and measure the edit-to-reload loop.
+# The web app on the Vite development server, with the release engine built once.
+dev: build-wasm
+    pnpm --filter @chromavel/web exec vite
+
+# Build the Rust workspace, the WebAssembly engine and the web app.
+build: build-web
     cargo build --workspace
 
+# Production build of apps/web into apps/web/dist/.
+build-web: build-wasm
+    pnpm --filter @chromavel/web exec vite build
+
+# apps/web against the test-hooks engine, into apps/web/dist-test-hooks/; for end-to-end tests only, never deployed.
+build-web-test-hooks: build-wasm-test-hooks
+    pnpm --filter @chromavel/web exec vite build --mode test-hooks
+
 # Release WebAssembly engine into packages/engine-client/wasm/, optimized, with a size report (SPEC-ENG-003 TR-8).
-build-wasm:
+build-wasm: (_wasm "" "packages/engine-client/wasm")
+
+# The same engine with the `test-hooks` feature, for browser tests only (SPEC-ENG-003 T-12); never deployed.
+build-wasm-test-hooks: (_wasm "test-hooks" "packages/engine-client/wasm-test-hooks")
+
+_wasm features out:
     CHROMAVEL_BUILD_HASH="$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)" \
-        cargo build -p chromavel-wasm --target wasm32-unknown-unknown --profile wasm-release --locked
-    wasm-bindgen --target web --out-dir packages/engine-client/wasm --out-name chromavel_engine \
+        cargo build -p chromavel-wasm --target wasm32-unknown-unknown --profile wasm-release --locked \
+        {{ if features == "" { "" } else { "--features " + features } }}
+    wasm-bindgen --target web --out-dir {{ out }} --out-name chromavel_engine \
         target/wasm32-unknown-unknown/wasm-release/chromavel_wasm.wasm
     pnpm exec wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
         --enable-mutable-globals --enable-reference-types --enable-multivalue \
-        packages/engine-client/wasm/chromavel_engine_bg.wasm -o packages/engine-client/wasm/chromavel_engine_bg.wasm
-    node tools/src/wasm-size.ts packages/engine-client/wasm/chromavel_engine_bg.wasm
+        {{ out }}/chromavel_engine_bg.wasm -o {{ out }}/chromavel_engine_bg.wasm
+    node tools/src/wasm-size.ts {{ out }}/chromavel_engine_bg.wasm
 
-# Run every check, as CI runs them (the dependency policy is separate: `just deny`).
-check: fmt-check lint test-rust test-wasm test-web doc-rust gen-types-check deps-check docs-check
+# The TypeScript type check needs the engine's bindings, so the engine is built first.
+# Run every check, as CI runs them (the dependency policy is separate: `just deny`; browser tests: `just test-e2e`).
+check: fmt-check build-wasm lint test-rust test-wasm test-web doc-rust gen-types-check deps-check docs-check
 
 # Format Rust and TypeScript sources.
 fmt:
@@ -55,7 +76,7 @@ lint-rust:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
     cargo clippy -p chromavel-wasm --all-targets --all-features --target wasm32-unknown-unknown -- -D warnings
 
-# ESLint and the TypeScript type check.
+# ESLint and the TypeScript type check; the type check needs `just build-wasm` first.
 lint-web:
     pnpm -r lint
     pnpm -r typecheck
@@ -72,6 +93,10 @@ test-wasm:
 # TypeScript tests (Vitest).
 test-web:
     pnpm -r test
+
+# Browser tests (Playwright: Chromium, Firefox, WebKit) against the production and test-hooks builds of apps/web.
+test-e2e: build-web build-web-test-hooks
+    pnpm --filter @chromavel/web exec playwright test
 
 # Regenerate the TypeScript bridge types from Rust (ADR-022) and format them.
 gen-types:

@@ -226,12 +226,14 @@ M1.3 implements only: `init` and `ready` with the protocol check; the query `Get
 
 | Member | Description |
 | --- | --- |
-| `EngineClient.create(options): Promise<EngineClient>` | Start worker, handshake |
-| `dispatch(command): Promise<CommandOutcome>` | Rejects with `EngineError` |
-| `query(query): Promise<QueryResult>` | Rejects with `EngineError` |
+| `EngineClient.create(options): Promise<EngineClient>` | Start worker, handshake; rejects if the engine never becomes ready |
+| `EngineClient.start(options): EngineClient` | Same, returning at once with status `starting`; requests are queued; `ready` is a promise for the handshake |
+| `dispatch(command): Promise<CommandOutcome>` | Rejects with an `EngineRequestError`, an `Error` whose `error` field is the `EngineError` |
+| `query(query): Promise<QueryResult>` | Rejects with an `EngineRequestError` |
 | `sendInput(event): void` | Fire and forget |
 | `on(eventType, handler): Unsubscribe` | Event subscription |
-| `status` | `starting`, `ready`, `failed`, `disposed` (observable) |
+| `status` | `starting`, `ready`, `failed`, `disposed`; observed with `onStatusChange(listener): Unsubscribe`; `failure` holds the `EngineError` when `failed` |
+| `info`, `capabilities` | From `ready` |
 | `dispose()` | Terminate |
 
 View-model patches are applied to stores by the client package; components do not subscribe to raw events.
@@ -298,7 +300,7 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 
 ## 11. Acceptance criteria
 
-- [ ] The web app shows engine information obtained through `GetEngineInfo` (M1.3).
+- [x] The web app shows engine information obtained through `GetEngineInfo` (M1.3).
 - [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3).
 - [ ] Every initial command works through the worker, updates view models and is undoable where stated (M2.3).
 - [ ] TypeScript message types are generated; CI fails when they are stale.
@@ -321,9 +323,9 @@ M1.3:
 
 - [ ] 1. `chromavel-engine` with the `protocol` module (envelope, errors, `EngineInfo`, dispatcher); `chromavel-wasm` adapter; WebAssembly build pipeline with size-optimized profile, `wasm-opt` and Brotli size report (T-1, T-13).
 - [x] 2. Type-generation spike ([OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge)) and ADR; generated types wired into `just gen-types` and a CI staleness check (T-8).
-- [ ] 3. Worker entry, module loading, `init` and `ready` handshake with protocol check.
-- [ ] 4. `EngineClient` with request correlation, status, queueing before ready, timeouts and load failure (T-7).
-- [ ] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12).
+- [x] 3. Worker entry, module loading, `init` and `ready` handshake with protocol check.
+- [x] 4. `EngineClient` with request correlation, status, queueing before ready, timeouts and load failure (T-7).
+- [ ] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12). Done except T-5, which comes with the headless-browser `wasm-bindgen-test` job (T-0025).
 - [ ] 6. CI: WebAssembly build, `wasm-bindgen-test` job, Playwright job, static-site artifact; record size and ready-time baselines.
 
 M2.3:
@@ -355,3 +357,4 @@ M2.3:
 | 2026-12-15 | Approved by the maintainer for the M1.3 scope; the M2.3 scope stays Draft until reviewed against SPEC-ENG-001, SPEC-ENG-002 and the M1.4 spike results |
 | 2026-12-15 | Open question 3 resolved: protocol types live in `chromavel-engine` |
 | 2026-12-15 | ADR-022 (type generation and encoding): TR-9 added; section 5, dependencies and open question 1 updated; step 2 done |
+| 2026-12-15 | Client API: requests reject with `EngineRequestError` carrying the `EngineError` (a rejection is an `Error`); `start`, `ready`, `onStatusChange`, `failure`, `info` and `capabilities` named; steps 3 and 4 done |

@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-15 | M1.3 | Worker bootstrap (T-0021) in review. T-11 and T-12 pass in Chromium and Firefox locally and in WebKit in the Playwright 1.65.1 container; Safari itself is not yet checked by hand. Headless time to `ready` on a development machine (not the reference laptop): Chromium 24 ms, Firefox 59 ms. Release engine 118.0 KiB raw, 41.0 KiB Brotli. |
 | 2026-12-15 | M1.3 | Spec ready: SPEC-ENG-003 approved for its M1.3 scope; protocol types live in `chromavel-engine`, created in M1.3. The input-latency spike (T-0023) moves to M3.1, where ADR-005 and OQ-04 already place that measurement. |
 | 2026-12-15 | M1.2 | Done. Each gate was shown to fail in CI on a deliberately broken change (draft pull request #2, closed): rustfmt, Clippy, Rust test, rustdoc, Prettier, ESLint, type check, Vitest, crate dependency direction, broken link, broken anchor, GPL crate, GPL npm package, unsigned commit. Clean runs take under a minute per job. Branch protection on `main` requires the five CI checks. |
 | 2026-12-15 | M1.2 | Scope change: the static-site build artifact moves to M1.3 (T-0093), because `apps/web` has no build until the WebAssembly pipeline and Vite setup exist. |

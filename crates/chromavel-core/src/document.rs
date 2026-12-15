@@ -20,7 +20,7 @@ use crate::node::{Node, ParentRef};
 /// they need no stronger mixing.
 // TODO(TD-31): crafted IDs from untrusted files can collide; key per document if M2.8 shows it matters.
 #[derive(Debug, Default, Clone, Copy)]
-struct IdHasher(u64);
+pub(crate) struct IdHasher(u64);
 
 impl Hasher for IdHasher {
     fn finish(&self) -> u64 {
@@ -46,7 +46,7 @@ impl Hasher for IdHasher {
 }
 
 /// Builds [`IdHasher`]s; no random state.
-type FixedState = BuildHasherDefault<IdHasher>;
+pub(crate) type FixedState = BuildHasherDefault<IdHasher>;
 
 /// Color space of a document. Only sRGB exists in version 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -59,11 +59,11 @@ pub enum ColorSpace {
 /// One page: an unbounded canvas holding top-level nodes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Page {
-    id: PageId,
-    name: String,
-    children: Vec<NodeId>,
-    extensions: ExtensionMap,
-    unknown: UnknownMembers,
+    pub(crate) id: PageId,
+    pub(crate) name: String,
+    pub(crate) children: Vec<NodeId>,
+    pub(crate) extensions: ExtensionMap,
+    pub(crate) unknown: UnknownMembers,
 }
 
 impl Page {
@@ -147,17 +147,17 @@ impl Revision {
 /// change followed by its inverse compares equal (SPEC-ENG-002 FR-14).
 #[derive(Debug, Clone)]
 pub struct Document {
-    id: DocumentId,
-    revision: Revision,
-    name: String,
-    color_space: ColorSpace,
-    dpi: f64,
-    pages: Vec<PageId>,
-    page_data: HashMap<PageId, Page, FixedState>,
-    nodes: HashMap<NodeId, Node, FixedState>,
-    assets: BTreeMap<AssetHash, AssetRef>,
-    extensions: ExtensionMap,
-    unknown: UnknownMembers,
+    pub(crate) id: DocumentId,
+    pub(crate) revision: Revision,
+    pub(crate) name: String,
+    pub(crate) color_space: ColorSpace,
+    pub(crate) dpi: f64,
+    pub(crate) pages: Vec<PageId>,
+    pub(crate) page_data: HashMap<PageId, Page, FixedState>,
+    pub(crate) nodes: HashMap<NodeId, Node, FixedState>,
+    pub(crate) assets: BTreeMap<AssetHash, AssetRef>,
+    pub(crate) extensions: ExtensionMap,
+    pub(crate) unknown: UnknownMembers,
 }
 
 impl Document {

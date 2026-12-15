@@ -5,15 +5,17 @@
 //! machine-readable (SPEC-ENG-002 section 7).
 
 mod structure;
+mod toplevel;
 
 use std::fmt;
 use std::ops::Range;
 
+use crate::asset::{AssetHash, AssetRef};
 use crate::change::{Change, ChangeKind, ChangeSet};
-use crate::document::Document;
-use crate::id::NodeId;
+use crate::document::{Document, Page};
+use crate::id::{NodeId, PageId};
 use crate::node::{Node, ParentRef};
-use crate::patch::{KindPatch, PropPatch};
+use crate::patch::{DocumentPatch, KindPatch, PagePatch, PropPatch};
 use crate::validate::{
     Subject, geometry, positive_size, size, valid_box_mode, valid_opacity, valid_paint,
     valid_stroke, valid_text_style, valid_transform,
@@ -70,6 +72,50 @@ pub enum Op {
         range: Range<usize>,
         /// Text to put in its place.
         insert: String,
+    },
+    /// Sets the properties named by `patch` on page `id`.
+    SetPageProps {
+        /// The page to change.
+        id: PageId,
+        /// The properties to set.
+        patch: PagePatch,
+    },
+    /// Inserts a page with its nodes at `index` in the page list. `nodes` holds
+    /// every node of the subtrees listed in the page's child list.
+    InsertPage {
+        /// The page, with its child list.
+        page: Page,
+        /// The nodes on the page, in any order.
+        nodes: Vec<Node>,
+        /// Position in the page list, `0..=len`.
+        index: usize,
+    },
+    /// Removes a page with all its nodes. The last page cannot be removed.
+    RemovePage {
+        /// The page to remove.
+        id: PageId,
+    },
+    /// Moves a page to `index` in the page list (counted after it is taken out).
+    MovePage {
+        /// The page to move.
+        id: PageId,
+        /// Its new position.
+        index: usize,
+    },
+    /// Sets the document properties named by `patch`.
+    SetDocumentProps {
+        /// The properties to set.
+        patch: DocumentPatch,
+    },
+    /// Adds an asset reference to the asset table.
+    AddAsset {
+        /// The reference; its hash must not be in the table.
+        asset: AssetRef,
+    },
+    /// Removes an asset reference that no node uses.
+    RemoveAsset {
+        /// Hash of the asset.
+        hash: AssetHash,
     },
 }
 
@@ -224,6 +270,13 @@ impl Document {
             Op::RemoveNode { id } => self.remove_node(id),
             Op::MoveNode { id, parent, index } => self.move_node(id, parent, index),
             Op::EditText { id, range, insert } => self.edit_text(id, range, &insert),
+            Op::SetPageProps { id, patch } => self.set_page_props(id, patch),
+            Op::InsertPage { page, nodes, index } => self.insert_page(page, nodes, index),
+            Op::RemovePage { id } => self.remove_page(id),
+            Op::MovePage { id, index } => self.move_page(id, index),
+            Op::SetDocumentProps { patch } => self.set_document_props(patch),
+            Op::AddAsset { asset } => self.add_asset(asset),
+            Op::RemoveAsset { hash } => self.remove_asset(hash),
         }
     }
 

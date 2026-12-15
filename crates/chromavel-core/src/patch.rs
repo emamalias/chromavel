@@ -12,6 +12,7 @@
 
 use crate::asset::AssetHash;
 use crate::change::PropMask;
+use crate::document::{Document, Page};
 use crate::extension::{ExtensionMap, Value};
 use crate::geometry::{Affine, Size};
 use crate::node::{BlendMode, Node, NodeKind, ShapeGeometry, TextAlign, TextBoxMode, TextStyle};
@@ -104,6 +105,57 @@ pub struct TextPatch {
     pub box_mode: Option<TextBoxMode>,
     /// Alignment.
     pub align: Option<TextAlign>,
+}
+
+/// Changes to the properties of a page.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PagePatch {
+    /// Name.
+    pub name: Option<String>,
+    /// Extension data.
+    pub extensions: ExtensionsPatch,
+}
+
+/// Changes to the properties of the document.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DocumentPatch {
+    /// Name.
+    pub name: Option<String>,
+    /// Resolution; positive and finite.
+    pub dpi: Option<f64>,
+    /// Extension data.
+    pub extensions: ExtensionsPatch,
+}
+
+impl PagePatch {
+    /// Sets the named properties of `page`; returns the previous values and the
+    /// mask of what changed (`NAME`, `EXTENSIONS`).
+    pub(crate) fn apply_to(self, page: &mut Page) -> (Self, PropMask) {
+        let mut mask = PropMask::EMPTY;
+        let name = set(&mut page.name, self.name, PropMask::NAME, &mut mask);
+        let extensions = apply_extensions(&mut page.extensions, self.extensions, &mut mask);
+        (Self { name, extensions }, mask)
+    }
+}
+
+impl DocumentPatch {
+    /// Sets the named properties of `doc`; returns the previous values and
+    /// whether anything changed.
+    pub(crate) fn apply_to(self, doc: &mut Document) -> (Self, bool) {
+        let mut mask = PropMask::EMPTY;
+        // Any bit will do: the document has one kind of change record.
+        let name = set(&mut doc.name, self.name, PropMask::NAME, &mut mask);
+        let dpi = set(&mut doc.dpi, self.dpi, PropMask::NAME, &mut mask);
+        let extensions = apply_extensions(&mut doc.extensions, self.extensions, &mut mask);
+        (
+            Self {
+                name,
+                dpi,
+                extensions,
+            },
+            !mask.is_empty(),
+        )
+    }
 }
 
 impl PropPatch {

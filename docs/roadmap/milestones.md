@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 5 |
+| v0.1 (MVP) | 29 | 6 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M1.6, now that M1.4 is closed; M2.1 is also ready.
+**Next milestone:** M2.1 (document model), which starts with T-0040, the review and approval of SPEC-ENG-001 and SPEC-ENG-002.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -39,7 +39,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Done |
 | M1.5 | Application shell and design system base | v0.1 | M | M1.1 | [SPEC-EDT-010](../specifications/editor/application-shell.md) | Done |
-| M1.6 | Headless CLI and golden-image harness | v0.1 | M | M1.4 | Phase file | In progress |
+| M1.6 | Headless CLI and golden-image harness | v0.1 | M | M1.4 | Phase file | Done |
 
 ## Phase 2 — [Core engine](phase-02-core-engine.md)
 

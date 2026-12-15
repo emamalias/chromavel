@@ -117,6 +117,6 @@ flowchart LR
 - **Performance:** a golden test renders and compares a 1024 × 1024 image in under one second on CI after adapter initialization.
 - **Acceptance criteria:**
   - [x] `chromavel render` produces a PNG identical within tolerance to the browser's output for the test scene. Verified 2026-12-15 by `render-spike.spec.ts` against `tests/golden/spike-scene.png` (cross-backend class): Chromium's WebGL2 on SwiftShader, as in CI, 24 of 65,536 pixels differ; Firefox's WebGL2 on an AMD GPU, 1. WebKit could not launch on the maintainer's machine.
-  - [ ] Golden tests run in CI on a machine without a GPU.
+  - [x] Golden tests run in CI on a machine without a GPU. Verified 2026-12-15: the "Golden images" job on `ubuntu-24.04` (no GPU) installed `mesa-vulkan-drivers` `24.0.5-1ubuntu1` and passed `just test-golden` (2 tests) with the driver pin enforced ([#27](https://github.com/emamalias/chromavel/pull/27)).
   - [x] A deliberate one-shade color change in the scene fails the test and produces a difference image. Verified 2026-12-15: lowering one quad's green by 1/255 in `scene.rs` failed `spike_scene` on the pinned Lavapipe (1,355 pixels differ) and wrote `target/golden/spike-scene/difference.png`, which marks that quad.
 - **Complexity:** Medium

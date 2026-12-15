@@ -206,7 +206,7 @@ Carried out inside the milestones named, not as a separate milestone.
 - [ ] 6. (M2.3) Selection and view models tolerate external changes (T-7).
 - [ ] 7. (M2.7, M3.6) Ranged text ops and caret adjustment (T-10).
 - [ ] 8. (M3.2) Interactions tolerate or cancel on external changes (T-7).
-- [ ] 9. (M1.2) Add the review checklist item: "New ops target by ID, are deterministic, serializable and fine-grained (SPEC-COL-001)".
+- [x] 9. (M1.2) Add the review checklist item: "New ops target by ID, are deterministic, serializable and fine-grained (SPEC-COL-001)".
 - [ ] 10. (M9.1) Revisit this specification with the chosen model; supersede it with SPEC-COL-005.
 
 ## Open questions

@@ -119,6 +119,7 @@ chromavel/
 ├── packages/
 │   ├── engine-client/          # M1.3  worker wrapper and generated types
 │   └── ui/                     # M1.5  design tokens and components
+├── tools/                      # M1.2  repository checks: links, crate rules, licenses, sign-off
 ├── assets/
 │   ├── fonts/                  # bundled open fonts
 │   └── shaders/                # WGSL sources
@@ -130,7 +131,7 @@ chromavel/
 
 ### Crate dependency rules
 
-Dependencies point downward only. CI enforces this ([testing-strategy.md](../development/testing-strategy.md#ci-gates)).
+Dependencies point downward only. CI enforces this ([testing-strategy.md](../development/testing-strategy.md#ci-gates)) with `just deps-check`, which encodes the graph below and the rules after it in `tools/src/crate-deps.ts`; a crate missing from the graph fails the check. The rules apply to normal and build dependencies; dev-dependencies are exempt, so tests may use harnesses such as `wasm-bindgen-test`.
 
 ```mermaid
 flowchart TD

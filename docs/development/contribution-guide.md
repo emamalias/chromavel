@@ -13,7 +13,7 @@ Chromavel is at the start of implementation: the repository contains the documen
 
 The project is licensed under MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)), and contributions are accepted under the same license with a Developer Certificate of Origin sign-off ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)): add a `Signed-off-by:` line to each commit with `git commit -s`. By signing off you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): that you wrote the change or otherwise have the right to submit it under the project license. There is no contributor license agreement and you keep your copyright.
 
-Until the repository scaffold and CI exist (M1.1, M1.2), pull requests are limited to documentation.
+The CI gates ([M1.2](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)) run on every pull request, including a check that every commit is signed off. Code contributions are welcome for tasks whose specification is approved.
 
 ## Ways to contribute
 
@@ -87,11 +87,11 @@ Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md) (Co
 
 Recorded here so that they are applied when the repository opens for code (M1.2):
 
-- Protect `main`: require pull requests, passing checks and one approving review; disallow force pushes.
+- Protect `main`: require pull requests and passing checks; disallow force pushes. While the project has one maintainer no approving review is required, because GitHub does not let authors approve their own pull requests; require one approving review once there is a second maintainer. The required checks are the jobs of `.github/workflows/ci.yml`: `Rust`, `TypeScript`, `Docs and crate rules`, `Dependency policy` and `DCO sign-off`.
 - Require linear history (squash merge).
 - Enable private vulnerability reporting (enabled 2026-12-15; [`SECURITY.md`](../../SECURITY.md) relies on it) and dependency alerts.
-- Workflows run with least-privilege tokens; workflows from forks do not receive secrets.
-- A `CODEOWNERS` file maps `crates/chromavel-core`, the file-format code, the bridge and `docs/architecture` to their reviewers.
+- Workflows run with least-privilege tokens (`contents: read`) and actions pinned to full commit SHAs; workflows from forks do not receive secrets.
+- [`.github/CODEOWNERS`](../../.github/CODEOWNERS) maps `crates/chromavel-core`, the file-format code, the bridge, `docs/architecture` and the CI and dependency policy to their reviewers.
 
 ## Getting help
 

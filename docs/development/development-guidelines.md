@@ -57,21 +57,24 @@ The task runner is [`just`](https://just.systems/), so that local and CI invocat
 
 | Purpose | Command | What it runs | Available |
 | --- | --- | --- | --- |
-| Install toolchains and dependencies | `just setup` | `rustup toolchain install` (toolchain and targets from `rust-toolchain.toml`), `pnpm install --frozen-lockfile`; later also `wasm-bindgen-cli`, `cargo-deny` | Now; tools added with M1.2, M1.3 |
+| Install toolchains and dependencies | `just setup` | `rustup toolchain install` (toolchain and targets from `rust-toolchain.toml`), `pnpm install --frozen-lockfile`, `cargo install cargo-deny`; later also `wasm-bindgen-cli` | Now; `wasm-bindgen-cli` with M1.3 |
 | Run the web app in development | `just dev` | WebAssembly build in watch mode and the Vite dev server | M1.3 |
 | Build everything | `just build` | `cargo build --workspace`; later the WebAssembly release build and `pnpm -r build` | Now; web build with M1.3 |
-| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`; `docs-check` once it exists | Now |
+| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`, `doc-rust`, `deps-check`, `docs-check` (the dependency policy is separate: `just deny`) | Now |
 | Format | `just fmt` | `cargo fmt --all`, `pnpm format` (Prettier; Markdown is excluded) | Now |
-| Check formatting | `just fmt-check` | `cargo fmt --all -- --check`, `pnpm format:check` | Now |
-| Lint | `just lint` | `cargo clippy --workspace --all-targets -- -D warnings`, `pnpm -r lint`, `pnpm -r typecheck` | Now |
+| Check formatting | `just fmt-check` | `fmt-check-rust` (`cargo fmt --all -- --check`) and `fmt-check-web` (`pnpm format:check`) | Now |
+| Lint | `just lint` | `lint-rust` (`cargo clippy --workspace --all-targets -- -D warnings`) and `lint-web` (`pnpm -r lint`, `pnpm -r typecheck`) | Now |
 | Rust tests | `just test-rust` | `cargo test --workspace` | Now |
 | TypeScript tests | `just test-web` | `pnpm -r test` (Vitest) | Now |
+| Rust documentation | `just doc-rust` | `cargo doc --workspace --no-deps` with warnings denied | Now |
+| Crate dependency rules | `just deps-check` | `tools/src/crate-deps.ts` over `cargo metadata`: the [crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | Now |
 | Golden-image tests | `just test-golden` | Renders the golden suite with the software adapter and compares | M1.6 |
 | Update golden images | `just golden-update <name>` | Regenerates named references; requires review of the image diff | M1.6 |
 | End-to-end tests | `just test-e2e` | Playwright against a production build | With the first end-to-end test |
 | Benchmarks | `just bench` | Criterion benchmarks and the frame-time harness | With the first benchmark |
-| Dependency policy | `just deny` | `cargo deny check`, `pnpm audit` | M1.2 (T-0015) |
-| Documentation checks | `just docs-check` | Markdown link and anchor check over `docs/`, `README.md`, `CLAUDE.md` | M1.2 (T-0017) |
+| Dependency policy | `just deny` | `cargo deny check` (`deny.toml`), `pnpm audit`, `tools/src/npm-licenses.ts` (npm licenses against the `deny.toml` allow-list); needs network | Now |
+| Documentation checks | `just docs-check` | `tools/src/doc-links.ts`: relative links and heading anchors in `docs/`, `README.md`, `CLAUDE.md` resolve; external links are not checked | Now |
+| DCO sign-off | `just sign-off-check <base>..<head>` | `tools/src/sign-off.ts`: every non-merge commit is signed off by its author | Now |
 | Regenerate bridge types | `just gen-types` | TypeScript types from the Rust bridge definitions; CI fails if the output differs | M1.3 |
 | Headless render | `cargo run -p chromavel-cli -- render <file> -o out.png` | | M1.6 |
 
@@ -90,11 +93,12 @@ A change is done when all of the following hold. The pull request template repea
 - [ ] Rendering changes include golden tests; intentional golden changes are explained and the image diffs were reviewed.
 - [ ] Performance-sensitive changes include a benchmark result compared with the budget in [performance-guidelines.md](performance-guidelines.md).
 - [ ] Public Rust items are documented; user-visible strings are in message catalogs; new UI is keyboard-operable and labeled.
-- [ ] New ops and commands follow the collaboration-readiness rules ([SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md)).
+- [ ] New ops target by ID, are deterministic, serializable and fine-grained ([SPEC-COL-001](../specifications/collaboration/collaboration-readiness.md)).
 - [ ] File-format changes include a version decision, a migration and fixtures ([release-strategy.md](release-strategy.md#file-format-compatibility)).
 - [ ] New dependencies follow [Adding a dependency](#adding-a-dependency).
 - [ ] Shortcuts taken are recorded in [technical-debt.md](../tasks/technical-debt.md); user-visible gaps in [known-limitations.md](../tasks/known-limitations.md).
 - [ ] Checklists and statuses are updated (below).
+- [ ] Every commit is signed off ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)).
 
 A **milestone** is done when every acceptance criterion in its roadmap entry and in its specifications has been verified and ticked, and its status is updated. A **feature** is never marked complete on the strength of merged code alone.
 

@@ -67,17 +67,22 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 | Command | Runs |
 | --- | --- |
-| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile` |
+| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny` |
 | `just build` | `cargo build --workspace` |
-| `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`: run this before reporting work as done |
+| `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`, `doc-rust`, `deps-check`, `docs-check`: run this before reporting work as done |
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
 | `just lint` | Clippy with warnings denied, ESLint, TypeScript type check |
 | `just test-rust` | `cargo test --workspace` |
 | `just test-web` | `pnpm -r test` (Vitest) |
+| `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
+| `just deps-check` | Crate dependency-direction rules |
+| `just docs-check` | Relative links and heading anchors in `docs/`, `README.md`, `CLAUDE.md` |
+| `just deny` | `cargo deny check`, `pnpm audit`, npm license policy (needs network) |
+| `just sign-off-check <range>` | DCO sign-off on every commit in a range |
 
 One test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 
-Not available yet: `just dev`, `just deny`, `just docs-check`, `just gen-types`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. Until `just docs-check` exists, verify by hand that relative links and heading anchors resolve after editing documentation.
+Not available yet: `just dev`, `just gen-types`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
 
 ## Keeping status current
 

@@ -35,7 +35,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | Done |
-| M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Not started |
+| M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | In progress |
 | M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Not started |
 | M1.5 | Application shell and design system base | v0.1 | M | M1.1 | SPEC-EDT-010 (planned) | Not started |
@@ -190,4 +190,5 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-15 | M1.2 | Scope change: the static-site build artifact moves to M1.3 (T-0093), because `apps/web` has no build until the WebAssembly pipeline and Vite setup exist. |
 | 2026-12-15 | — | Roadmap created. No implementation started. |

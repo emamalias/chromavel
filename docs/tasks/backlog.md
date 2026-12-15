@@ -20,13 +20,14 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0014 | CI workflows: Rust (format, Clippy, test, docs), TypeScript (types, lint, test), caching, least-privilege permissions | ops | M1.2 | [CI gates](../development/testing-strategy.md#ci-gates) | M | T-0012 | Not started |
-| T-0015 | `cargo deny` configuration with the license allow-list; `pnpm audit` step | ops | M1.2 | [Adding a dependency](../development/development-guidelines.md#adding-a-dependency) | S | T-0014 | Not started |
-| T-0016 | Crate dependency-direction check in CI | ops | M1.2 | [Crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | S | T-0014 | Not started |
-| T-0017 | Markdown link and anchor check for `docs/`, `README.md`, `CLAUDE.md` in CI | ops | M1.2 | [docs/README.md](../README.md) | S | T-0014 | Not started |
-| T-0018 | Pull request template with the definition of done, including the SPEC-COL-001 review item; DCO sign-off check ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)); `CODEOWNERS`; branch protection | ops | M1.2 | [Definition of done](../development/development-guidelines.md#definition-of-done) | S | T-0014 | Not started |
-| T-0019 | Verify each gate by a deliberately failing change (then revert) | ops | M1.2 | M1.2 acceptance criteria | S | T-0014 – T-0018 | Not started |
+| T-0014 | CI workflows: Rust (format, Clippy, test, docs), TypeScript (types, lint, test), caching, least-privilege permissions | ops | M1.2 | [CI gates](../development/testing-strategy.md#ci-gates) | M | T-0012 | In review |
+| T-0015 | `cargo deny` configuration with the license allow-list; `pnpm audit` step | ops | M1.2 | [Adding a dependency](../development/development-guidelines.md#adding-a-dependency) | S | T-0014 | In review |
+| T-0016 | Crate dependency-direction check in CI | ops | M1.2 | [Crate dependency rules](../architecture/system-overview.md#crate-dependency-rules) | S | T-0014 | In review |
+| T-0017 | Markdown link and anchor check for `docs/`, `README.md`, `CLAUDE.md` in CI | ops | M1.2 | [docs/README.md](../README.md) | S | T-0014 | In review |
+| T-0018 | Pull request template with the definition of done, including the SPEC-COL-001 review item; DCO sign-off check ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)); `CODEOWNERS`; branch protection | ops | M1.2 | [Definition of done](../development/development-guidelines.md#definition-of-done) | S | T-0014 | In review |
+| T-0019 | Verify each gate by a deliberately failing change (then revert) | ops | M1.2 | M1.2 acceptance criteria | S | T-0014 – T-0018 | In progress |
 | T-0020 | `chromavel-wasm` crate; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0012 | Not started |
+| T-0093 | CI builds the static site of `apps/web` and uploads it as a workflow artifact (moved from M1.2: there is no web build before M1.3) | ops | M1.3 | [M1.2 scope](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates) | S | T-0020 | Not started |
 | T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0020 | Not started |
 | T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR | spike | M1.3 | [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge) | M | T-0021 | Not started |
 | T-0023 | **Spike:** input latency through the worker (pointer event to engine to presented frame) on the reference laptop; record result against ADR-005 | spike | M1.3 | [OQ-04](../architecture/open-questions.md#oq-04-input-latency-through-the-worker) | M | T-0021, T-0026 | Not started |

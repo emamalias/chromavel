@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working in this repository. Human contribu
 
 **Chromavel** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
 
-**Current state: M1.1 (scaffold) done; no feature code yet.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
+**Current state: M1.1 (scaffold) and M1.2 (CI and quality gates) done; no feature code yet.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, repository checks in `tools/`, the CI workflow in `.github/workflows/ci.yml`, `deny.toml`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
 
 ## Before you do anything
 
@@ -67,17 +67,22 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 | Command | Runs |
 | --- | --- |
-| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile` |
+| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny` |
 | `just build` | `cargo build --workspace` |
-| `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`: run this before reporting work as done |
+| `just check` | `fmt-check`, `lint`, `test-rust`, `test-web`, `doc-rust`, `deps-check`, `docs-check`: run this before reporting work as done |
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
 | `just lint` | Clippy with warnings denied, ESLint, TypeScript type check |
 | `just test-rust` | `cargo test --workspace` |
 | `just test-web` | `pnpm -r test` (Vitest) |
+| `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
+| `just deps-check` | Crate dependency-direction rules |
+| `just docs-check` | Relative links and heading anchors in `docs/`, `README.md`, `CLAUDE.md` |
+| `just deny` | `cargo deny check`, `pnpm audit`, npm license policy (needs network) |
+| `just sign-off-check <range>` | DCO sign-off on every commit in a range |
 
 One test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 
-Not available yet: `just dev`, `just deny`, `just docs-check`, `just gen-types`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. Until `just docs-check` exists, verify by hand that relative links and heading anchors resolve after editing documentation.
+Not available yet: `just dev`, `just gen-types`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
 
 ## Keeping status current
 

@@ -47,9 +47,9 @@ flowchart LR
 - **Testing:** a deliberately failing change in each category is shown to fail CI (verified once, then reverted).
 - **Performance:** CI for a typical change completes within 15 minutes ([NFR-92](../product/non-functional-requirements.md#maintainability)).
 - **Acceptance criteria:**
-  - [ ] All gates listed in [testing-strategy.md](../development/testing-strategy.md#ci-gates) that apply to existing code are enforced.
-  - [ ] A dependency with a disallowed license fails the build.
-  - [ ] A broken relative link in `docs/` fails the build.
+  - [x] All gates listed in [testing-strategy.md](../development/testing-strategy.md#ci-gates) that apply to existing code are enforced.
+  - [x] A dependency with a disallowed license fails the build.
+  - [x] A broken relative link in `docs/` fails the build.
 - **Complexity:** Small
 
 ## M1.3 — WebAssembly pipeline and worker bootstrap

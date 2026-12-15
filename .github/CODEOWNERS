@@ -1,0 +1,18 @@
+# Reviewers for areas that need a maintainer responsible for them
+# (docs/development/contribution-guide.md#pull-requests). Later lines take precedence.
+
+*                               @emamalias
+
+# Engine core and document model
+/crates/chromavel-core/          @emamalias
+# Project file format
+/crates/chromavel-io/            @emamalias
+# Bridge protocol
+/crates/chromavel-wasm/          @emamalias
+/packages/engine-client/        @emamalias
+# Architecture and decisions
+/docs/architecture/             @emamalias
+# CI, dependency policy and repository rules (supply chain)
+/.github/                       @emamalias
+/deny.toml                      @emamalias
+/tools/                         @emamalias

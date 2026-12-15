@@ -3,6 +3,7 @@
   "references": [
     { "path": "apps/web" },
     { "path": "packages/engine-client" },
-    { "path": "packages/ui" }
+    { "path": "packages/ui" },
+    { "path": "tools" }
   ]
 }

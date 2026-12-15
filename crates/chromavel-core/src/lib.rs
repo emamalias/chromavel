@@ -6,6 +6,9 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+/// Links to [`Missing`].
+pub fn documented() {}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -13,6 +16,3 @@ mod tests {
         assert_eq!(env!("CARGO_PKG_NAME"), "chromavel-core");
     }
 }
-
-/// Links to [`Missing`].
-pub fn documented() {}

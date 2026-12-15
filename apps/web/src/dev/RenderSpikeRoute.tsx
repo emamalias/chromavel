@@ -2,7 +2,7 @@
 // test scene in the spike worker and shows the backend, formats, frame timing and
 // device-loss recoveries. `?backend=webgpu|webgl2` forces a backend and
 // `?intermediate=unorm8` the 8-bit intermediate target. Exists only in development
-// and test-hooks builds. The unsupported-device screen of the shell arrives with M1.5.
+// and test-hooks builds.
 
 import "./render-spike-hooks";
 
@@ -142,8 +142,8 @@ export function RenderSpikeRoute() {
 
   const unsupported = view.status === "failed" && view.error?.code === "gpu.unavailable";
   return (
-    <>
-      <h2>{t("spike.title")}</h2>
+    <main className={styles.page}>
+      <h1>{t("spike.title")}</h1>
       <nav aria-label={t("spike.options")}>
         <ul className={styles.options}>
           <li>
@@ -186,7 +186,7 @@ export function RenderSpikeRoute() {
       >
         {t("spike.loseDevice")}
       </button>
-    </>
+    </main>
   );
 }
 

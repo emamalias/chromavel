@@ -8,6 +8,17 @@ import { type Catalog, catalogLocales, createTranslator } from "./catalog";
 
 const en = {
   "app.title": "Chromavel",
+  "app.documentTitle": "{screen} – Chromavel",
+  "start.empty.title": "No designs yet",
+  "start.empty.body": "Your designs will appear here. Start one to open the editor.",
+  "start.newDesign": "New design",
+  "editor.untitled": "Untitled design",
+  "editor.region.canvas": "Canvas",
+  "notFound.title": "Page not found",
+  "notFound.body": "There is nothing at this address.",
+  "notFound.home": "Go to the start screen",
+  "toast.region": "Notifications",
+  "toast.close": "Close",
   "engine.starting": "Starting the engine…",
   "engine.info":
     "Engine {version} (build {buildHash}), protocol {protocol}, graphics backend: {graphicsBackend}",

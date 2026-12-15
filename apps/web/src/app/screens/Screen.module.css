@@ -1,0 +1,60 @@
+/* Full-page screens: start, not found (SPEC-EDT-010 section 8). */
+@layer features {
+  .screen {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-block-size: 100dvh;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-block-size: 2.5rem;
+    padding-inline: var(--space-5);
+    border-block-end: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .title {
+    margin: 0;
+    font-size: var(--font-size-l);
+    font-weight: var(--font-weight-strong);
+  }
+
+  .main {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-4);
+    padding: var(--space-7) var(--space-5);
+    text-align: center;
+  }
+
+  .heading {
+    margin: 0;
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-strong);
+  }
+
+  .text {
+    max-inline-size: 32rem;
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+    padding-inline: var(--space-5);
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--font-size-s);
+    color: var(--color-text-muted);
+    background: var(--color-surface);
+  }
+
+  .footer p {
+    margin: 0;
+  }
+}

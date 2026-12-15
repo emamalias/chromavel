@@ -1,0 +1,49 @@
+/* The component gallery (SPEC-EDT-010 FR-35). */
+@layer features {
+  .page {
+    display: grid;
+    gap: var(--space-6);
+    max-inline-size: 64rem;
+    margin-inline: auto;
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+
+  .title {
+    margin: 0;
+    font-size: var(--font-size-xl);
+  }
+
+  .intro {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .section {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-l);
+    background: var(--color-surface);
+  }
+
+  .sectionTitle {
+    margin: 0;
+    font-size: var(--font-size-l);
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--space-4);
+  }
+}

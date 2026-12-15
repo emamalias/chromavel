@@ -104,7 +104,7 @@ Out of scope, and where it is handled:
 | FR-32 | `packages/ui` must provide these base components, each wrapping React Aria Components: button (with an icon-only variant that requires a label and shows it as a tooltip), toggle button, menu (with submenus, sections, selection and shortcut display), tooltip, dialog (modal and alert), popover, tabs, slider, number field, select and toast (a region and a queue). |
 | FR-33 | Components must take every visible text and accessible name from their caller; `packages/ui` contains no user-visible strings. Strings that React Aria Components supply internally follow the negotiated locale. |
 | FR-34 | Design tokens must be CSS custom properties for semantic color, spacing, radius, typography, elevation, motion, focus ring and target size, in light and dark themes and with increased-contrast adjustments. Components use tokens only, never raw values. |
-| FR-35 | `/dev/components` must show every component in each of its states (default, hovered and pressed where styled, focused, disabled, selected, invalid where applicable) in the current theme, with a theme switch. |
+| FR-35 | `/dev/components` must show every component in each of its static states (default, disabled, selected, invalid where applicable) in the current theme, so that hovering, pressing and focusing them shows their interactive states, with a theme switch. |
 
 ## 4. Technical requirements
 
@@ -314,7 +314,7 @@ Each step is one pull request that leaves `just check` green; steps 5 – 9 also
 - [x] 2. (T-0031) Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and the pre-paint script with `localStorage`; frontend-architecture.md's preferences row updated (T-4).
 - [x] 3. (T-0099) Component-test setup (jsdom, Testing Library, axe in Vitest); base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover (T-5 for these).
 - [x] 4. (T-0100) Base components, part 2: tabs, slider, number field, select, toast region and queue (T-5 for these).
-- [ ] 5. (T-0101) Router and screens: TanStack Router, `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes including `/dev/components` (the gallery) and `/dev/render-spike` (T-9).
+- [x] 5. (T-0101) Router and screens: TanStack Router, `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes including `/dev/components` (the gallery) and `/dev/render-spike` (T-9).
 - [ ] 6. (T-0102) Command registry, menu bar generation and the shortcut handler; theme and About commands; the About dialog; the engine state store (T-6).
 - [ ] 7. (T-0032) Editor layout: regions and landmarks, region cycling, panel toggles and empty states, the narrow overlay layout, the canvas host and the status bar (T-10, T-13).
 - [ ] 8. (T-0103) Errors: the app and region error boundaries, the recovery screen and dialog, "Copy details", the unsupported-device check and screen; SPEC-ENG-003 T-11 and T-12 adapted and its change log updated (T-7, T-8, T-16, T-18, T-19).
@@ -346,3 +346,4 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 | 2026-12-15 | Step 2 done: tokens use `light-dark()` resolved by `color-scheme`, so the system preference needs no script; a unit test checks the TR-3 contrast pairs of the tokens in both themes |
 | 2026-12-15 | Step 3 done: button, icon button, toggle button (text or icon with tooltip), tooltip, menu (sections, separators, shortcuts, selection, submenus), modal dialog, alert dialog and popover, with keyboard and axe tests in jsdom |
 | 2026-12-15 | Step 4 done: tabs, slider, number field, select and toast region and queue. The toast uses React Aria's `UNSTABLE_` toast ([TD-26](../../tasks/technical-debt.md)); open question 8 added on how F6 region cycling meets React Aria's landmark navigation |
+| 2026-12-15 | Step 5 done: code-defined TanStack Router tree, start, editor (heading only until step 7) and not-found screens, document titles and heading focus after navigation, component gallery. FR-35 now asks for static states only, since hovered, pressed and focused states cannot be shown without interaction. The development-route condition is written in the route module, because importing it from another module left the development chunks in production builds (FR-5) |

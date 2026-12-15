@@ -63,6 +63,7 @@ jobs:
           tool: just@1.59.0,wasm-bindgen@0.2.130
       - run: just test-wasm
       - run: just build-wasm
+      - run: just gen-types-check
 
   web:
     name: TypeScript

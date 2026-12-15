@@ -14,7 +14,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
 | [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | M1.4 | Load time |
 | [OQ-06](#oq-06-float-render-targets-on-webgl2) | Float render targets on WebGL2 | M1.4 | Adjustment quality |
-| [OQ-07](#oq-07-type-generation-for-the-bridge) | Type generation for the bridge | M1.3 | Bridge |
+| [OQ-07](#oq-07-type-generation-for-the-bridge) | Type generation for the bridge | **Resolved: ts-rs, structured clone** | — |
 | [OQ-08](#oq-08-large-image-strategy) | Large image strategy | M4.1, M8.1 | Photo editing |
 | [OQ-09](#oq-09-color-management-beyond-srgb) | Color management beyond sRGB | Before v1.0 format freeze | Print, wide gamut |
 | [OQ-10](#oq-10-collaboration-model) | Collaboration model | M9.1 | Real-time editing |
@@ -97,6 +97,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 **Default if unavailable on a device:** fall back to 8-bit intermediates with dithering on that device and note the quality difference in [known-limitations.md](../tasks/known-limitations.md). Export remains correct if the export path can use float targets; otherwise the same limitation applies.
 
 ## OQ-07: Type generation for the bridge
+
+**Resolved 2026-12-15:** `ts-rs`, with structured-clone objects on the wire, after the T-0022 spike. Recorded as [ADR-022](technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects). The question as planned is kept below for the record.
 
 **Why it matters:** [ADR-006](technical-decisions.md#adr-006-typed-message-bridge-between-ui-and-engine) requires TypeScript types generated from Rust.
 

@@ -61,7 +61,7 @@ The task runner is [`just`](https://just.systems/), so that local and CI invocat
 | Run the web app in development | `just dev` | WebAssembly build in watch mode and the Vite dev server | M1.3 |
 | Build everything | `just build` | `build-wasm`, then `cargo build --workspace`; later `pnpm -r build` | Now; web build with M1.3 |
 | WebAssembly engine | `just build-wasm` | Release build of `chromavel-wasm` with the `wasm-release` profile, `wasm-bindgen` into `packages/engine-client/wasm/` (not committed), `wasm-opt -Oz`, then `tools/src/wasm-size.ts` prints the raw and Brotli size | Now |
-| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `deps-check`, `docs-check` (the dependency policy is separate: `just deny`) | Now |
+| All checks, as CI runs them | `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `gen-types-check`, `deps-check`, `docs-check` (the dependency policy is separate: `just deny`) | Now |
 | Format | `just fmt` | `cargo fmt --all`, `pnpm format` (Prettier; Markdown is excluded) | Now |
 | Check formatting | `just fmt-check` | `fmt-check-rust` (`cargo fmt --all -- --check`) and `fmt-check-web` (`pnpm format:check`) | Now |
 | Lint | `just lint` | `lint-rust` (`cargo clippy --workspace --all-targets -- -D warnings`, again with `--all-features`, and for `chromavel-wasm` on `wasm32-unknown-unknown`) and `lint-web` (`pnpm -r lint`, `pnpm -r typecheck`) | Now |
@@ -77,7 +77,8 @@ The task runner is [`just`](https://just.systems/), so that local and CI invocat
 | Dependency policy | `just deny` | `cargo deny check` (`deny.toml`), `pnpm audit`, `tools/src/npm-licenses.ts` (npm licenses against the `deny.toml` allow-list); needs network | Now |
 | Documentation checks | `just docs-check` | `tools/src/doc-links.ts`: relative links and heading anchors in `docs/`, `README.md`, `CLAUDE.md` resolve; external links are not checked | Now |
 | DCO sign-off | `just sign-off-check <base>..<head>` | `tools/src/sign-off.ts`: every non-merge commit is signed off by its author | Now |
-| Regenerate bridge types | `just gen-types` | TypeScript types from the Rust bridge definitions; CI fails if the output differs | M1.3 |
+| Regenerate bridge types | `just gen-types` | Runs the ignored `chromavel-engine` test that writes `packages/engine-client/src/generated/protocol.ts` from the Rust protocol types (ts-rs, [ADR-022](../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects)), then formats it with Prettier | Now |
+| Check bridge types | `just gen-types-check` | `gen-types`, then fails if git shows a difference or an untracked file in `packages/engine-client/src/generated/` | Now |
 | Headless render | `cargo run -p chromavel-cli -- render <file> -o out.png` | | M1.6 |
 
 A command is added to the `justfile` by the task that first needs it, and its row here is updated in the same change.

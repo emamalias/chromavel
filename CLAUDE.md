@@ -70,12 +70,13 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 | `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny`; `wasm-bindgen-cli` |
 | `just build` | `build-wasm`, then `cargo build --workspace` |
 | `just build-wasm` | Optimized WebAssembly engine into `packages/engine-client/wasm/`, with a Brotli size report |
-| `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `deps-check`, `docs-check`: run this before reporting work as done |
+| `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `gen-types-check`, `deps-check`, `docs-check`: run this before reporting work as done |
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
 | `just lint` | Clippy with warnings denied (also with all features and for WebAssembly), ESLint, TypeScript type check |
 | `just test-rust` | `cargo test --workspace`, with and without `--all-features` |
 | `just test-wasm` | `chromavel-wasm` tests compiled to WebAssembly, run in Node by `wasm-bindgen-test` |
 | `just test-web` | `pnpm -r test` (Vitest) |
+| `just gen-types` / `just gen-types-check` | Regenerate the TypeScript bridge types from Rust / fail if the committed ones are stale |
 | `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
 | `just deps-check` | Crate dependency-direction rules |
 | `just docs-check` | Relative links and heading anchors in `docs/`, `README.md`, `CLAUDE.md` |
@@ -84,7 +85,7 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 One test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 
-Not available yet: `just dev`, `just gen-types`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
+Not available yet: `just dev`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
 
 ## Keeping status current
 

@@ -36,6 +36,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [019](#adr-019-mit-license-for-the-whole-project) | MIT license for the whole project | Accepted | — |
 | [020](#adr-020-project-name-chromavel) | The project is named Chromavel | Accepted | — |
 | [021](#adr-021-developer-certificate-of-origin-for-contributions) | Contributions under a Developer Certificate of Origin sign-off | Accepted | — |
+| [022](#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) | Bridge types generated with ts-rs; messages sent as structured-clone objects | Accepted | — |
 
 ## Record format
 
@@ -311,3 +312,40 @@ New records use this structure and the next free number:
 - Low friction: no separate document to sign.
 - A sign-off check runs in CI on every pull request, added with the other gates in M1.2; the contribution guide and the pull request template explain it.
 - The project cannot change its license without the consent of every contributor whose work remains in the code. Under MIT this is rarely a practical problem, since MIT code can be included in works under other licenses, but a true relicense would need that consent.
+
+## ADR-022: Bridge types generated with ts-rs, sent as structured-clone objects
+
+**Status:** Accepted · **Date:** 2026-12-15 · **Resolves:** [OQ-07](open-questions.md#oq-07-type-generation-for-the-bridge)
+
+**Context:** [ADR-006](#adr-006-typed-message-bridge-between-ui-and-engine) requires the TypeScript message types to be generated from Rust. The protocol ([SPEC-ENG-003](../specifications/engine/engine-bridge.md)) uses internally tagged enums, an untagged result body flattened into its envelope and discriminated by a literal `ok`, `#[serde(other)]` fallbacks, optional fields, and custom-serialized types (`NodeId` as 32 hex characters). The crate rules forbid `wasm-bindgen` below `chromavel-wasm` ([system-overview.md](system-overview.md#crate-dependency-rules)).
+
+**Decision:**
+
+- **Generator:** `ts-rs` 12, derived on the protocol types in `chromavel-engine` only under `cfg(test)` (a dev-dependency). `just gen-types` writes `packages/engine-client/src/generated/protocol.ts` and formats it with Prettier; the file is committed, and `just gen-types-check` (in `just check` and CI) regenerates it and fails on any difference.
+- **Wire encoding:** structured-clone-compatible plain objects, produced by `serde-wasm-bindgen` with `Serializer::json_compatible()` and sent with `postMessage`. No JSON strings and no binary format.
+- **Rules for wire types:** integers fit in 32 bits (`u32`, or `f64` where a number is fractional); 64-bit and 128-bit values, such as IDs, are serialized as strings. Shapes `ts-rs` does not infer from serde attributes are annotated: `#[ts(type = "true")]` for literal discriminants, `#[ts(optional)]` for fields skipped when `None`, `#[ts(skip)]` for `#[serde(other)]` fallback variants.
+
+**Evidence (spike T-0022, 2026-12-15).** Each candidate exported the M1.3 envelope plus a representative M2.3 `LayerTree` patch:
+
+| Candidate | Output | Problems |
+| --- | --- | --- |
+| `ts-rs` 12.0.1 | Correct tagged unions, flatten as intersection, literal `ok`, optional fields | Ignores `#[serde(other)]` and `#[serde(default)]`; maps `u64` to `bigint` without warning; needs the annotations above |
+| `specta` 2.0.0-rc.29 | Most serde-faithful: separate serialize and deserialize types | No literal types, so `ok` is `boolean` and results do not narrow; every type emitted twice; release candidate with a changing API |
+| `tsify` 0.5.8 | Compact and close to ideal, literal `ok` | Types `BTreeMap` as `Map` (the encoder sends objects); a normal dependency on `wasm-bindgen`, `js-sys` and `serde-wasm-bindgen` in the crate that defines the types, which the crate rules forbid in `chromavel-engine`; types exist only in WebAssembly builds |
+
+Cost of a 1,000-row `LayerTree` reset patch from engine to UI, median of 200 runs, Node 26.15 (V8), release WebAssembly:
+
+| Encoding | Encode | `postMessage` | Parse | Total |
+| --- | --- | --- | --- | --- |
+| Plain object (`serde-wasm-bindgen`) | 0.87 ms | 0.54 ms | — | about 1.4 ms |
+| JSON string (`serde_json`) | 0.69 ms | 0.01 ms | about 0.25 ms | about 0.95 ms |
+
+The patch is 193 KiB as JSON; a single-row rename patch is 296 bytes (TR-2 requires under 1 kB). Extrapolated to the 5,000-row snapshot of TR-3 (50 ms budget), objects cost about 7 ms. Decoding a 1,000-row object in WebAssembly took 2.8 ms against 1.3 ms for JSON, but messages towards the engine are small commands.
+
+**Alternatives:** `specta` and `tsify`, rejected for the reasons in the table. JSON strings: about 0.5 ms faster per 1,000 rows, rejected because it adds a second encoding and parsing step on each side for a gain far inside the budget. A compact binary format: unnecessary at these sizes.
+
+**Consequences:**
+
+- No runtime or binary-size cost: `ts-rs` is not compiled into any build.
+- A new wire type needs `#[cfg_attr(test, derive(ts_rs::TS))]` and an entry in `protocol/typescript.rs`; a shape `ts-rs` gets wrong needs an annotation, so review generated diffs. A type with only a fallback variant (such as `Command` before M2.3) is not declared; the field that uses it is typed `never`.
+- Measurements were taken in Node only. The browser benchmark T-9 (M2.3) re-checks the encoding in Chrome, Firefox and Safari; if a budget fails there, revisit the encoding, not the generator.

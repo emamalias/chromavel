@@ -31,7 +31,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0041 | Implement SPEC-ENG-001 (document model); split into T-0108 – T-0117, one per checklist step | build | M2.1 | SPEC-ENG-001 §13 | L (split) | T-0040 | In progress |
-| T-0113 | Transforms and bounds per kind, `TextExtents`, group bounds (T-1 – T-3) | build | M2.1 | SPEC-ENG-001 §13 step 6 | S | T-0112 | Not started |
 | T-0114 | `validate()` with all invariants and violation reporting (T-4) | build | M2.1 | SPEC-ENG-001 §13 step 7 | S | T-0112 | Not started |
 | T-0115 | `Unknown` kind, extensions and unknown members preserved (T-10) | build | M2.1 | SPEC-ENG-001 §13 step 8 | S | T-0111 | Not started |
 | T-0116 | Structural equality; proptest generators for valid documents (T-5, T-6) | build | M2.1 | SPEC-ENG-001 §13 step 9 | S | T-0114 | Not started |
@@ -125,6 +124,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0113 | `local_to_page`, geometry and visual bounds per kind with the stroke and miter extent, polygon and star vertices, group and artboard unions, `TextExtents` (SPEC-ENG-001 step 6, T-1 – T-3) | 2026-12-16 |
 | T-0112 | Tree queries: `parent`, `children`, `ancestors` (nearest first), `descendants` (back-to-front pre-order), `artboard_of`, `page_of`; bounded on corrupt trees (SPEC-ENG-001 step 5) | 2026-12-16 |
 | T-0111 | `Document` and `Page` with map storage on a fixed hasher, `ColorSpace`, lookup of pages, nodes and assets; test-only construction helpers (SPEC-ENG-001 step 4) | 2026-12-16 |
 | T-0110 | `Node` with common properties, `NodeKind` and per-kind data (artboard, group, shape, image, text) with the specified defaults; `ParentRef`, `BlendMode`; `AssetHash`, `AssetRef` (SPEC-ENG-001 step 3) | 2026-12-16 |

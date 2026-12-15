@@ -9,6 +9,7 @@
 #![warn(missing_docs)]
 
 pub mod asset;
+pub mod bounds;
 pub mod document;
 pub mod geometry;
 pub mod id;
@@ -17,6 +18,7 @@ pub mod paint;
 pub mod tree;
 
 pub use asset::{AssetHash, AssetRef};
+pub use bounds::{NoTextExtents, TextExtents};
 pub use document::{ColorSpace, Document, Page};
 pub use geometry::{Affine, Point, Rect, Size, Vec2};
 pub use id::{DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds};

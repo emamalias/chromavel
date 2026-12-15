@@ -2,6 +2,15 @@
 resolver = "3"
 members = ["crates/*"]
 
+# Size-optimized build of the WebAssembly engine (SPEC-ENG-003 TR-8; `just build-wasm`).
+# WebAssembly cannot unwind, so panics abort; the worker reports them (SPEC-ENG-003, section 5).
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

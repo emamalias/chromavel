@@ -1,0 +1,20 @@
+[package]
+name = "chromavel-engine"
+description = "Chromavel engine: bridge protocol; later session, commands, tools and view models."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# Debug-only queries such as `DebugPanic` (SPEC-ENG-003, "M1.3 subset"). Never enabled in builds served to users.
+test-hooks = []
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

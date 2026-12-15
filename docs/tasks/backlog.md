@@ -20,7 +20,7 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0020 | `chromavel-engine` `protocol` module and `chromavel-wasm` adapter; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 step 1 | M | T-0012 | Not started |
+| T-0020 | `chromavel-engine` `protocol` module and `chromavel-wasm` adapter; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 step 1 | M | T-0012 | In review |
 | T-0093 | CI builds the static site of `apps/web` and uploads it as a workflow artifact (moved from M1.2: there is no web build before M1.3) | ops | M1.3 | [M1.2 scope](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates) | S | T-0020 | Not started |
 | T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR; wire `just gen-types` and the staleness check | spike | M1.3 | [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge), SPEC-ENG-003 §13 step 2 | M | T-0020 | Not started |
 | T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting; engine version shown in `apps/web` | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 steps 3 – 5 | M | T-0022 | Not started |

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc fd9f05297b20a2a29ed347534d6fe5a0690d9e9b1d391a5fde8397257f2465e5 # shrinks to doc = Document { id: DocumentId(1), revision: Revision(0), name: "Generated", color_space: Srgb, dpi: 96.0, pages: [PageId(2)], page_data: {PageId(2): Page { id: PageId(2), name: "Page 1", children: [], extensions: {}, unknown: {} }}, nodes: {}, assets: {}, extensions: {}, unknown: {} }, steps = [Command(1, [OpPlan { choice: 0, picks: [0, 0, 0], patch: PatchPlan { common: CommonPatch { name: None, transform: None, opacity: None, blend_mode: None, visible: None, locked: None }, kind: None, extensions: [] }, leaves: [], text: "" }]), Command(0, [OpPlan { choice: 0, picks: [0, 0, 0], patch: PatchPlan { common: CommonPatch { name: None, transform: None, opacity: None, blend_mode: None, visible: None, locked: None }, kind: None, extensions: [] }, leaves: [], text: "" }])]

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo",
-    "types": []
+    "types": ["vite/client"]
   },
-  "include": ["src", "package.json"]
+  "include": ["src", "package.json", "vite.config.ts"]
 }

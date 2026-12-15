@@ -1,6 +1,7 @@
 // SPEC-EDT-010 TR-3: the color tokens meet the WCAG 2.2 contrast targets in both themes,
 // with and without increased contrast: text 4.5:1, focus ring and control boundaries 3:1.
 // The rendered pages are also checked by axe in the browser tests (T-11).
+// @vitest-environment node
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 

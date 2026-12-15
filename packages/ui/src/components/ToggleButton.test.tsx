@@ -1,0 +1,40 @@
+// SPEC-EDT-010 T-5: ToggleButton.
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { PanelLeft } from "lucide-react";
+import { expect, test, vi } from "vitest";
+
+import { expectNoAxeViolations } from "../test/axe";
+import { ToggleButton } from "./ToggleButton";
+
+test("t5 a toggle button reports its state and toggles with Space and Enter", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(<ToggleButton label="Snap to grid" onChange={onChange} />);
+  const button = screen.getByRole("button", { name: "Snap to grid" });
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  await user.tab();
+  await user.keyboard(" ");
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  await user.keyboard("{Enter}");
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(onChange.mock.calls).toEqual([[true], [false]]);
+  await expectNoAxeViolations();
+});
+
+test("t5 an icon toggle button is named by its label, with a tooltip, and can be disabled", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const { rerender } = render(
+    <ToggleButton label="Layers panel" icon={PanelLeft} isSelected onChange={onChange} />,
+  );
+  const button = screen.getByRole("button", { name: "Layers panel" });
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  await user.tab();
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Layers panel");
+  await expectNoAxeViolations();
+
+  rerender(<ToggleButton label="Layers panel" icon={PanelLeft} isDisabled onChange={onChange} />);
+  await user.click(button);
+  expect(onChange).not.toHaveBeenCalled();
+});

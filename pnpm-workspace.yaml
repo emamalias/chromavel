@@ -5,3 +5,6 @@ packages:
 
 # Refuse to install with a Node version other than the one pinned in package.json.
 engineStrict: true
+
+minimumReleaseAgeExclude:
+  - lucide-react@1.92.0

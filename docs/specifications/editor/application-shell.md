@@ -186,7 +186,7 @@ No engine command, query or event is added. The shell uses `GetEngineInfo` and t
 | `applyLocale(options)` | Function | Negotiates the locale (or takes the pseudo-locale), makes it active and sets `lang` and `dir`. |
 | `negotiateLocale(requested, available)` | Function | Returns the best available locale, falling back to `en`. |
 | `checkSupport()` | Function (`apps/web/src/app`) | Returns the list of missing capabilities (FR-30). |
-| `@chromavel/ui` exports | Components | `Button`, `IconButton`, `ToggleButton`, `Menu`, `MenuItem`, `MenuSection`, `SubmenuTrigger`, `MenuTrigger`, `Tooltip`, `Dialog`, `Modal`, `AlertDialog`, `Popover`, `Tabs`, `Slider`, `NumberField`, `Select`, `ToastRegion`, `toastQueue`; `tokens.css`; icon re-exports. |
+| `@chromavel/ui` exports | Components | `Button`, `IconButton`, `ToggleButton`, `Menu`, `MenuItem`, `MenuSection`, `MenuSeparator`, `SubmenuTrigger`, `MenuTrigger`, `Tooltip`, `TooltipTrigger`, `Dialog`, `DialogTrigger`, `DialogActions`, `Modal`, `AlertDialog` (its primary action has initial focus), `Popover`, `Tabs`, `Slider`, `NumberField`, `Select`, `ToastRegion`, `toastQueue`; `tokens.css`; icon re-exports. |
 
 | Command ID | Scope | Shortcut | Run |
 | --- | --- | --- | --- |
@@ -312,7 +312,7 @@ Each step is one pull request that leaves `just check` green; steps 5 – 9 also
 
 - [x] 1. (T-0098) The message catalog mechanism with ICU formatting, locale negotiation, English fallback and the pseudo-locale; existing messages migrated; the lint rule against hard-coded strings; TD-23 closed (T-1 – T-3).
 - [x] 2. (T-0031) Design tokens and themes in `packages/ui`: cascade layers, light and dark, increased contrast, forced colors, reduced motion; theme store and the pre-paint script with `localStorage`; frontend-architecture.md's preferences row updated (T-4).
-- [ ] 3. (T-0099) Component-test setup (jsdom, Testing Library, axe in Vitest); base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover (T-5 for these).
+- [x] 3. (T-0099) Component-test setup (jsdom, Testing Library, axe in Vitest); base components, part 1: button, icon button, toggle button, tooltip, menu, dialog and alert dialog, popover (T-5 for these).
 - [ ] 4. (T-0100) Base components, part 2: tabs, slider, number field, select, toast region and queue (T-5 for these).
 - [ ] 5. (T-0101) Router and screens: TanStack Router, `/`, `/edit/:projectId`, not found, titles and focus on navigation, development routes including `/dev/components` (the gallery) and `/dev/render-spike` (T-9).
 - [ ] 6. (T-0102) Command registry, menu bar generation and the shortcut handler; theme and About commands; the About dialog; the engine state store (T-6).
@@ -343,3 +343,4 @@ Each had a proposal; the maintainer approved the specification on 2026-12-15 wit
 | 2026-12-15 | Approved by the maintainer with every open-question proposal accepted; checklist steps mapped to backlog tasks T-0098 – T-0104 and T-0031 – T-0033; panel resizing as T-0105 |
 | 2026-12-15 | Step 1 done: no `useMessages()` hook, since the locale is fixed at start-up; `@formatjs/icu-messageformat-parser` added for the pseudo-locale; the component-test setup moves to step 3, where the first components need it |
 | 2026-12-15 | Step 2 done: tokens use `light-dark()` resolved by `color-scheme`, so the system preference needs no script; a unit test checks the TR-3 contrast pairs of the tokens in both themes |
+| 2026-12-15 | Step 3 done: button, icon button, toggle button (text or icon with tooltip), tooltip, menu (sections, separators, shortcuts, selection, submenus), modal dialog, alert dialog and popover, with keyboard and axe tests in jsdom |

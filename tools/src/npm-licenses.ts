@@ -34,6 +34,11 @@ export const EXCEPTIONS: readonly { name: string; license: string; reason: strin
     reason: "Permissive; development tooling only, not shipped",
   },
   {
+    name: "lru-cache",
+    license: "BlueOak-1.0.0",
+    reason: "Permissive; development tooling only (jsdom for component tests), not shipped",
+  },
+  {
     name: "language-subtag-registry",
     license: "CC0-1.0",
     reason: "Public-domain data; development tooling only (eslint-plugin-jsx-a11y)",

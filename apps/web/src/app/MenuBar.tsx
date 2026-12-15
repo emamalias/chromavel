@@ -70,7 +70,7 @@ function MenuEntries({ menu, ctx }: { menu: MenuSpec; ctx: CommandContext }): Re
       ) : (
         <SubmenuTrigger key={entry.menu.id}>
           <MenuItem id={entry.menu.id}>{t(entry.menu.titleKey)}</MenuItem>
-          <Menu>
+          <Menu isSubmenu>
             <MenuEntries menu={entry.menu} ctx={ctx} />
           </Menu>
         </SubmenuTrigger>

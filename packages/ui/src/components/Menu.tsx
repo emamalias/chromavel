@@ -26,12 +26,15 @@ import { Popover } from "./Popover";
 
 export { MenuTrigger, SubmenuTrigger };
 
-export type MenuProps<T> = Omit<AriaMenuProps<T>, "className" | "style">;
+export interface MenuProps<T> extends Omit<AriaMenuProps<T>, "className" | "style"> {
+  /** A submenu opens beside its item; a menu opens below its button. */
+  isSubmenu?: boolean;
+}
 
 /** The menu and its popover; place it after the trigger button, or after a submenu's item. */
-export function Menu<T extends object>(props: MenuProps<T>) {
+export function Menu<T extends object>({ isSubmenu = false, ...props }: MenuProps<T>) {
   return (
-    <Popover placement="bottom start">
+    <Popover placement={isSubmenu ? "end top" : "bottom start"}>
       <AriaMenu {...props} className={cx(styles.menu)} />
     </Popover>
   );

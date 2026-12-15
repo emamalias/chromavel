@@ -235,7 +235,7 @@ All AI features go through the provider interface defined in [SPEC-AI-001](../sp
 | PL-13 | Plugin runtime and API *(added)* | P2 | v2.x | M12.2 | |
 | PL-14 | Desktop application *(added)* | P2 | v2.x | M12.4 | |
 | PL-15 | Headless CLI and automation API *(added)* | P1 | v0.1 | M1.6, M12.5 | CLI from the MVP; public HTTP API in M12.5 |
-| PL-16 | Internationalization *(added)* | P1 | v0.1 | M1.5 | Infrastructure from the start; translations follow |
+| PL-16 | Internationalization *(added)* | P1 | v0.1 | M1.5 | Infrastructure shipped in M1.5: ICU message catalog, locale negotiation with English fallback, `lang` and `dir`, pseudo-locale check; translations follow |
 
 ## Summary
 

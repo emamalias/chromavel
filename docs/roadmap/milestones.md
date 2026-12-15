@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 3 |
+| v0.1 (MVP) | 29 | 4 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M1.4 (M1.5 can also start).
+**Next milestone:** M2.1, the first whose dependencies are all done. M1.6 waits for M1.4, which waits for the device runs of T-0097.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -38,7 +38,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Done |
 | M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | In progress |
-| M1.5 | Application shell and design system base | v0.1 | M | M1.1 | [SPEC-EDT-010](../specifications/editor/application-shell.md) | In progress |
+| M1.5 | Application shell and design system base | v0.1 | M | M1.1 | [SPEC-EDT-010](../specifications/editor/application-shell.md) | Done |
 | M1.6 | Headless CLI and golden-image harness | v0.1 | M | M1.4 | Phase file | Not started |
 
 ## Phase 2 — [Core engine](phase-02-core-engine.md)
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-15 | M1.5 | Done: steps 5 – 10 in pull requests #18 – #23; every acceptance criterion of SPEC-EDT-010 and the phase file verified against the running build in Chromium, Firefox and WebKit (WebKit through Playwright's container locally, natively in CI). Open: the first visual snapshot baselines (T-0106), taken by the manual workflow once it is on `main`; Firefox axe gap TD-28; new limitation KL-19. Size: application JavaScript and CSS 166.0 kB Brotli of 350 kB (NFR-11). |
 | 2026-12-15 | M1.5 | In progress: steps 1 – 4 merged (#14 – #17: message catalog, design tokens and themes, base components); step 5 (router and screens) in review. |
 | 2026-12-15 | M1.5 | Spec ready: SPEC-EDT-010 approved with every open-question proposal accepted; checklist mapped to T-0098 – T-0104 (reusing T-0031 – T-0033); panel resizing deferred to M3.7 and M3.8 (T-0105). |
 | 2026-12-15 | M1.3 | Done, closed by the maintainer. All tasks merged (#5 – #10); every M1.3 checklist step of SPEC-ENG-003 verified. Open: the manual Safari check (T-0096; WebKit passes T-11 and T-12 in CI), so "Works in Chrome, Firefox and Safari" stays unticked; the 500 ms ready target on the reference laptop is measured with the MVP performance verification (T-0091). |

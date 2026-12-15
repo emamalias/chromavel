@@ -304,7 +304,7 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 - [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3). Verified in Chrome and Firefox, and in WebKit through Playwright (T-11, T-12); Safari itself: T-0096.
 - [ ] Every initial command works through the worker, updates view models and is undoable where stated (M2.3).
 - [x] TypeScript message types are generated; CI fails when they are stale.
-- [ ] A deliberate engine panic leads to the recovery screen, not a frozen UI.
+- [x] A deliberate engine panic leads to the recovery screen, not a frozen UI. Verified 2026-12-15 by SPEC-EDT-010 T-19 (M1.5) in Chromium, Firefox and WebKit: the panic opens the recovery alert dialog.
 - [ ] The integration script passes unchanged against native and WebAssembly builds.
 - [ ] Patches are incremental as specified.
 

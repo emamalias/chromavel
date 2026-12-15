@@ -98,11 +98,11 @@ flowchart LR
 - **Testing:** component tests for keyboard behavior; automated accessibility checks on the shell and each component; visual snapshots in light and dark themes.
 - **Performance:** editor route JavaScript and CSS within [NFR-11](../product/non-functional-requirements.md#loading-and-size); no layout shift after first paint.
 - **Acceptance criteria:**
-  - [ ] All shell regions are reachable and operable by keyboard with visible focus.
-  - [ ] Automated accessibility checks report no violations.
-  - [ ] Theme follows the system preference and can be overridden.
-  - [ ] No user-visible string is hard-coded outside the catalog.
-  - [ ] The layout remains usable at 1024 × 768 and at 200% zoom.
+  - [x] All shell regions are reachable and operable by keyboard with visible focus.
+  - [x] Automated accessibility checks report no violations. In Firefox, the editor and recovery dialog are checked in Chromium and WebKit only ([TD-28](../tasks/technical-debt.md)).
+  - [x] Theme follows the system preference and can be overridden.
+  - [x] No user-visible string is hard-coded outside the catalog.
+  - [x] The layout remains usable at 1024 × 768 and at 200% zoom.
 - **Complexity:** Medium
 
 ## M1.6 — Headless CLI and golden-image harness

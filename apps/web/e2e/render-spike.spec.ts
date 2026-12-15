@@ -21,7 +21,13 @@ const MAX_DIFFERING_CHANNEL_SHARE = 0.005;
 
 async function open(page: Page, query = ""): Promise<void> {
   await page.goto(`${ROUTE}${query}`);
-  await expect(page.getByTestId("spike-status")).toHaveText("Rendering.", { timeout: 20_000 });
+  const status = page.getByTestId("spike-status");
+  await expect(status).toHaveText(/^(Rendering|The renderer stopped)\.$/, { timeout: 20_000 });
+  if ((await status.textContent()) !== "Rendering.") {
+    // Name the renderer's error in the failure, so a CI log is enough to diagnose it.
+    const detail = await page.getByTestId("spike-failure-detail").textContent();
+    throw new Error(`The renderer stopped: ${detail ?? "no detail"}`);
+  }
 }
 
 async function readFrame(page: Page): Promise<number[]> {

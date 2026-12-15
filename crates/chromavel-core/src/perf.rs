@@ -1,6 +1,8 @@
-//! Performance test T-7 (SPEC-ENG-001 TR-4): a full bounds pass on a
-//! 10,000-node document within 5 ms. The budget applies to release builds, so
-//! the test is ignored in debug builds; `just test-rust` runs it in release.
+//! Performance tests: T-7 of SPEC-ENG-001 (TR-4), a full bounds pass on a
+//! 10,000-node document within 5 ms; T-11 of SPEC-ENG-002 (TR-1, TR-2), a
+//! transaction moving 1,000 nodes, and its undo, each within 2 ms. The budgets
+//! apply to release builds, so the tests are ignored in debug builds;
+//! `just test-rust` runs them in release.
 
 use std::time::{Duration, Instant};
 
@@ -100,5 +102,85 @@ fn t7_full_bounds_pass_on_10000_nodes_within_5_ms() {
     assert!(
         best < Duration::from_millis(5),
         "full bounds pass took {best:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "the budget applies to release builds")]
+fn t11_moving_1000_nodes_and_undoing_within_2_ms() {
+    use crate::history::{History, Selections};
+    use crate::id::{ActorId, SessionId, TransactionId};
+    use crate::op::Op;
+    use crate::patch::PropPatch;
+    use crate::transaction::{ApplyMode, Label, Origin, OriginKind, Transaction};
+
+    let mut ids = SequentialIds::new();
+    let mut doc = Document::new(&mut ids, "Perf", "Page 1");
+    let page = ParentRef::Page(doc.pages()[0]);
+    let shapes: Vec<NodeId> = (0..1000)
+        .map(|_| {
+            let id = NodeId::generate(&mut ids);
+            doc.push_node(Node::new(
+                id,
+                page,
+                "Shape",
+                NodeKind::Shape(ShapeData::new(
+                    ShapeGeometry::Ellipse,
+                    Size::new(10.0, 10.0),
+                )),
+            ));
+            id
+        })
+        .collect();
+    let mut history = History::<Vec<NodeId>>::new();
+
+    let mut best_apply = Duration::MAX;
+    let mut best_undo = Duration::MAX;
+    for round in 0..5u32 {
+        let ops = shapes
+            .iter()
+            .map(|&id| {
+                let mut patch = PropPatch::default();
+                patch.common.transform = Some(Affine::translate((f64::from(round) + 1.0, 2.0)));
+                Op::SetProps { id, patch }
+            })
+            .collect();
+        let tx = Transaction {
+            id: TransactionId::generate(&mut ids),
+            origin: Origin {
+                actor: ActorId::from_raw(1),
+                session: SessionId::from_raw(1),
+                kind: OriginKind::User,
+            },
+            base_revision: doc.revision(),
+            ops,
+            label: Label::new("transform.move"),
+            undoable: true,
+        };
+
+        let start = Instant::now();
+        let applied = doc
+            .apply_transaction(&tx, ApplyMode::Strict, &mut ids)
+            .expect("valid move");
+        best_apply = best_apply.min(start.elapsed());
+        let selections = Selections {
+            before: shapes.clone(),
+            after: shapes.clone(),
+        };
+        assert_eq!(history.commit(applied, tx, selections).len(), 1000);
+
+        let start = Instant::now();
+        let undone = history.undo(&mut doc, &mut ids).expect("one step");
+        best_undo = best_undo.min(start.elapsed());
+        assert_eq!(undone.changes.len(), 1000);
+    }
+    println!("moving 1,000 nodes: apply {best_apply:?}, undo {best_undo:?}");
+    assert!(
+        best_apply < Duration::from_millis(2),
+        "apply took {best_apply:?}"
+    );
+    assert!(
+        best_undo < Duration::from_millis(2),
+        "undo took {best_undo:?}"
     );
 }

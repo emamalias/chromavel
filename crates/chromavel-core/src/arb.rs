@@ -712,6 +712,126 @@ pub(crate) fn valid_ops(doc: &Document, plans: &[OpPlan], ids: &mut dyn IdGenera
     ops
 }
 
+/// Property-test cases: `default`, or `CHROMAVEL_PROPTEST_CASES` when set.
+/// `just test-rust` sets it to 10,000 for the release run (SPEC-ENG-002
+/// section 10).
+pub(crate) fn cases(default: u32) -> u32 {
+    std::env::var("CHROMAVEL_PROPTEST_CASES")
+        .ok()
+        .and_then(|cases| cases.parse().ok())
+        .unwrap_or(default)
+}
+
+/// How [`InvalidPlan`] breaks an op.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Breakage {
+    /// The op as built.
+    None,
+    /// Its target or parent replaced by an ID that does not exist.
+    MissingId,
+    /// Its index far beyond the end.
+    Index,
+    /// A non-finite or out-of-range value in a patch.
+    Value,
+    /// A move into the node's own subtree.
+    Cycle,
+    /// A text range beyond the content or reversed.
+    TextRange,
+}
+
+/// An op that is often invalid: a valid one from [`OpPlan`], then broken.
+#[derive(Debug, Clone)]
+pub(crate) struct InvalidPlan {
+    plan: OpPlan,
+    breakage: Breakage,
+    pick: usize,
+}
+
+/// Plans for ops of every kind, about five in six of them broken.
+pub(crate) fn invalid_plan() -> impl Strategy<Value = InvalidPlan> {
+    let breakage = prop_oneof![
+        Just(Breakage::None),
+        Just(Breakage::MissingId),
+        Just(Breakage::Index),
+        Just(Breakage::Value),
+        Just(Breakage::Cycle),
+        Just(Breakage::TextRange),
+    ];
+    (op_plan(), breakage, any::<usize>()).prop_map(|(plan, breakage, pick)| InvalidPlan {
+        plan,
+        breakage,
+        pick,
+    })
+}
+
+impl InvalidPlan {
+    /// The op, resolved against `doc` and then broken.
+    pub(crate) fn build(&self, doc: &Document, ids: &mut dyn IdGenerator) -> Op {
+        let mut op = self.plan.build(doc, ids);
+        let missing = NodeId::from_raw(u128::MAX - 1);
+        match (self.breakage, &mut op) {
+            (
+                Breakage::MissingId,
+                Op::SetProps { id, .. } | Op::RemoveNode { id } | Op::EditText { id, .. },
+            ) => {
+                *id = missing;
+            }
+            (
+                Breakage::MissingId,
+                Op::InsertSubtree { parent, .. } | Op::MoveNode { parent, .. },
+            ) => {
+                *parent = ParentRef::Node(missing);
+            }
+            (
+                Breakage::MissingId,
+                Op::SetPageProps { id, .. } | Op::RemovePage { id } | Op::MovePage { id, .. },
+            ) => {
+                *id = PageId::from_raw(u128::MAX - 2);
+            }
+            (
+                Breakage::Index,
+                Op::InsertSubtree { index, .. }
+                | Op::MoveNode { index, .. }
+                | Op::InsertPage { index, .. }
+                | Op::MovePage { index, .. },
+            ) => *index = index.saturating_add(1000),
+            (Breakage::Value, Op::SetProps { patch, .. }) => match self.pick % 3 {
+                0 => patch.common.opacity = Some(f32::NAN),
+                1 => patch.common.opacity = Some(1.5),
+                _ => {
+                    patch.common.transform =
+                        Some(Affine::new([f64::INFINITY, 0.0, 0.0, 1.0, 0.0, 0.0]));
+                }
+            },
+            (Breakage::Value, Op::SetDocumentProps { patch }) => patch.dpi = Some(-1.0),
+            (Breakage::Cycle, _) => {
+                let containers: Vec<NodeId> = all_nodes(doc)
+                    .into_iter()
+                    .filter(|&id| doc.node(id).is_some_and(|n| n.kind().is_container()))
+                    .collect();
+                if let Some(id) = pick(&containers, self.pick) {
+                    let inside = doc.descendants(id).collect::<Vec<_>>();
+                    let target = pick(&inside, self.pick / 7).unwrap_or(id);
+                    op = Op::MoveNode {
+                        id,
+                        parent: ParentRef::Node(target),
+                        index: 0,
+                    };
+                }
+            }
+            (Breakage::TextRange, Op::EditText { range, .. }) => {
+                *range = if self.pick.is_multiple_of(2) {
+                    range.start..range.end + 1000
+                } else {
+                    range.end + 1..range.start
+                };
+            }
+            _ => {}
+        }
+        op
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;

@@ -335,7 +335,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::arb::{FreshIds, document, op_plan, valid_ops};
+    use crate::arb::{FreshIds, cases, document, invalid_plan, op_plan, valid_ops};
     use crate::change::{Change, ChangeKind, PropMask};
     use crate::geometry::Size;
     use crate::id::{NodeId, SequentialIds};
@@ -618,7 +618,7 @@ mod tests {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig::with_cases(256))]
+        #![proptest_config(ProptestConfig::with_cases(cases(256)))]
 
         // A random valid transaction, then its inverse, restores the
         // document; an empty change set means nothing changed.
@@ -642,6 +642,37 @@ mod tests {
                 .expect("inverse is valid");
             prop_assert_eq!(&changed, &doc);
             prop_assert_eq!(changed.revision(), Revision(2));
+        }
+
+        // T-3: random sequences of transactions, most ops in them broken, in
+        // either mode: nothing panics, the document always validates, and a
+        // failed strict transaction changes nothing (TR-4, TR-5).
+        #[test]
+        fn t3_any_op_sequence_leaves_a_valid_document(
+            doc in document(),
+            batches in prop::collection::vec(
+                (prop::collection::vec(invalid_plan(), 0..4), any::<bool>()),
+                1..8,
+            ),
+        ) {
+            let mut doc = doc;
+            let mut ids = FreshIds::default();
+            for (plans, tolerant) in &batches {
+                let ops = plans.iter().map(|plan| plan.build(&doc, &mut ids)).collect();
+                let before = doc.clone();
+                let mode = if *tolerant { ApplyMode::Tolerant } else { ApplyMode::Strict };
+                let revision = doc.revision();
+                match doc.apply_transaction(&tx(ops), mode, &mut ids) {
+                    Ok(_) => prop_assert_eq!(doc.revision(), revision.next()),
+                    Err(error) => {
+                        prop_assert_eq!(mode, ApplyMode::Strict);
+                        prop_assert!(error.op_index().is_some());
+                        prop_assert_eq!(&doc, &before);
+                        prop_assert_eq!(doc.revision(), revision);
+                    }
+                }
+                prop_assert_eq!(doc.validate(), Ok(()));
+            }
         }
     }
 }

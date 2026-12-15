@@ -10,6 +10,10 @@
 
 #[cfg(test)]
 mod arb;
+// Lets test code shared with integration tests (`tests/support/`) name this
+// crate the way they do.
+#[cfg(test)]
+extern crate self as chromavel_core;
 pub mod asset;
 pub mod bounds;
 pub mod change;

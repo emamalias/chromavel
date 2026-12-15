@@ -10,5 +10,7 @@ apps/web/playwright-report/
 pnpm-lock.yaml
 # Markdown is hand-formatted; Prettier would pad every table row. Docs have their own check (T-0017).
 *.md
-# Op format snapshot: byte-exact serde_json output, compared by SPEC-COL-001 T-2.
+# Byte-exact serde_json output compared by tests: the op format snapshot (SPEC-COL-001 T-2)
+# and the determinism fixtures (T-3).
 crates/chromavel-core/tests/op-format-v1.json
+crates/chromavel-core/tests/determinism/

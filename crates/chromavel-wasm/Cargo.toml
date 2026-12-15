@@ -29,6 +29,9 @@ wasm-bindgen-futures = "0.4.80"
 web-sys = { version = "0.3.107", features = ["OffscreenCanvas"] }
 
 [dev-dependencies]
+# SPEC-COL-001 T-3 replays a transaction log with the core directly (tests/determinism.rs).
+chromavel-core = { path = "../chromavel-core" }
+serde_json = "1.0.157"
 wasm-bindgen-test = "0.3.80"
 
 [lints]

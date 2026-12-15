@@ -339,54 +339,66 @@ impl Validator<'_> {
         if !(0.0..=1.0).contains(&node.opacity()) {
             self.report(6, subject, "opacity");
         }
-        let problem = match node.kind() {
-            NodeKind::Artboard(artboard) => {
-                if !positive_size(artboard.size()) {
-                    Some("artboard size")
-                } else if !artboard.background().is_none_or(valid_paint) {
-                    Some("background")
-                } else {
-                    None
-                }
-            }
-            NodeKind::Group(_) | NodeKind::Unknown(_) => None,
-            NodeKind::Shape(shape) => {
-                if !size(shape.size()) {
-                    Some("shape size")
-                } else if !geometry(shape.geometry()) {
-                    Some("geometry")
-                } else if !shape.fill().is_none_or(valid_paint) {
-                    Some("fill")
-                } else if !shape.stroke().is_none_or(valid_stroke) {
-                    Some("stroke")
-                } else {
-                    None
-                }
-            }
-            NodeKind::Image(image) => (!size(image.size())).then_some("image size"),
-            NodeKind::Text(text) => {
-                let style = text.style();
-                let fixed_width = match text.box_mode() {
-                    TextBoxMode::FixedWidth { width } => Some(width),
-                    TextBoxMode::AutoWidth => None,
-                };
-                if fixed_width.is_some_and(|w| !in_range(w, f64::MIN_POSITIVE, MAX_COORDINATE)) {
-                    Some("text width")
-                } else if !(100..=900).contains(&style.weight()) {
-                    Some("text weight")
-                } else if !in_range(style.size(), 1.0, 2000.0) {
-                    Some("text size")
-                } else if !valid_paint(style.fill()) {
-                    Some("text fill")
-                } else {
-                    None
-                }
-            }
-        };
+        let problem = kind_problem(node.kind());
         if let Some(detail) = problem {
             self.report(6, subject, detail);
         }
     }
+}
+
+/// The first I-6 problem with the kind-specific values of a node, if any.
+pub(crate) fn kind_problem(kind: &NodeKind) -> Option<&'static str> {
+    match kind {
+        NodeKind::Artboard(artboard) => {
+            if !positive_size(artboard.size()) {
+                Some("artboard size")
+            } else if !artboard.background().is_none_or(valid_paint) {
+                Some("background")
+            } else {
+                None
+            }
+        }
+        NodeKind::Group(_) | NodeKind::Unknown(_) => None,
+        NodeKind::Shape(shape) => {
+            if !size(shape.size()) {
+                Some("shape size")
+            } else if !geometry(shape.geometry()) {
+                Some("geometry")
+            } else if !shape.fill().is_none_or(valid_paint) {
+                Some("fill")
+            } else if !shape.stroke().is_none_or(valid_stroke) {
+                Some("stroke")
+            } else {
+                None
+            }
+        }
+        NodeKind::Image(image) => (!size(image.size())).then_some("image size"),
+        NodeKind::Text(text) => {
+            let style = text.style();
+            let fixed_width = match text.box_mode() {
+                TextBoxMode::FixedWidth { width } => Some(width),
+                TextBoxMode::AutoWidth => None,
+            };
+            if fixed_width.is_some_and(|w| !in_range(w, f64::MIN_POSITIVE, MAX_COORDINATE)) {
+                Some("text width")
+            } else if !(100..=900).contains(&style.weight()) {
+                Some("text weight")
+            } else if !in_range(style.size(), 1.0, 2000.0) {
+                Some("text size")
+            } else if !valid_paint(style.fill()) {
+                Some("text fill")
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// Whether a node's common and kind values satisfy I-6 and its transform I-7.
+pub(crate) fn node_values_valid(node: &Node) -> bool {
+    valid_transform(node.transform())
+        && valid_opacity(node.opacity())
+        && kind_problem(node.kind()).is_none()
 }
 
 /// A text box mode with a positive, finite width (I-6).

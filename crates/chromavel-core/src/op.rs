@@ -4,12 +4,15 @@
 //! an invalid op is rejected with an [`OpError`] whose code is stable and
 //! machine-readable (SPEC-ENG-002 section 7).
 
+mod structure;
+
 use std::fmt;
+use std::ops::Range;
 
 use crate::change::{Change, ChangeKind, ChangeSet};
 use crate::document::Document;
 use crate::id::NodeId;
-use crate::node::Node;
+use crate::node::{Node, ParentRef};
 use crate::patch::{KindPatch, PropPatch};
 use crate::validate::{
     Subject, geometry, positive_size, size, valid_box_mode, valid_opacity, valid_paint,
@@ -28,6 +31,45 @@ pub enum Op {
         id: NodeId,
         /// The properties to set.
         patch: PropPatch,
+    },
+    /// Inserts a detached subtree under `parent` at `index`. `nodes` holds the
+    /// root and all its descendants, linked by their parent fields and child
+    /// lists; the root's parent field is `parent`.
+    InsertSubtree {
+        /// The root and its descendants, in any order.
+        nodes: Vec<Node>,
+        /// The root of the subtree.
+        root: NodeId,
+        /// Where to insert it.
+        parent: ParentRef,
+        /// Position in the parent's child list, `0..=len`.
+        index: usize,
+    },
+    /// Removes a node with its whole subtree.
+    RemoveNode {
+        /// The root of the subtree to remove.
+        id: NodeId,
+    },
+    /// Moves a node, with its subtree, to `index` in `parent`'s child list
+    /// (counted after the node is taken out of its current list).
+    MoveNode {
+        /// The node to move.
+        id: NodeId,
+        /// The new parent.
+        parent: ParentRef,
+        /// Position in the new parent's child list.
+        index: usize,
+    },
+    /// Replaces the bytes `range` of a text node's content with `insert`.
+    /// Offsets are UTF-8 byte offsets on character boundaries; setting the whole
+    /// content is an edit over the full range (SPEC-COL-001 FR-15).
+    EditText {
+        /// The text node.
+        id: NodeId,
+        /// Byte range to replace.
+        range: Range<usize>,
+        /// Text to put in its place.
+        insert: String,
     },
 }
 
@@ -173,6 +215,15 @@ impl Document {
     pub(crate) fn apply(&mut self, op: Op) -> Result<(Op, ChangeSet), OpError> {
         match op {
             Op::SetProps { id, patch } => self.set_props(id, patch),
+            Op::InsertSubtree {
+                nodes,
+                root,
+                parent,
+                index,
+            } => self.insert_subtree(nodes, root, parent, index),
+            Op::RemoveNode { id } => self.remove_node(id),
+            Op::MoveNode { id, parent, index } => self.move_node(id, parent, index),
+            Op::EditText { id, range, insert } => self.edit_text(id, range, &insert),
         }
     }
 
@@ -303,10 +354,7 @@ mod tests {
 
 #[cfg(test)]
 mod apply_tests {
-    use proptest::prelude::*;
-
     use super::*;
-    use crate::arb::{all_nodes, document, patch_plan};
     use crate::asset::{AssetHash, AssetRef};
     use crate::change::PropMask;
     use crate::geometry::{Affine, Size};
@@ -673,32 +721,5 @@ mod apply_tests {
             &set(group, kind(KindPatch::Shape(ShapePatch::default()))),
             OpErrorCode::KindMismatch,
         );
-    }
-
-    proptest! {
-        #![proptest_config(ProptestConfig::with_cases(512))]
-
-        // T-1, restricted to SetProps until step 4: random document, random
-        // valid op; apply then its inverse equals the original.
-        #[test]
-        fn t1_set_props_then_inverse_restores_the_document(
-            doc in document(),
-            pick in any::<prop::sample::Index>(),
-            plan in patch_plan(),
-        ) {
-            let nodes = all_nodes(&doc);
-            prop_assume!(!nodes.is_empty());
-            let id = nodes[pick.index(nodes.len())];
-            let node = doc.node(id).expect("listed node exists");
-            let patch = plan.for_node(&doc, node);
-            let mut changed = doc.clone();
-            let (inverse, changes) = changed.apply(set(id, patch)).expect("generated op is valid");
-            prop_assert_eq!(changed.validate(), Ok(()));
-            prop_assert!(changes.iter().all(|c| c.node == Some(id)));
-            prop_assert_eq!(changes.is_empty(), changed == doc);
-            let (_, back) = changed.apply(inverse).expect("inverse is valid");
-            prop_assert_eq!(&changed, &doc);
-            prop_assert_eq!(back, changes);
-        }
     }
 }

@@ -127,7 +127,9 @@ pub struct HistoryEntry<S> {      // S: the session's selection type
 }
 ```
 
-`ChangeSet` merges records per node within a transaction (several patches to one node yield one record with a combined mask).
+`ChangeSet` merges records per node within a transaction (several patches to one node yield one record with a combined mask). Each node and page has at most one structural record and one `Props` record: `Inserted` absorbs later moves and property changes, `Removed` replaces them, and `Inserted` followed by `Removed` cancels out.
+
+Properties map to mask bits as follows: the transform to `TRANSFORM`; sizes, shape geometry and an artboard's clipping to `GEOMETRY`; fills, strokes, an artboard's background and an image's asset to `PAINT`; text content, style, box mode and alignment to `TEXT`; opacity and blend mode to `OPACITY`; the visible and locked flags to `VISIBILITY` and `LOCK`; names to `NAME`; a node's or page's child list to `ORDER`; extension data to `EXTENSIONS`.
 
 **File-format impact:** none (ops are not stored in files).
 
@@ -227,7 +229,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 
 ## 13. Implementation checklist
 
-- [ ] 1. `OpError` and error codes; `Change`, `PropMask`, `ChangeSet` with merging; `Revision` on the document (T-12).
+- [x] 1. `OpError` and error codes; `Change`, `PropMask`, `ChangeSet` with merging; `Revision` on the document (T-12).
 - [ ] 2. `PropPatch` types per kind; apply-patch with previous-value capture.
 - [ ] 3. `SetProps` with validation and inverse; tests T-1 (restricted to `SetProps`), T-10.
 - [ ] 4. `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; `EditText`.
@@ -254,3 +256,4 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
 | 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |
+| 2026-12-16 | Step 1 (T-0118): clarified how `ChangeSet` merges structural records and which mask bit each property sets (blend mode with opacity, an artboard's clipping with geometry, an image's asset with paint) |

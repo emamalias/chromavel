@@ -138,7 +138,7 @@ Properties map to mask bits as follows: the transform to `TRANSFORM`; sizes, sha
 | Interface | Kind | Description |
 | --- | --- | --- |
 | `Document::apply(&mut self, op) -> Result<(Op, ChangeSet), OpError>` | Core | The only mutator; crate-visible, called through transactions |
-| `Document::apply_transaction(&mut self, tx, mode: ApplyMode) -> Result<Applied, OpError>` | Core | Atomic application; in tolerant mode `Applied` also carries the `ApplyOutcome` |
+| `Document::apply_transaction(&mut self, tx, mode: ApplyMode, ids: &mut dyn IdGenerator) -> Result<Applied, OpError>` | Core | Atomic application; in tolerant mode `Applied` also carries the `ApplyOutcome`; `ids` gives the inverse transaction its ID |
 | `History<S>::commit(applied, forward, selections)` | Core | Record an entry |
 | `History::undo(&mut self, doc) -> Result<Undone, HistoryError>` | Core | Returns change set and selection to restore |
 | `History::redo(…)` | Core | Symmetric |
@@ -234,7 +234,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 - [x] 3. `SetProps` with validation and inverse; tests T-1 (restricted to `SetProps`), T-10.
 - [x] 4. `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; `EditText`.
 - [x] 5. Page, document and asset ops.
-- [ ] 6. `Transaction`, `Origin` and application with rollback, strict and tolerant modes; tests T-5, T-13.
+- [x] 6. `Transaction`, `Origin` and application with rollback, strict and tolerant modes; tests T-5, T-13.
 - [ ] 7. `History` with commit, undo, redo, state; tests T-2, T-7.
 - [ ] 8. Memory accounting and eviction; test T-8.
 - [ ] 9. `Interaction`; test T-6.
@@ -256,5 +256,6 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
 | 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |
+| 2026-12-16 | Step 6 (T-0123): `apply_transaction` takes the session's `IdGenerator`, because the inverse transaction needs a fresh `TransactionId` and the core has no randomness; tolerant mode clamps an index beyond the end to the end and a text range to the content, moved back to character boundaries |
 | 2026-12-16 | Step 5 (T-0122): `op.node_not_found` and `op.duplicate_id` named as covering pages and assets as well as nodes |
 | 2026-12-16 | Step 1 (T-0118): clarified how `ChangeSet` merges structural records and which mask bit each property sets (blend mode with opacity, an artboard's clipping with geometry, an image's asset with paint) |

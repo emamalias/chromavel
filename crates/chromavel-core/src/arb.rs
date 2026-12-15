@@ -699,6 +699,19 @@ impl OpPlan {
     }
 }
 
+/// A sequence of ops that apply in order to `doc`: each is built against the
+/// document as the ops before it left it.
+pub(crate) fn valid_ops(doc: &Document, plans: &[OpPlan], ids: &mut dyn IdGenerator) -> Vec<Op> {
+    let mut scratch = doc.clone();
+    let mut ops = Vec::with_capacity(plans.len());
+    for plan in plans {
+        let op = plan.build(&scratch, ids);
+        scratch.apply(op.clone()).expect("generated op is valid");
+        ops.push(op);
+    }
+    ops
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;

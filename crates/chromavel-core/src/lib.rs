@@ -23,6 +23,7 @@ pub mod paint;
 pub mod patch;
 #[cfg(test)]
 mod perf;
+pub mod transaction;
 pub mod tree;
 pub mod validate;
 
@@ -32,7 +33,10 @@ pub use change::{Change, ChangeKind, ChangeSet, PropMask};
 pub use document::{ColorSpace, Document, Page, Revision};
 pub use extension::{ExtensionMap, UnknownMembers, Value};
 pub use geometry::{Affine, Point, Rect, Size, Vec2};
-pub use id::{DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds};
+pub use id::{
+    ActorId, DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds, SessionId,
+    TaskId, TransactionId,
+};
 pub use node::{
     ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
@@ -42,6 +46,10 @@ pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
 pub use patch::{
     ArtboardPatch, CommonPatch, DocumentPatch, ExtensionsPatch, ImagePatch, KindPatch, PagePatch,
     PropPatch, ShapePatch, TextPatch,
+};
+pub use transaction::{
+    Adjustment, AdjustmentKind, Applied, ApplyMode, ApplyOutcome, Label, Origin, OriginKind,
+    PluginId, Transaction,
 };
 pub use tree::{Ancestors, Descendants};
 pub use validate::{Limits, Subject, ValidationError, Violation};

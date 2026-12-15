@@ -116,6 +116,22 @@ define_id!(
     /// Identifies a document.
     DocumentId
 );
+define_id!(
+    /// Identifies a transaction (SPEC-COL-001 section 6).
+    TransactionId
+);
+define_id!(
+    /// Identifies a user identity; in the MVP always the local user.
+    ActorId
+);
+define_id!(
+    /// Identifies an open editor instance.
+    SessionId
+);
+define_id!(
+    /// Identifies an AI task whose result a transaction applies.
+    TaskId
+);
 
 #[cfg(test)]
 mod tests {

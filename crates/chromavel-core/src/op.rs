@@ -254,10 +254,6 @@ impl Document {
     /// everything outside the crate changes a document through transactions.
     // Removed in step 6, when transactions call it; `expect` would not keep its
     // callees alive.
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "called by transactions, SPEC-ENG-002 step 6")
-    )]
     pub(crate) fn apply(&mut self, op: Op) -> Result<(Op, ChangeSet), OpError> {
         match op {
             Op::SetProps { id, patch } => self.set_props(id, patch),

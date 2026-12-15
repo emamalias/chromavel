@@ -1,23 +1,26 @@
-// T-11 (SPEC-ENG-003): the production build shows the engine version obtained through
-// `GetEngineInfo` from the worker, and records the time from start to `ready` (TR-7).
+// SPEC-EDT-010 T-18, which adapts SPEC-ENG-003 T-11 to the shell: the production build's
+// status region shows the engine version obtained through `GetEngineInfo` from the
+// worker, the About dialog its build, protocol and graphics backend, and the time from
+// start to `ready` is recorded (SPEC-ENG-003 TR-7).
 import { readFileSync } from "node:fs";
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 /** The workspace version in the root Cargo.toml, which `chromavel-engine` inherits. */
 const version = /^version = "([^"]+)"$/m.exec(
   readFileSync(new URL("../../../Cargo.toml", import.meta.url), "utf8"),
 )?.[1];
 
-test("t11 the page shows the engine information from GetEngineInfo", async ({ page }, testInfo) => {
+test("t18 the page shows the engine information from GetEngineInfo", async ({ page }, testInfo) => {
   expect(version).toBeDefined();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Chromavel" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText(
-    new RegExp(
-      `^Engine ${String(version).replaceAll(".", "\\.")} \\(build .+\\), protocol 1, graphics backend: none$`,
-    ),
-  );
+  await expect(page.getByRole("status")).toHaveText(`Engine ${String(version)} ready`);
+
+  await page.getByRole("button", { name: "Help" }).click();
+  await page.getByRole("menuitem", { name: "About Chromavel" }).click();
+  const about = page.getByRole("dialog", { name: "About Chromavel" });
+  await expect(about.locator("dd")).toHaveText([String(version), /^\S+$/, "1", "None"]);
 
   const readyMs = await page.evaluate(
     () => performance.getEntriesByName("engine:ready", "measure")[0]?.duration ?? null,
@@ -28,7 +31,7 @@ test("t11 the page shows the engine information from GetEngineInfo", async ({ pa
   console.log(`${testInfo.project.name}: engine ready in ${String(readyMs)} ms`);
 });
 
-test("t11 test hooks are absent from the production build", async ({ page }) => {
+test("t18 test hooks are absent from the production build", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("status")).toHaveText(/^Engine /);
   expect(await page.evaluate(() => window.chromavelTestHooks === undefined)).toBe(true);

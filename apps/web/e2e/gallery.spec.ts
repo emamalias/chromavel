@@ -1,6 +1,6 @@
 // The component gallery of the test-hooks build (SPEC-EDT-010 FR-35): it shows every
 // base component and its theme switch changes the theme.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the gallery shows the components and switches the theme", async ({ page }) => {
   await page.goto("/dev/components");

@@ -81,7 +81,7 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 | `just test-wasm-browsers` | The same in headless Chrome and Firefox (needs `chromedriver` and `geckodriver`) |
 | `just size-check` | Production build sizes against the NFR-10 and NFR-11 budgets |
 | `just test-web` | `pnpm -r test` (Vitest) |
-| `just test-e2e` | Both web builds, then Playwright (T-11, T-12, the M1.4 rendering spike) in Chromium, Firefox and WebKit; WebKit needs Playwright's system libraries (CI installs them); `CHROMAVEL_E2E_GPU=1` adds WebGPU in Chromium on a machine with a GPU |
+| `just test-e2e` | Both web builds, then Playwright (SPEC-EDT-010 shell tests, which include SPEC-ENG-003 T-11 and T-12 as T-18 and T-19, and the M1.4 rendering spike) in Chromium, Firefox and WebKit; WebKit needs Playwright's system libraries (CI installs them); `CHROMAVEL_E2E_GPU=1` adds WebGPU in Chromium on a machine with a GPU |
 | `just gen-types` / `just gen-types-check` | Regenerate the TypeScript bridge types from Rust / fail if the committed ones are stale |
 | `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
 | `just deps-check` | Crate dependency-direction rules |

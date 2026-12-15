@@ -7,6 +7,7 @@ import { Region } from "@chromavel/ui";
 import type { Ref } from "react";
 import { useStore } from "zustand";
 
+import { RegionBoundary } from "../app/RegionBoundary";
 import { useServices } from "../app/services";
 import { t } from "../i18n/messages";
 import styles from "./Editor.module.css";
@@ -22,13 +23,15 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       className={styles.canvasHost}
       {...(ref === undefined ? {} : { ref })}
     >
-      <canvas aria-hidden className={styles.canvas} />
-      <div aria-live="polite" className={styles.liveRegion} />
-      {starting && (
-        <p aria-hidden className={styles.loading}>
-          {t("engine.starting")}
-        </p>
-      )}
+      <RegionBoundary>
+        <canvas aria-hidden className={styles.canvas} />
+        <div aria-live="polite" className={styles.liveRegion} />
+        {starting && (
+          <p aria-hidden className={styles.loading}>
+            {t("engine.starting")}
+          </p>
+        )}
+      </RegionBoundary>
     </Region>
   );
 }

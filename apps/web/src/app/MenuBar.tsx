@@ -14,6 +14,7 @@ import {
   Toolbar,
 } from "@chromavel/ui";
 import type { ReactNode } from "react";
+import { useStore } from "zustand";
 
 import type { CommandContext } from "../commands/context";
 import type { CommandSpec, MenuSpec } from "../commands/registry";
@@ -95,8 +96,11 @@ function MenuEntries({ menu, ctx }: { menu: MenuSpec; ctx: CommandContext }): Re
 }
 
 export function MenuBar({ menus, ctx }: { menus: MenuSpec[]; ctx: CommandContext }) {
+  // When the engine fails, open menus close for the recovery dialog (FR-29): a new key
+  // mounts the menu buttons afresh, closed.
+  const failed = useStore(ctx.services.engine, (state) => state.status === "failed");
   return (
-    <Toolbar label={t("menu.bar")}>
+    <Toolbar key={failed ? "failed" : "running"} label={t("menu.bar")}>
       {menus
         .filter((menu) => groups(menu, ctx).length > 0)
         .map((menu) => (

@@ -1,6 +1,6 @@
 // SPEC-EDT-010 FR-15 – FR-20 in a production build: the menu bar's commands run from the
 // keyboard, the theme choice persists, and About shows the engine's information.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("menus run commands from the keyboard; About shows the engine", async ({ page }) => {
   await page.goto("/");

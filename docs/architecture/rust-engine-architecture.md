@@ -104,23 +104,7 @@ Rules:
 3. A transaction applies atomically: if any op fails validation, already applied ops are rolled back and the command fails.
 4. Commands that only change editor state (`SetZoom`, `SelectNodes`) produce no transaction.
 
-```rust
-pub enum Op {
-    InsertNode { node: Box<NodeData>, parent: NodeId, index: usize },
-    RemoveNode { id: NodeId },
-    MoveNode   { id: NodeId, parent: NodeId, index: usize },
-    SetProps   { id: NodeId, patch: PropPatch },
-    SetDocumentProps { patch: DocumentPatch },
-    AddAsset   { asset: AssetRef },
-    RemoveAsset { hash: AssetHash },
-}
-
-pub struct Transaction {
-    pub ops: Vec<Op>,
-    pub label: TransactionLabel, // code + parameters, localized by the UI
-    pub origin: Origin,          // User, Plugin(id), Remote(client), Migration
-}
-```
+The op set (`InsertSubtree`, `RemoveNode`, `MoveNode`, `SetProps`, `EditText`, page, document and asset ops) and the `Transaction` type (ops, label, `Origin`, base revision) are defined in [SPEC-ENG-002](../specifications/engine/operations-and-history.md#6-data-structures).
 
 `PropPatch` is a typed set of optional property values, not a string-keyed map, so invalid property and type combinations cannot be expressed.
 

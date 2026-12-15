@@ -2,12 +2,12 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved (2026-12-16, T-0040) |
 | **Milestone** | [M2.2](../../roadmap/phase-02-core-engine.md#m22--ops-transactions-and-history) |
 | **Features** | ED-10 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-core` |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
@@ -26,18 +26,19 @@ Out of scope: the commands that produce transactions (specified per feature), pi
 | ID | Requirement |
 | --- | --- |
 | FR-1 | The op set in section 6 must be sufficient to express every document change in the MVP. |
-| FR-2 | `Document::apply(op)` must validate the op against the current document before changing anything and reject invalid ops with a specific error. |
+| FR-2 | `Document::apply(op)` must validate the op against the current document before changing anything and reject invalid ops with a specific error. This strict mode is used for transactions from local commands. Undo, redo and remote transactions use the tolerant mode of [SPEC-COL-001](../collaboration/collaboration-readiness.md) FR-8: a missing target is skipped and an out-of-range position is clamped, and each such adjustment is reported. |
 | FR-3 | A successful `apply` must return the inverse op and the change records. |
 | FR-4 | Applying an op and then its inverse must restore a document structurally equal to the original. |
 | FR-5 | A transaction must apply all its ops in order or none: on failure, ops already applied are reverted. |
-| FR-6 | History must record each committed transaction with its inverse, label, origin, and the selection before and after. |
-| FR-7 | Undo must apply the inverse transaction and restore the "before" selection; redo must reapply and restore the "after" selection. |
+| FR-6 | History must record each committed transaction with its inverse, label, origin, and the selection before and after. Only local-origin transactions are recorded (SPEC-COL-001 FR-9). |
+| FR-7 | Undo must apply the stored inverse transaction in tolerant mode and restore the "before" selection. Redo must apply the inverse produced by that undo, also in tolerant mode, and restore the "after" selection. Without intervening external changes, this reapplies exactly the original transaction. |
 | FR-8 | Committing a new transaction must discard the redo stack. |
 | FR-9 | An interaction must allow repeated preview updates and result in exactly one history entry on commit, and no entry and no document change on cancel. |
 | FR-10 | An empty transaction, or one whose net effect is no change, must not create a history entry. |
 | FR-11 | History must be bounded by a memory budget; when exceeded, the oldest entries are dropped. |
-| FR-12 | Transactions marked non-undoable (for example document load, migration) must apply without creating a history entry and must clear history. |
+| FR-12 | Transactions marked non-undoable (document load, migration; origin `System`) must apply without creating a history entry and must clear history. Remote transactions neither create an entry nor clear history. |
 | FR-13 | Ops and transactions must serialize and deserialize losslessly. |
+| FR-14 | Every successfully applied transaction (local, undo, redo, interaction preview, remote) must advance the document's `revision` by one. A failed transaction leaves it unchanged. Structural equality of documents (SPEC-ENG-001 FR-12) ignores `revision`. |
 
 ## 4. Technical requirements
 
@@ -56,7 +57,10 @@ Out of scope: the commands that produce transactions (specified per feature), pi
 - `SetProps` carries a typed patch. Its inverse is a patch containing the previous values of exactly the properties that were set.
 - `RemoveNode` removes a node and its whole subtree; its inverse is a single `InsertSubtree` carrying the removed nodes so the inverse is one op.
 - Change records are the only notification mechanism; there are no observers on individual properties.
-- History is owned by the session (in `chromavel-engine`), but its data types and the transaction machinery live in `chromavel-core` so they are testable without a session.
+- History is owned by the session (in `chromavel-engine`), but its data types and the transaction machinery live in `chromavel-core` so they are testable without a session. `History` is generic over the selection type, which the session supplies, so `chromavel-core` holds no editor state ([SPEC-COL-001](../collaboration/collaboration-readiness.md) FR-10).
+- `Transaction`, `Origin` and `Revision` have the shape fixed in [SPEC-COL-001](../collaboration/collaboration-readiness.md) section 6, plus the `undoable` flag of FR-12. `Revision` lives on the `Document`, is stored in the project file (SPEC-COL-001 FR-16), and is not part of structural equality, so that apply followed by its inverse still compares equal.
+- **Text content** changes through the ranged `EditText` op, not through `TextPatch`, so that a sequence-aware merge can be introduced later ([SPEC-COL-001](../collaboration/collaboration-readiness.md) FR-15). Setting the whole content programmatically is an `EditText` over the full range. Offsets are UTF-8 byte offsets on character boundaries.
+- **Tolerant mode** (FR-2, FR-7) produces the `ApplyOutcome` of SPEC-COL-001 section 6. In a single-user session it never adjusts anything; it exists so that undo after a remote change and `apply_remote` (T-0043) are defined outcomes rather than errors.
 
 ## 6. Data structures
 
@@ -66,8 +70,9 @@ pub enum Op {
     RemoveNode    { id: NodeId },
     MoveNode      { id: NodeId, parent: ParentRef, index: usize },
     SetProps      { id: NodeId, patch: PropPatch },
+    EditText      { id: NodeId, range: Range<usize>, insert: String }, // UTF-8 byte offsets
     SetPageProps  { id: PageId, patch: PagePatch },
-    InsertPage    { page: Page, index: usize },
+    InsertPage    { page: Page, nodes: Vec<Node>, index: usize }, // nodes: the page's subtrees
     RemovePage    { id: PageId },
     MovePage      { id: PageId, index: usize },
     SetDocumentProps { patch: DocumentPatch },
@@ -84,18 +89,24 @@ pub struct PropPatch {
 
 pub enum KindPatch {
     Artboard(ArtboardPatch), Shape(ShapePatch), Image(ImagePatch), Text(TextPatch),
-}
+}   // TextPatch: style, box_mode, align; content changes only through EditText
 
-pub struct Transaction {
+pub struct Transaction {          // as SPEC-COL-001 section 6, plus `undoable`
+    pub id: TransactionId,        // 128-bit, from the IdGenerator
+    pub origin: Origin,           // { actor, session, kind: User | Remote | System | AiTask | Plugin }
+    pub base_revision: Revision,  // document revision the ops were resolved against
     pub ops: Vec<Op>,
     pub label: Label,             // { code: "transform.move", params }
-    pub origin: Origin,           // User | Plugin(id) | Remote(client) | System
     pub undoable: bool,
 }
+
+pub struct Revision(pub u64);     // on the Document; +1 per applied transaction (FR-14)
+pub enum ApplyMode { Strict, Tolerant }
 
 pub struct Applied {
     pub inverse: Transaction,
     pub changes: ChangeSet,
+    pub outcome: ApplyOutcome,    // SPEC-COL-001; always Applied in strict mode
 }
 
 pub struct Change { pub node: Option<NodeId>, pub page: Option<PageId>, pub kind: ChangeKind }
@@ -107,11 +118,11 @@ pub enum ChangeKind {
     Document, Assets,
 }
 
-pub struct HistoryEntry {
+pub struct HistoryEntry<S> {      // S: the session's selection type
     forward: Transaction,
     inverse: Transaction,
-    selection_before: Selection,
-    selection_after: Selection,
+    selection_before: S,
+    selection_after: S,
     bytes: usize,
 }
 ```
@@ -125,8 +136,8 @@ pub struct HistoryEntry {
 | Interface | Kind | Description |
 | --- | --- | --- |
 | `Document::apply(&mut self, op) -> Result<(Op, ChangeSet), OpError>` | Core | The only mutator; crate-visible, called through transactions |
-| `Document::apply_transaction(&mut self, tx) -> Result<Applied, OpError>` | Core | Atomic application |
-| `History::commit(applied, forward, selections)` | Core | Record an entry |
+| `Document::apply_transaction(&mut self, tx, mode: ApplyMode) -> Result<Applied, OpError>` | Core | Atomic application; in tolerant mode `Applied` also carries the `ApplyOutcome` |
+| `History<S>::commit(applied, forward, selections)` | Core | Record an entry |
 | `History::undo(&mut self, doc) -> Result<Undone, HistoryError>` | Core | Returns change set and selection to restore |
 | `History::redo(…)` | Core | Symmetric |
 | `History::state() -> HistoryState` | Core | `can_undo`, `can_redo`, labels of next undo and redo |
@@ -152,7 +163,7 @@ pub struct HistoryEntry {
 | `op.index_out_of_range` | Index beyond the child count |
 | `op.duplicate_id` | Insert with an existing ID |
 | `op.kind_mismatch` | `KindPatch` does not match the node kind |
-| `op.invalid_value` | Value violates an invariant (non-finite, negative size, out-of-range opacity) |
+| `op.invalid_value` | Value violates an invariant (non-finite, negative size, out-of-range opacity), or a text range is out of bounds or not on character boundaries |
 | `op.asset_in_use` | `RemoveAsset` while referenced |
 | `op.asset_missing` | Node references a hash without an `AssetRef` |
 | `op.limit_exceeded` | Node count or depth limit |
@@ -190,6 +201,8 @@ Indirect. Undo and redo appear in the menu bar and respond to the standard short
 | T-8 | Unit | Budget eviction keeps later undo steps valid | FR-11 |
 | T-9 | Property | Serialization round trip for every op variant | FR-13 |
 | T-10 | Unit | Change masks: rename yields only `NAME`; move yields only `TRANSFORM` | FR-3 |
+| T-12 | Unit | Revision advances once per applied transaction, not on failure; structural equality ignores it | FR-14 |
+| T-13 | Unit | Undo after the target was removed outside history skips that op and reports it; the document validates | FR-7 |
 | T-11 | Performance | 1,000-node move transaction and undo within budget | TR-1, TR-2 |
 
 Property tests run at least 10,000 cases in CI and use the document generators from SPEC-ENG-001.
@@ -214,12 +227,12 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 
 ## 13. Implementation checklist
 
-- [ ] 1. `OpError` and error codes; `Change`, `PropMask`, `ChangeSet` with merging.
+- [ ] 1. `OpError` and error codes; `Change`, `PropMask`, `ChangeSet` with merging; `Revision` on the document (T-12).
 - [ ] 2. `PropPatch` types per kind; apply-patch with previous-value capture.
 - [ ] 3. `SetProps` with validation and inverse; tests T-1 (restricted to `SetProps`), T-10.
-- [ ] 4. `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses.
+- [ ] 4. `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; `EditText`.
 - [ ] 5. Page, document and asset ops.
-- [ ] 6. `Transaction` application with rollback; tests T-5.
+- [ ] 6. `Transaction`, `Origin` and application with rollback, strict and tolerant modes; tests T-5, T-13.
 - [ ] 7. `History` with commit, undo, redo, state; tests T-2, T-7.
 - [ ] 8. Memory accounting and eviction; test T-8.
 - [ ] 9. `Interaction`; test T-6.
@@ -231,7 +244,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Should text content changes be a range-based op from the start rather than replacing the string in `TextPatch`? | M3.6 at the latest; collaboration needs it | Leaning: introduce `EditText { id, range, insert }` in M3.6; keep whole-string patch for programmatic sets |
+| 1 | Should text content changes be a range-based op from the start rather than replacing the string in `TextPatch`? | M3.6 at the latest; collaboration needs it | Proposed in T-0040: `EditText { id, range, insert }` is in the op set from M2.2 and `TextPatch` has no `content`, because SPEC-COL-001 FR-15 rules out whole-string replacement; programmatic sets use a full-range `EditText`. Decided by the maintainer in T-0040 |
 | 2 | Index-based positions versus position keys | M9.1 | [OQ-18](../../architecture/open-questions.md#oq-18-child-ordering-representation) |
 
 ## Change log
@@ -239,3 +252,5 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
+| 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |

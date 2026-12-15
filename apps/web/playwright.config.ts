@@ -1,10 +1,9 @@
 // End-to-end tests of apps/web (testing-strategy.md). Each suite runs against a
-// production build served by `vite preview`: `engine.spec.ts` (T-11), `routes.spec.ts`
-// (SPEC-EDT-010 T-9), `commands.spec.ts` (FR-15 – FR-20) and `editor.spec.ts` (T-10, T-13)
-// against `dist/`;
-// `test-hooks.spec.ts` (T-12), `render-spike.spec.ts` (M1.4) and `gallery.spec.ts`
-// (SPEC-EDT-010 FR-35) against the test-hooks build `dist-test-hooks/`. Build both first:
-// `just test-e2e` does.
+// production build served by `vite preview`. Against `dist/`: `engine.spec.ts`
+// (SPEC-EDT-010 T-18), `routes.spec.ts` (T-9), `commands.spec.ts` (FR-15 – FR-20),
+// `editor.spec.ts` (T-10, T-13) and `unsupported.spec.ts` (T-16). Against the test-hooks
+// build `dist-test-hooks/`: `test-hooks.spec.ts` (T-19), `render-spike.spec.ts` (M1.4) and
+// `gallery.spec.ts` (FR-35). Build both first: `just test-e2e` does.
 // CHROMAVEL_E2E_GPU=1 gives headless Chromium the GPU flags WebGPU needs on Linux; it
 // needs a real GPU, so CI leaves it unset and the WebGPU comparison is skipped there.
 import { defineConfig, devices } from "@playwright/test";
@@ -33,7 +32,13 @@ export default defineConfig({
   projects: browsers.flatMap(({ name, use }) => [
     {
       name,
-      testMatch: ["engine.spec.ts", "routes.spec.ts", "commands.spec.ts", "editor.spec.ts"],
+      testMatch: [
+        "engine.spec.ts",
+        "routes.spec.ts",
+        "commands.spec.ts",
+        "editor.spec.ts",
+        "unsupported.spec.ts",
+      ],
       use: { ...use, baseURL: release },
     },
     {

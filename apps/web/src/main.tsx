@@ -1,5 +1,6 @@
-// Bootstraps apps/web: applies the locale and theme, starts the engine in its worker
-// (SPEC-ENG-003) and renders the routes (SPEC-EDT-010).
+// Bootstraps apps/web: applies the locale and theme, checks that the browser can run the
+// application (SPEC-EDT-010 FR-30), then starts the engine in its worker (SPEC-ENG-003) and
+// renders the routes (SPEC-EDT-010).
 
 import "./styles/global.css";
 import "@chromavel/ui/tokens.css";
@@ -10,8 +11,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { developmentBuild } from "./app/build";
+import { ErrorBoundary } from "./app/ErrorBoundary";
 import { createAppRouter } from "./app/router";
-import { ServicesContext } from "./app/services";
+import { RecoveryScreen } from "./app/screens/RecoveryScreen";
+import { UnsupportedScreen } from "./app/screens/UnsupportedScreen";
+import { type Services, ServicesContext } from "./app/services";
+import { checkSupport } from "./app/support";
 import { installTestHooks } from "./app/test-hooks";
 import { registerAppCommands } from "./commands/app-commands";
 import { createCommandRegistry } from "./commands/registry";
@@ -36,36 +41,42 @@ const locale = applyLocale({
 const theme = createThemeStore(browserStorage(), document.documentElement);
 syncThemeAcrossTabs(theme, window);
 
-// Time from start to `ready` (SPEC-ENG-003 TR-7), read by T-11 through the User Timing API.
-performance.mark("engine:start");
-const client = startEngine({
-  config: {
-    locale,
-    debug: developmentBuild,
-  },
-});
-client.ready.then(
-  () => performance.measure("engine:ready", "engine:start"),
-  () => undefined,
-);
-installTestHooks(client);
-
-const commands = createCommandRegistry();
-registerAppCommands(commands);
-
-const router = createAppRouter();
-const services = {
-  engine: createEngineStore(client),
-  theme,
-  ui: createUiStore(),
-  commands,
-  applePlatform: isApplePlatform(navigator.platform),
-};
+const missing = checkSupport(window);
+// The development routes, the rendering spike among them, check the device themselves.
+const developmentRoute = developmentBuild && location.pathname.startsWith("/dev/");
 
 createRoot(root).render(
   <StrictMode>
-    <ServicesContext value={services}>
-      <RouterProvider router={router} />
-    </ServicesContext>
+    {missing.length > 0 && !developmentRoute ? (
+      <UnsupportedScreen missing={missing} />
+    ) : (
+      <ErrorBoundary fallback={(error) => <RecoveryScreen error={error} />}>
+        <ServicesContext value={startApplication()}>
+          <RouterProvider router={createAppRouter()} />
+        </ServicesContext>
+      </ErrorBoundary>
+    )}
   </StrictMode>,
 );
+
+/** Starts the engine and creates the application's services. */
+function startApplication(): Services {
+  // Time from start to `ready` (SPEC-ENG-003 TR-7), read by T-18 through the User Timing API.
+  performance.mark("engine:start");
+  const client = startEngine({ config: { locale, debug: developmentBuild } });
+  client.ready.then(
+    () => performance.measure("engine:ready", "engine:start"),
+    () => undefined,
+  );
+  installTestHooks(client);
+
+  const commands = createCommandRegistry();
+  registerAppCommands(commands);
+  return {
+    engine: createEngineStore(client),
+    theme,
+    ui: createUiStore(),
+    commands,
+    applePlatform: isApplePlatform(navigator.platform),
+  };
+}

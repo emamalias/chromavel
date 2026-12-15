@@ -33,8 +33,10 @@ function EngineDetails() {
 }
 
 export function AboutDialog() {
-  const { ui } = useServices();
-  const open = useStore(ui, (state) => state.aboutOpen);
+  const { ui, engine } = useServices();
+  // The recovery dialog replaces any other dialog (FR-29).
+  const failed = useStore(engine, (state) => state.status === "failed");
+  const open = useStore(ui, (state) => state.aboutOpen) && !failed;
   return (
     <Modal
       isOpen={open}

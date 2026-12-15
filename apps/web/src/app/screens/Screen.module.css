@@ -58,3 +58,49 @@
     margin: 0;
   }
 }
+
+/* Recovery and unsupported-device screens, region errors (SPEC-EDT-010 FR-27 – FR-30). */
+@layer features {
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+  }
+
+  .list {
+    max-inline-size: 32rem;
+    margin: 0;
+    padding-inline-start: var(--space-5);
+    text-align: start;
+  }
+
+  .details {
+    max-inline-size: min(48rem, 100%);
+    text-align: start;
+  }
+
+  .details pre {
+    max-block-size: 16rem;
+    overflow: auto;
+    padding: var(--space-3);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-s);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    background: var(--color-surface-sunken);
+    border-radius: var(--radius-s);
+  }
+
+  .regionError {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .regionError p {
+    margin: 0;
+  }
+}

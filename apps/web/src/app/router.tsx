@@ -15,7 +15,9 @@ import {
 import { EditorScreen } from "../editor/EditorScreen";
 import { t } from "../i18n/messages";
 import { AboutDialog } from "./AboutDialog";
+import { EngineFailureDialog } from "./EngineFailureDialog";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
+import { RecoveryScreen } from "./screens/RecoveryScreen";
 import { StartScreen } from "./screens/StartScreen";
 
 function RootLayout() {
@@ -23,12 +25,18 @@ function RootLayout() {
     <>
       <Outlet />
       <AboutDialog />
+      <EngineFailureDialog />
       <ToastRegion label={t("toast.region")} closeLabel={t("toast.close")} />
     </>
   );
 }
 
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFoundScreen });
+
+// A render error in a screen replaces it with the recovery screen (FR-27).
+function RouteError({ error }: { error: unknown }) {
+  return <RecoveryScreen error={error} />;
+}
 
 const startRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -66,7 +74,7 @@ const developmentRoutes =
 const routeTree = rootRoute.addChildren([startRoute, editorRoute, ...developmentRoutes]);
 
 export function createAppRouter() {
-  return createRouter({ routeTree, trailingSlash: "never" });
+  return createRouter({ routeTree, trailingSlash: "never", defaultErrorComponent: RouteError });
 }
 
 declare module "@tanstack/react-router" {

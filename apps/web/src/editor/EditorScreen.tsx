@@ -9,6 +9,7 @@ import { useStore } from "zustand";
 import { CommandToggle } from "../app/CommandToggle";
 import { EngineStatus } from "../app/EngineStatus";
 import { MenuBar } from "../app/MenuBar";
+import { RegionBoundary } from "../app/RegionBoundary";
 import { useScreen } from "../app/useScreen";
 import { appMenus } from "../commands/app-commands";
 import { useCommandContext } from "../commands/useCommands";
@@ -27,14 +28,16 @@ export function EditorScreen() {
   return (
     <div className={styles.editor}>
       <Region role="banner" label={t("region.menuBar")} className={styles.menuBar}>
-        <MenuBar menus={appMenus} ctx={ctx} />
-        <h1 ref={heading} tabIndex={-1} className={styles.title}>
-          {title}
-        </h1>
-        <div className={styles.panelToggles}>
-          <CommandToggle id="view.toggleLayersPanel" icon={PanelLeft} ctx={ctx} />
-          <CommandToggle id="view.togglePropertiesPanel" icon={PanelRight} ctx={ctx} />
-        </div>
+        <RegionBoundary>
+          <MenuBar menus={appMenus} ctx={ctx} />
+          <h1 ref={heading} tabIndex={-1} className={styles.title}>
+            {title}
+          </h1>
+          <div className={styles.panelToggles}>
+            <CommandToggle id="view.toggleLayersPanel" icon={PanelLeft} ctx={ctx} />
+            <CommandToggle id="view.togglePropertiesPanel" icon={PanelRight} ctx={ctx} />
+          </div>
+        </RegionBoundary>
       </Region>
       <div className={styles.middle}>
         <div className={styles.row}>
@@ -59,7 +62,9 @@ export function EditorScreen() {
         </div>
       </div>
       <Region role="contentinfo" label={t("region.statusBar")} className={styles.statusBar}>
-        <EngineStatus />
+        <RegionBoundary>
+          <EngineStatus />
+        </RegionBoundary>
       </Region>
     </div>
   );

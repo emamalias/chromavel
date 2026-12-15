@@ -5,6 +5,7 @@
 import { cx, Region } from "@chromavel/ui";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
+import { RegionBoundary } from "../app/RegionBoundary";
 import styles from "./Editor.module.css";
 
 export interface PanelProps {
@@ -34,8 +35,10 @@ export function Panel({ side, title, empty, onFocusLost }: PanelProps) {
       label={title}
       className={cx(styles.panel, side === "left" ? styles.left : styles.right)}
     >
-      <h2 className={styles.panelTitle}>{title}</h2>
-      <p className={styles.empty}>{empty}</p>
+      <RegionBoundary>
+        <h2 className={styles.panelTitle}>{title}</h2>
+        <p className={styles.empty}>{empty}</p>
+      </RegionBoundary>
     </Region>
   );
 }

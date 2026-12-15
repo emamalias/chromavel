@@ -99,7 +99,7 @@ impl Document {
         if index > self.children(parent).len() {
             return Err(node_error(OpErrorCode::IndexOutOfRange, root));
         }
-        let height = self.check_subtree(&nodes, root, parent)?;
+        let height = self.check_subtrees(&nodes, &[root], parent)?;
         if self.node_count() + nodes.len() > limits.max_nodes
             || parent_depth + height > limits.max_depth
         {
@@ -117,14 +117,15 @@ impl Document {
         Ok((Op::RemoveNode { id: root }, changes))
     }
 
-    /// Checks a detached subtree for insertion under `parent`: new and unique
-    /// IDs, a root that names `parent`, every node reachable from the root
-    /// exactly once with matching parent fields, artboards only as a root on a
-    /// page, valid values and known assets. Returns its height.
-    fn check_subtree(
+    /// Checks detached subtrees for insertion under `parent`: new and unique
+    /// IDs, roots that name `parent`, every node reachable from exactly one
+    /// root exactly once with matching parent fields, artboards only as roots
+    /// on a page, valid values and known assets. Returns the height of the
+    /// tallest subtree.
+    pub(super) fn check_subtrees(
         &self,
         nodes: &[Node],
-        root: NodeId,
+        roots: &[NodeId],
         parent: ParentRef,
     ) -> Result<usize, OpError> {
         let mut by_id: HashMap<NodeId, &Node> = HashMap::with_capacity(nodes.len());
@@ -133,20 +134,23 @@ impl Document {
                 return Err(node_error(OpErrorCode::DuplicateId, node.id()));
             }
         }
-        let root_node = *by_id
-            .get(&root)
-            .ok_or_else(|| node_error(OpErrorCode::InvalidValue, root))?;
-        if root_node.parent() != parent {
-            return Err(node_error(OpErrorCode::InvalidValue, root));
+        let mut seen = HashSet::with_capacity(nodes.len());
+        let mut stack = Vec::with_capacity(nodes.len());
+        for &root in roots {
+            let root_node = *by_id
+                .get(&root)
+                .ok_or_else(|| node_error(OpErrorCode::InvalidValue, root))?;
+            if root_node.parent() != parent || !seen.insert(root) {
+                return Err(node_error(OpErrorCode::InvalidValue, root));
+            }
+            if matches!(root_node.kind(), NodeKind::Artboard(_))
+                && !matches!(parent, ParentRef::Page(_))
+            {
+                return Err(node_error(OpErrorCode::InvalidParent, root));
+            }
+            stack.push((root_node, 1));
         }
-        if matches!(root_node.kind(), NodeKind::Artboard(_))
-            && !matches!(parent, ParentRef::Page(_))
-        {
-            return Err(node_error(OpErrorCode::InvalidParent, root));
-        }
-        let mut seen = HashSet::from([root]);
         let mut height = 0;
-        let mut stack = vec![(root_node, 1)];
         while let Some((node, depth)) = stack.pop() {
             height = height.max(depth);
             if !node_values_valid(node) {
@@ -171,8 +175,11 @@ impl Document {
             }
         }
         if seen.len() != nodes.len() {
-            // Some nodes are not reachable from the root.
-            return Err(node_error(OpErrorCode::InvalidValue, root));
+            // Some nodes are not reachable from any root.
+            return Err(OpError::new(
+                OpErrorCode::InvalidValue,
+                parent_subject(parent),
+            ));
         }
         Ok(height)
     }
@@ -767,11 +774,11 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(512))]
 
-        // T-1: random document, random valid node op (SetProps, InsertSubtree,
-        // RemoveNode, MoveNode, EditText); apply then its inverse equals the
-        // original, and the document validates in between.
+        // T-1: random document, random valid op of any kind (node, page,
+        // document and asset ops); apply then its inverse equals the original,
+        // and the document validates in between.
         #[test]
-        fn t1_node_op_then_inverse_restores_the_document(doc in document(), plan in op_plan()) {
+        fn t1_op_then_inverse_restores_the_document(doc in document(), plan in op_plan()) {
             let op = plan.build(&doc, &mut FreshIds::default());
             let mut changed = doc.clone();
             let (inverse, changes) = changed.apply(op.clone()).expect("generated op is valid");

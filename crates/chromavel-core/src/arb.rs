@@ -23,8 +23,8 @@ use crate::node::{
 use crate::op::Op;
 use crate::paint::{Color, LineCap, LineJoin, Paint, Stroke};
 use crate::patch::{
-    ArtboardPatch, CommonPatch, ExtensionsPatch, ImagePatch, KindPatch, PropPatch, ShapePatch,
-    TextPatch,
+    ArtboardPatch, CommonPatch, DocumentPatch, ExtensionsPatch, ImagePatch, KindPatch, PagePatch,
+    PropPatch, ShapePatch, TextPatch,
 };
 
 /// Deepest node a generated document contains; below the default limit.
@@ -481,11 +481,15 @@ fn leaf_kind() -> impl Strategy<Value = NodeKind> {
     ]
 }
 
-/// Plans for valid `SetProps`, `InsertSubtree`, `RemoveNode`, `MoveNode` and
-/// `EditText` ops.
+/// The item at `at`, wrapping around; `None` for an empty list.
+fn pick<T: Copy>(list: &[T], at: usize) -> Option<T> {
+    list.get(at % list.len().max(1)).copied()
+}
+
+/// Plans for valid ops of every kind.
 pub(crate) fn op_plan() -> impl Strategy<Value = OpPlan> {
     (
-        0u8..5,
+        0u8..12,
         any::<[usize; 3]>(),
         patch_plan(),
         prop::collection::vec(leaf_kind(), 0..4),
@@ -506,7 +510,6 @@ impl OpPlan {
     pub(crate) fn build(&self, doc: &Document, ids: &mut dyn IdGenerator) -> Op {
         let [a, b, c] = self.picks;
         let nodes = all_nodes(doc);
-        let pick = |list: &[NodeId], at: usize| list.get(at % list.len().max(1)).copied();
         let built = match self.choice {
             0 => pick(&nodes, a).and_then(|id| {
                 let node = doc.node(id)?;
@@ -518,7 +521,7 @@ impl OpPlan {
             1 => None,
             2 => pick(&nodes, a).map(|id| Op::RemoveNode { id }),
             3 => pick(&nodes, a).and_then(|id| self.move_op(doc, id, b, c)),
-            _ => {
+            4 => {
                 let texts: Vec<NodeId> = nodes
                     .iter()
                     .copied()
@@ -526,12 +529,105 @@ impl OpPlan {
                     .collect();
                 pick(&texts, a).and_then(|id| self.edit_op(doc, id, b, c))
             }
+            5 => pick(doc.pages(), a).map(|id| Op::SetPageProps {
+                id,
+                patch: PagePatch {
+                    name: self.patch.common.name.clone(),
+                    extensions: self.patch.extensions.clone(),
+                },
+            }),
+            6 => {
+                let id = PageId::generate(ids);
+                let mut page = Page::new(id, "Inserted page");
+                let mut nodes = Vec::new();
+                if b.is_multiple_of(2) {
+                    let (root, subtree) = self.subtree(ParentRef::Page(id), ids, c);
+                    page.children.push(root);
+                    nodes = subtree;
+                }
+                Some(Op::InsertPage {
+                    page,
+                    nodes,
+                    index: a % (doc.pages().len() + 1),
+                })
+            }
+            7 if doc.pages().len() > 1 => pick(doc.pages(), a).map(|id| Op::RemovePage { id }),
+            8 => pick(doc.pages(), a).map(|id| Op::MovePage {
+                id,
+                index: b % doc.pages().len(),
+            }),
+            9 => Some(Op::SetDocumentProps {
+                patch: DocumentPatch {
+                    name: self.patch.common.name.clone(),
+                    dpi: b
+                        .is_multiple_of(2)
+                        .then_some(72.0 + f64::from(u16::try_from(b % 600).unwrap_or(0))),
+                    extensions: self.patch.extensions.clone(),
+                },
+            }),
+            10 => {
+                let raw = ids.next_id().to_le_bytes();
+                let mut bytes = [0xA5; 32];
+                bytes[..16].copy_from_slice(&raw);
+                Some(Op::AddAsset {
+                    asset: AssetRef::new(AssetHash::from_bytes(bytes), "image/png", 1),
+                })
+            }
+            11 => {
+                let unused: Vec<AssetHash> = doc
+                    .assets()
+                    .map(AssetRef::hash)
+                    .filter(|&hash| {
+                        !nodes.iter().any(|&id| {
+                            matches!(doc.node(id).map(Node::kind), Some(NodeKind::Image(i)) if i.asset() == hash)
+                        })
+                    })
+                    .collect();
+                unused
+                    .get(a % unused.len().max(1))
+                    .map(|&hash| Op::RemoveAsset { hash })
+            }
+            _ => None,
         };
         built.unwrap_or_else(|| self.insert_op(doc, ids, a, b, c))
     }
 
-    /// Inserts a group with the plan's leaves (or a single leaf, or on a page
-    /// sometimes an artboard) into a page or container.
+    /// A detached subtree under `parent`: a group with the plan's leaves, a
+    /// single leaf, or (on a page, sometimes) an artboard with the leaves.
+    fn subtree(
+        &self,
+        parent: ParentRef,
+        ids: &mut dyn IdGenerator,
+        c: usize,
+    ) -> (NodeId, Vec<Node>) {
+        let root = NodeId::generate(ids);
+        let artboard = matches!(parent, ParentRef::Page(_)) && c.is_multiple_of(4);
+        let root_kind = match (&self.leaves[..], artboard) {
+            (_, true) => NodeKind::Artboard(ArtboardData::new(Size::new(100.0, 100.0))),
+            ([single], false) => single.clone(),
+            _ => NodeKind::Group(GroupData::new()),
+        };
+        let mut root_node = Node::new(root, parent, "Inserted", root_kind);
+        let mut nodes = Vec::new();
+        if root_node.kind().is_container() {
+            for kind in &self.leaves {
+                let child = NodeId::generate(ids);
+                nodes.push(Node::new(
+                    child,
+                    ParentRef::Node(root),
+                    "Leaf",
+                    kind.clone(),
+                ));
+                if let Some(children) = root_node.children_mut() {
+                    children.push(child);
+                }
+            }
+        }
+        nodes.push(root_node);
+        (root, nodes)
+    }
+
+    /// Inserts a [`Self::subtree`] into a page or container.
     fn insert_op(
         &self,
         doc: &Document,
@@ -549,30 +645,7 @@ impl OpPlan {
         );
         let parent = parents[a % parents.len()];
         let index = b % (doc.children(parent).len() + 1);
-        let root = NodeId::generate(ids);
-        let artboard = matches!(parent, ParentRef::Page(_)) && c.is_multiple_of(4);
-        let mut nodes = Vec::new();
-        let root_kind = match (&self.leaves[..], artboard) {
-            (_, true) => NodeKind::Artboard(ArtboardData::new(Size::new(100.0, 100.0))),
-            ([single], false) => single.clone(),
-            _ => NodeKind::Group(GroupData::new()),
-        };
-        let mut root_node = Node::new(root, parent, "Inserted", root_kind);
-        if root_node.kind().is_container() {
-            for kind in &self.leaves {
-                let child = NodeId::generate(ids);
-                nodes.push(Node::new(
-                    child,
-                    ParentRef::Node(root),
-                    "Leaf",
-                    kind.clone(),
-                ));
-                if let Some(children) = root_node.children_mut() {
-                    children.push(child);
-                }
-            }
-        }
-        nodes.push(root_node);
+        let (root, nodes) = self.subtree(parent, ids, c);
         Op::InsertSubtree {
             nodes,
             root,

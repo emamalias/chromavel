@@ -37,11 +37,11 @@ pub use node::{
     ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
 };
-pub use op::{OpError, OpErrorCode};
+pub use op::{Op, OpError, OpErrorCode};
 pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
 pub use patch::{
-    ArtboardPatch, CommonPatch, ExtensionsPatch, ImagePatch, KindPatch, PropPatch, ShapePatch,
-    TextPatch,
+    ArtboardPatch, CommonPatch, DocumentPatch, ExtensionsPatch, ImagePatch, KindPatch, PagePatch,
+    PropPatch, ShapePatch, TextPatch,
 };
 pub use tree::{Ancestors, Descendants};
 pub use validate::{Limits, Subject, ValidationError, Violation};

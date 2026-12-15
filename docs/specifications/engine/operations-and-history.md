@@ -158,12 +158,12 @@ Properties map to mask bits as follows: the transform to `TRANSFORM`; sizes, sha
 
 | Code | When |
 | --- | --- |
-| `op.node_not_found` | Target ID does not exist |
+| `op.node_not_found` | Target ID does not exist (node, page or asset) |
 | `op.parent_not_found` | Parent does not exist |
 | `op.invalid_parent` | Parent kind cannot have children, or artboard placed inside a node |
 | `op.would_create_cycle` | Move into own subtree |
 | `op.index_out_of_range` | Index beyond the child count |
-| `op.duplicate_id` | Insert with an existing ID |
+| `op.duplicate_id` | Insert with an existing ID (node, page or asset hash) |
 | `op.kind_mismatch` | `KindPatch` does not match the node kind |
 | `op.invalid_value` | Value violates an invariant (non-finite, negative size, out-of-range opacity), or a text range is out of bounds or not on character boundaries |
 | `op.asset_in_use` | `RemoveAsset` while referenced |
@@ -233,7 +233,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 - [x] 2. `PropPatch` types per kind; apply-patch with previous-value capture.
 - [x] 3. `SetProps` with validation and inverse; tests T-1 (restricted to `SetProps`), T-10.
 - [x] 4. `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; `EditText`.
-- [ ] 5. Page, document and asset ops.
+- [x] 5. Page, document and asset ops.
 - [ ] 6. `Transaction`, `Origin` and application with rollback, strict and tolerant modes; tests T-5, T-13.
 - [ ] 7. `History` with commit, undo, redo, state; tests T-2, T-7.
 - [ ] 8. Memory accounting and eviction; test T-8.
@@ -256,4 +256,5 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-COL-001 (T-0040): `Transaction`, `Origin` and `Revision` take that specification's shape; FR-14 and `revision` on the document; strict and tolerant apply modes, with undo and redo tolerant; only local-origin transactions recorded; remote transactions neither recorded nor clearing history; `History` generic over the selection type; `InsertPage` carries its nodes; `EditText` added and content removed from `TextPatch`; tests T-12 and T-13 |
 | 2026-12-16 | Approved by the maintainer; open question 1 resolved with `EditText` |
+| 2026-12-16 | Step 5 (T-0122): `op.node_not_found` and `op.duplicate_id` named as covering pages and assets as well as nodes |
 | 2026-12-16 | Step 1 (T-0118): clarified how `ChangeSet` merges structural records and which mask bit each property sets (blend mode with opacity, an artboard's clipping with geometry, an image's asset with paint) |

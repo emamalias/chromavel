@@ -13,7 +13,7 @@ Code in this document is **illustrative**: it fixes names, responsibilities and 
 | `chromavel-text` | Font registry, shaping, layout, caret and selection geometry | `parley`, `skrifa` | M2.7 |
 | `chromavel-imaging` | Decode and encode, resampling, CPU pixel algorithms | `image`, `fast_image_resize` | M2.5 |
 | `chromavel-io` | `.chromavel` container, importers, exporters | `zip`, `serde_json`, `sha2` | M2.8 |
-| `chromavel-engine` | `Session`, commands, tools, selection, viewport, view models, registries | all of the above | M2.3 |
+| `chromavel-engine` | `Session`, commands, tools, selection, viewport, view models, registries; the bridge protocol types | all of the above | M1.3 (protocol module only), M2.3 (session) |
 | `chromavel-wasm` | Bindings and browser host | `wasm-bindgen`, `web-sys` | M1.3 |
 | `chromavel-cli` | Headless commands | `clap` | M1.6 |
 

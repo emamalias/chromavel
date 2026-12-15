@@ -22,6 +22,8 @@ A specification describes **one feature in implementable detail**. It is the doc
 
 Specifications written during planning are `Draft`: they were authored before any code existed and must be reviewed against spike results (M1.3, M1.4) before being marked `Approved`.
 
+A specification that spans several milestones may be approved for one milestone's scope at a time. Its status then names the approved scope, and the sections or checklist steps for later milestones stay `Draft` until approved.
+
 ## Identifiers and locations
 
 | Prefix | Area | Directory |
@@ -48,7 +50,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | --- | --- | --- | --- |
 | SPEC-ENG-001 | [Document model](engine/document-model.md) | M2.1 | Draft |
 | SPEC-ENG-002 | [Operations and history](engine/operations-and-history.md) | M2.2 | Draft |
-| SPEC-ENG-003 | [Engine bridge](engine/engine-bridge.md) | M1.3, M2.3 | Draft |
+| SPEC-ENG-003 | [Engine bridge](engine/engine-bridge.md) | M1.3, M2.3 | Approved (M1.3 scope); Draft (M2.3 scope) |
 | SPEC-ENG-004 | [Project file format](engine/project-file-format.md) | M2.8 | Draft |
 | SPEC-RND-001 | [Compositor](rendering/compositor.md) | M2.4 | Draft |
 | SPEC-AST-001 | [Local asset store](assets/local-asset-store.md) | M2.5 | Draft |

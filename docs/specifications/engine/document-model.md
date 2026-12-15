@@ -332,7 +332,7 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 
 ## 13. Implementation checklist
 
-- [ ] 1. ID types with display and parsing, `IdGenerator` trait, sequential test generator (T-9).
+- [x] 1. ID types with display and parsing, `IdGenerator` trait, sequential test generator (T-9).
 - [ ] 2. Geometry primitives: re-export `kurbo` types (`Affine`, `Rect`, `Size`, `Point`); `Color`, `Paint`, `Stroke`.
 - [ ] 3. `Node`, `NodeKind` and per-kind data with defaults and accessors; `AssetHash`, `AssetRef`.
 - [ ] 4. `Document`, `Page`, storage and lookup; crate-private construction helpers for tests.

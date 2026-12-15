@@ -31,7 +31,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0041 | Implement SPEC-ENG-001 (document model); split into T-0108 – T-0117, one per checklist step | build | M2.1 | SPEC-ENG-001 §13 | L (split) | T-0040 | In progress |
-| T-0108 | ID types with display and parsing, `IdGenerator`, sequential test generator (T-9) | build | M2.1 | SPEC-ENG-001 §13 step 1 | S | T-0040 | Not started |
 | T-0109 | Geometry primitives (`kurbo` re-exports), `Color`, `Paint`, `Stroke` | build | M2.1 | SPEC-ENG-001 §13 step 2 | S | T-0108 | Not started |
 | T-0110 | `Node`, `NodeKind`, per-kind data with defaults and accessors; `AssetHash`, `AssetRef` | build | M2.1 | SPEC-ENG-001 §13 step 3 | S | T-0109 | Not started |
 | T-0111 | `Document`, `Page`, storage and lookup; crate-private construction helpers | build | M2.1 | SPEC-ENG-001 §13 step 4 | S | T-0110 | Not started |
@@ -130,6 +129,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0108 | `NodeId`, `PageId`, `DocumentId` with 32-character lowercase hex text form and strict parsing; `IdGenerator`; `SequentialIds` (SPEC-ENG-001 step 1, T-9) | 2026-12-16 |
 | T-0040 | SPEC-ENG-001 and SPEC-ENG-002 reviewed against the spike results and SPEC-COL-001 and approved by the maintainer; SPEC-COL-001 approved for the M2.1 and M2.2 scope; text bounds through a `TextExtents` provider and ranged `EditText` decided | 2026-12-16 |
 | T-0036 | Golden tests in CI: the "Golden images" job on the pinned Lavapipe (`mesa-vulkan-drivers` `24.0.5-1ubuntu1`), driver pin enforced, failure images uploaded | 2026-12-15 |
 | T-0035 | Golden-image harness: comparison with tolerance classes, failure images, `just test-golden` and `just golden-update`, `chromavel compare`; spike-scene reference; browser frame compared with it; tolerances calibrated and fixed in the testing strategy | 2026-12-15 |

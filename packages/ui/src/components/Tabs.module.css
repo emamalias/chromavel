@@ -1,0 +1,56 @@
+/* Tabs (SPEC-EDT-010 FR-32). */
+@layer components {
+  .tabs {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tabList {
+    display: flex;
+    gap: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--control-height);
+    min-inline-size: var(--target-size-min);
+    padding-inline: var(--space-4);
+    border-block-end: 2px solid transparent;
+    color: var(--color-text-muted);
+    outline: none;
+    cursor: default;
+  }
+
+  .tab[data-hovered] {
+    color: var(--color-text);
+  }
+
+  .tab[data-selected] {
+    border-block-end-color: var(--color-accent);
+    color: var(--color-text);
+    font-weight: var(--font-weight-strong);
+  }
+
+  .tab[data-focus-visible],
+  .tabPanel[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .tab[data-disabled] {
+    color: var(--color-text-disabled);
+  }
+
+  .tabPanel {
+    padding-block: var(--space-4);
+    outline: none;
+  }
+
+  @media (forced-colors: active) {
+    .tab[data-selected] {
+      border-block-end-color: Highlight;
+    }
+  }
+}

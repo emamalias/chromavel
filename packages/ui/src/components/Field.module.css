@@ -1,0 +1,182 @@
+/* Labeled fields: slider, number field and select (SPEC-EDT-010 FR-32). */
+@layer components {
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 8rem;
+  }
+
+  .label {
+    font-size: var(--font-size-s);
+    color: var(--color-text-muted);
+  }
+
+  .labelRow {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .output {
+    font-size: var(--font-size-s);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Slider */
+  .track {
+    position: relative;
+    block-size: var(--target-size-min);
+  }
+
+  .track::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 50%;
+    block-size: 4px;
+    transform: translateY(-50%);
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
+  }
+
+  .thumb {
+    inset-block-start: 50%;
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 2px solid var(--color-surface);
+    border-radius: var(--radius-full);
+    background: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-border-strong);
+  }
+
+  .thumb[data-dragging] {
+    background: var(--color-accent-pressed);
+  }
+
+  .thumb[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .field[data-disabled] .thumb {
+    background: var(--color-text-disabled);
+  }
+
+  /* Number field and select: a bordered control. */
+  .control {
+    display: flex;
+    align-items: stretch;
+    min-block-size: var(--control-height);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-surface);
+  }
+
+  .control[data-focus-within],
+  .control[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: 0;
+  }
+
+  .control[data-invalid] {
+    border-color: var(--color-danger);
+  }
+
+  .control[data-disabled] {
+    border-color: var(--color-border);
+    color: var(--color-text-disabled);
+  }
+
+  .input {
+    flex: 1;
+    min-inline-size: 0;
+    padding-inline: var(--space-3);
+    border: none;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    background: transparent;
+    outline: none;
+  }
+
+  .stepper {
+    inline-size: var(--target-size-min);
+    border: none;
+    border-inline-start: 1px solid var(--color-border);
+    font: inherit;
+    color: inherit;
+    background: transparent;
+  }
+
+  .stepper[data-hovered] {
+    background: var(--color-hover);
+  }
+
+  .stepper[data-pressed] {
+    background: var(--color-pressed);
+  }
+
+  .selectButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-inline: var(--space-3);
+    font: inherit;
+    color: inherit;
+    outline: none;
+  }
+
+  .selectValue[data-placeholder] {
+    color: var(--color-text-muted);
+  }
+
+  .listBox {
+    padding: var(--space-2);
+    outline: none;
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-height);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-s);
+    outline: none;
+  }
+
+  .option[data-focused] {
+    background: var(--color-hover);
+  }
+
+  .option[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .option[data-disabled] {
+    color: var(--color-text-disabled);
+  }
+
+  .check {
+    display: inline-flex;
+    inline-size: 1em;
+  }
+
+  .error {
+    font-size: var(--font-size-s);
+    color: var(--color-danger);
+  }
+
+  @media (forced-colors: active) {
+    .thumb {
+      background: ButtonText;
+    }
+
+    .option[data-focused] {
+      color: HighlightText;
+      background: Highlight;
+    }
+  }
+}

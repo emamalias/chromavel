@@ -122,7 +122,7 @@ pub struct EditorState {
 
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `Session::apply_remote(tx: Transaction) -> ApplyOutcome` | Engine API (not exposed over the bridge in the MVP) | Applies a non-local transaction; no undo entry |
+| `Session::apply_remote(tx: Transaction) -> ApplyOutcome` | Engine API (not exposed over the bridge in the MVP) | Applies a non-local transaction; no undo entry. Built in M2.3 on `chromavel_core::decode_transaction` and `Document::apply_remote` (M2.2) |
 | `Session::subscribe_transactions(fn(&Transaction))` | Engine API | Observer for committed local transactions; used by tests now, by the outbox later |
 | `Transaction` and `Op` serde formats | Data contract | Versioned; snapshot-tested |
 | `DocumentInfo.revision` | View model | Current revision |
@@ -133,6 +133,7 @@ No bridge messages, REST endpoints or UI are added by this specification.
 | --- | --- |
 | `sync.unknown_op` | A transaction contains an op kind this build does not know |
 | `sync.version_mismatch` | The transaction's op format version is unsupported |
+| `sync.malformed` | The encoded transaction is not valid JSON of the op format: a missing, extra or ill-typed member |
 
 ## 8. UI requirements
 
@@ -200,7 +201,7 @@ Carried out inside the milestones named, not as a separate milestone.
 
 - [ ] 1. (M2.1) 128-bit IDs from the `Host` random source; editor state separated from the document (T-1, T-9).
 - [x] 2. (M2.2) `Origin`, `Transaction`, `Revision`; serde for all ops with snapshot tests (T-2).
-- [ ] 3. (M2.2) Defined outcomes for missing targets and out-of-range positions; `ApplyOutcome` (T-7).
+- [x] 3. (M2.2) Defined outcomes for missing targets and out-of-range positions; `ApplyOutcome` (T-7).
 - [ ] 4. (M2.2) `apply_remote` and `subscribe_transactions`; undo stack filters by origin (T-6, T-8).
 - [ ] 5. (M2.2) Two-replica simulation harness in CI (T-5); determinism test across native and WebAssembly (T-3).
 - [ ] 6. (M2.3) Selection and view models tolerate external changes (T-7).
@@ -224,3 +225,4 @@ Carried out inside the milestones named, not as a separate milestone.
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Approved by the maintainer for the M2.1 and M2.2 scope (T-0040) |
+| 2026-12-16 | M2.2 (T-0127, T-0131): op format version 1 is defined in SPEC-ENG-002 section 6. By the maintainer's decision the remote apply is in the core now (`decode_transaction`, `Document::apply_remote`), and `Session::apply_remote` and `subscribe_transactions` wrap it in M2.3, so step 4 completes there; `sync.malformed` added for input that is not a transaction. Step 3's T-7 rows for the core are tested; the rows on selection, interactions, assets and carets belong to steps 6 – 8 |

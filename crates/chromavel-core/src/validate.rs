@@ -14,7 +14,7 @@ use crate::asset::AssetHash;
 use crate::document::Document;
 use crate::geometry::{Affine, Size};
 use crate::id::{NodeId, PageId};
-use crate::node::{Node, NodeKind, ParentRef, ShapeGeometry, TextBoxMode};
+use crate::node::{Node, NodeKind, ParentRef, ShapeGeometry, TextBoxMode, TextStyle};
 use crate::paint::{Color, Paint, Stroke};
 
 /// Largest magnitude of any floating-point value in a document (I-6).
@@ -389,41 +389,66 @@ impl Validator<'_> {
     }
 }
 
-fn finite(v: f64) -> bool {
+/// A text box mode with a positive, finite width (I-6).
+pub(crate) fn valid_box_mode(mode: TextBoxMode) -> bool {
+    match mode {
+        TextBoxMode::FixedWidth { width } => in_range(width, f64::MIN_POSITIVE, MAX_COORDINATE),
+        TextBoxMode::AutoWidth => true,
+    }
+}
+
+/// A text style with weight, size and fill in range (I-6).
+pub(crate) fn valid_text_style(style: &TextStyle) -> bool {
+    (100..=900).contains(&style.weight())
+        && in_range(style.size(), 1.0, 2000.0)
+        && valid_paint(style.fill())
+}
+
+/// Opacity in `0.0..=1.0` (I-6).
+pub(crate) fn valid_opacity(opacity: f32) -> bool {
+    (0.0..=1.0).contains(&opacity)
+}
+
+/// A transform with finite coefficients (I-6) that is invertible (I-7).
+pub(crate) fn valid_transform(transform: Affine) -> bool {
+    transform.as_coeffs().iter().all(|&v| finite(v)) && invertible(transform)
+}
+
+pub(crate) fn finite(v: f64) -> bool {
     v.is_finite() && v.abs() <= MAX_COORDINATE
 }
 
 /// `v` is finite and within `min..=max` (which lie within ±1e9).
-fn in_range(v: f64, min: f64, max: f64) -> bool {
+pub(crate) fn in_range(v: f64, min: f64, max: f64) -> bool {
     finite(v) && (min..=max).contains(&v)
 }
 
-fn size(s: Size) -> bool {
+pub(crate) fn size(s: Size) -> bool {
     in_range(s.width, 0.0, MAX_COORDINATE) && in_range(s.height, 0.0, MAX_COORDINATE)
 }
 
-fn positive_size(s: Size) -> bool {
+pub(crate) fn positive_size(s: Size) -> bool {
     in_range(s.width, f64::MIN_POSITIVE, MAX_COORDINATE)
         && in_range(s.height, f64::MIN_POSITIVE, MAX_COORDINATE)
 }
 
-fn valid_color(color: Color) -> bool {
+pub(crate) fn valid_color(color: Color) -> bool {
     color.components().iter().all(|c| (0.0..=1.0).contains(c))
 }
 
-fn valid_paint(paint: &Paint) -> bool {
+pub(crate) fn valid_paint(paint: &Paint) -> bool {
     match paint {
         Paint::Solid(color) => valid_color(*color),
     }
 }
 
-fn valid_stroke(stroke: &Stroke) -> bool {
+pub(crate) fn valid_stroke(stroke: &Stroke) -> bool {
     valid_paint(stroke.paint())
         && in_range(stroke.width(), 0.0, MAX_COORDINATE)
         && in_range(stroke.miter_limit(), 1.0, MAX_COORDINATE)
 }
 
-fn geometry(geometry: ShapeGeometry) -> bool {
+pub(crate) fn geometry(geometry: ShapeGeometry) -> bool {
     match geometry {
         ShapeGeometry::Rectangle { corner_radii } => corner_radii
             .iter()
@@ -438,7 +463,7 @@ fn geometry(geometry: ShapeGeometry) -> bool {
 }
 
 /// I-7: a non-zero determinant and a finite inverse.
-fn invertible(transform: Affine) -> bool {
+pub(crate) fn invertible(transform: Affine) -> bool {
     let det = transform.determinant();
     det != 0.0
         && det.is_finite()

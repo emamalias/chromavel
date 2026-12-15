@@ -231,7 +231,7 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 
 - [x] 1. `OpError` and error codes; `Change`, `PropMask`, `ChangeSet` with merging; `Revision` on the document (T-12).
 - [x] 2. `PropPatch` types per kind; apply-patch with previous-value capture.
-- [ ] 3. `SetProps` with validation and inverse; tests T-1 (restricted to `SetProps`), T-10.
+- [x] 3. `SetProps` with validation and inverse; tests T-1 (restricted to `SetProps`), T-10.
 - [ ] 4. `InsertSubtree`, `RemoveNode`, `MoveNode` with validation and inverses; `EditText`.
 - [ ] 5. Page, document and asset ops.
 - [ ] 6. `Transaction`, `Origin` and application with rollback, strict and tolerant modes; tests T-5, T-13.

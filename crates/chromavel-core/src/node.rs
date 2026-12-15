@@ -153,6 +153,16 @@ impl Node {
     pub fn children(&self) -> &[NodeId] {
         self.kind.children()
     }
+
+    /// Mutable child list for container kinds; `None` for leaves.
+    #[cfg(test)]
+    pub(crate) fn children_mut(&mut self) -> Option<&mut Vec<NodeId>> {
+        match &mut self.kind {
+            NodeKind::Artboard(data) => Some(&mut data.children),
+            NodeKind::Group(data) => Some(&mut data.children),
+            NodeKind::Shape(_) | NodeKind::Image(_) | NodeKind::Text(_) => None,
+        }
+    }
 }
 
 /// The kind of a node, with its kind-specific data.

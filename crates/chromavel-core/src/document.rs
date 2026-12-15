@@ -1,0 +1,259 @@
+//! The document and its pages (SPEC-ENG-001 sections 6 and 7).
+//!
+//! Nodes are stored in a map keyed by [`NodeId`]; order lives in child lists.
+//! The maps use a fixed, non-random hasher, and no public API exposes their
+//! iteration order (TR-5). A document is changed only by ops (SPEC-ENG-002),
+//! so nothing here is publicly writable.
+
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::BuildHasherDefault;
+
+use crate::asset::{AssetHash, AssetRef};
+use crate::id::{DocumentId, IdGenerator, NodeId, PageId};
+use crate::node::Node;
+#[cfg(test)]
+use crate::node::ParentRef;
+
+/// Hasher with fixed keys: lookups are the same on every run and platform.
+type FixedState = BuildHasherDefault<DefaultHasher>;
+
+/// Color space of a document. Only sRGB exists in version 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ColorSpace {
+    /// sRGB, with colors stored non-premultiplied.
+    #[default]
+    Srgb,
+}
+
+/// One page: an unbounded canvas holding top-level nodes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Page {
+    id: PageId,
+    name: String,
+    children: Vec<NodeId>,
+}
+
+impl Page {
+    /// An empty page.
+    #[must_use]
+    pub fn new(id: PageId, name: impl Into<String>) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            children: Vec::new(),
+        }
+    }
+
+    /// Stable identifier.
+    #[must_use]
+    pub fn id(&self) -> PageId {
+        self.id
+    }
+
+    /// Name shown in the pages list.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Top-level nodes in back-to-front order.
+    #[must_use]
+    pub fn children(&self) -> &[NodeId] {
+        &self.children
+    }
+}
+
+/// A design: ordered pages, the nodes on them, and the assets they use.
+#[derive(Debug, Clone)]
+pub struct Document {
+    id: DocumentId,
+    name: String,
+    color_space: ColorSpace,
+    dpi: f64,
+    pages: Vec<PageId>,
+    page_data: HashMap<PageId, Page, FixedState>,
+    nodes: HashMap<NodeId, Node, FixedState>,
+    assets: BTreeMap<AssetHash, AssetRef>,
+}
+
+impl Document {
+    /// Default resolution, informational only.
+    pub const DEFAULT_DPI: f64 = 96.0;
+
+    /// A document with one empty page and no nodes. Both IDs come from `ids`.
+    pub fn new(
+        ids: &mut dyn IdGenerator,
+        name: impl Into<String>,
+        first_page_name: impl Into<String>,
+    ) -> Self {
+        let id = DocumentId::generate(ids);
+        let page = Page::new(PageId::generate(ids), first_page_name);
+        let mut page_data = HashMap::default();
+        let pages = vec![page.id];
+        page_data.insert(page.id, page);
+        Self {
+            id,
+            name: name.into(),
+            color_space: ColorSpace::Srgb,
+            dpi: Self::DEFAULT_DPI,
+            pages,
+            page_data,
+            nodes: HashMap::default(),
+            assets: BTreeMap::new(),
+        }
+    }
+
+    /// Stable identifier.
+    #[must_use]
+    pub fn id(&self) -> DocumentId {
+        self.id
+    }
+
+    /// Document name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Color space.
+    #[must_use]
+    pub fn color_space(&self) -> ColorSpace {
+        self.color_space
+    }
+
+    /// Resolution for physical sizes; informational.
+    #[must_use]
+    pub fn dpi(&self) -> f64 {
+        self.dpi
+    }
+
+    /// Pages in order.
+    #[must_use]
+    pub fn pages(&self) -> &[PageId] {
+        &self.pages
+    }
+
+    /// The page with this ID.
+    #[must_use]
+    pub fn page(&self, id: PageId) -> Option<&Page> {
+        self.page_data.get(&id)
+    }
+
+    /// The node with this ID.
+    #[must_use]
+    pub fn node(&self, id: NodeId) -> Option<&Node> {
+        self.nodes.get(&id)
+    }
+
+    /// Number of nodes on all pages.
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// The asset reference with this hash.
+    #[must_use]
+    pub fn asset(&self, hash: AssetHash) -> Option<&AssetRef> {
+        self.assets.get(&hash)
+    }
+
+    /// Asset references, ordered by hash.
+    pub fn assets(&self) -> impl ExactSizeIterator<Item = &AssetRef> {
+        self.assets.values()
+    }
+}
+
+/// Construction helpers for tests. They link nodes without checking any
+/// invariant, so tests can also build invalid documents.
+#[cfg(test)]
+impl Document {
+    /// Adds an empty page at the end.
+    pub(crate) fn push_page(&mut self, page: Page) {
+        self.pages.push(page.id);
+        self.page_data.insert(page.id, page);
+    }
+
+    /// Adds `node` to the map and appends it to the child list named by its
+    /// parent, if that list exists. Replaces a node with the same ID.
+    pub(crate) fn push_node(&mut self, node: Node) {
+        let id = node.id();
+        match node.parent() {
+            ParentRef::Page(page) => {
+                if let Some(page) = self.page_data.get_mut(&page) {
+                    page.children.push(id);
+                }
+            }
+            ParentRef::Node(parent) => {
+                if let Some(children) = self.nodes.get_mut(&parent).and_then(Node::children_mut) {
+                    children.push(id);
+                }
+            }
+        }
+        self.nodes.insert(id, node);
+    }
+
+    /// Adds an asset reference.
+    pub(crate) fn push_asset(&mut self, asset: AssetRef) {
+        self.assets.insert(asset.hash(), asset);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::asset::AssetHash;
+    use crate::geometry::Size;
+    use crate::id::SequentialIds;
+    use crate::node::{ArtboardData, GroupData, NodeKind};
+
+    #[test]
+    fn new_document_has_one_empty_page_and_no_nodes() {
+        let mut ids = SequentialIds::new();
+        let doc = Document::new(&mut ids, "Untitled", "Page 1");
+        assert_eq!(doc.id(), DocumentId::from_raw(1));
+        assert_eq!(doc.name(), "Untitled");
+        assert_eq!(doc.color_space(), ColorSpace::Srgb);
+        assert!((doc.dpi() - 96.0).abs() < f64::EPSILON);
+        assert_eq!(doc.pages(), &[PageId::from_raw(2)]);
+        let page = doc.page(PageId::from_raw(2)).expect("first page");
+        assert_eq!((page.name(), page.children()), ("Page 1", &[][..]));
+        assert_eq!(doc.node_count(), 0);
+        assert_eq!(doc.assets().len(), 0);
+    }
+
+    #[test]
+    fn lookup_finds_stored_nodes_and_nothing_else() {
+        let mut ids = SequentialIds::new();
+        let mut doc = Document::new(&mut ids, "Doc", "Page 1");
+        let page = doc.pages()[0];
+        let artboard = NodeId::generate(&mut ids);
+        let group = NodeId::generate(&mut ids);
+        doc.push_node(Node::new(
+            artboard,
+            ParentRef::Page(page),
+            "Artboard 1",
+            NodeKind::Artboard(ArtboardData::new(Size::new(100.0, 100.0))),
+        ));
+        doc.push_node(Node::new(
+            group,
+            ParentRef::Node(artboard),
+            "Group 1",
+            NodeKind::Group(GroupData::new()),
+        ));
+        let hash = AssetHash::from_bytes([9; 32]);
+        doc.push_asset(AssetRef::new(hash, "image/png", 10));
+
+        assert_eq!(doc.node_count(), 2);
+        assert_eq!(doc.node(group).map(Node::name), Some("Group 1"));
+        assert_eq!(doc.node(artboard).map(Node::children), Some(&[group][..]));
+        assert_eq!(doc.page(page).map(Page::children), Some(&[artboard][..]));
+        assert!(doc.node(NodeId::from_raw(999)).is_none());
+        assert!(doc.page(PageId::from_raw(999)).is_none());
+        assert_eq!(doc.asset(hash).map(AssetRef::byte_length), Some(10));
+        assert!(doc.asset(AssetHash::from_bytes([0; 32])).is_none());
+
+        doc.push_page(Page::new(PageId::generate(&mut ids), "Page 2"));
+        assert_eq!(doc.pages().len(), 2);
+    }
+}

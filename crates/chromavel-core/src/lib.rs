@@ -9,12 +9,14 @@
 #![warn(missing_docs)]
 
 pub mod asset;
+pub mod document;
 pub mod geometry;
 pub mod id;
 pub mod node;
 pub mod paint;
 
 pub use asset::{AssetHash, AssetRef};
+pub use document::{ColorSpace, Document, Page};
 pub use geometry::{Affine, Point, Rect, Size, Vec2};
 pub use id::{DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds};
 pub use node::{

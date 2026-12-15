@@ -164,6 +164,20 @@ impl Document {
     }
 }
 
+/// Unordered access for internal passes, such as validation, that impose their
+/// own order on the result.
+impl Document {
+    /// Every node, in map order.
+    pub(crate) fn nodes_unordered(&self) -> impl Iterator<Item = &Node> {
+        self.nodes.values()
+    }
+
+    /// Every page ID that has page data, in map order.
+    pub(crate) fn page_ids_unordered(&self) -> impl Iterator<Item = PageId> + '_ {
+        self.page_data.keys().copied()
+    }
+}
+
 /// Construction helpers for tests. They link nodes without checking any
 /// invariant, so tests can also build invalid documents.
 #[cfg(test)]
@@ -196,6 +210,32 @@ impl Document {
     /// Adds an asset reference.
     pub(crate) fn push_asset(&mut self, asset: AssetRef) {
         self.assets.insert(asset.hash(), asset);
+    }
+
+    /// Puts `node` in the map without linking it into any child list.
+    pub(crate) fn insert_unlinked(&mut self, node: Node) {
+        self.nodes.insert(node.id(), node);
+    }
+
+    /// Removes `id` from the map, leaving any child list that names it.
+    pub(crate) fn remove_unlinked(&mut self, id: NodeId) {
+        self.nodes.remove(&id);
+    }
+
+    /// Replaces the resolution.
+    pub(crate) fn set_dpi(&mut self, dpi: f64) {
+        self.dpi = dpi;
+    }
+
+    /// Removes every page, with its page data.
+    pub(crate) fn clear_pages(&mut self) {
+        self.pages.clear();
+        self.page_data.clear();
+    }
+
+    /// Removes a page's data but keeps it in the page list.
+    pub(crate) fn remove_page_data(&mut self, id: PageId) {
+        self.page_data.remove(&id);
     }
 }
 

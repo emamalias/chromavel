@@ -338,7 +338,7 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 - [x] 4. `Document`, `Page`, storage and lookup; crate-private construction helpers for tests.
 - [x] 5. Tree queries (parent, children, ancestors, descendants, artboard, page) with deterministic order.
 - [x] 6. Transforms and bounds per kind, `TextExtents`; group bounds (T-1 – T-3).
-- [ ] 7. `validate()` with all invariants and violation reporting (T-4).
+- [x] 7. `validate()` with all invariants and violation reporting (T-4).
 - [ ] 8. `Unknown` kind, `ExtensionMap` and unknown members as opaque preserved values (T-10).
 - [ ] 9. Structural equality; proptest generators for valid documents, reused by later specifications (T-5, T-6).
 - [ ] 10. Documentation pass; performance test (T-7); WebAssembly build (T-8); update this specification's status and the milestone.

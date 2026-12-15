@@ -1,0 +1,18 @@
+[package]
+name = "chromavel-render"
+description = "Chromavel GPU renderer; in M1.4 the rendering spike (ADR-003)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Browser backends only until the CLI needs native ones (M1.6).
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+
+[dev-dependencies]
+# Validates the shaders and translates them to GLSL ES 3.0, the WebGL2 baseline (coding standards, "Shaders").
+naga = { version = "31.0.0", features = ["wgsl-in", "glsl-out"] }
+
+[lints]
+workspace = true

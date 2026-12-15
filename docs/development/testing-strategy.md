@@ -106,6 +106,7 @@ Rules: a fuzz target asserts "no panic, no hang, bounded memory", and for docume
 - **Component tests** use a fake engine client that replays view models and records commands. They do not start the WebAssembly engine.
 - **End-to-end tests** run the real engine in real browsers (Chromium, Firefox, WebKit) and cover journeys, not features: create, edit, save, reload, export. Assertions prefer engine state (queried through a test hook) and exported bytes over screenshots of the whole application.
 - Canvas content in end-to-end tests is checked by exporting or by reading a test-only state query, not by pixel-matching browser screenshots, which are too unstable.
+- **GPU backends:** CI runners have no GPU, so browser tests there render with WebGL2 on a software adapter (SwiftShader in Chromium). Tests that need WebGPU skip themselves when it is unavailable; run them locally on a machine with a GPU with `CHROMAVEL_E2E_GPU=1 just test-e2e`, which gives headless Chromium the flags WebGPU needs on Linux ([M1.4 spike report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 7). Firefox and Playwright's WebKit cannot render in a worker without a GPU, so in CI the rendering tests run in Chromium only and skip themselves elsewhere (finding 9).
 - Tests select elements by role and accessible name, which doubles as an accessibility check.
 - Flaky tests are quarantined within a day with a linked task and fixed or deleted within two weeks. Retrying until green is not a fix.
 

@@ -9,4 +9,10 @@ export {
 } from "./client";
 export type * from "./generated/protocol";
 export { PROTOCOL_VERSION } from "./generated/protocol";
+export {
+  RenderSpikeClient,
+  RenderSpikeFrameError,
+  type RenderSpikeOptions,
+} from "./render-spike/client";
+export type * from "./render-spike/messages";
 export { startEngine, workerTransport } from "./worker-transport";

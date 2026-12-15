@@ -128,7 +128,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 ### KL-12 — GPU required
 
-**What you experience.** Chromavel needs WebGPU or WebGL2 with hardware acceleration. With acceleration disabled, on blocklisted drivers, or in some remote-desktop and virtual-machine setups, the editor shows an explanation instead of starting, or runs slowly on the browser's software renderer.
+**What you experience.** Chromavel needs WebGPU or WebGL2 with hardware acceleration. With acceleration disabled, on blocklisted drivers, or in some remote-desktop and virtual-machine setups, the editor shows an explanation instead of starting, or runs slowly on the browser's software renderer. Only Chromium-based browsers have such a software renderer; Firefox without hardware acceleration shows the explanation.
 
 **Why.** All rendering and image processing is GPU-based, with one implementation ([ADR-003](../architecture/technical-decisions.md#adr-003-wgpu-as-the-rendering-backend), [ADR-014](../architecture/technical-decisions.md#adr-014-one-gpu-implementation-of-image-adjustments)).
 

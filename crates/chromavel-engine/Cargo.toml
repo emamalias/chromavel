@@ -11,6 +11,7 @@ license.workspace = true
 test-hooks = []
 
 [dependencies]
+chromavel-render = { path = "../chromavel-render", version = "0.1.0" }
 serde = { version = "1.0.230", features = ["derive"] }
 
 [dev-dependencies]

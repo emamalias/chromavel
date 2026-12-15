@@ -4,7 +4,7 @@ Chromavel is an open-source visual design and photo editing platform with a Rust
 
 This directory is the project's long-term development blueprint. It is written so that a contributor (human or AI agent) can pick up **one feature at a time** and know its requirements, architecture, dependencies and expected behavior without redesigning the project.
 
-**Current project state:** the repository scaffold ([M1.1](roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)) and CI ([M1.2](roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)) are done; no feature code yet. The next milestone is [M1.3](roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap); see the [backlog](tasks/backlog.md).
+**Current project state:** the repository scaffold ([M1.1](roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold)), CI ([M1.2](roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)) and the WebAssembly pipeline ([M1.3](roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap)) are done; the rendering spike ([M1.4](roadmap/phase-01-foundation.md#m14--rendering-spike)) is in progress. No editing features yet; see the [backlog](tasks/backlog.md).
 
 ## Sources of truth
 

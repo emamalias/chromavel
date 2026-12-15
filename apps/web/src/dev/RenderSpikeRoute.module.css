@@ -1,0 +1,25 @@
+/* Development route of the rendering spike (M1.4). Design tokens arrive with M1.5. */
+.stage {
+  inline-size: 100%;
+  block-size: min(70vh, 40rem);
+}
+
+.stage canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.fact {
+  display: contents;
+}
+
+.facts dd {
+  margin: 0;
+}

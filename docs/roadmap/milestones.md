@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 2 |
+| v0.1 (MVP) | 29 | 3 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M1.3 (M1.5 can also start).
+**Next milestone:** M1.4 (M1.5 can also start).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -36,7 +36,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | --- | --- | --- | --- | --- | --- | --- |
 | M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | Done |
 | M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Done |
-| M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | In progress |
+| M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Not started |
 | M1.5 | Application shell and design system base | v0.1 | M | M1.1 | SPEC-EDT-010 (planned) | Not started |
 | M1.6 | Headless CLI and golden-image harness | v0.1 | M | M1.4 | Phase file | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-15 | M1.3 | Done, closed by the maintainer. All tasks merged (#5 – #10); every M1.3 checklist step of SPEC-ENG-003 verified. Open: the manual Safari check (T-0096; WebKit passes T-11 and T-12 in CI), so "Works in Chrome, Firefox and Safari" stays unticked; the 500 ms ready target on the reference laptop is measured with the MVP performance verification (T-0091). |
 | 2026-12-15 | M1.3 | Baselines (pull request #10). Size: engine 124.2 KiB raw, 44.1 kB Brotli (NFR-10 budget 3 MB); application JavaScript and CSS 63.2 kB Brotli (NFR-11 budget 350 kB). Time to `ready`, headless, measured by T-11 on the CI runner (ubuntu-24.04): Chromium 91.5 ms, Firefox 190 ms, WebKit 137 ms; on a development machine: Chromium 27.5 ms, Firefox 55 ms. Not measured on the reference laptop (TR-7). Edit-to-reload with `just dev`: about 2.5 s. Remaining for M1.3: the manual Safari check. |
 | 2026-12-15 | M1.3 | Worker bootstrap (T-0021) in review. T-11 and T-12 pass in Chromium and Firefox locally and in WebKit in the Playwright 1.65.1 container; Safari itself is not yet checked by hand. Headless time to `ready` on a development machine (not the reference laptop): Chromium 24 ms, Firefox 59 ms. Release engine 118.0 KiB raw, 41.0 KiB Brotli. |
 | 2026-12-15 | M1.3 | Spec ready: SPEC-ENG-003 approved for its M1.3 scope; protocol types live in `chromavel-engine`, created in M1.3. The input-latency spike (T-0023) moves to M3.1, where ADR-005 and OQ-04 already place that measurement. |

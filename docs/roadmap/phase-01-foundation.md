@@ -66,7 +66,7 @@ flowchart LR
   - [x] The web app displays the engine version obtained from the worker.
   - [x] Message types are generated from Rust; hand-written duplicates do not exist.
   - [x] An engine panic is reported to the UI with a message.
-  - [ ] Works in Chrome, Firefox and Safari.
+  - [ ] Works in Chrome, Firefox and Safari. Verified in Chrome and Firefox, and in WebKit through Playwright; the manual Safari check is T-0096.
 - **Complexity:** Medium
 
 ## M1.4 — Rendering spike

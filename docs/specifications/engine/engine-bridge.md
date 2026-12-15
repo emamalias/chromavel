@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved for the M1.3 scope (2026-12-15); M2.3 scope Draft |
+| **Status** | Approved; M1.3 scope implemented (2026-12-15) except the manual Safari check (T-0096); M2.3 scope Draft |
 | **Milestone** | [M1.3](../../roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap) (envelope and lifecycle), [M2.3](../../roadmap/phase-02-core-engine.md#m23--session-and-bridge-protocol) (commands, view models) |
 | **Features** | Foundation for all editor features; PR-30, PR-33 |
 | **Priority** | P0 |
@@ -301,9 +301,9 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 ## 11. Acceptance criteria
 
 - [x] The web app shows engine information obtained through `GetEngineInfo` (M1.3).
-- [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3).
+- [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3). Verified in Chrome and Firefox, and in WebKit through Playwright (T-11, T-12); Safari itself: T-0096.
 - [ ] Every initial command works through the worker, updates view models and is undoable where stated (M2.3).
-- [ ] TypeScript message types are generated; CI fails when they are stale.
+- [x] TypeScript message types are generated; CI fails when they are stale.
 - [ ] A deliberate engine panic leads to the recovery screen, not a frozen UI.
 - [ ] The integration script passes unchanged against native and WebAssembly builds.
 - [ ] Patches are incremental as specified.
@@ -357,6 +357,7 @@ M2.3:
 | 2026-12-15 | Approved by the maintainer for the M1.3 scope; the M2.3 scope stays Draft until reviewed against SPEC-ENG-001, SPEC-ENG-002 and the M1.4 spike results |
 | 2026-12-15 | Open question 3 resolved: protocol types live in `chromavel-engine` |
 | 2026-12-15 | ADR-022 (type generation and encoding): TR-9 added; section 5, dependencies and open question 1 updated; step 2 done |
+| 2026-12-15 | M1.3 scope implemented; stays Approved rather than Implemented until the manual Safari check (T-0096) verifies the last M1.3 criterion |
 | 2026-12-15 | Step 6 done: CI runs the WebAssembly tests in headless Chrome and Firefox, the size budgets and Playwright, and uploads the static site; baselines in [milestones.md](../../roadmap/milestones.md#notes) |
 | 2026-12-15 | T-5 restated: a trap leaves the WebAssembly instance unusable, so T-5 checks the trap and its message in its own test binary; the reporter and the refusal of later calls are covered by the worker tests and T-12. Steps 1 and 5 done |
 | 2026-12-15 | Client API: requests reject with `EngineRequestError` carrying the `EngineError` (a rejection is an `Error`); `start`, `ready`, `onStatusChange`, `failure`, `info` and `capabilities` named; steps 3 and 4 done |

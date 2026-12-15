@@ -109,7 +109,7 @@ chromavel/
 │   ├── chromavel-text/          # M2.7  fonts, shaping, layout
 │   ├── chromavel-imaging/       # M2.5  codecs, CPU image operations
 │   ├── chromavel-io/            # M2.8  project container, importers, exporters
-│   ├── chromavel-engine/        # M2.3  session, commands, tools, registries
+│   ├── chromavel-engine/        # M1.3  bridge protocol; M2.3 session, commands, tools, registries
 │   ├── chromavel-wasm/          # M1.3  wasm-bindgen bindings
 │   ├── chromavel-cli/           # M1.6  headless tool
 │   └── chromavel-server/        # M6.1  HTTP API and jobs

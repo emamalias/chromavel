@@ -36,7 +36,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | --- | --- | --- | --- | --- | --- | --- |
 | M1.1 | Repository and workspace scaffold | v0.1 | S | — | Phase file | Done |
 | M1.2 | Continuous integration and quality gates | v0.1 | S | M1.1 | Phase file | Done |
-| M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Not started |
+| M1.3 | WebAssembly pipeline and worker bootstrap | v0.1 | M | M1.1 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Spec ready |
 | M1.4 | Rendering spike | v0.1 | M | M1.3 | Phase file | Not started |
 | M1.5 | Application shell and design system base | v0.1 | M | M1.1 | SPEC-EDT-010 (planned) | Not started |
 | M1.6 | Headless CLI and golden-image harness | v0.1 | M | M1.4 | Phase file | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-15 | M1.3 | Spec ready: SPEC-ENG-003 approved for its M1.3 scope; protocol types live in `chromavel-engine`, created in M1.3. The input-latency spike (T-0023) moves to M3.1, where ADR-005 and OQ-04 already place that measurement. |
 | 2026-12-15 | M1.2 | Done. Each gate was shown to fail in CI on a deliberately broken change (draft pull request #2, closed): rustfmt, Clippy, Rust test, rustdoc, Prettier, ESLint, type check, Vitest, crate dependency direction, broken link, broken anchor, GPL crate, GPL npm package, unsigned commit. Clean runs take under a minute per job. Branch protection on `main` requires the five CI checks. |
 | 2026-12-15 | M1.2 | Scope change: the static-site build artifact moves to M1.3 (T-0093), because `apps/web` has no build until the WebAssembly pipeline and Vite setup exist. |
 | 2026-12-15 | — | Roadmap created. No implementation started. |

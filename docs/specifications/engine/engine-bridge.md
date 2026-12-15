@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved for the M1.3 scope (2026-12-15); M2.3 scope Draft |
 | **Milestone** | [M1.3](../../roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap) (envelope and lifecycle), [M2.3](../../roadmap/phase-02-core-engine.md#m23--session-and-bridge-protocol) (commands, view models) |
 | **Features** | Foundation for all editor features; PR-30, PR-33 |
 | **Priority** | P0 |
@@ -48,6 +48,8 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 | TR-4 | No `any` or untyped casts at the boundary in TypeScript. |
 | TR-5 | The protocol must not depend on worker-specific features, so it can run in-process (tests, main-thread fallback per [OQ-04](../../architecture/open-questions.md#oq-04-input-latency-through-the-worker)). |
 | TR-6 | Messages must be structured-clone compatible. |
+| TR-7 | From `EngineClient.create` to `ready`: within 500 ms on the reference laptop with a warm cache, using streaming instantiation (`WebAssembly.instantiateStreaming` through the `wasm-bindgen` loader). |
+| TR-8 | The release WebAssembly build uses a size-optimized profile and `wasm-opt`; its Brotli-compressed size is reported on every build and recorded as the [NFR-10](../../product/non-functional-requirements.md#loading-and-size) baseline in M1.3. |
 
 ## 5. Architecture considerations
 
@@ -55,6 +57,8 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 - Session design: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#session). Client design: [frontend-architecture.md](../../architecture/frontend-architecture.md#engine-client).
 - `chromavel-wasm` is a thin adapter: decode message → call `Session` → encode results and drained events. It contains no logic that a native host would need to duplicate.
 - Type generation tool and wire encoding are [OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge), resolved in M1.3.
+- **Where the protocol lives.** The envelope types, `EngineError`, `EngineInfo` and the message dispatcher are defined in `chromavel-engine` (module `protocol`), which is created in M1.3 with only that module and no dependencies on other Chromavel crates. `chromavel-wasm` decodes a JavaScript value into `ToEngine`, passes it to the dispatcher and encodes the returned `FromEngine` values; native tests drive the same dispatcher in-process (TR-5). In M2.3 the dispatcher gains a `Session`; the envelope does not change. Decided in open question 3.
+- **Panics in WebAssembly.** The release profile uses `panic = "abort"`, so a panic cannot be caught as a Rust value. `chromavel-wasm` installs a panic hook that records the panic message; the worker entry catches the resulting trap, posts `fatal` with code `engine.panic` and the recorded message in `debug`, and from then on answers every request itself with `bridge.session_poisoned` without calling into WebAssembly.
 - Commands are an open set: features register `CommandResolver`s. The wire type is a tagged union generated from all built-in commands; plugin commands (Phase 12) use a generic `{ id, params }` variant.
 
 ## 6. Data structures
@@ -86,6 +90,30 @@ type EngineError = {
   debug?: string;                  // developer detail, never shown as-is to users
 };
 ```
+
+`protocol` is a single integer, `PROTOCOL_VERSION`, defined once in Rust and exported in the generated types. It starts at `1` and increases on any incompatible change to the envelope or to an existing message; additive variants do not change it.
+
+### Handshake types (M1.3)
+
+```ts
+type SessionConfig = {
+  locale: string;                  // BCP 47, for engine-side formatting only (FR-10 still applies)
+  debug: boolean;                  // development build: enables FrameStats and test hooks if compiled in
+};
+
+type EngineInfo = {
+  version: string;                 // crate version of chromavel-engine, e.g. "0.1.0"
+  buildHash: string;               // git commit of the build, "unknown" outside a git checkout
+  protocol: number;                // PROTOCOL_VERSION
+  graphicsBackend: "webgpu" | "webgl2" | "software" | "none";  // "none" until M1.4
+};
+
+type Capabilities = {
+  testHooks: boolean;              // true only when compiled with the `test-hooks` feature
+};
+```
+
+M2.3 and later specifications add fields to `SessionConfig` and `Capabilities`; fields are added with defaults so the protocol version does not change.
 
 ### Events
 
@@ -160,6 +188,12 @@ sequenceDiagram
     C->>W: dispose
 ```
 
+### M1.3 subset
+
+M1.3 implements only: `init` and `ready` with the protocol check; the query `GetEngineInfo`; `dispose`; `fatal` on panic; and the test hook below. Every other command or query returns `bridge.unknown_command` until the milestone that adds it. `init` sent twice returns `bridge.malformed_message` for the second one; the session continues.
+
+**Test hook.** When `chromavel-engine` is compiled with the Cargo feature `test-hooks`, the query `DebugPanic` panics on purpose and `ready.capabilities.testHooks` is `true`. Builds served to users are compiled without the feature, so the query does not exist there and returns `bridge.unknown_command`. CI builds a separate test-hooks WebAssembly binary for T-5 and T-12; that binary is never deployed.
+
 ### Initial commands (M2.3)
 
 | Command | Parameters | Effect | Undoable |
@@ -209,6 +243,8 @@ View-model patches are applied to stores by the client package; components do no
 | `bridge.malformed_message` | Message fails to decode |
 | `bridge.unknown_command` | Command not registered |
 | `bridge.session_poisoned` | Message received after a fatal error |
+| `bridge.load_failed` | The worker or WebAssembly module failed to load or instantiate; reported by `EngineClient` itself, which sets status `failed` |
+| `bridge.timeout` | Notice: no result after 30 s for a request not flagged as long-running; the request stays pending |
 | `session.read_only` | Mutating command in read-only mode |
 | `session.no_document` | Command requires a document and none is loaded |
 | `engine.panic` | Fatal; carries the panic message in `debug` |
@@ -233,25 +269,36 @@ View-model patches are applied to stores by the client package; components do no
 | Very large selection (10,000 nodes) | `SelectionState.ids` sent in full; property aggregation remains under [NFR-04](../../product/non-functional-requirements.md#interaction) or is computed lazily for the visible panel sections |
 | Two requests in flight | Processed strictly in arrival order |
 | Unknown message kind from a newer client | `bridge.malformed_message` error; session continues |
+| Worker script or WebAssembly module fails to load (network error, bad MIME type, instantiation error) | `create` rejects with `bridge.load_failed`; status `failed`; queued requests reject with the same error |
+| No `ready` within 10 s of `init` | Treated as `bridge.load_failed` |
+| Panic during `init` | `fatal` with `engine.panic` instead of `ready`; `create` rejects with that error |
+| Requests pending when `fatal` arrives | Each rejects with the fatal `EngineError` |
+| Requests after `dispose()` | Reject with `bridge.session_poisoned` without reaching the worker |
 
 ## 10. Testing scenarios
 
 | ID | Level | Scenario | Covers |
 | --- | --- | --- | --- |
-| T-1 | Unit (Rust) | Encode and decode every message variant | FR-1, FR-7 |
+| T-1 | Unit (Rust) | Encode and decode every message variant; protocol mismatch, duplicate `init` and unknown query produce the specified errors | FR-1, FR-7 |
 | T-2 | Integration (native) | Script of all initial commands against `Session`; assert view models and undo | FR-9 |
 | T-3 | Integration (browser) | Same script through `EngineClient` and a real worker | FR-2, FR-4, TR-5 |
 | T-4 | Integration | Rename one of 1,000 nodes: one `upsert` row, size under 1 kB | FR-5, TR-2 |
-| T-5 | Integration | Forced panic produces `fatal`; subsequent messages rejected | FR-8 |
+| T-5 | Integration (WebAssembly) | `wasm-bindgen-test` in headless Chromium and Firefox: `DebugPanic` traps, the recorded message is available, subsequent calls are refused | FR-8 |
 | T-6 | Integration | Read-only session rejects each mutating command | FR-12 |
 | T-7 | Unit (TypeScript) | Client queues before ready, correlates results, recovers from revision gap | FR-2, FR-6 |
 | T-8 | Build | Generated types are up to date (CI regenerates and diffs) | FR-7 |
 | T-9 | Performance | Round-trip overhead and 5,000-row snapshot | TR-1, TR-3 |
 | T-10 | Fuzz | Random command sequences: no panic, document validates | FR-9 |
+| T-11 | Browser (Playwright: Chromium, Firefox, WebKit) | Production build of `apps/web`: the page shows the engine version from `GetEngineInfo`; time to `ready` is recorded | FR-2, TR-5, TR-7 |
+| T-12 | Browser (Playwright: Chromium, Firefox, WebKit) | Test-hooks build: `DebugPanic` makes the client status `failed`, the UI shows the panic message, the next request rejects with `bridge.session_poisoned` | FR-8 |
+| T-13 | Build | Release WebAssembly size is reported compressed with Brotli and fails CI above the NFR-10 budget | TR-8 |
+
+WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Safari itself is manual and recorded in the milestone.
 
 ## 11. Acceptance criteria
 
 - [ ] The web app shows engine information obtained through `GetEngineInfo` (M1.3).
+- [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3).
 - [ ] Every initial command works through the worker, updates view models and is undoable where stated (M2.3).
 - [ ] TypeScript message types are generated; CI fails when they are stale.
 - [ ] A deliberate engine panic leads to the recovery screen, not a frozen UI.
@@ -271,22 +318,24 @@ View-model patches are applied to stores by the client package; components do no
 
 M1.3:
 
-- [ ] 1. Envelope types in Rust with serialization; type generation wired into the build and CI.
-- [ ] 2. Worker entry, module loading, `init` and `ready` handshake with protocol check.
-- [ ] 3. `EngineClient` with request correlation, status, queueing before ready.
-- [ ] 4. `GetEngineInfo`; panic capture to `fatal`; tests T-1, T-5, T-7.
+- [ ] 1. `chromavel-engine` with the `protocol` module (envelope, errors, `EngineInfo`, dispatcher); `chromavel-wasm` adapter; WebAssembly build pipeline with size-optimized profile, `wasm-opt` and Brotli size report (T-1, T-13).
+- [ ] 2. Type-generation spike ([OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge)) and ADR; generated types wired into `just gen-types` and a CI staleness check (T-8).
+- [ ] 3. Worker entry, module loading, `init` and `ready` handshake with protocol check.
+- [ ] 4. `EngineClient` with request correlation, status, queueing before ready, timeouts and load failure (T-7).
+- [ ] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12).
+- [ ] 6. CI: WebAssembly build, `wasm-bindgen-test` job, Playwright job, static-site artifact; record size and ready-time baselines.
 
 M2.3:
 
-- [ ] 5. `Session` skeleton, `Host` trait, registries, error model.
-- [ ] 6. Command resolvers for the initial set, one at a time with tests (T-2).
-- [ ] 7. Selection state and `Select`.
-- [ ] 8. View-model builder with incremental patches and revisions; `GetViewModel`.
-- [ ] 9. Zustand stores and patch application in `engine-client`.
-- [ ] 10. UI-driven interaction commands.
-- [ ] 11. Read-only mode; memory stats query.
-- [ ] 12. Browser integration tests (T-3, T-4, T-6), performance tests (T-9), fuzz (T-10).
-- [ ] 13. Development panel and bridge inspector; update documentation and statuses.
+- [ ] 7. `Session` skeleton, `Host` trait, registries, error model.
+- [ ] 8. Command resolvers for the initial set, one at a time with tests (T-2).
+- [ ] 9. Selection state and `Select`.
+- [ ] 10. View-model builder with incremental patches and revisions; `GetViewModel`.
+- [ ] 11. Zustand stores and patch application in `engine-client`.
+- [ ] 12. UI-driven interaction commands.
+- [ ] 13. Read-only mode; memory stats query.
+- [ ] 14. Browser integration tests (T-3, T-4, T-6), performance tests (T-9), fuzz (T-10).
+- [ ] 15. Development panel and bridge inspector; update documentation and statuses.
 
 ## Open questions
 
@@ -294,9 +343,13 @@ M2.3:
 | --- | --- | --- | --- |
 | 1 | Wire encoding: structured-clone objects versus a compact binary format for large patches | M2.3 | Start with structured clone; measure in T-9 |
 | 2 | Should `SelectionState.common` be computed for all properties eagerly? | M3.8 | Decide with the properties panel specification |
+| 3 | Do the protocol types live in `chromavel-engine` (created early, in M1.3) or temporarily in `chromavel-wasm`? | M1.3 | Resolved 2026-12-15: `chromavel-engine`, so native tests and the CLI share them (US-2, TR-5) and nothing moves in M2.3. The crate tables in [system-overview.md](../../architecture/system-overview.md#repository-layout) and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#crates) show M1.3 as its first milestone |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-15 | M1.3 detail: protocol location, panic mechanism, handshake types, `PROTOCOL_VERSION`, `DebugPanic` test hook, load-failure and timeout errors and edge cases, TR-7, TR-8, tests T-11 – T-13, Safari criterion; M1.3 checklist split into six steps (M2.3 steps renumbered 7 – 15) |
+| 2026-12-15 | Approved by the maintainer for the M1.3 scope; the M2.3 scope stays Draft until reviewed against SPEC-ENG-001, SPEC-ENG-002 and the M1.4 spike results |
+| 2026-12-15 | Open question 3 resolved: protocol types live in `chromavel-engine` |

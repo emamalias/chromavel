@@ -20,17 +20,16 @@ Milestone definitions: [phase-01-foundation.md](../roadmap/phase-01-foundation.m
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0020 | `chromavel-wasm` crate; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0012 | Not started |
+| T-0020 | `chromavel-engine` `protocol` module and `chromavel-wasm` adapter; WebAssembly build pipeline (`wasm-bindgen`, optimization, Brotli size report) | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 step 1 | M | T-0012 | Not started |
 | T-0093 | CI builds the static site of `apps/web` and uploads it as a workflow artifact (moved from M1.2: there is no web build before M1.3) | ops | M1.3 | [M1.2 scope](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates) | S | T-0020 | Not started |
-| T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | M | T-0020 | Not started |
-| T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR | spike | M1.3 | [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge) | M | T-0021 | Not started |
-| T-0023 | **Spike:** input latency through the worker (pointer event to engine to presented frame) on the reference laptop; record result against ADR-005 | spike | M1.3 | [OQ-04](../architecture/open-questions.md#oq-04-input-latency-through-the-worker) | M | T-0021, T-0026 | Not started |
+| T-0022 | **Spike:** type generation for the bridge; compare candidates; record ADR; wire `just gen-types` and the staleness check | spike | M1.3 | [OQ-07](../architecture/open-questions.md#oq-07-type-generation-for-the-bridge), SPEC-ENG-003 §13 step 2 | M | T-0020 | Not started |
+| T-0021 | Worker bootstrap in `engine-client`: load, handshake with protocol version, request and response round trip, panic reporting; engine version shown in `apps/web` | build | M1.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 steps 3 – 5 | M | T-0022 | Not started |
 | T-0024 | WebAssembly and bundle size budgets enforced in CI, with a delta comment | ops | M1.3 | [NFR-10, NFR-11](../product/non-functional-requirements.md#loading-and-size) | S | T-0020 | Not started |
 | T-0025 | `wasm-bindgen-test` job on headless Chromium and Firefox | ops | M1.3 | [testing-strategy.md](../development/testing-strategy.md) | S | T-0020 | Not started |
 | T-0026 | **Spike:** `wgpu` on `OffscreenCanvas` in a worker: WebGPU and WebGL2, textured quads, an offscreen pass, readback; test Chrome, Firefox, Safari | spike | M1.4 | [ADR-003](../architecture/technical-decisions.md#adr-003-wgpu-as-the-rendering-backend), [ADR-005](../architecture/technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded) | L | T-0021 | Not started |
 | T-0027 | **Spike:** float render targets on WebGL2 across devices; decide the fallback rule | spike | M1.4 | [OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2) | M | T-0026 | Not started |
 | T-0028 | **Spike:** device loss and recovery; context limits; measure WebAssembly size contribution of `wgpu` | spike | M1.4 | [OQ-05](../architecture/open-questions.md#oq-05-webassembly-binary-size) | M | T-0026 | Not started |
-| T-0029 | Record spike outcomes: accept, amend or replace ADR-003, ADR-005, ADR-009; update rendering architecture if needed | decision | M1.4 | [technical-decisions.md](../architecture/technical-decisions.md) | S | T-0023, T-0026 – T-0028 | Not started |
+| T-0029 | Record spike outcomes: accept, amend or replace ADR-003, ADR-005, ADR-009; update rendering architecture if needed | decision | M1.4 | [technical-decisions.md](../architecture/technical-decisions.md) | S | T-0026 – T-0028 | Not started |
 | T-0030 | Write SPEC-EDT-010 (application shell and design system) | spec | M1.5 | [specification index](../specifications/README.md) | M | — | Not started |
 | T-0031 | Design tokens, themes, base components on React Aria Components in `packages/ui` | build | M1.5 | SPEC-EDT-010 | L | T-0030, T-0011 | Not started |
 | T-0032 | Application shell: layout regions, canvas host element, command and menu skeleton, message catalog, error boundary | build | M1.5 | SPEC-EDT-010 | L | T-0031 | Not started |
@@ -73,6 +72,7 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
+| T-0023 | **Spike:** input latency through the worker (pointer event to engine to presented frame) on the reference laptop; record result against ADR-005 (moved from M1.3: needs the rendering spike) | spike | M3.1 | [OQ-04](../architecture/open-questions.md#oq-04-input-latency-through-the-worker) | M | T-0021, T-0026 | Not started |
 | T-0070 | Approve and implement SPEC-EDT-001 (viewport navigation) | build | M3.1 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) §13 | L (split) | T-0045, T-0044 | Not started |
 | T-0071 | Implement the tool system and input pipeline | build | M3.2 | SPEC-EDT-003 | L (split) | T-0060, T-0070, T-0054 | Not started |
 | T-0072 | Approve and implement SPEC-EDT-002, selection part (steps 1 – 6) | build | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | L (split) | T-0071 | Not started |
@@ -134,6 +134,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0094 | Approve SPEC-ENG-003 for its M1.3 scope; open question 3 resolved (protocol types in `chromavel-engine`) | 2026-12-15 |
 | T-0000 | Planning documentation: product, architecture, roadmap, first specifications, development guides, this backlog | 2026-12-15 |
 | T-0001 | Choose the project license and record the ADR: MIT, [ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project); `LICENSE` added | 2026-12-15 |
 | T-0003 | Name check and decision: "Prismora" had conflicts; renamed to Chromavel, [ADR-020](../architecture/technical-decisions.md#adr-020-project-name-chromavel) | 2026-12-15 |

@@ -1,0 +1,43 @@
+// End-to-end tests of apps/web (testing-strategy.md). Each suite runs against a
+// production build served by `vite preview`: `engine.spec.ts` against `dist/` (T-11),
+// `test-hooks.spec.ts` against the test-hooks build `dist-test-hooks/` (T-12).
+// Build both first: `just test-e2e` does.
+import { defineConfig, devices } from "@playwright/test";
+
+const release = "http://127.0.0.1:4173";
+const testHooks = "http://127.0.0.1:4174";
+const browsers = [
+  { name: "chromium", use: devices["Desktop Chrome"] },
+  { name: "firefox", use: devices["Desktop Firefox"] },
+  { name: "webkit", use: devices["Desktop Safari"] },
+];
+
+export default defineConfig({
+  testDir: "e2e",
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
+  use: { trace: "retain-on-failure" },
+  projects: browsers.flatMap(({ name, use }) => [
+    { name, testMatch: "engine.spec.ts", use: { ...use, baseURL: release } },
+    {
+      name: `${name}-test-hooks`,
+      testMatch: "test-hooks.spec.ts",
+      use: { ...use, baseURL: testHooks },
+    },
+  ]),
+  webServer: [
+    {
+      command: "vite preview --outDir dist --port 4173 --strictPort --host 127.0.0.1",
+      url: release,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Vite allows one preview server per project unless the lock is bypassed.
+      command:
+        "vite preview --outDir dist-test-hooks --port 4174 --strictPort --host 127.0.0.1 --bypass-lock",
+      url: testHooks,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
+});

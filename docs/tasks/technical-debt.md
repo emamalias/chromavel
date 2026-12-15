@@ -42,6 +42,7 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | TD-20 | Blur and other neighborhood filters will use fragment-shader passes only (no compute) | Rendering | M4.5 | Large-radius filters miss the latency target on WebGPU devices; add an optional compute path with the same golden tests | Planned |
 | TD-21 | ESLint held at 9 (deprecated) because `eslint-plugin-jsx-a11y` 6.10 supports ESLint only up to 9 | Tooling | M1.1 | `eslint-plugin-jsx-a11y` releases ESLint 10 support | Open |
 | TD-22 | TypeScript held at 6.0 because `typescript-eslint` 8 supports TypeScript below 6.1 only; TypeScript 7 (native compiler) not adopted | Tooling | M1.1 | `typescript-eslint` releases support for TypeScript 7 | Open |
+| TD-23 | Minimal English message catalog in `apps/web/src/i18n/messages.ts`: `{name}` placeholders only, no ICU plural or select, one language | Frontend | M1.3 | The message catalog mechanism of M1.5 | Open |
 
 ## Notes on selected entries
 

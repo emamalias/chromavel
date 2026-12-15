@@ -63,9 +63,9 @@ flowchart LR
 - **Testing:** Rust unit test for the message codec; browser test that sends a command and receives a typed result; test that a deliberate panic produces a fatal event rather than a silent hang.
 - **Performance:** record the compressed binary size as the baseline for [NFR-10](../product/non-functional-requirements.md#loading-and-size); worker ready within 500 ms on the reference laptop with a warm cache.
 - **Acceptance criteria:**
-  - [ ] The web app displays the engine version obtained from the worker.
-  - [ ] Message types are generated from Rust; hand-written duplicates do not exist.
-  - [ ] An engine panic is reported to the UI with a message.
+  - [x] The web app displays the engine version obtained from the worker.
+  - [x] Message types are generated from Rust; hand-written duplicates do not exist.
+  - [x] An engine panic is reported to the UI with a message.
   - [ ] Works in Chrome, Firefox and Safari.
 - **Complexity:** Medium
 

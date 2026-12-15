@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working in this repository. Human contribu
 
 **Chromavel** is an open-source visual design and photo editing platform: a Rust engine (native and WebAssembly) that owns the document, rendering and all editing logic, with a React and TypeScript interface on top, and later an optional Axum and PostgreSQL server and a Tauri desktop app.
 
-**Current state: M1.1 (scaffold) and M1.2 (CI and quality gates) done; M1.3 (WebAssembly pipeline and worker bootstrap) in progress.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, `chromavel-engine` holding only the bridge protocol, the `chromavel-wasm` adapter and its WebAssembly build, a pnpm workspace with empty `apps/web`, `packages/engine-client` and `packages/ui`, repository checks in `tools/`, the CI workflow in `.github/workflows/ci.yml`, `deny.toml`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
+**Current state: M1.1 (scaffold) and M1.2 (CI and quality gates) done; M1.3 (WebAssembly pipeline and worker bootstrap) in progress.** The repository contains the documentation blueprint under `docs/`, a Cargo workspace with an empty `chromavel-core` crate, `chromavel-engine` holding only the bridge protocol, the `chromavel-wasm` adapter and its WebAssembly build, a pnpm workspace with `packages/engine-client` (generated bridge types, `EngineClient`, the engine worker), `apps/web` (a Vite page that starts the engine and shows its version), an empty `packages/ui`, Playwright tests in `apps/web/e2e/`, repository checks in `tools/`, the CI workflow in `.github/workflows/ci.yml`, `deny.toml`, and the `justfile`. The next work is in [docs/tasks/backlog.md](docs/tasks/backlog.md); the next milestone is recorded in [docs/roadmap/milestones.md](docs/roadmap/milestones.md). Update this paragraph when that changes.
 
 ## Before you do anything
 
@@ -67,15 +67,19 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 | Command | Runs |
 | --- | --- |
-| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny`; `wasm-bindgen-cli` |
-| `just build` | `build-wasm`, then `cargo build --workspace` |
+| `just setup` | Pinned Rust toolchain and targets; `pnpm install --frozen-lockfile`; `cargo-deny`; `wasm-bindgen-cli`; Playwright's browsers |
+| `just dev` | `build-wasm`, then the Vite development server for `apps/web` (no engine rebuild on Rust changes yet: T-0095) |
+| `just build` | `build-web` (which runs `build-wasm`), then `cargo build --workspace` |
 | `just build-wasm` | Optimized WebAssembly engine into `packages/engine-client/wasm/`, with a Brotli size report |
-| `just check` | `fmt-check`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `gen-types-check`, `deps-check`, `docs-check`: run this before reporting work as done |
+| `just build-wasm-test-hooks` / `just build-web-test-hooks` | The same with the `test-hooks` feature, into `wasm-test-hooks/` / `apps/web/dist-test-hooks/`; for browser tests only |
+| `just build-web` | Production build of `apps/web` into `apps/web/dist/` |
+| `just check` | `fmt-check`, `build-wasm`, `lint`, `test-rust`, `test-wasm`, `test-web`, `doc-rust`, `gen-types-check`, `deps-check`, `docs-check`: run this before reporting work as done |
 | `just fmt` / `just fmt-check` | rustfmt and Prettier, writing or checking |
-| `just lint` | Clippy with warnings denied (also with all features and for WebAssembly), ESLint, TypeScript type check |
+| `just lint` | Clippy with warnings denied (also with all features and for WebAssembly), ESLint, TypeScript type check (needs `just build-wasm` first) |
 | `just test-rust` | `cargo test --workspace`, with and without `--all-features` |
 | `just test-wasm` | `chromavel-wasm` tests compiled to WebAssembly, run in Node by `wasm-bindgen-test` |
 | `just test-web` | `pnpm -r test` (Vitest) |
+| `just test-e2e` | Both web builds, then Playwright (T-11, T-12) in Chromium, Firefox and WebKit; WebKit needs Playwright's system libraries (CI installs them) |
 | `just gen-types` / `just gen-types-check` | Regenerate the TypeScript bridge types from Rust / fail if the committed ones are stale |
 | `just doc-rust` | `cargo doc --workspace --no-deps`, warnings denied |
 | `just deps-check` | Crate dependency-direction rules |
@@ -85,7 +89,7 @@ The task runner is `just`; recipes are in the root `justfile`. Prerequisites and
 
 One test: `cargo test -p chromavel-core <name>`; `pnpm --filter web test <pattern>`.
 
-Not available yet: `just dev`, `just test-golden`, `just test-e2e`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
+Not available yet: `just test-golden`, `just bench`. Do not claim to have run them. `just docs-check` does not check external links; check those by hand when you add them.
 
 ## Keeping status current
 

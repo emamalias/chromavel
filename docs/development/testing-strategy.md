@@ -154,6 +154,7 @@ A change cannot merge unless these pass. Gates apply from the milestone that int
 | WebAssembly build and WebAssembly tests | M1.3 |
 | WebAssembly and bundle size budgets | M1.3 |
 | Generated bridge types are up to date | M1.3 |
+| Engine bridge in the browser: worker round trip and panic report on Chromium, Firefox and WebKit (SPEC-ENG-003 T-11, T-12) | M1.3 |
 | Golden-image tests (software adapter) | M1.6 |
 | Cross-backend golden subset (WebGPU and WebGL2) | M2.4 |
 | Shader validation | M2.4 |

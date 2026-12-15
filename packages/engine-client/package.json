@@ -4,6 +4,15 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#engine-wasm": {
+      "test-hooks": "./wasm-test-hooks/chromavel_engine.js",
+      "default": "./wasm/chromavel_engine.js"
+    }
+  },
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc -b",

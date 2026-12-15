@@ -12,9 +12,13 @@ import tseslint from "typescript-eslint";
 export default defineConfig(
   globalIgnores([
     "**/dist/",
+    "**/dist-test-hooks/",
+    "**/test-results/",
+    "**/playwright-report/",
     "**/node_modules/",
     "target/",
     "packages/engine-client/wasm/",
+    "packages/engine-client/wasm-test-hooks/",
     "packages/engine-client/src/generated/",
   ]),
   js.configs.recommended,
@@ -41,7 +45,7 @@ export default defineConfig(
   },
   {
     // Tool configuration files are required to default-export and run in Node.
-    files: ["*.config.{js,ts}"],
+    files: ["**/*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
     rules: { "no-restricted-exports": "off" },
   },

@@ -1,0 +1,281 @@
+// EngineClient (SPEC-ENG-003 section 7, "Client API", M1.3 subset): starts the engine,
+// performs the handshake, correlates requests with results, queues requests made
+// before `ready`, and reports load failures, timeouts and fatal errors.
+// Commands (`dispatch`) and input (`sendInput`) arrive with M2.3 and SPEC-EDT-003.
+
+import {
+  type Capabilities,
+  type EngineError,
+  type EngineEvent,
+  type EngineInfo,
+  type FromEngine,
+  PROTOCOL_VERSION,
+  type Query,
+  type QueryResult,
+  type SessionConfig,
+  type ToEngine,
+} from "./generated/protocol";
+
+/**
+ * A channel to one engine: a worker in the browser, a fake in unit tests (TR-5).
+ * `listen` is called once, before the first `send`.
+ */
+export interface EngineTransport {
+  send(message: ToEngine): void;
+  /** `onError` reports a transport failure, such as a worker script that did not load. */
+  listen(onMessage: (message: FromEngine) => void, onError: (detail: string) => void): void;
+  terminate(): void;
+}
+
+/** Lifecycle of a client (SPEC-ENG-003 section 7). */
+export type EngineStatus = "starting" | "ready" | "failed" | "disposed";
+
+/** Rejection reason of every request and of `ready`; carries the engine's error. */
+export class EngineRequestError extends Error {
+  readonly error: EngineError;
+
+  constructor(error: EngineError) {
+    super(error.debug === undefined ? error.code : `${error.code}: ${error.debug}`);
+    this.name = "EngineRequestError";
+    this.error = error;
+  }
+}
+
+export interface EngineClientOptions {
+  config: SessionConfig;
+  /** After this long without a result, a `bridge.timeout` notice is emitted; the request stays pending. */
+  requestTimeoutMs?: number;
+  /** Without `ready` this long after `init`, the client fails with `bridge.load_failed`. */
+  readyTimeoutMs?: number;
+}
+
+/** SPEC-ENG-003, "Errors". */
+export const REQUEST_TIMEOUT_MS = 30_000;
+/** SPEC-ENG-003, "Edge cases". */
+export const READY_TIMEOUT_MS = 10_000;
+
+interface Pending {
+  resolve(value: QueryResult): void;
+  reject(reason: EngineRequestError): void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+type EventHandlers = {
+  [T in EngineEvent["type"]]: Set<(event: Extract<EngineEvent, { type: T }>) => void>;
+};
+
+export class EngineClient {
+  /** Resolves when the engine is ready; rejects with the failure if it never becomes ready. */
+  readonly ready: Promise<void>;
+
+  readonly #transport: EngineTransport;
+  readonly #requestTimeoutMs: number;
+  #status: EngineStatus = "starting";
+  #info: EngineInfo | null = null;
+  #capabilities: Capabilities | null = null;
+  #failure: EngineError | null = null;
+  #nextId = 1;
+  #queue: ToEngine[] = [];
+  readonly #pending = new Map<number, Pending>();
+  readonly #statusListeners = new Set<() => void>();
+  readonly #eventHandlers: EventHandlers = { Notice: new Set() };
+  #readyTimer: ReturnType<typeof setTimeout> | undefined;
+  #resolveReady: () => void = () => undefined;
+  #rejectReady: (reason: EngineRequestError) => void = () => undefined;
+
+  /** Starts the engine and returns at once with status `starting`; requests are queued until `ready`. */
+  static start(transport: EngineTransport, options: EngineClientOptions): EngineClient {
+    return new EngineClient(transport, options);
+  }
+
+  /** Starts the engine and resolves once it is ready; rejects with an `EngineRequestError` otherwise. */
+  static async create(
+    transport: EngineTransport,
+    options: EngineClientOptions,
+  ): Promise<EngineClient> {
+    const client = EngineClient.start(transport, options);
+    await client.ready;
+    return client;
+  }
+
+  private constructor(transport: EngineTransport, options: EngineClientOptions) {
+    this.#transport = transport;
+    this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.ready = new Promise<void>((resolve, reject) => {
+      this.#resolveReady = resolve;
+      this.#rejectReady = reject;
+    });
+    // A failure is also reported through `status`, so callers need not await `ready`.
+    this.ready.catch(() => undefined);
+    transport.listen(
+      (message) => {
+        this.#receive(message);
+      },
+      (detail) => {
+        this.#fail(loadFailed(detail));
+      },
+    );
+    if (this.#status !== "starting") return;
+    transport.send({ kind: "init", protocol: PROTOCOL_VERSION, config: options.config });
+    this.#readyTimer = setTimeout(() => {
+      this.#fail(loadFailed("no ready message"));
+    }, options.readyTimeoutMs ?? READY_TIMEOUT_MS);
+  }
+
+  get status(): EngineStatus {
+    return this.#status;
+  }
+
+  /** Engine information from `ready`; `null` until then. */
+  get info(): EngineInfo | null {
+    return this.#info;
+  }
+
+  /** Capabilities from `ready`; `null` until then. */
+  get capabilities(): Capabilities | null {
+    return this.#capabilities;
+  }
+
+  /** The error that failed the client; `null` unless the status is `failed`. */
+  get failure(): EngineError | null {
+    return this.#failure;
+  }
+
+  /** Calls `listener` after every status change; returns a function that unsubscribes. */
+  onStatusChange(listener: () => void): () => void {
+    this.#statusListeners.add(listener);
+    return () => {
+      this.#statusListeners.delete(listener);
+    };
+  }
+
+  /** Subscribes to one event type; returns a function that unsubscribes. */
+  on<T extends EngineEvent["type"]>(
+    type: T,
+    handler: (event: Extract<EngineEvent, { type: T }>) => void,
+  ): () => void {
+    const handlers: EventHandlers[T] = this.#eventHandlers[type];
+    handlers.add(handler);
+    return () => {
+      handlers.delete(handler);
+    };
+  }
+
+  /** Sends a query; resolves with its result or rejects with an `EngineRequestError`. */
+  query(query: Query): Promise<QueryResult> {
+    if (this.#status === "failed" || this.#status === "disposed") {
+      return Promise.reject(new EngineRequestError(poisoned()));
+    }
+    const id = this.#nextId++;
+    return new Promise<QueryResult>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#emit({
+          type: "Notice",
+          notice: { code: "bridge.timeout", severity: "warning", params: { id } },
+        });
+      }, this.#requestTimeoutMs);
+      this.#pending.set(id, { resolve, reject, timer });
+      this.#send({ kind: "query", id, query });
+    });
+  }
+
+  /** Ends the session and the worker. Pending and later requests reject with `bridge.session_poisoned`. */
+  dispose(): void {
+    if (this.#status === "disposed") return;
+    if (this.#status === "ready") this.#transport.send({ kind: "dispose" });
+    this.#close(poisoned());
+    this.#setStatus("disposed");
+  }
+
+  #send(message: ToEngine): void {
+    if (this.#status === "starting") {
+      this.#queue.push(message);
+    } else {
+      this.#transport.send(message);
+    }
+  }
+
+  #receive(message: FromEngine): void {
+    if (this.#status === "failed" || this.#status === "disposed") return;
+    switch (message.kind) {
+      case "ready":
+        this.#onReady(message.protocol, message.info, message.capabilities);
+        return;
+      case "result": {
+        const pending = this.#pending.get(message.id);
+        if (pending === undefined) return;
+        this.#pending.delete(message.id);
+        clearTimeout(pending.timer);
+        if (message.ok) {
+          pending.resolve(message.value);
+        } else {
+          pending.reject(new EngineRequestError(message.error));
+        }
+        return;
+      }
+      case "event":
+        this.#emit(message.event);
+        return;
+      case "fatal":
+        this.#fail(message.error);
+        return;
+    }
+  }
+
+  #onReady(protocol: number, info: EngineInfo, capabilities: Capabilities): void {
+    if (this.#status !== "starting") return;
+    if (protocol !== PROTOCOL_VERSION) {
+      this.#fail({
+        code: "bridge.protocol_mismatch",
+        severity: "fatal",
+        params: { engine: protocol, client: PROTOCOL_VERSION },
+      });
+      return;
+    }
+    clearTimeout(this.#readyTimer);
+    this.#info = info;
+    this.#capabilities = capabilities;
+    this.#setStatus("ready");
+    const queued = this.#queue;
+    this.#queue = [];
+    for (const message of queued) this.#transport.send(message);
+    this.#resolveReady();
+  }
+
+  #fail(error: EngineError): void {
+    if (this.#status === "failed" || this.#status === "disposed") return;
+    this.#failure = error;
+    this.#close(error);
+    this.#setStatus("failed");
+  }
+
+  /** Rejects everything outstanding with `reason` and stops the transport. */
+  #close(reason: EngineError): void {
+    clearTimeout(this.#readyTimer);
+    this.#queue = [];
+    for (const pending of this.#pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new EngineRequestError(reason));
+    }
+    this.#pending.clear();
+    this.#rejectReady(new EngineRequestError(reason));
+    this.#transport.terminate();
+  }
+
+  #setStatus(status: EngineStatus): void {
+    this.#status = status;
+    for (const listener of this.#statusListeners) listener();
+  }
+
+  #emit(event: EngineEvent): void {
+    for (const handler of this.#eventHandlers[event.type]) handler(event);
+  }
+}
+
+function loadFailed(detail: string): EngineError {
+  return { code: "bridge.load_failed", severity: "fatal", debug: detail };
+}
+
+function poisoned(): EngineError {
+  return { code: "bridge.session_poisoned", severity: "error" };
+}

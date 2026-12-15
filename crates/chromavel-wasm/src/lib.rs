@@ -16,6 +16,12 @@ use chromavel_engine::protocol::{Bridge, FromEngine, RequestId, ToEngine};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
+// The generated `.d.ts` names the protocol types from `engine-client` instead of `any`
+// (SPEC-ENG-003 TR-4). The path is relative to the wasm-bindgen output directories
+// `packages/engine-client/wasm*/`.
+#[wasm_bindgen(typescript_custom_section)]
+const PROTOCOL_IMPORT: &str = r#"import type { FromEngine } from "../src/generated/protocol";"#;
+
 thread_local! {
     static PANIC_REPORTER: RefCell<Option<js_sys::Function>> = const { RefCell::new(None) };
 }
@@ -23,7 +29,9 @@ thread_local! {
 /// Registers `reporter`, called with the panic message (a string) when the engine
 /// panics, just before the call that panicked traps.
 #[wasm_bindgen(js_name = setPanicReporter)]
-pub fn set_panic_reporter(reporter: js_sys::Function) {
+pub fn set_panic_reporter(
+    #[wasm_bindgen(unchecked_param_type = "(message: string) => void")] reporter: js_sys::Function,
+) {
     PANIC_REPORTER.with(|slot| *slot.borrow_mut() = Some(reporter));
     std::panic::set_hook(Box::new(|info| {
         let message = JsValue::from_str(&info.to_string());
@@ -63,7 +71,12 @@ impl EngineBridge {
     /// # Errors
     ///
     /// Only if a reply cannot be converted to a JavaScript value, which indicates a bug.
-    pub fn handle(&mut self, message: &JsValue) -> Result<js_sys::Array, JsError> {
+    #[wasm_bindgen(unchecked_return_type = "FromEngine[]")]
+    pub fn handle(
+        &mut self,
+        // Untrusted: decoded and validated here, so any value is accepted.
+        #[wasm_bindgen(unchecked_param_type = "unknown")] message: &JsValue,
+    ) -> Result<js_sys::Array, JsError> {
         let replies = match serde_wasm_bindgen::from_value::<ToEngine>(message.clone()) {
             Ok(message) => self.bridge.handle(message),
             Err(error) => vec![Bridge::malformed(request_id(message), error.to_string())],

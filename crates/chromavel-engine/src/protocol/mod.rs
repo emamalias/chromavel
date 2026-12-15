@@ -22,11 +22,13 @@ pub use bridge::Bridge;
 pub const PROTOCOL_VERSION: u32 = 1;
 
 /// Correlates a request with its result. Chosen by the client, echoed by the engine.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct RequestId(pub u32);
 
 /// A message from the host to the engine.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ToEngine {
@@ -43,6 +45,8 @@ pub enum ToEngine {
         /// Correlation ID.
         id: RequestId,
         /// The command.
+        // No command can be sent before M2.3.
+        #[cfg_attr(test, ts(type = "never"))]
         command: Command,
     },
     /// A read-only question; answered by exactly one [`FromEngine::Result`].
@@ -58,6 +62,7 @@ pub enum ToEngine {
 
 /// Session settings sent with [`ToEngine::Init`]. Missing fields take their defaults,
 /// so fields can be added without changing [`PROTOCOL_VERSION`].
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SessionConfig {
@@ -77,6 +82,7 @@ impl Default for SessionConfig {
 }
 
 /// Commands. None exist before M2.3; any command decodes as [`Command::Unregistered`].
+/// Not declared in TypeScript until it has a variant a client can send.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
@@ -87,6 +93,7 @@ pub enum Command {
 }
 
 /// Queries.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
@@ -99,10 +106,12 @@ pub enum Query {
     DebugPanic,
     /// A query this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
+    #[cfg_attr(test, ts(skip))]
     Unregistered,
 }
 
 /// A message from the engine to the host.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FromEngine {
@@ -165,12 +174,14 @@ impl FromEngine {
 }
 
 /// The body of a [`FromEngine::Result`], discriminated by its `ok` field.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Outcome {
     /// The request succeeded.
     Ok {
         /// Always `true` on the wire.
+        #[cfg_attr(test, ts(type = "true"))]
         ok: Bool<true>,
         /// The answer.
         value: QueryResult,
@@ -178,6 +189,7 @@ pub enum Outcome {
     /// The request failed and changed nothing.
     Err {
         /// Always `false` on the wire.
+        #[cfg_attr(test, ts(type = "false"))]
         ok: Bool<false>,
         /// Why.
         error: EngineError,
@@ -206,6 +218,7 @@ impl<'de, const B: bool> Deserialize<'de> for Bool<B> {
 }
 
 /// Successful answers to queries.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
@@ -215,6 +228,7 @@ pub enum QueryResult {
 }
 
 /// Version and build information.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineInfo {
@@ -245,6 +259,7 @@ impl EngineInfo {
 }
 
 /// The graphics backend in use.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GraphicsBackend {
@@ -259,6 +274,7 @@ pub enum GraphicsBackend {
 }
 
 /// Optional features of this build and session.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Capabilities {
@@ -268,6 +284,7 @@ pub struct Capabilities {
 }
 
 /// Events.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
@@ -281,17 +298,20 @@ pub enum EngineEvent {
 
 /// An error or notice. The engine sends codes and parameters, never display text;
 /// the UI maps `code` to a localized message.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EngineError {
     /// Stable, namespaced code from [`codes`], for example `bridge.unknown_command`.
     pub code: String,
     /// Values for the localized message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub params: Option<BTreeMap<String, ErrorParam>>,
     /// How serious it is.
     pub severity: Severity,
     /// Developer detail, never shown to users as-is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub debug: Option<String>,
 }
 
@@ -325,6 +345,7 @@ impl EngineError {
 }
 
 /// A parameter value of an [`EngineError`].
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ErrorParam {
@@ -337,6 +358,7 @@ pub enum ErrorParam {
 }
 
 /// How serious an [`EngineError`] is.
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -366,3 +388,6 @@ pub mod codes {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod typescript;

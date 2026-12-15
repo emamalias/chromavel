@@ -28,7 +28,7 @@ build-wasm:
     node tools/src/wasm-size.ts packages/engine-client/wasm/chromavel_engine_bg.wasm
 
 # Run every check, as CI runs them (the dependency policy is separate: `just deny`).
-check: fmt-check lint test-rust test-wasm test-web doc-rust deps-check docs-check
+check: fmt-check lint test-rust test-wasm test-web doc-rust gen-types-check deps-check docs-check
 
 # Format Rust and TypeScript sources.
 fmt:
@@ -72,6 +72,16 @@ test-wasm:
 # TypeScript tests (Vitest).
 test-web:
     pnpm -r test
+
+# Regenerate the TypeScript bridge types from Rust (ADR-022) and format them.
+gen-types:
+    cargo test -p chromavel-engine --features test-hooks --lib -- --ignored --exact protocol::typescript::write_typescript_bindings
+    pnpm exec prettier --write --log-level warn packages/engine-client/src/generated/protocol.ts
+
+# The committed TypeScript bridge types match the Rust definitions (SPEC-ENG-003 T-8).
+gen-types-check: gen-types
+    git diff --exit-code -- packages/engine-client/src/generated/
+    test -z "$(git ls-files --others --exclude-standard -- packages/engine-client/src/generated/)" || (echo "Untracked generated files: add them." && exit 1)
 
 # Rust API documentation builds without warnings.
 doc-rust:

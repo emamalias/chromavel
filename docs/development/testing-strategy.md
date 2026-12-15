@@ -153,7 +153,7 @@ A change cannot merge unless these pass. Gates apply from the milestone that int
 | Markdown link and anchor check over `docs/` | M1.2 |
 | WebAssembly build and WebAssembly tests | M1.3 |
 | WebAssembly and bundle size budgets | M1.3 |
-| Generated bridge types are up to date | M2.3 |
+| Generated bridge types are up to date | M1.3 |
 | Golden-image tests (software adapter) | M1.6 |
 | Cross-backend golden subset (WebGPU and WebGL2) | M2.4 |
 | Shader validation | M2.4 |

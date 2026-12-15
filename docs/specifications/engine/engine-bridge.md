@@ -48,6 +48,7 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 | TR-4 | No `any` or untyped casts at the boundary in TypeScript. |
 | TR-5 | The protocol must not depend on worker-specific features, so it can run in-process (tests, main-thread fallback per [OQ-04](../../architecture/open-questions.md#oq-04-input-latency-through-the-worker)). |
 | TR-6 | Messages must be structured-clone compatible. |
+| TR-9 | Integers in messages must fit in 32 bits; 64-bit and 128-bit values, such as IDs, are sent as strings ([ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects)). |
 | TR-7 | From `EngineClient.create` to `ready`: within 500 ms on the reference laptop with a warm cache, using streaming instantiation (`WebAssembly.instantiateStreaming` through the `wasm-bindgen` loader). |
 | TR-8 | The release WebAssembly build uses a size-optimized profile and `wasm-opt`; its Brotli-compressed size is reported on every build and recorded as the [NFR-10](../../product/non-functional-requirements.md#loading-and-size) baseline in M1.3. |
 
@@ -56,7 +57,7 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 - Decisions: [ADR-005](../../architecture/technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded), [ADR-006](../../architecture/technical-decisions.md#adr-006-typed-message-bridge-between-ui-and-engine).
 - Session design: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#session). Client design: [frontend-architecture.md](../../architecture/frontend-architecture.md#engine-client).
 - `chromavel-wasm` is a thin adapter: decode message → call `Session` → encode results and drained events. It contains no logic that a native host would need to duplicate.
-- Type generation tool and wire encoding are [OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge), resolved in M1.3.
+- Type generation and wire encoding: `ts-rs` and structured-clone objects ([ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects)). The generated file is `packages/engine-client/src/generated/protocol.ts`, written by `just gen-types`.
 - **Where the protocol lives.** The envelope types, `EngineError`, `EngineInfo` and the message dispatcher are defined in `chromavel-engine` (module `protocol`), which is created in M1.3 with only that module and no dependencies on other Chromavel crates. `chromavel-wasm` decodes a JavaScript value into `ToEngine`, passes it to the dispatcher and encodes the returned `FromEngine` values; native tests drive the same dispatcher in-process (TR-5). In M2.3 the dispatcher gains a `Session`; the envelope does not change. Decided in open question 3.
 - **Panics in WebAssembly.** The release profile uses `panic = "abort"`, so a panic cannot be caught as a Rust value. `chromavel-wasm` installs a panic hook that records the panic message; the worker entry catches the resulting trap, posts `fatal` with code `engine.panic` and the recorded message in `debug`, and from then on answers every request itself with `bridge.session_poisoned` without calling into WebAssembly.
 - Commands are an open set: features register `CommandResolver`s. The wire type is a tagged union generated from all built-in commands; plugin commands (Phase 12) use a generic `{ id, params }` variant.
@@ -310,8 +311,8 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 | Kind | Item |
 | --- | --- |
 | Requires | SPEC-ENG-001, SPEC-ENG-002; M1.3 for the pipeline |
-| Requires (decisions) | OQ-07 |
-| Third-party libraries | `wasm-bindgen`, `serde`, `serde-wasm-bindgen`, type generator (candidate `ts-rs`), `console_error_panic_hook` or equivalent |
+| Requires (decisions) | [ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) (resolved OQ-07) |
+| Third-party libraries | `wasm-bindgen`, `serde`, `serde-wasm-bindgen`, `ts-rs` (development only); the panic hook is written in `chromavel-wasm` |
 | Enables | Every UI feature; SPEC-EDT-003 adds input; later specifications add commands |
 
 ## 13. Implementation checklist
@@ -319,7 +320,7 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 M1.3:
 
 - [ ] 1. `chromavel-engine` with the `protocol` module (envelope, errors, `EngineInfo`, dispatcher); `chromavel-wasm` adapter; WebAssembly build pipeline with size-optimized profile, `wasm-opt` and Brotli size report (T-1, T-13).
-- [ ] 2. Type-generation spike ([OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge)) and ADR; generated types wired into `just gen-types` and a CI staleness check (T-8).
+- [x] 2. Type-generation spike ([OQ-07](../../architecture/open-questions.md#oq-07-type-generation-for-the-bridge)) and ADR; generated types wired into `just gen-types` and a CI staleness check (T-8).
 - [ ] 3. Worker entry, module loading, `init` and `ready` handshake with protocol check.
 - [ ] 4. `EngineClient` with request correlation, status, queueing before ready, timeouts and load failure (T-7).
 - [ ] 5. `GetEngineInfo` shown in `apps/web`; panic capture to `fatal`; test-hooks build (T-5, T-11, T-12).
@@ -341,7 +342,7 @@ M2.3:
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Wire encoding: structured-clone objects versus a compact binary format for large patches | M2.3 | Start with structured clone; measure in T-9 |
+| 1 | Wire encoding: structured-clone objects versus a compact binary format for large patches | M2.3 | Structured clone ([ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects)): about 1.4 ms for a 1,000-row patch in Node; T-9 re-checks in browsers |
 | 2 | Should `SelectionState.common` be computed for all properties eagerly? | M3.8 | Decide with the properties panel specification |
 | 3 | Do the protocol types live in `chromavel-engine` (created early, in M1.3) or temporarily in `chromavel-wasm`? | M1.3 | Resolved 2026-12-15: `chromavel-engine`, so native tests and the CLI share them (US-2, TR-5) and nothing moves in M2.3. The crate tables in [system-overview.md](../../architecture/system-overview.md#repository-layout) and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#crates) show M1.3 as its first milestone |
 
@@ -353,3 +354,4 @@ M2.3:
 | 2026-12-15 | M1.3 detail: protocol location, panic mechanism, handshake types, `PROTOCOL_VERSION`, `DebugPanic` test hook, load-failure and timeout errors and edge cases, TR-7, TR-8, tests T-11 – T-13, Safari criterion; M1.3 checklist split into six steps (M2.3 steps renumbered 7 – 15) |
 | 2026-12-15 | Approved by the maintainer for the M1.3 scope; the M2.3 scope stays Draft until reviewed against SPEC-ENG-001, SPEC-ENG-002 and the M1.4 spike results |
 | 2026-12-15 | Open question 3 resolved: protocol types live in `chromavel-engine` |
+| 2026-12-15 | ADR-022 (type generation and encoding): TR-9 added; section 5, dependencies and open question 1 updated; step 2 done |

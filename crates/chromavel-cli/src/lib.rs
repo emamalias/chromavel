@@ -1,8 +1,10 @@
 //! Chromavel's headless command-line tool (M1.6).
 //!
-//! `chromavel render` draws a built-in test scene to a PNG with native `wgpu`, without a
-//! browser; loading documents arrives with M2.4 and M2.8. The binary in `main.rs` only
-//! parses arguments and prints; everything else lives here so that tests can drive it.
+//! `chromavel render` exports an artboard of a document built by a command script
+//! ([`script`]) to a PNG with native `wgpu`, without a browser (SPEC-RND-001), or draws
+//! the M1.4 spike scene; project files replace scripts in M2.8. The binary in `main.rs`
+//! only parses arguments and prints; everything else lives here so that tests can drive
+//! it.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -14,8 +16,10 @@ pub mod script;
 use std::fmt;
 use std::path::PathBuf;
 
-use chromavel_engine::render::spike::{
-    AdapterPreference, HeadlessRenderer, IntermediatePreference, RenderError,
+use chromavel_engine::core::{Color, NodeKind};
+use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
+use chromavel_engine::render::{
+    AdapterPreference, ExportArea, RenderError, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -31,7 +35,7 @@ pub struct Cli {
 /// The subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Render a built-in test scene to a PNG.
+    /// Export an artboard of a scripted document to a PNG, or render the spike scene.
     Render(RenderArgs),
     /// Compare an image with a reference, as golden tests do; fails beyond the tolerance.
     Compare(CompareArgs),
@@ -73,27 +77,58 @@ impl ToleranceClass {
 /// Arguments of `chromavel render`.
 #[derive(Debug, clap::Args)]
 pub struct RenderArgs {
-    /// The scene to render.
+    /// A command script (JSON) that builds the document to export; without it, the
+    /// built-in `--scene` is rendered.
+    pub script: Option<PathBuf>,
+    /// Page to export from, numbered from 0.
+    #[arg(long, default_value_t = 0)]
+    pub page: usize,
+    /// Artboard of the page to export, numbered from 0 in back-to-front order.
+    #[arg(long, default_value_t = 0)]
+    pub artboard: usize,
+    /// Pixels per document unit.
+    #[arg(long, default_value_t = 1.0)]
+    pub scale: f64,
+    /// Background behind the artboard, `RRGGBB` or `RRGGBBAA`; transparent without it.
+    #[arg(long, value_parser = parse_hex_color)]
+    pub background: Option<Color>,
+    /// The built-in scene to render without a script.
     #[arg(long, value_enum, default_value_t = Scene::Spike)]
     pub scene: Scene,
-    /// Scene time in seconds; the spike scene animates.
+    /// Scene time in seconds; the spike scene animates (spike only).
     #[arg(long, default_value_t = 0.0)]
     pub time: f32,
-    /// Width in pixels.
+    /// Width in pixels (spike only).
     #[arg(long, default_value_t = 256, value_parser = clap::value_parser!(u32).range(1..))]
     pub width: u32,
-    /// Height in pixels.
+    /// Height in pixels (spike only).
     #[arg(long, default_value_t = 256, value_parser = clap::value_parser!(u32).range(1..))]
     pub height: u32,
     /// Which GPU adapter to use; golden images use `software`.
     #[arg(long, value_enum, default_value_t = Adapter::Any)]
     pub adapter: Adapter,
-    /// Format of the intermediate target.
+    /// Format of the intermediate target (spike only).
     #[arg(long, value_enum, default_value_t = Intermediate::Auto)]
     pub intermediate: Intermediate,
     /// The PNG file to write.
     #[arg(long, short)]
     pub output: PathBuf,
+}
+
+/// `RRGGBB` or `RRGGBBAA` as a color.
+fn parse_hex_color(text: &str) -> Result<Color, String> {
+    let hex = text.strip_prefix('#').unwrap_or(text);
+    let byte = |index: usize| {
+        hex.get(index..index + 2)
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+    };
+    match (hex.len(), byte(0), byte(2), byte(4)) {
+        (6, Some(r), Some(g), Some(b)) => Ok(Color::from_rgba8(r, g, b, 0xFF)),
+        (8, Some(r), Some(g), Some(b)) => byte(6)
+            .map(|a| Color::from_rgba8(r, g, b, a))
+            .ok_or_else(|| format!("`{text}` is not RRGGBB or RRGGBBAA")),
+        _ => Err(format!("`{text}` is not RRGGBB or RRGGBBAA")),
+    }
 }
 
 /// Built-in scenes.
@@ -130,6 +165,10 @@ pub enum CliError {
     Image(image_file::ImageFileError),
     /// `compare` found the images different beyond the tolerance; the report says how.
     Mismatch(String),
+    /// A script could not be read or run.
+    Script(script::ScriptError),
+    /// The page or artboard asked for does not exist.
+    NotFound(String),
 }
 
 impl fmt::Display for CliError {
@@ -138,6 +177,8 @@ impl fmt::Display for CliError {
             Self::Render(error) => error.fmt(formatter),
             Self::Image(error) => error.fmt(formatter),
             Self::Mismatch(report) => write!(formatter, "image.mismatch: {report}"),
+            Self::Script(error) => error.fmt(formatter),
+            Self::NotFound(what) => write!(formatter, "cli.not_found: {what}"),
         }
     }
 }
@@ -147,6 +188,12 @@ impl std::error::Error for CliError {}
 impl From<RenderError> for CliError {
     fn from(error: RenderError) -> Self {
         Self::Render(error)
+    }
+}
+
+impl From<script::ScriptError> for CliError {
+    fn from(error: script::ScriptError) -> Self {
+        Self::Script(error)
     }
 }
 
@@ -192,12 +239,79 @@ fn compare(args: &CompareArgs) -> Result<String, CliError> {
 }
 
 fn render(args: &RenderArgs) -> Result<String, CliError> {
+    match &args.script {
+        Some(path) => export(args, path),
+        None => render_spike(args),
+    }
+}
+
+/// Exports an artboard of the scripted document (SPEC-RND-001 FR-7).
+fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError> {
+    let json = std::fs::read_to_string(path).map_err(|error| {
+        CliError::Script(script::ScriptError::Format(format!(
+            "{}: {error}",
+            path.display()
+        )))
+    })?;
+    let scripted = script::run(&json)?;
+    let document = scripted
+        .session
+        .document()
+        .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
+    let page = *document
+        .pages()
+        .get(args.page)
+        .ok_or_else(|| CliError::NotFound(format!("page {}", args.page)))?;
+    let artboard = document
+        .page(page)
+        .map(|page| page.children().iter().copied())
+        .into_iter()
+        .flatten()
+        .filter(|id| {
+            document
+                .node(*id)
+                .is_some_and(|node| matches!(node.kind(), NodeKind::Artboard(_)))
+        })
+        .nth(args.artboard)
+        .ok_or_else(|| {
+            CliError::NotFound(format!("artboard {} of page {}", args.artboard, args.page))
+        })?;
+    let mut renderer = Renderer::headless(adapter(args.adapter), RendererConfig::default())?;
+    let image = renderer
+        .render_to_image(&RenderRequest {
+            document,
+            page,
+            mode: RenderMode::Export {
+                area: ExportArea::Artboard(artboard),
+                scale: args.scale,
+                background: args.background,
+            },
+        })?
+        .wait()?;
+    image_file::write_png(&args.output, &image)?;
+    let info = renderer.info();
+    Ok(format!(
+        "{} ({} × {}) on {} ({:?}, {})",
+        args.output.display(),
+        image.width,
+        image.height,
+        info.adapter,
+        info.backend,
+        info.driver,
+    ))
+}
+
+fn adapter(adapter: Adapter) -> AdapterPreference {
+    match adapter {
+        Adapter::Any => AdapterPreference::Any,
+        Adapter::Software => AdapterPreference::Software,
+    }
+}
+
+fn render_spike(args: &RenderArgs) -> Result<String, CliError> {
     let Scene::Spike = args.scene;
     let renderer = HeadlessRenderer::new(
-        match args.adapter {
-            Adapter::Any => AdapterPreference::Any,
-            Adapter::Software => AdapterPreference::Software,
-        },
+        adapter(args.adapter),
         match args.intermediate {
             Intermediate::Auto => IntermediatePreference::Auto,
             Intermediate::Unorm8 => IntermediatePreference::Unorm8,
@@ -285,6 +399,49 @@ mod tests {
             panic!("not compare");
         };
         assert_eq!(args.tolerance, ToleranceClass::SameBackend);
+    }
+
+    #[test]
+    fn render_takes_a_script_with_page_artboard_scale_and_background() {
+        let cli = Cli::try_parse_from([
+            "chromavel",
+            "render",
+            "scene.json",
+            "--page",
+            "1",
+            "--artboard",
+            "2",
+            "--scale",
+            "2",
+            "--background",
+            "FF000080",
+            "-o",
+            "out.png",
+        ])
+        .unwrap();
+        let Command::Render(args) = cli.command else {
+            panic!("not render");
+        };
+        assert_eq!(args.script, Some(PathBuf::from("scene.json")));
+        assert_eq!((args.page, args.artboard), (1, 2));
+        assert!((args.scale - 2.0).abs() < f64::EPSILON);
+        assert_eq!(args.background, Some(Color::from_rgba8(255, 0, 0, 0x80)));
+        let defaults =
+            Cli::try_parse_from(["chromavel", "render", "s.json", "-o", "o.png"]).unwrap();
+        let Command::Render(args) = defaults.command else {
+            panic!("not render");
+        };
+        assert_eq!((args.page, args.artboard, args.background), (0, 0, None));
+    }
+
+    #[test]
+    fn hex_colors_need_six_or_eight_digits() {
+        assert_eq!(
+            parse_hex_color("#00FF00"),
+            Ok(Color::from_rgba8(0, 255, 0, 255))
+        );
+        assert!(parse_hex_color("00FF0").is_err());
+        assert!(parse_hex_color("GG0000").is_err());
     }
 
     #[test]

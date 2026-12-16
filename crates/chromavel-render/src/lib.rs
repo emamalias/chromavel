@@ -34,7 +34,7 @@ pub use error::RenderError;
 pub use gpu::{AdapterPreference, BackendPreference, GpuInfo, create_instance};
 pub use readback::{Image, PendingReadback};
 pub use renderer::{MemoryStats, RenderStats, RenderTarget, Renderer, RendererConfig};
-pub use scene::{FrameOutcome, RenderMode, RenderRequest, Viewport};
+pub use scene::{ExportArea, FrameOutcome, RenderMode, RenderRequest, Viewport};
 pub use swatch::premultiplied_rgba8;
 pub use texture::TextureHandle;
 pub use wgpu;

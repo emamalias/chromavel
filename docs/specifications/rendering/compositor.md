@@ -185,6 +185,7 @@ enum DrawItem {
 | `gpu.error` | A GPU validation error or a failed surface |
 | `gpu.device_lost` | Notice; renderer recovers |
 | `render.target_too_large` | Requested size exceeds limits even with tiling |
+| `render.invalid_request` | A request the renderer cannot serve: a scale that is not finite and positive, an artboard not on the page, an export through `render` instead of `render_to_image` |
 | `render.out_of_memory` | Allocation failed after cache eviction |
 
 ## 8. UI requirements
@@ -253,7 +254,7 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 - [x] 5. Solid-rectangle producer; first golden tests (T-1, T-2).
 - [x] 6. Artboard backgrounds, clipping, screen decorations (T-3).
 - [x] 7. Group-opacity isolation with pooled targets (T-4, T-5).
-- [ ] 8. Export mode and read-back; CLI `render` (T-7).
+- [x] 8. Export mode and read-back; CLI `render` (T-7).
 - [ ] 9. Content cache with keys, LRU eviction and budget (T-11).
 - [ ] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
 - [ ] 11. Frame scheduling through the host; `FrameOutcome`; placeholder path.
@@ -276,3 +277,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against ADR-003, ADR-009, the M1.4 spike report, SPEC-ENG-001 – 003 and SPEC-EDT-001, and approved under the maintainer's standing instruction (2026-12-16): 8-bit targets in M2.4, swatch atlas instead of a fill pipeline, the M2.4 producer's scope, drawable descendants, isolation-target pool, screen space as in SPEC-EDT-001, GPU tests in the golden job, `/dev/compositor` for browser goldens, the spike kept until M3.1; data structures and interfaces made concrete (`RendererConfig`, `RenderTarget`, `ExportArea`, `FrameOutcome::Skipped`, `ProduceResult::Empty`, `ProduceContext`, `Renderer::stats`, `Host::request_frame`, `Session::attach_renderer`, CLI scripts); T-14 and T-15 added; open question 1 resolved, 3 added and resolved; steps mapped to T-0147 – T-0150 and T-0046 |
 | 2026-12-16 | Steps 1 – 7 done (T-0147): `chromavel-render` with `Renderer`, `RendererConfig`, `RenderTarget`, the swatch atlas, pooled targets, the quad pipeline, the scene build and `SolidRectangleProducer`. The `DrawItem` list is executed as a tree of layers, one per target (`frame.rs`). Golden scenes are command scripts in `tests/golden/scenes/` (T-1 – T-6 in `crates/chromavel-cli/tests/golden.rs`); T-14 and T-15 are GPU tests in `chromavel-render`, run by `just test-golden` |
+| 2026-12-16 | Step 8 done (T-0148): `RenderMode::Export` with `ExportArea`, scale and background, read back through `render_to_image`; error code `render.invalid_request` added; `chromavel render <script.json>` exports an artboard of a command script, and without a script still draws the spike scene. T-7 is the golden `export-transparent` and a CLI end-to-end test |

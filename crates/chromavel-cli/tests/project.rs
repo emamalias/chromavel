@@ -197,3 +197,82 @@ fn convert_renders_a_thumbnail_of_the_first_artboard_within_512_pixels() {
     // The artboard's blue background, opaque.
     assert_eq!(&thumbnail.rgba[..4], &[0, 0, 255, 255]);
 }
+
+#[test]
+#[ignore = "needs a GPU adapter (hardware or Lavapipe)"]
+fn a_hand_edited_file_renders_the_rest_and_keeps_unknown_data_on_convert() {
+    // SPEC-ENG-004 acceptance: unknown members and an unknown node kind load,
+    // the rest is displayed, and saving keeps the unknown data.
+    let id = |raw: u128| format!("{raw:032x}");
+    let value = serde_json::json!({
+        "id": id(1), "name": "Hand edited", "color_space": "srgb", "future_document": [1, 2],
+        "pages": [{ "id": id(2), "name": "Page 1", "children": [{
+            "id": id(3), "kind": "artboard", "name": "A", "size": [100.0, 100.0], "clip_content": true,
+            "background": { "type": "solid", "color": [1.0, 1.0, 1.0, 1.0] },
+            "children": [
+                { "id": id(4), "kind": "hyperpath", "name": "Mystery", "sides": 7 },
+                { "id": id(5), "kind": "shape", "name": "Red", "future_member": "kept",
+                  "geometry": { "type": "rectangle", "corner_radii": [0.0, 0.0, 0.0, 0.0] },
+                  "size": [40.0, 40.0], "transform": [1.0, 0.0, 0.0, 1.0, 50.0, 50.0],
+                  "fill": { "type": "solid", "color": [1.0, 0.0, 0.0, 1.0] } }
+            ]
+        }] }]
+    });
+    let document = chromavel_engine::core::document_from_value(
+        value,
+        &chromavel_engine::core::Limits::default(),
+    )
+    .unwrap()
+    .document;
+    let input = temporary("hand-edited.chromavel");
+    let mut none = |_| Ok(None);
+    write_project(
+        &document,
+        &Manifest::new(&document, CREATED, MODIFIED),
+        &mut none,
+        None,
+        File::create(&input).unwrap(),
+    )
+    .unwrap();
+
+    let report = cli(&["validate", text(&input)]).unwrap();
+    assert!(
+        report.contains("unknown node kinds kept: hyperpath"),
+        "{report}"
+    );
+    let png = temporary("hand-edited.png");
+    cli(&[
+        "render",
+        text(&input),
+        "--adapter",
+        "software",
+        "-o",
+        text(&png),
+    ])
+    .unwrap();
+    let image = read_png(&png).unwrap();
+    let at = |x: u32, y: u32| {
+        let i = ((y * image.width + x) * 4) as usize;
+        image.rgba[i..i + 4].to_vec()
+    };
+    assert_eq!(at(70, 70), [255, 0, 0, 255], "the known shape is drawn");
+    assert_eq!(at(20, 80), [255, 255, 255, 255], "the background is drawn");
+
+    let output = temporary("hand-edited-converted.chromavel");
+    cli(&["convert", text(&input), text(&output), "--no-thumbnail"]).unwrap();
+    let project = read_project(
+        BufReader::new(File::open(&output).unwrap()),
+        &Limits::default(),
+    )
+    .unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_slice(&chromavel_engine::io::document_to_json(&project.document).unwrap())
+            .unwrap();
+    assert_eq!(saved["future_document"], serde_json::json!([1, 2]));
+    let children = &saved["pages"][0]["children"][0]["children"];
+    assert_eq!(
+        children[0],
+        serde_json::json!({ "id": id(4), "kind": "hyperpath", "name": "Mystery", "sides": 7 })
+    );
+    assert_eq!(children[1]["future_member"], "kept");
+}

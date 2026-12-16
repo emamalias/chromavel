@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 13 |
+| v0.1 (MVP) | 29 | 14 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.8 (project file format), in progress: SPEC-ENG-004 approved and the `document.json` encoding (T-0165) and `chromavel-io` with the container, migrations and limits (T-0166), and `LoadDocument`, `SerializeDocument` and the CLI's `validate` and `convert` (T-0167) done; next the version 1 fixture, the JSON Schema, the loader fuzz test and the save and load times (T-0168).
+**Next milestone:** M2.9 (hit testing and spatial queries): SPEC-ENG-005 to be written (T-0053). M2.8 (project file format) is done: the `document.json` encoding (T-0165), `chromavel-io` with the container, migrations and limits (T-0166), `LoadDocument`, `SerializeDocument` and the CLI's `validate` and `convert` (T-0167), and the version 1 fixture, the JSON Schema, the loader fuzz test and the save and load times (T-0168).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -52,7 +52,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Done |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Done |
-| M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | In progress |
+| M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Done |
 | M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | SPEC-ENG-005 (planned) | Not started |
 
 ## Phase 3 — [Editor](phase-03-editor.md)

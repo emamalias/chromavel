@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M2.8](../../roadmap/phase-02-core-engine.md#m28--project-file-format) |
 | **Features** | IO-13; PR-10, PR-11, PR-15 |
 | **Priority** | P0 |
@@ -151,7 +151,7 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 | Text | JSON strings (UTF-8); no normalization applied |
 | Numbers | Finite only; `NaN` and infinities are invalid. `f32` values (opacity, color components) are written with the shortest digits that read back as the same `f32` |
 
-A machine-readable JSON Schema for version 1 is generated from the Rust types and committed next to this specification when M2.8 is implemented.
+A machine-readable JSON Schema for version 1, [project-file-format.schema.json](project-file-format.schema.json), is generated from the Rust types (`just gen-schema`; a test fails while it is stale) and committed next to this specification. It describes what this version writes: unknown members of the document, pages and nodes, and nodes of unknown kinds, are allowed; nested values are closed.
 
 **File-format impact:** this specification defines version 1.
 
@@ -221,12 +221,12 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 
 ## 11. Acceptance criteria
 
-- [ ] A saved file reopens to a structurally equal document for all MVP node kinds and properties.
-- [ ] A hand-edited file with unknown members and one unknown node kind loads, displays the rest, and preserves the unknown data on save.
-- [ ] A file marked with a higher version is refused with `format.too_new`.
-- [ ] Crafted hostile archives fail safely with `format.limit_exceeded` or `format.corrupt`.
-- [ ] The fixture for version 1 is committed and tested in CI.
-- [ ] The JSON Schema is generated and committed.
+- [x] A saved file reopens to a structurally equal document for all MVP node kinds and properties.
+- [x] A hand-edited file with unknown members and one unknown node kind loads, displays the rest, and preserves the unknown data on save.
+- [x] A file marked with a higher version is refused with `format.too_new`.
+- [x] Crafted hostile archives fail safely with `format.limit_exceeded` or `format.corrupt`.
+- [x] The fixture for version 1 is committed and tested in CI.
+- [x] The JSON Schema is generated and committed.
 - [x] `chromavel validate` and `chromavel convert` work.
 
 ## 12. Dependencies
@@ -248,9 +248,9 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 - [x] 7. `LoadReport`; `SerializeDocument` and `LoadDocument` in the session.
 - [x] 8. Thumbnail generation hook.
 - [x] 9. CLI `validate` and `convert`.
-- [ ] 10. Version 1 fixture and golden image; JSON Schema generation; tests T-5, T-11.
-- [ ] 11. Fuzz target and CI budget; performance test.
-- [ ] 12. Update specification status, milestone, and the format section of release strategy if anything changed.
+- [x] 10. Version 1 fixture and golden image; JSON Schema generation; tests T-5, T-11.
+- [x] 11. Fuzz target and CI budget; performance test.
+- [x] 12. Update specification status, milestone, and the format section of release strategy if anything changed.
 
 ## Open questions
 
@@ -267,3 +267,4 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed, completed and approved (maintainer's standing instruction, 2026-12-16): asset entries carry an extension (question 1); document and node members, key order and layout stated; nested values closed in version 1; JSON depth limit 192 so that the deepest allowed node fits; duplicate entry names refused; `document_to_value` and `document_from_value` in `chromavel-core`; `LoadDocument` takes `document.json`, and archives are handled by `chromavel-io` where the files are; unknown entries not written back (KL-26) |
 | 2026-12-16 | Steps 7 – 9 (T-0167): `LoadDocument` and `SerializeDocument` in the session and bridge, with `DocumentInfo.formatVersion`; the thumbnail hook; `chromavel validate`, `convert`, and `render` of project files |
+| 2026-12-16 | Steps 10 – 12 (T-0168): the version 1 fixture `tests/fixtures/format/v1/all-kinds.chromavel` with its golden image; the JSON Schema; the loader fuzz test (T-10, 20,000 cases in CI); the save and load times (T-12); T-11 as the same archive digest written natively and in WebAssembly. Status Implemented; M2.8 done |

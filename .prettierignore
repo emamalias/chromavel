@@ -14,3 +14,5 @@ pnpm-lock.yaml
 # and the determinism fixtures (T-3).
 crates/chromavel-core/tests/op-format-v1.json
 crates/chromavel-core/tests/determinism/
+# Generated, byte-exact serde_json output compared by a test: the document.json schema (SPEC-ENG-004).
+docs/specifications/engine/project-file-format.schema.json

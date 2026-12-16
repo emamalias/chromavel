@@ -158,11 +158,11 @@ flowchart LR
 - **Testing:** round-trip property test (random document → save → load → equal); fixture test; migration test with a synthetic "version 0"; malformed archives (path traversal, oversized entries, missing assets, invalid JSON); newer-version refusal.
 - **Performance:** save and load of the reference document excluding asset bytes under 100 ms; memory overhead during save under twice the JSON size.
 - **Acceptance criteria:**
-  - [ ] Round-trip equality holds for all node kinds and properties.
-  - [ ] A file containing unknown fields and an unknown node kind loads, renders the rest, and saves the unknown data back unchanged.
-  - [ ] A newer-version file is refused with a specific error code.
-  - [ ] Missing assets are reported and the document still opens.
-  - [ ] The loader survives the fuzzing budget in CI.
+  - [x] Round-trip equality holds for all node kinds and properties.
+  - [x] A file containing unknown fields and an unknown node kind loads, renders the rest, and saves the unknown data back unchanged.
+  - [x] A newer-version file is refused with a specific error code.
+  - [x] Missing assets are reported and the document still opens.
+  - [x] The loader survives the fuzzing budget in CI.
 - **Complexity:** Medium
 
 ## M2.9 — Hit testing and spatial queries

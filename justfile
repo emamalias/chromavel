@@ -104,6 +104,8 @@ test-rust:
     CHROMAVEL_PROPTEST_CASES=10000 cargo test -p chromavel-core --release -- --include-ignored
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-text --release --lib -- --include-ignored typesetter::
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-imaging --release --test fuzz
+    CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-io --release --test fuzz
+    cargo test -p chromavel-io --release --test perf
     cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
@@ -165,6 +167,7 @@ test-golden:
     cargo test -p chromavel-render --lib --release -- --ignored --test-threads 1 vector_tests::perf_
     cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test project -- --ignored --test-threads 1
+    cargo test -p chromavel-cli --test format_fixtures -- --ignored --test-threads 1 t5_
     cargo test -p chromavel-engine --lib rendering_tests -- --ignored --test-threads 1
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
@@ -175,6 +178,10 @@ golden-update names:
 gen-types:
     cargo test -p chromavel-engine --features test-hooks --lib -- --ignored --exact protocol::typescript::write_typescript_bindings
     pnpm exec prettier --write --log-level warn packages/engine-client/src/generated/protocol.ts
+
+# Regenerate the JSON Schema of document.json from the core types (SPEC-ENG-004); `just test-rust` fails while it is stale.
+gen-schema:
+    CHROMAVEL_SCHEMA_UPDATE=1 cargo test -p chromavel-io --test schema the_committed_schema_is_current
 
 # The committed TypeScript bridge types match the Rust definitions (SPEC-ENG-003 T-8).
 gen-types-check: gen-types

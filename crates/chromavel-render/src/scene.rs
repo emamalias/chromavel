@@ -84,8 +84,8 @@ pub enum FrameOutcome {
     /// Some content is pending and a placeholder or nothing was drawn; render another
     /// frame.
     Refining,
-    /// Nothing was rendered: a zero-size target, or a surface that could not take a
-    /// frame at the moment.
+    /// Nothing was rendered: nothing changed since the last complete frame, a zero-size
+    /// target, or a surface that could not take a frame at the moment.
     Skipped,
 }
 
@@ -338,6 +338,7 @@ impl Renderer {
                         created,
                         frame,
                     );
+                    self.enforce_budget();
                     Some(content)
                 }
                 ProduceResult::Empty => {

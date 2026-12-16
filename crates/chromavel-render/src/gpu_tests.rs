@@ -1,4 +1,4 @@
-//! Renderer tests on a GPU adapter (SPEC-RND-001 T-14, T-15). They need the software
+//! Renderer tests on a GPU adapter (SPEC-RND-001 T-8 – T-11, T-14, T-15). They need the software
 //! adapter, so plain `cargo test` skips them; `just test-golden` runs them.
 
 #![expect(
@@ -7,14 +7,20 @@
     reason = "test helpers: a failure fails the test"
 )]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use chromavel_core::{
-    ActorId, Affine, ApplyMode, ArtboardData, Color, Document, GroupData, Label, Node, NodeId,
-    NodeKind, Op, Origin, OriginKind, PageId, Paint, ParentRef, Point, Rect, Revision,
-    SequentialIds, SessionId, ShapeData, ShapeGeometry, Size, Transaction, TransactionId,
+    ActorId, Affine, ApplyMode, ArtboardData, ChangeSet, Color, CommonPatch, Document, GroupData,
+    KindPatch, Label, Node, NodeId, NodeKind, Op, Origin, OriginKind, PageId, Paint, ParentRef,
+    Point, PropPatch, Rect, Revision, SequentialIds, SessionId, ShapeData, ShapeGeometry,
+    ShapePatch, Size, Transaction, TransactionId,
 };
 
 use crate::{
-    AdapterPreference, FrameOutcome, RenderMode, RenderRequest, Renderer, RendererConfig, Viewport,
+    AdapterPreference, Content, ContentKey, ContentProducer, FrameOutcome, NodeKindTag,
+    ProduceContext, ProduceResult, RenderMode, RenderRequest, Renderer, RendererConfig,
+    ScaleBucket, Viewport,
 };
 
 /// Builds documents op by op.
@@ -36,6 +42,31 @@ impl Builder {
         }
     }
 
+    /// Applies `op` in a transaction of its own and returns its changes.
+    pub(crate) fn apply(&mut self, op: Op) -> ChangeSet {
+        let tx = Transaction {
+            id: TransactionId::generate(&mut self.ids),
+            origin: Origin {
+                actor: ActorId::from_raw(1),
+                session: SessionId::from_raw(2),
+                kind: OriginKind::User,
+            },
+            base_revision: self.document.revision(),
+            ops: vec![op],
+            label: Label::new("test.op"),
+            undoable: true,
+        };
+        self.document
+            .apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
+            .unwrap()
+            .changes
+    }
+
+    /// Changes `id` by `patch`.
+    pub(crate) fn set(&mut self, id: NodeId, patch: PropPatch) -> ChangeSet {
+        self.apply(Op::SetProps { id, patch })
+    }
+
     fn insert(
         &mut self,
         parent: ParentRef,
@@ -44,27 +75,26 @@ impl Builder {
         let id = NodeId::generate(&mut self.ids);
         let node = build(id, parent);
         let index = self.document.children(parent).len();
-        let tx = Transaction {
-            id: TransactionId::generate(&mut self.ids),
-            origin: Origin {
-                actor: ActorId::from_raw(1),
-                session: SessionId::from_raw(2),
-                kind: OriginKind::User,
-            },
-            base_revision: Revision(0),
-            ops: vec![Op::InsertSubtree {
-                nodes: vec![node],
-                root: id,
-                parent,
-                index,
-            }],
-            label: Label::new("test.insert"),
-            undoable: true,
-        };
-        self.document
-            .apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
-            .unwrap();
+        self.apply(Op::InsertSubtree {
+            nodes: vec![node],
+            root: id,
+            parent,
+            index,
+        });
         id
+    }
+
+    /// A white, clipping artboard of `width` × `height` at the page origin.
+    pub(crate) fn wide_artboard(&mut self, width: f64, height: f64) -> NodeId {
+        let page = ParentRef::Page(self.page);
+        self.insert(page, |id, parent| {
+            Node::new(
+                id,
+                parent,
+                "Artboard",
+                NodeKind::Artboard(ArtboardData::new(Size::new(width, height))),
+            )
+        })
     }
 
     /// A white, clipping artboard at the page origin.
@@ -184,10 +214,9 @@ fn isolation_needs_opacity_below_one_and_two_drawables() {
     let group = invisible.group(artboard, 0.0);
     invisible.rect(group, at(0.0, 0.0, 32.0, 32.0), RED);
     invisible.rect(group, at(16.0, 16.0, 32.0, 32.0), GREEN);
-    let productions = renderer.stats().productions;
     let image = render(&mut renderer, &invisible);
     assert_eq!(layers(&renderer), 1);
-    assert_eq!(renderer.stats().productions, productions);
+    assert_eq!(renderer.stats().productions, 0);
     assert_eq!(&image.rgba[..4], [255, 255, 255, 255]);
 
     // Nested semi-transparent groups with two drawables each: nested isolation.
@@ -267,4 +296,244 @@ fn hidden_and_culled_nodes_are_not_produced() {
     );
     renderer.resize(64, 64, 1.0);
     assert_eq!(render(&mut renderer, &builder).width, 64);
+}
+
+/// Shapes as 64 × 64 textures under a key that never changes, counting productions: what
+/// is produced again was dropped by invalidation or eviction, not by a new key.
+struct CountingProducer {
+    productions: Arc<AtomicU32>,
+}
+
+/// Bytes of one [`CountingProducer`] texture.
+const COUNTED_BYTES: u64 = 64 * 64 * 4;
+
+impl ContentProducer for CountingProducer {
+    fn kind(&self) -> NodeKindTag {
+        NodeKindTag::Shape
+    }
+
+    fn cache_key(&self, _node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
+        ContentKey(0)
+    }
+
+    fn produce(
+        &self,
+        ctx: &mut ProduceContext<'_>,
+        node: &Node,
+        _scale_bucket: ScaleBucket,
+    ) -> ProduceResult {
+        self.productions.fetch_add(1, Ordering::Relaxed);
+        let NodeKind::Shape(shape) = node.kind() else {
+            return ProduceResult::Empty;
+        };
+        let texture = ctx.upload(64, 64, &[255; 64 * 64 * 4]).unwrap();
+        ProduceResult::Ready(Content {
+            texture,
+            local_rect: Rect::from_origin_size(Point::ORIGIN, shape.size()),
+            uv: Rect::new(0.0, 0.0, 1.0, 1.0),
+            scale: 1.0,
+        })
+    }
+}
+
+fn counting(renderer: &mut Renderer) -> Arc<AtomicU32> {
+    let productions = Arc::new(AtomicU32::new(0));
+    renderer.register_producer(Box::new(CountingProducer {
+        productions: Arc::clone(&productions),
+    }));
+    productions
+}
+
+fn screen(builder: &Builder, origin: Point) -> RenderRequest<'_> {
+    RenderRequest {
+        document: &builder.document,
+        page: builder.page,
+        mode: RenderMode::Screen {
+            viewport: Viewport::new(origin, 1.0),
+        },
+    }
+}
+
+fn common(patch: CommonPatch) -> PropPatch {
+    PropPatch {
+        common: patch,
+        ..PropPatch::default()
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn changes_drop_or_keep_content_by_the_table() {
+    // T-8 on the renderer: what is produced again after each kind of change.
+    let mut renderer = renderer();
+    let productions = counting(&mut renderer);
+    let mut builder = Builder::new();
+    let artboard = builder.artboard(64.0);
+    let rect = builder.rect(artboard, at(0.0, 0.0, 16.0, 16.0), RED);
+    let produced = |renderer: &mut Renderer, builder: &Builder| {
+        let before = productions.load(Ordering::Relaxed);
+        renderer.render(&screen(builder, Point::ORIGIN)).unwrap();
+        productions.load(Ordering::Relaxed) - before
+    };
+    assert_eq!(produced(&mut renderer, &builder), 1);
+
+    // Transform, opacity, visibility: drawn again from the cache.
+    for patch in [
+        CommonPatch {
+            transform: Some(Affine::translate((8.0, 8.0))),
+            ..CommonPatch::default()
+        },
+        CommonPatch {
+            opacity: Some(0.5),
+            ..CommonPatch::default()
+        },
+    ] {
+        let changes = builder.set(rect, common(patch));
+        renderer.apply_changes(&changes);
+        assert_eq!(produced(&mut renderer, &builder), 0);
+    }
+
+    // Paint and geometry: produced again.
+    for shape in [
+        ShapePatch {
+            fill: Some(Some(Paint::Solid(GREEN))),
+            ..ShapePatch::default()
+        },
+        ShapePatch {
+            size: Some(Size::new(24.0, 24.0)),
+            ..ShapePatch::default()
+        },
+    ] {
+        let changes = builder.set(
+            rect,
+            PropPatch {
+                kind: Some(KindPatch::Shape(shape)),
+                ..PropPatch::default()
+            },
+        );
+        renderer.apply_changes(&changes);
+        assert_eq!(produced(&mut renderer, &builder), 1);
+    }
+
+    // Name: nothing to draw.
+    let frame = renderer.stats().frame;
+    let changes = builder.set(
+        rect,
+        common(CommonPatch {
+            name: Some("Renamed".to_owned()),
+            ..CommonPatch::default()
+        }),
+    );
+    renderer.apply_changes(&changes);
+    assert_eq!(
+        renderer.render(&screen(&builder, Point::ORIGIN)).unwrap(),
+        FrameOutcome::Skipped
+    );
+    assert_eq!(renderer.stats().frame, frame);
+
+    // Removed: its content is dropped at once.
+    assert_eq!(renderer.memory_stats().content_entries, 1);
+    let changes = builder.apply(Op::RemoveNode { id: rect });
+    renderer.apply_changes(&changes);
+    assert_eq!(renderer.memory_stats().content_entries, 0);
+    assert_eq!(renderer.memory_stats().content_bytes, 0);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn idle_frames_issue_no_gpu_work() {
+    // T-9.
+    let mut renderer = renderer();
+    let mut builder = Builder::new();
+    let artboard = builder.artboard(64.0);
+    let rect = builder.rect(artboard, at(0.0, 0.0, 16.0, 16.0), RED);
+    let request = screen(&builder, Point::ORIGIN);
+    assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Complete);
+    assert!(renderer.stats().draw_calls > 0);
+    let frame = renderer.stats().frame;
+    for _ in 0..3 {
+        assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Skipped);
+        assert_eq!(renderer.stats().frame, frame, "no frame encoded");
+        assert_eq!(renderer.stats().draw_calls, 0);
+    }
+
+    // A viewport change, a resize and a drawn change each draw one frame.
+    let moved = screen(&builder, Point::new(4.0, 4.0));
+    assert_eq!(renderer.render(&moved).unwrap(), FrameOutcome::Complete);
+    assert_eq!(renderer.render(&moved).unwrap(), FrameOutcome::Skipped);
+    renderer.resize(32, 32, 1.0);
+    assert_eq!(renderer.render(&moved).unwrap(), FrameOutcome::Complete);
+    assert_eq!(renderer.render(&moved).unwrap(), FrameOutcome::Skipped);
+    let changes = builder.set(
+        rect,
+        common(CommonPatch {
+            opacity: Some(0.5),
+            ..CommonPatch::default()
+        }),
+    );
+    renderer.apply_changes(&changes);
+    let request = screen(&builder, Point::new(4.0, 4.0));
+    assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Complete);
+    assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Skipped);
+    assert_eq!(renderer.stats().frame, frame + 3);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn cache_stays_within_budget_with_5000_contents() {
+    // T-11: 5,000 shapes of 16 KiB content each, seen about 32 at a time, under a budget
+    // of 64 contents.
+    const SHAPES: u32 = 5_000;
+    const BUDGET: u64 = 64 * COUNTED_BYTES;
+    let mut renderer = Renderer::headless(
+        AdapterPreference::Software,
+        RendererConfig {
+            cache_budget_bytes: BUDGET,
+            ..RendererConfig::default()
+        },
+    )
+    .unwrap();
+    renderer.resize(640, 16, 1.0);
+    let productions = counting(&mut renderer);
+    let mut builder = Builder::new();
+    let width = f64::from(SHAPES) * 20.0;
+    let artboard = builder.wide_artboard(width, 16.0);
+    for index in 0..SHAPES {
+        builder.rect(artboard, at(f64::from(index) * 20.0, 0.0, 10.0, 10.0), RED);
+    }
+    let mut evictions = 0;
+    let mut x = 0.0;
+    while x < width {
+        let outcome = renderer
+            .render(&screen(&builder, Point::new(x, 0.0)))
+            .unwrap();
+        assert_eq!(outcome, FrameOutcome::Complete);
+        let stats = renderer.stats();
+        let memory = renderer.memory_stats();
+        assert!(!stats.over_budget, "at {x}");
+        assert!(
+            memory.content_bytes + memory.target_bytes <= BUDGET,
+            "{memory:?} at {x}"
+        );
+        evictions += stats.evictions;
+        x += 640.0;
+    }
+    assert!(productions.load(Ordering::Relaxed) >= SHAPES);
+    assert!(evictions >= SHAPES - 64, "{evictions}");
+
+    // One frame that needs more than the budget is drawn anyway, and says so.
+    let mut small = Renderer::headless(
+        AdapterPreference::Software,
+        RendererConfig {
+            cache_budget_bytes: 4 * COUNTED_BYTES,
+            ..RendererConfig::default()
+        },
+    )
+    .unwrap();
+    small.resize(640, 16, 1.0);
+    counting(&mut small);
+    let outcome = small.render(&screen(&builder, Point::ORIGIN)).unwrap();
+    assert_eq!(outcome, FrameOutcome::Complete);
+    assert!(small.stats().over_budget);
+    assert!(small.stats().draw_calls > 0);
 }

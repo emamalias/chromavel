@@ -1,16 +1,17 @@
 //! The renderer: GPU state, pools and the executor of a frame's layers
 //! (SPEC-RND-001 steps 1 – 3).
 
-use chromavel_core::{Affine, Color, Node, NodeId, NodeKind, Rect};
+use chromavel_core::{Affine, ChangeSet, Color, Node, NodeId, NodeKind, PageId, Rect};
 
 use crate::RenderError;
 use crate::cache::ContentCache;
 use crate::content::{Content, ContentProducer, SolidRectangleProducer};
 use crate::frame::{Frame, Item};
 use crate::gpu::{Gpu, GpuInfo};
+use crate::invalidation::Invalidation;
 use crate::pipeline::{INSTANCE_BYTES, Instance, QuadPipelines};
 use crate::readback::PendingReadback;
-use crate::scene::{ExportArea, FrameOutcome, FrameSpec, RenderMode, RenderRequest};
+use crate::scene::{ExportArea, FrameOutcome, FrameSpec, RenderMode, RenderRequest, Viewport};
 use crate::swatch::{SwatchAtlas, premultiplied_rgba8};
 use crate::targets::TargetPool;
 use crate::texture::{self, Binding, Sampling, TextureHandle, TextureStore, Usage};
@@ -54,7 +55,8 @@ pub enum RenderTarget {
         /// The surface.
         surface: wgpu::Surface<'static>,
     },
-    /// Offscreen only, on a native adapter: the CLI and tests.
+    /// Offscreen, on a native adapter: the CLI, tests and benchmarks. `render` draws
+    /// into a texture the renderer keeps, at the size of `resize`.
     #[cfg(not(target_arch = "wasm32"))]
     Headless {
         /// Which adapter.
@@ -88,8 +90,13 @@ pub struct RenderStats {
     pub draw_calls: u32,
     /// Render passes of the last frame.
     pub passes: u32,
-    /// Content productions so far (cache misses that called a producer).
-    pub productions: u64,
+    /// Content productions of the last frame (cache misses that called a producer).
+    pub productions: u32,
+    /// Content-cache entries evicted in the last frame (TR-3).
+    pub evictions: u32,
+    /// Whether the last frame's content and targets exceeded the cache budget even
+    /// after eviction: it was drawn anyway (edge case "cache budget exceeded").
+    pub over_budget: bool,
 }
 
 /// The size of the screen target.
@@ -98,6 +105,15 @@ pub(crate) struct TargetSize {
     pub(crate) width_px: u32,
     pub(crate) height_px: u32,
     pub(crate) device_pixel_ratio: f64,
+}
+
+/// What the screen target last showed completely; with nothing dirty, the same request
+/// draws nothing (FR-9).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shown {
+    page: PageId,
+    viewport: Viewport,
+    size: TargetSize,
 }
 
 struct SurfaceState {
@@ -118,7 +134,7 @@ pub struct Renderer {
     pipelines: QuadPipelines,
     pub(crate) textures: TextureStore,
     pub(crate) swatches: SwatchAtlas,
-    targets: TargetPool,
+    pub(crate) targets: TargetPool,
     pub(crate) cache: ContentCache,
     pub(crate) producers: Vec<Box<dyn ContentProducer>>,
     pub(crate) checkerboard: TextureHandle,
@@ -127,6 +143,11 @@ pub struct Renderer {
     instance_buffer: Option<wgpu::Buffer>,
     draws: Vec<Draw>,
     pub(crate) stats: RenderStats,
+    /// Whether something changed since `shown` was drawn.
+    dirty: bool,
+    shown: Option<Shown>,
+    /// The screen target of a headless renderer.
+    offscreen: Option<wgpu::Texture>,
 }
 
 /// One instanced draw of a layer.
@@ -246,6 +267,9 @@ impl Renderer {
             instance_buffer: None,
             draws: Vec::new(),
             stats: RenderStats::default(),
+            dirty: true,
+            shown: None,
+            offscreen: None,
         }
     }
 
@@ -267,6 +291,7 @@ impl Renderer {
     /// positive counts as 1.
     pub fn resize(&mut self, width_px: u32, height_px: u32, device_pixel_ratio: f64) {
         let max = self.gpu.info.max_texture_dimension_2d;
+        self.dirty = true;
         self.size = TargetSize {
             width_px: width_px.min(max),
             height_px: height_px.min(max),
@@ -297,12 +322,24 @@ impl Renderer {
     /// kind before (FR-13). Cached content is dropped, since it may come from the old one.
     pub fn register_producer(&mut self, producer: Box<dyn ContentProducer>) {
         self.cache.clear(&mut self.textures);
+        self.dirty = true;
         let kind = producer.kind();
         self.producers.retain(|existing| existing.kind() != kind);
         self.producers.push(producer);
     }
 
-    /// Renders `request` to the surface and presents it.
+    /// Follows a transaction's changes (FR-10): drops the content they invalidate and
+    /// marks the next frame dirty, by the table of SPEC-RND-001 section 6.
+    pub fn apply_changes(&mut self, changes: &ChangeSet) {
+        let Invalidation { dirty, drop } = Invalidation::of(changes.iter());
+        self.cache.remove_nodes(&mut self.textures, &drop);
+        self.dirty |= dirty;
+    }
+
+    /// Renders `request` to the surface and presents it; a headless renderer draws into
+    /// its own texture. When nothing changed since the same page and viewport were last
+    /// drawn completely, it does no GPU work and returns [`FrameOutcome::Skipped`]
+    /// (FR-9).
     ///
     /// # Errors
     ///
@@ -315,17 +352,35 @@ impl Renderer {
                 "the surface shows screen mode; export renders offscreen".to_owned(),
             ));
         }
+        let RenderMode::Screen { viewport } = request.mode else {
+            return Ok(FrameOutcome::Skipped);
+        };
+        let shown = Shown {
+            page: request.page,
+            viewport,
+            size: self.size,
+        };
+        if !self.dirty && self.shown == Some(shown) {
+            self.stats = RenderStats {
+                frame: self.stats.frame,
+                ..RenderStats::default()
+            };
+            return Ok(FrameOutcome::Skipped);
+        }
         let Some(refining) = self.build(request)? else {
             return Ok(FrameOutcome::Skipped);
         };
         if !self.execute_to_surface()? {
             return Ok(FrameOutcome::Skipped);
         }
-        Ok(if refining {
-            FrameOutcome::Refining
-        } else {
-            FrameOutcome::Complete
-        })
+        if refining {
+            // Pending content asks for another frame.
+            self.dirty = true;
+            return Ok(FrameOutcome::Refining);
+        }
+        self.dirty = false;
+        self.shown = Some(shown);
+        Ok(FrameOutcome::Complete)
     }
 
     /// Renders `request` into an offscreen target and starts reading it back (FR-8):
@@ -355,6 +410,29 @@ impl Renderer {
     /// Builds the frame of `request`; `None` for a zero-size target, else whether some
     /// content is pending.
     fn build(&mut self, request: &RenderRequest<'_>) -> Result<Option<bool>, RenderError> {
+        self.stats.productions = 0;
+        self.stats.evictions = 0;
+        self.stats.over_budget = false;
+        let built = self.build_mode(request)?;
+        self.enforce_budget();
+        self.stats.over_budget =
+            self.cache.bytes() + self.targets.bytes() > self.config.cache_budget_bytes;
+        Ok(built)
+    }
+
+    /// Evicts content not used in this frame while content and pooled targets exceed the
+    /// budget (TR-3).
+    pub(crate) fn enforce_budget(&mut self) {
+        let limit = self
+            .config
+            .cache_budget_bytes
+            .saturating_sub(self.targets.bytes());
+        self.stats.evictions += self
+            .cache
+            .evict(&mut self.textures, limit, self.stats.frame);
+    }
+
+    fn build_mode(&mut self, request: &RenderRequest<'_>) -> Result<Option<bool>, RenderError> {
         match request.mode {
             RenderMode::Screen { viewport } => {
                 let TargetSize {
@@ -695,7 +773,7 @@ impl Renderer {
     pub(crate) fn execute_to_surface(&mut self) -> Result<bool, RenderError> {
         self.gpu.check()?;
         let Some(surface) = &self.surface else {
-            return Ok(false);
+            return self.execute_offscreen();
         };
         if !surface.configured {
             return Ok(false);
@@ -725,6 +803,43 @@ impl Renderer {
         let encoder = self.encode(&view, format)?;
         self.gpu.queue.submit([encoder.finish()]);
         self.gpu.queue.present(frame);
+        self.gpu.check()?;
+        Ok(true)
+    }
+
+    /// Executes the frame into the headless renderer's screen texture.
+    fn execute_offscreen(&mut self) -> Result<bool, RenderError> {
+        let size = [self.size.width_px, self.size.height_px];
+        if self
+            .offscreen
+            .as_ref()
+            .is_none_or(|texture| [texture.width(), texture.height()] != size)
+        {
+            self.offscreen = Some(self.gpu.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("compositor headless screen"),
+                size: wgpu::Extent3d {
+                    width: size[0],
+                    height: size[1],
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: texture::FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            }));
+        }
+        let Some(view) = self
+            .offscreen
+            .as_ref()
+            .map(|texture| texture.create_view(&wgpu::TextureViewDescriptor::default()))
+        else {
+            return Ok(false);
+        };
+        let encoder = self.encode(&view, texture::FORMAT)?;
+        self.gpu.queue.submit([encoder.finish()]);
         self.gpu.check()?;
         Ok(true)
     }

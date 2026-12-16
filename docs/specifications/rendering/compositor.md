@@ -83,7 +83,7 @@ pub struct RendererConfig {
 
 pub enum RenderTarget {              // what Renderer::new draws to
     Surface { instance: wgpu::Instance, surface: wgpu::Surface<'static> },
-    Headless { adapter: AdapterPreference },   // native: CLI, tests
+    Headless { adapter: AdapterPreference },   // native: CLI, tests; render() draws into a kept texture
 }
 
 pub struct Viewport {
@@ -174,7 +174,7 @@ enum DrawItem {
 | `Renderer::render_to_image(request) -> Result<PendingReadback, RenderError>` | Rust | Either mode into an offscreen target with read-back (FR-8); polled in browsers, `wait()` natively |
 | `Renderer::register_producer(Box<dyn ContentProducer>)` | Rust | Extension point |
 | `Renderer::memory_stats()` | Rust | Cache and pool bytes |
-| `Renderer::stats()` | Rust | Draw calls, content productions and evictions of the last frame, for T-8 – T-11 and `FrameStats` (M3.1) |
+| `Renderer::stats()` | Rust | Draw calls, content productions and evictions of the last frame, and whether it exceeded the budget after eviction, for T-8 – T-11 and `FrameStats` (M3.1) |
 | `Host::request_frame()` | Engine | Added to `Host` (SPEC-ENG-003): the session asks for a frame callback when the document, viewport or pending content needs one; hosts without a display ignore it |
 | `Session::attach_renderer(Renderer)`, `Session::render_frame() -> Option<Result<FrameOutcome, RenderError>>` | Engine | The session feeds each transaction's `ChangeSet` to the renderer and requests a frame; the host calls `render_frame` on its frame callback; `None` without a renderer or document. The browser canvas is attached in M3.1 |
 | `chromavel render <script.json> [--page N] [--artboard N] [--scale S] [--background RRGGBBAA] -o out.png` | CLI | Export mode. The script is a JSON array of bridge commands (`Command`, SPEC-ENG-003) executed by a session; pages and artboards are numbered from 0; without `--artboard`, the page's first artboard. Project files replace scripts as input in M2.8. Without a script, `--scene spike` renders the M1.4 scene as before |
@@ -255,8 +255,8 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 - [x] 6. Artboard backgrounds, clipping, screen decorations (T-3).
 - [x] 7. Group-opacity isolation with pooled targets (T-4, T-5).
 - [x] 8. Export mode and read-back; CLI `render` (T-7).
-- [ ] 9. Content cache with keys, LRU eviction and budget (T-11).
-- [ ] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
+- [x] 9. Content cache with keys, LRU eviction and budget (T-11).
+- [x] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
 - [ ] 11. Frame scheduling through the host; `FrameOutcome`; placeholder path.
 - [ ] 12. Device-loss recovery (T-10); capability errors.
 - [ ] 13. Cross-backend golden run through `/dev/compositor` and performance test (T-12, T-13).
@@ -278,3 +278,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-16 | Reviewed against ADR-003, ADR-009, the M1.4 spike report, SPEC-ENG-001 – 003 and SPEC-EDT-001, and approved under the maintainer's standing instruction (2026-12-16): 8-bit targets in M2.4, swatch atlas instead of a fill pipeline, the M2.4 producer's scope, drawable descendants, isolation-target pool, screen space as in SPEC-EDT-001, GPU tests in the golden job, `/dev/compositor` for browser goldens, the spike kept until M3.1; data structures and interfaces made concrete (`RendererConfig`, `RenderTarget`, `ExportArea`, `FrameOutcome::Skipped`, `ProduceResult::Empty`, `ProduceContext`, `Renderer::stats`, `Host::request_frame`, `Session::attach_renderer`, CLI scripts); T-14 and T-15 added; open question 1 resolved, 3 added and resolved; steps mapped to T-0147 – T-0150 and T-0046 |
 | 2026-12-16 | Steps 1 – 7 done (T-0147): `chromavel-render` with `Renderer`, `RendererConfig`, `RenderTarget`, the swatch atlas, pooled targets, the quad pipeline, the scene build and `SolidRectangleProducer`. The `DrawItem` list is executed as a tree of layers, one per target (`frame.rs`). Golden scenes are command scripts in `tests/golden/scenes/` (T-1 – T-6 in `crates/chromavel-cli/tests/golden.rs`); T-14 and T-15 are GPU tests in `chromavel-render`, run by `just test-golden` |
 | 2026-12-16 | Step 8 done (T-0148): `RenderMode::Export` with `ExportArea`, scale and background, read back through `render_to_image`; error code `render.invalid_request` added; `chromavel render <script.json>` exports an artboard of a command script, and without a script still draws the spike scene. T-7 is the golden `export-transparent` and a CLI end-to-end test |
+| 2026-12-16 | Steps 9 – 10 done (T-0149): least-recently-used eviction of content not used in the current frame while content and pooled targets exceed the budget, with `RenderStats::evictions` and `over_budget` (the "notice" of the budget edge case); productions counted per frame; `Renderer::apply_changes` by the invalidation table, with `Document` changes taking no action and `Assets` marking dirty until images (M2.7); `render` skips a frame with nothing dirty and the same page, viewport and size; a headless renderer's `render` draws into a texture it keeps, for tests and benchmarks. T-8 is a unit test of the table and a GPU test with a counting producer; T-9 and T-11 are GPU tests |

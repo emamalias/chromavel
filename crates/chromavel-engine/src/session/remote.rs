@@ -46,10 +46,15 @@ impl Session {
         let Some(doc) = self.document.as_mut() else {
             return ApplyOutcome::Rejected(RejectReason::NoDocument);
         };
-        if let Some(active) = self.interaction.take() {
-            active.cancel(doc, &mut self.ids);
-        }
+        let cancelled = self
+            .interaction
+            .take()
+            .map(|active| active.cancel(doc, &mut self.ids));
         let applied = doc.apply_remote(&tx, &mut self.ids);
+        if let Some(changes) = cancelled {
+            self.render_changes(&changes);
+        }
+        self.render_changes(&applied.changes);
         self.filter_selection();
         self.publish(false);
         applied.outcome

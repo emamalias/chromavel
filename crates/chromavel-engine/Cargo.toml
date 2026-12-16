@@ -23,5 +23,9 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # Generates the TypeScript protocol types in tests (ADR-022); never part of a build.
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# Waits for `Session::recover_renderer` in the renderer tests.
+pollster = "0.4.0"
+
 [lints]
 workspace = true

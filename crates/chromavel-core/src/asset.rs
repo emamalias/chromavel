@@ -1,8 +1,8 @@
 //! References to content-addressed assets (SPEC-ENG-001 section 6).
 //!
 //! The bytes live outside the document, with the host; the document holds one
-//! [`AssetRef`] per asset that a node uses. SPEC-AST-001 adds the original file
-//! name and image metadata in M2.5.
+//! [`AssetRef`] per asset that a node uses, with the original file name and,
+//! for images, their [`ImageMeta`] (SPEC-AST-001).
 
 use std::fmt;
 
@@ -64,6 +64,12 @@ pub struct AssetRef {
     hash: AssetHash,
     pub(crate) media_type: String,
     byte_length: u64,
+    /// Original file name, informational (SPEC-AST-001, M2.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) name: Option<String>,
+    /// Image metadata, for image assets (SPEC-AST-001, M2.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<ImageMeta>,
 }
 
 impl AssetRef {
@@ -74,6 +80,26 @@ impl AssetRef {
             hash,
             media_type: media_type.into(),
             byte_length,
+            name: None,
+            image: None,
+        }
+    }
+
+    /// The same reference with the original file name.
+    #[must_use]
+    pub fn with_name(self, name: impl Into<String>) -> Self {
+        Self {
+            name: Some(name.into()),
+            ..self
+        }
+    }
+
+    /// The same reference with image metadata.
+    #[must_use]
+    pub fn with_image(self, image: ImageMeta) -> Self {
+        Self {
+            image: Some(image),
+            ..self
         }
     }
 
@@ -94,6 +120,36 @@ impl AssetRef {
     pub fn byte_length(&self) -> u64 {
         self.byte_length
     }
+
+    /// Original file name, if known.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// Image metadata, for image assets.
+    #[must_use]
+    pub fn image(&self) -> Option<&ImageMeta> {
+        self.image.as_ref()
+    }
+}
+
+/// What an image asset looks like once decoded (SPEC-AST-001 section 6).
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImageMeta {
+    /// Width in pixels, after the EXIF orientation is applied.
+    pub width: u32,
+    /// Height in pixels, after the EXIF orientation is applied.
+    pub height: u32,
+    /// Whether the pixels carry an alpha channel.
+    pub has_alpha: bool,
+    /// The EXIF orientation applied, 1 – 8; 1 is upright.
+    pub orientation: u8,
+    /// Whether the file embeds a color profile; informational until color
+    /// management exists.
+    pub has_color_profile: bool,
 }
 
 #[cfg(test)]
@@ -119,5 +175,29 @@ mod tests {
             (asset.hash(), asset.media_type(), asset.byte_length()),
             (hash, "image/png", 1024)
         );
+        assert_eq!((asset.name(), asset.image()), (None, None));
+    }
+
+    #[test]
+    fn name_and_image_are_optional_on_the_wire() {
+        let hash = AssetHash::from_bytes([7; 32]);
+        let plain = AssetRef::new(hash, "image/png", 3);
+        let text = serde_json::to_string(&plain).unwrap_or_default();
+        assert!(
+            !text.contains("name") && !text.contains("image\""),
+            "{text}"
+        );
+        let full = plain.clone().with_name("cat.png").with_image(ImageMeta {
+            width: 4,
+            height: 2,
+            has_alpha: true,
+            orientation: 6,
+            has_color_profile: false,
+        });
+        let text = serde_json::to_string(&full).unwrap_or_default();
+        assert_eq!(serde_json::from_str::<AssetRef>(&text).ok(), Some(full));
+        // A reference written before M2.5 still reads.
+        let old = format!(r#"{{"hash":"{hash}","media_type":"image/png","byte_length":3}}"#);
+        assert_eq!(serde_json::from_str::<AssetRef>(&old).ok(), Some(plain));
     }
 }

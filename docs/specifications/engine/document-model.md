@@ -174,10 +174,12 @@ pub type UnknownMembers = BTreeMap<String, Value>; // members this build does no
 // Value is serde_json::Value (section 5).
 
 pub struct AssetHash([u8; 32]);   // SHA-256 of the bytes
-pub struct AssetRef {             // SPEC-AST-001 adds name and image metadata in M2.5
+pub struct AssetRef {             // name and image added by SPEC-AST-001 in M2.5
     hash: AssetHash,
     media_type: String,
     byte_length: u64,
+    name: Option<String>,         // original file name; omitted when absent
+    image: Option<ImageMeta>,     // oriented size, alpha, orientation, profile; omitted when absent
 }
 
 pub enum Paint { Solid(Color) }   // gradients M5.1, image/pattern M5.9
@@ -363,3 +365,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | 2026-12-16 | Implemented in M2.1 (T-0108 – T-0117); every acceptance criterion verified. The node and page maps use an unkeyed ID hasher for speed (TD-31) |
 | 2026-12-16 | Defaults for new nodes: base names come from the client and resolvers add the number (SPEC-ENG-003 FR-13, T-0044); no change to the model |
 | 2026-12-16 | API: `with_children` on the container kinds, so a subtree can be built outside `chromavel-core` (T-0130, M2.3) |
+| 2026-12-16 | `AssetRef` gains the optional `name` and `image` (`ImageMeta`) members of SPEC-AST-001, additive within version 1 (T-0151, M2.5) |

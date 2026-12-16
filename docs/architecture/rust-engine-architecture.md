@@ -192,22 +192,24 @@ The engine never calls platform APIs directly.
 
 ```rust
 pub trait Host {
-    /// Asynchronous access to asset bytes by hash.
-    fn request_asset(&self, hash: AssetHash, reply: AssetReply);
-    /// Monotonic time for animation and debouncing.
-    fn now(&self) -> Duration;
+    /// Random values for identifiers.
+    fn random_u128(&mut self) -> u128;
     /// Ask the host to schedule another frame.
-    fn request_frame(&self);
-    /// Offload CPU work (decode, encode) where the host has workers.
-    fn spawn_job(&self, job: Job, reply: JobReply);
-    /// Clipboard, text-input proxy and similar optional capabilities.
-    fn capability(&self, cap: Capability) -> Option<&dyn Any>;
+    fn request_frame(&mut self) {}
+    // Later: monotonic time, clipboard, text-input proxy and similar capabilities.
+}
+
+impl Session {
+    /// Work the engine asks of the host: jobs such as hashing, storing and decoding assets.
+    pub fn take_host_requests(&mut self) -> Vec<(HostRequestId, HostRequest)>;
+    /// The host's answer to one request.
+    pub fn host_reply(&mut self, id: HostRequestId, reply: HostReply);
 }
 ```
 
-Implementations: browser worker (`chromavel-wasm`), CLI and tests (`chromavel-cli`, synchronous in-memory), server jobs, later the desktop shell.
+Implementations: browser worker (`chromavel-wasm`, with a job worker and the OPFS asset store), CLI and tests (`chromavel_engine::host::LocalHost`, synchronous, with an in-memory or directory store), server jobs, later the desktop shell.
 
-Because WebAssembly in the engine worker is single-threaded and cannot block, every host call that may take time is **asynchronous by callback or message**, never by blocking. The engine models pending work explicitly (for example an image node whose asset is still loading renders a placeholder).
+Because WebAssembly in the engine worker is single-threaded and cannot block, every host call that may take time is **asynchronous by message**: a request in the session's outbox and a later reply ([ADR-023](technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)), never a blocking call. The engine models pending work explicitly (for example an image node whose asset is still loading renders a placeholder).
 
 ## Registries
 

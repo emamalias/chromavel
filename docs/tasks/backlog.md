@@ -31,7 +31,11 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
-| T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L (split) | T-0046, T-0044 | Not started |
+| T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes. Split into T-0151 – T-0155 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L (split) | T-0046, T-0044 | In progress |
+| T-0152 | SPEC-AST-001 steps 5, 6 (directory store), 9, 10: host requests and jobs, `LocalHost`, `ImportImage`, notices, live assets, `missingAssets`, image imports in command scripts | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L | T-0151 | Not started |
+| T-0153 | SPEC-AST-001 steps 7, 8: asset textures with mip upload and budget, the image producer with placeholder, decode scheduling through the session; native golden T-5, T-8 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L | T-0152 | Not started |
+| T-0154 | SPEC-AST-001 in browsers: `host_request` and `host_reply` in the bridge, the job worker, the OPFS store and its conformance run, image scenes in `/dev/compositor` (T-5 in browsers) | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L | T-0153 | Not started |
+| T-0155 | SPEC-AST-001 step 11: memory (T-11) and performance (T-10) tests; verify the acceptance criteria and close M2.5 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §11 | M | T-0154 | Not started |
 | T-0048 | **Spike:** vector rasterizer candidates behind the `Rasterizer` trait; quality, speed, size; record ADR | spike | M2.6 | [OQ-02](../architecture/open-questions.md#oq-02-vector-rasterizer) | M | T-0046 | Not started |
 | T-0049 | Approve SPEC-VEC-001; implement shape rendering | build | M2.6 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) §13 | L (split) | T-0048 | Not started |
 | T-0050 | **Spike:** text stack (shaping, layout, rasterization, WebAssembly size, bidirectional text); record ADR | spike | M2.7 | [OQ-03](../architecture/open-questions.md#oq-03-text-stack) | M | T-0048 | Not started |
@@ -115,6 +119,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0151 | SPEC-AST-001 steps 1 – 4 and approval: `chromavel-imaging` (SHA-256, sniffing, probing with limits, decoding with EXIF orientation, premultiplication, working-copy downscale and the CPU mip chain on the `image` crate), `AssetRef` `name` and `ImageMeta`, `AssetStore` with `MemoryStore` and the conformance cases, mutation fuzz tests; T-1 – T-4, T-9; ADR-023 | 2026-12-16 |
 | T-0046 | Cross-backend golden set in browsers: scripts in `chromavel_engine::script`, `CompositorHarness`, the compositor worker and `/dev/compositor`, `apps/web/e2e/compositor.spec.ts` (T-13); performance test T-12; M2.4 verified and closed (SPEC-RND-001 steps 13 – 14) | 2026-12-16 |
 | T-0150 | Frame scheduling: `Host::request_frame`, `Session::attach_renderer`, `render_frame`, `set_viewport` and `recover_renderer`; change sets fed to the renderer; `Refining` asks for another frame; `Renderer::recover` after device loss; T-10 (SPEC-RND-001 steps 11 – 12) | 2026-12-16 |
 | T-0149 | Content cache with least-recently-used eviction within the byte budget, `RenderStats` evictions and over-budget notice; `Renderer::apply_changes` with the invalidation table; dirty tracking and idle frames; headless screen target; T-8, T-9, T-11 (SPEC-RND-001 steps 9 – 10) | 2026-12-16 |

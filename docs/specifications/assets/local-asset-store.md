@@ -2,18 +2,18 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved |
 | **Milestone** | [M2.5](../../roadmap/phase-02-core-engine.md#m25--image-nodes-and-asset-store) |
 | **Features** | LY-01, AS-01 |
 | **Priority** | P0 |
-| **Owner crates and packages** | `chromavel-imaging`, `chromavel-engine`, `chromavel-render` (image producer), `chromavel-wasm` and `chromavel-cli` (host stores) |
-| **Last updated** | 2026-12-15 |
+| **Owner crates and packages** | `chromavel-imaging` (hashing, sniffing, probing, decoding), `chromavel-core` (`AssetRef`, `ImageMeta`), `chromavel-engine` (`ImportImage`, host requests, jobs, the in-memory store), `chromavel-render` (asset textures, image producer), `chromavel-wasm` and `packages/engine-client` (job worker, OPFS store), `chromavel-cli` (directory store) |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
 Defines how binary assets are identified, stored and retrieved without a server, and how an image file becomes an image node on the canvas: hashing, limits, decoding in a job, texture upload with mipmaps, and rendering. The same asset identity scheme is later used by the server ([data-model.md](../../architecture/data-model.md#assets)).
 
-Out of scope: the cloud asset library (M6.4), adjustments (SPEC-IMG-001), fonts (stored by the same mechanism from M5.6).
+Out of scope: the cloud asset library (M6.4), adjustments (SPEC-IMG-001), fonts (stored by the same mechanism from M5.6), the import entry points of the editor (file picker, drop, paste: SPEC-EDT-004, M3.5), and saving assets into project files (SPEC-ENG-004, M2.8, which uses the live-asset set of FR-12).
 
 ## 2. User stories
 
@@ -26,98 +26,120 @@ Out of scope: the cloud asset library (M6.4), adjustments (SPEC-IMG-001), fonts 
 | ID | Requirement |
 | --- | --- |
 | FR-1 | An asset is identified by the SHA-256 hash of its exact bytes, written as 64 lowercase hexadecimal characters. |
-| FR-2 | The store must offer: put bytes (returning the hash), get bytes by hash, existence check, delete, and list, all asynchronous. |
+| FR-2 | A store must offer: put bytes under their hash, get bytes by hash, existence check, delete, and list. The browser store is asynchronous; native stores may be synchronous, since they run in host jobs. |
 | FR-3 | Putting bytes that already exist must not store a second copy. |
 | FR-4 | Supported import formats: PNG, JPEG, WebP, GIF (first frame). The format is detected from content, not from file name or declared type. |
 | FR-5 | Before decoding, the header must be read and dimensions checked against limits. |
-| FR-6 | Images whose longest side exceeds the import limit (8,192 px) must be imported with a downscaled **working copy**; the original bytes are still stored as the asset, and a notice is shown. |
+| FR-6 | Images whose longest side exceeds the working limit (8,192 px, or the device's texture limit if lower) are rendered from a downscaled **working copy**; the original bytes are still stored as the asset, and a notice is emitted at import. |
 | FR-7 | EXIF orientation must be applied so the image appears upright; the document stores the oriented dimensions. |
-| FR-8 | Decoding must run in a host job, not on the engine thread. |
-| FR-9 | `ImportImage` must create the `AssetRef`, then an image node sized to the image's pixel dimensions, scaled down to fit the target artboard if larger, centered at the requested point. |
+| FR-8 | Hashing, probing and decoding must run in a host job, not on the engine thread. |
+| FR-9 | `ImportImage` must create the `AssetRef`, then an image node sized to the image's pixel dimensions, scaled down to fit the target artboard if larger, centered at the requested point; in one transaction, one undo step. |
 | FR-10 | While an asset is decoding or unavailable, the node must render a placeholder with its bounds. |
 | FR-11 | Rendering must use mipmapped sampling so minified images do not alias. |
-| FR-12 | An asset must be removed from a document's asset table when no node references it and no history entry can restore a reference. |
+| FR-12 | The **live assets** of a document are the hashes referenced by a node, or by a node that undoing a recorded step would restore (steps that only redo can reapply do not count). The engine computes them (`Session::live_assets`); saving (M2.8) writes only live assets, and the import transaction itself adds the `AssetRef`, so undoing an import removes it from the asset table and redoing restores it. |
 | FR-13 | Failed imports must produce an error with a specific code and leave the document unchanged. |
 
 ## 4. Technical requirements
 
 | ID | Requirement |
 | --- | --- |
-| TR-1 | [NFR-15](../../product/non-functional-requirements.md#loading-and-size): preview visible within 1.5 s for a 24 MP JPEG on the reference laptop. |
-| TR-2 | The engine thread is never blocked for more than one frame by an import. |
-| TR-3 | Limits (defaults): file size ≤ 100 MB; decoded dimensions ≤ 30,000 px per side and ≤ 250 MP for header acceptance; working copy ≤ 8,192 px longest side. |
-| TR-4 | Decoded pixel buffers are released after GPU upload; decoded data is not retained in the WebAssembly heap ([OQ-08](../../architecture/open-questions.md#oq-08-large-image-strategy)). |
+| TR-1 | [NFR-15](../../product/non-functional-requirements.md#loading-and-size): preview visible within 1.5 s for a 24 MP JPEG on the reference laptop. M2.5 measures it natively (T-10); the browser measurement on the reference laptop is part of the MVP performance verification (T-0091). |
+| TR-2 | The engine thread is never blocked for more than one frame by an import: it only dispatches jobs and uploads finished pixels. |
+| TR-3 | Limits (defaults): file size ≤ 100 MB; decoded dimensions ≤ 30,000 px per side and ≤ 250 MP for header acceptance; decoder allocations ≤ 1 GiB; working copy ≤ 8,192 px longest side. |
+| TR-4 | Decoded pixel buffers are released after GPU upload; decoded data is not retained in the engine's WebAssembly heap ([OQ-08](../../architecture/open-questions.md#oq-08-large-image-strategy)). |
 | TR-5 | Decoders are memory-safe Rust and fuzz-tested ([security.md](../../architecture/security.md#untrusted-content)). |
-| TR-6 | Hashing 100 MB completes without blocking the UI (performed in a job or with a streaming API). |
+| TR-6 | Hashing 100 MB never blocks the engine or the UI: it happens in the import job. |
 
 ## 5. Architecture considerations
 
-- Host abstraction: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#host-interface). The engine asks the host for bytes by hash and for decode jobs; it never touches storage APIs.
-- Store implementations: browser — a directory `assets/` in the Origin Private File System, one file per hash (shared across local projects); native — a directory; tests — in-memory.
-- The **working copy** for oversized images is a derived cache keyed by `(hash, max_dimension)`. It is not an asset and is not saved in project files; it is regenerated when missing. This keeps the original for future versions that support tiling.
-- Decode job output is transferred to the engine worker as a buffer and uploaded immediately; mip levels are generated on the GPU (render-based downsampling, compatible with the WebGL2 baseline).
-- Asset reference counting for FR-12 is computed, not stored: on save and on history eviction the engine recomputes the set of referenced hashes.
-- A browser-native decode path (`createImageBitmap`) may be offered by the host as an optimization; results must match the Rust decoders within tolerance or it is not used for export.
+- **Host requests** ([ADR-023](../../architecture/technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)). The engine asks the host for work by queuing `HostRequest`s in the session's outbox; the host drains it, performs each request, and answers with `Session::host_reply(id, reply)`. In the browser the bridge sends them as `host_request` messages and receives `host_reply` ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)); natively, `chromavel_engine::host::LocalHost` performs them synchronously against an `AssetStore`. The engine never touches storage APIs.
+- **Jobs.** Two job kinds, both executed by `chromavel_engine::jobs::run` (natively) or the same Rust code in the browser's job worker:
+  - `ImportAsset { bytes }`: size check, SHA-256, format sniffing, header probe with limits, EXIF orientation, then **put into the store**. The engine never needs the bytes back, so there is no "asset bytes" request.
+  - `DecodeImage { hash, max_dimension }`: reads the bytes from the store (`asset.missing` if absent), decodes, orients, converts to premultiplied RGBA8, downscales to the working limit, and builds the mip chain.
+- **Store implementations:** browser — a directory `assets/` in the Origin Private File System, one file per hash (shared across local projects), used from the job worker; native — a directory (`chromavel-cli`); tests and command scripts — in memory (`chromavel-engine`).
+- **Working copy** for oversized images is derived data: produced by the decode job on every decode and never stored (not an asset, not saved in project files). Persisting it is open question 2.
+- **Mipmaps on the CPU.** The decode job produces the full mip chain (2 × 2 box filter in premultiplied space) and the renderer uploads every level. This keeps the result identical on WebGPU, WebGL2 and Vulkan for golden tests and keeps the work off the engine thread; GPU generation can replace it later without a format change.
+- **Asset textures** are a cache of the renderer, separate from the content cache: keyed by hash, least recently used under their own byte budget, never evicting textures used in the current frame. The session asks for decodes when an image node's asset has no texture: on attach, on changes of the asset table or of image nodes, and for assets the image producer reports as wanted after an eviction.
+- **Live assets** (FR-12) are computed, not stored: from the document's image nodes and the image nodes and image patches in the inverse transactions of the undo stack.
+- **Rust decoding only** in M2.5 (open question 1). A browser-native decode path (`createImageBitmap`) may be added if T-0091 shows TR-1 failing in browsers; its results would have to match the Rust decoders within tolerance or it is not used for export.
 
 ## 6. Data structures
 
 ```rust
+// chromavel-core: the document's view of an asset (additive fields, file-format version 1).
 pub struct AssetHash([u8; 32]);
 
 pub struct AssetRef {
-    pub hash: AssetHash,
-    pub media_type: MediaType,     // sniffed
-    pub byte_length: u64,
-    pub name: Option<String>,      // original file name, informational
-    pub image: Option<ImageMeta>,
+    hash: AssetHash,
+    media_type: String,            // sniffed: image/png, image/jpeg, image/webp, image/gif
+    byte_length: u64,
+    name: Option<String>,          // original file name, informational; absent when unknown
+    image: Option<ImageMeta>,      // absent for non-image assets
 }
 
 pub struct ImageMeta {
     pub width: u32,                // after orientation
     pub height: u32,
     pub has_alpha: bool,
-    pub orientation: u8,           // EXIF value applied
+    pub orientation: u8,           // EXIF value applied, 1 – 8
     pub has_color_profile: bool,   // informational until color management exists
 }
 
-pub trait AssetStore {              // host side, asynchronous
-    fn put(&self, bytes: Bytes) -> AssetHash;
-    fn get(&self, hash: AssetHash) -> Option<Bytes>;
-    fn contains(&self, hash: AssetHash) -> bool;
-    fn delete(&self, hash: AssetHash);
-}
+// chromavel-imaging
+pub struct Probe { pub hash: AssetHash, pub media_type: MediaType, pub byte_length: u64,
+                   pub meta: ImageMeta, pub animated: bool, pub cmyk: bool }
 
-pub struct DecodedImage {           // job result
-    pub width: u32, pub height: u32,
-    pub pixels: Bytes,              // RGBA8, premultiplied
+pub struct DecodedImage {           // decode job result
+    pub width: u32, pub height: u32,          // level 0, after orientation and downscale
+    pub levels: u32,                          // full mip chain down to 1 × 1
+    pub pixels: Vec<u8>,                      // RGBA8 premultiplied, all levels concatenated
     pub downscaled_from: Option<(u32, u32)>,
 }
+
+// chromavel-engine
+pub trait AssetStore {              // native stores; the browser's OPFS store is the TypeScript twin
+    fn put(&mut self, hash: AssetHash, bytes: &[u8]) -> Result<(), StoreError>;
+    fn get(&self, hash: AssetHash) -> Result<Option<Vec<u8>>, StoreError>;
+    fn contains(&self, hash: AssetHash) -> Result<bool, StoreError>;
+    fn delete(&mut self, hash: AssetHash) -> Result<(), StoreError>;
+    fn list(&self) -> Result<Vec<AssetHash>, StoreError>;
+}
+
+pub enum HostRequest { Job { job: Job } }
+pub enum Job { ImportAsset { bytes: ByteBuf }, DecodeImage { hash: AssetHash, max_dimension: u32 } }
+pub enum HostReply { Imported { probe: Probe }, Decoded { image: DecodedImage }, Failed { error: EngineError } }
 ```
 
-**File-format impact:** none beyond version 1 ([SPEC-ENG-004](../engine/project-file-format.md)); `AssetRef` fields appear in the document's `assets` table.
+**File-format impact:** additive only. `AssetRef` gains the optional `name` and `image` members, omitted when absent; documents written before M2.5 load unchanged ([file format compatibility](../../development/release-strategy.md#file-format-compatibility)). They appear in the document's `assets` table and in `add_asset` ops.
 
 ## 7. API or engine interfaces
 
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `ImportImage { bytes \| hash, name, target: Option<NodeId>, at: Option<Point> }` | Command | Stores the asset if needed, probes, creates the node; one undo step |
-| `ProbeImage(bytes)` | Host job | Format, dimensions, orientation, alpha; header only |
+| `ImportImage { bytes, name, target?, at? }` | Command | Starts an import job; its `result` is sent when the import finishes: `created` holds the new node, or the error of the table below. One undo step. `target` is an artboard or group (default: the first page's first artboard, else the page); `at` is a page point (default: the target's center) |
+| `ImportAsset { bytes }` | Host job | Hash, probe and put; returns `Probe` |
 | `DecodeImage { hash, max_dimension }` | Host job | Returns `DecodedImage` |
-| `HostRequest::AssetBytes { hash }` | Bridge | Engine asks the host for bytes |
-| `DocumentInfo.missingAssets` | View model | Hashes whose bytes are unavailable |
-| `Notice asset.downscaled` | Event | Original and working dimensions |
+| `host_request` / `host_reply` | Bridge | The job requests and their replies ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)) |
+| `DocumentInfo.missingAssets` | View model | Hashes referenced by nodes whose bytes the store does not have (a decode failed with `asset.missing`) |
+| `Session::live_assets()` | Engine API | The live assets of FR-12, for saving |
+| Notice `asset.downscaled` | Event | `{ width, height, workingWidth, workingHeight }` |
+| Notice `asset.animation_unsupported` | Event | Animated GIF or WebP; the first frame is used |
+| Notice `asset.color_profile_ignored` | Event | Embedded profile; pixels used as-is ([KL-05](../../tasks/known-limitations.md)) |
+| Notice `asset.cmyk_converted` | Event | CMYK JPEG converted to RGB by the decoder's basic conversion |
 
 | Code | When |
 | --- | --- |
 | `asset.unsupported_format` | Content is not a supported image type |
 | `asset.too_large` | File size or header dimensions exceed limits |
-| `asset.decode_failed` | Corrupt or truncated data |
+| `asset.decode_failed` | Corrupt or truncated data, or the decoder's allocation limit |
 | `asset.missing` | Bytes for a referenced hash are unavailable |
 | `asset.storage_failed` | Store write failed (for example quota) |
 
+Validation errors of the command itself (read-only session, no document, a target that is not an artboard or group) use the existing codes of SPEC-ENG-003 and are answered at once.
+
 ## 8. UI requirements
 
-Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this specification: a progress indication appears if an import takes longer than 300 ms; the downscale notice names the original and working sizes; missing assets are shown on canvas as a neutral placeholder with an icon and listed in the document-information view; error messages name the file.
+Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this specification, implemented with those entry points: a progress indication appears if an import takes longer than 300 ms; the downscale notice names the original and working sizes; missing assets are listed in the document-information view; error messages name the file. In M2.5 the canvas shows pending and missing assets as a neutral placeholder filling the node's bounds; the icon on missing assets arrives with M3.5 ([KL-21](../../tasks/known-limitations.md)).
 
 ## 9. Edge cases
 
@@ -125,16 +147,19 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | --- | --- |
 | Same file imported twice | One asset; two nodes |
 | File with wrong extension | Detected by content and imported if supported |
-| Animated GIF or WebP | First frame; notice that animation is not supported yet |
+| Animated GIF or WebP | First frame; notice `asset.animation_unsupported` |
 | 16-bit PNG | Reduced to 8 bits per channel |
-| CMYK JPEG | Converted with a basic conversion and a notice, or rejected with `asset.unsupported_format` if conversion is not available in the decoder |
+| CMYK JPEG | Converted by the decoder's basic conversion; notice `asset.cmyk_converted` |
 | Embedded non-sRGB profile | Pixels used as-is in the MVP; `has_color_profile` recorded; notice once per import ([KL-05](../../tasks/known-limitations.md)) |
 | Truncated file | `asset.decode_failed`; nothing inserted |
 | Header claims enormous dimensions | Rejected by FR-5 before allocation |
-| Import cancelled or document closed during decode | Job result discarded; no node created or placeholder removed |
+| Import cancelled or document closed during the job | Job result discarded; no node created |
 | Storage quota exceeded on put | `asset.storage_failed`; document unchanged |
-| Undo of an import, then save | Asset no longer referenced; omitted from the saved file; bytes may remain in the shared local store until collection |
+| Undo of an import, then save | Asset no longer in the table or the live set; omitted from the saved file; bytes may remain in the shared local store until collection |
+| Image node deleted, history still holds it | Asset stays live until the history entry is dropped |
+| Import undone, then redone after a save | Redo restores the node and the `AssetRef`; the bytes are still in the local store |
 | GPU texture limit below 8,192 | Working copy limited to the device maximum |
+| Decode fails after the node exists (bytes changed or gone) | Placeholder stays; `asset.missing` lists the hash in `missingAssets`, other failures emit the error as a notice |
 
 ## 10. Testing scenarios
 
@@ -144,20 +169,20 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | T-2 | Unit | Format sniffing on a corpus including mislabeled files | FR-4 |
 | T-3 | Unit | All eight EXIF orientations decode upright | FR-7 |
 | T-4 | Unit | Header limits reject oversized declarations without allocating | FR-5, TR-3 |
-| T-5 | Golden | Image node at 100%, 25% and 400% zoom | FR-11 |
+| T-5 | Golden | Image node at 100%, 25% and 400% zoom, natively and in browsers | FR-11 |
 | T-6 | Integration | Oversized image: working copy created, original stored, notice emitted | FR-6 |
-| T-7 | Integration | Import, undo, save: asset absent from file; redo restores | FR-12 |
-| T-8 | Integration | Placeholder shown while decode is delayed (injected delay) | FR-10 |
-| T-9 | Fuzz | Decoders on mutated inputs within a CI time budget | TR-5 |
-| T-10 | Performance | 24 MP import timings; frame times during import | TR-1, TR-2 |
-| T-11 | Memory | Ten 24 MP imports stay within [NFR-30](../../product/non-functional-requirements.md#memory-and-limits) | TR-4 |
-| T-12 | Store conformance | The same suite passes for in-memory, directory and OPFS stores | FR-2 |
+| T-7 | Integration | Import, undo: asset absent from the table and the live set; redo restores | FR-12 |
+| T-8 | Integration | Placeholder shown while decode is delayed (reply withheld) | FR-10 |
+| T-9 | Fuzz | Probe and decode on mutated inputs (bit flips, truncation, splices) within a CI case budget | TR-5 |
+| T-10 | Performance | 24 MP import timings natively; engine-thread work per import | TR-1, TR-2 |
+| T-11 | Memory | Ten 24 MP imports: peak and retained allocation natively within [NFR-30](../../product/non-functional-requirements.md#memory-and-limits), no pixels retained after upload | TR-4 |
+| T-12 | Store conformance | The same cases pass for the in-memory and directory stores (Rust) and the OPFS store (browsers) | FR-2 |
 
 ## 11. Acceptance criteria
 
 - [ ] Importing the same file twice stores one asset.
 - [ ] A 24 MP JPEG shows within the time budget and the UI stays responsive.
-- [ ] Oversized images import downscaled with a notice, and the original bytes are in the saved project.
+- [ ] Oversized images import downscaled with a notice, and the original bytes are in the store and the live-asset set.
 - [ ] All EXIF orientations display upright.
 - [ ] Malformed files never crash or hang; each failure maps to an error code.
 - [ ] Minified images show no aliasing in golden tests.
@@ -166,34 +191,35 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 
 | Kind | Item |
 | --- | --- |
-| Requires | SPEC-RND-001 (producer interface), SPEC-ENG-003 (host requests, jobs) |
-| Third-party libraries | `sha2`; decoders: `png`, `zune-jpeg` or `image`'s JPEG decoder, `image-webp`, `gif`; EXIF reader (candidate `kamadak-exif`); `fast_image_resize`. Each passes the dependency checklist |
+| Requires | SPEC-RND-001 (producer interface), SPEC-ENG-003 (host requests) |
+| Third-party libraries | `sha2`; `image` 0.25 without default features, with `png`, `jpeg` (`zune-jpeg`), `webp` (`image-webp`) and `gif`; it also reads EXIF orientation and resizes, so no separate EXIF reader or resizer is needed. Each passes the dependency checklist ([ADR-023](../../architecture/technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)) |
 | Enables | SPEC-IMG-001, M3.5 placement, SPEC-ENG-004 asset packaging, M6.3 uploads |
 
 ## 13. Implementation checklist
 
-- [ ] 1. `AssetHash`, `AssetRef`, `ImageMeta`; in-memory store; conformance suite skeleton.
-- [ ] 2. Format sniffing and header probing with limits.
-- [ ] 3. Decoders behind one `decode(bytes, max_dimension)` function; orientation; premultiplication; downscale.
-- [ ] 4. Fuzz targets for probe and decode.
-- [ ] 5. Job plumbing through `Host::spawn_job`; native synchronous and browser worker implementations.
-- [ ] 6. Directory store (native) and OPFS store (browser); conformance tests.
-- [ ] 7. Asset texture cache with GPU mip generation.
-- [ ] 8. Image content producer with placeholder and pending states.
-- [ ] 9. `ImportImage` command with fit-to-artboard sizing; error mapping.
-- [ ] 10. Referenced-asset computation for save and history eviction.
-- [ ] 11. Golden, memory and performance tests; update statuses.
+- [x] 1. `AssetHash`, `AssetRef` with `name` and `ImageMeta`; in-memory store; conformance suite. ([T-0151](../../tasks/backlog.md))
+- [x] 2. Format sniffing and header probing with limits. (T-0151)
+- [x] 3. Decoders behind one `decode(bytes, max_dimension)` function; orientation; premultiplication; downscale; mip chain. (T-0151)
+- [x] 4. Fuzz tests for probe and decode. (T-0151)
+- [ ] 5. Host requests and jobs: the session outbox, `host_reply`, `LocalHost`, `jobs::run`. ([T-0152](../../tasks/backlog.md))
+- [ ] 6. Directory store (native) and OPFS store (browser); conformance tests. (T-0152 directory, [T-0154](../../tasks/backlog.md) OPFS)
+- [ ] 7. Asset texture cache with mip upload and budget. ([T-0153](../../tasks/backlog.md))
+- [ ] 8. Image content producer with placeholder and pending states. (T-0153)
+- [ ] 9. `ImportImage` command with fit-to-artboard sizing; error mapping; notices. (T-0152)
+- [ ] 10. Live-asset computation. (T-0152)
+- [ ] 11. Golden (native T-0153, browsers T-0154), memory and performance tests ([T-0155](../../tasks/backlog.md)); update statuses.
 
 ## Open questions
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Use browser-native decoding for preview speed with Rust decoding for export, or Rust only? | M2.5 | Measure first; Rust only if TR-1 is met |
-| 2 | Persist working copies between sessions? | M3.11 | Leaning: yes, in a cache directory outside the project |
-| 3 | Minimal color-profile handling in the MVP | M2.5 | [OQ-09](../../architecture/open-questions.md#oq-09-color-management-beyond-srgb) |
+| 1 | Use browser-native decoding for preview speed with Rust decoding for export, or Rust only? | M2.5 | Rust only; revisit if T-0091 measures TR-1 failing in browsers (maintainer's standing instruction, 2026-12-16) |
+| 2 | Persist working copies between sessions? | M3.11 | Open. Leaning: yes, in a cache directory outside the project |
+| 3 | Minimal color-profile handling in the MVP | M2.5 | Pixels used as-is, `has_color_profile` recorded and a notice ([OQ-09](../../architecture/open-questions.md#oq-09-color-management-beyond-srgb) stays open for later releases; maintainer's standing instruction, 2026-12-16) |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-16 | Reviewed against the architecture and SPEC-RND-001, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0047). Decisions: host requests as a session outbox and two jobs, `ImportAsset` (hash, probe, put) and `DecodeImage` (reads the store), so the engine never asks for bytes ([ADR-023](../../architecture/technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)); `chromavel-engine` may depend on `chromavel-imaging`; `ImportImage` answers when the import finishes; the `image` crate for decoding, orientation and resizing; the mip chain built on the CPU in the decode job; Rust decoding only (open question 1); FR-12 restated as the computed live-asset set; notices for animation and CMYK; the 1 GiB decoder allocation limit; the store trait synchronous natively; T-9 as property-based mutation tests; checklist mapped to T-0151 – T-0155 |

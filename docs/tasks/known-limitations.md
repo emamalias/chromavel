@@ -35,6 +35,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-18 | Opening a project in two tabs at once is restricted | v0.1 | v1.x |
 | KL-19 | Notifications (toasts) cannot be reached with F6 | v0.1 | When React Aria's toast region joins landmark navigation |
 | KL-20 | Ungrouping drops the group's own opacity, blend mode and visibility | v0.1 | Undecided |
+| KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.5 |
 
 ## Details
 
@@ -221,3 +222,13 @@ Recorded to save discussion; reasons are in [vision.md](../product/vision.md) an
 ## Lifted
 
 None yet.
+
+### KL-21 — Missing images show as a plain box
+
+**What you experience.** While an image is loading, and when its file is no longer available on this device, the canvas shows a plain gray box of the image's size. The box carries no icon yet, so a missing image looks like one still loading.
+
+**Why.** The placeholder of [SPEC-AST-001](../specifications/assets/local-asset-store.md) is drawn by the renderer as a flat fill in M2.5; the icon and the document-information list of missing images arrive with the import interface (M3.5).
+
+**What to do.** If the box stays gray, the image's file is not on this device: import the image again.
+
+**Planned.** M3.5.

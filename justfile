@@ -101,6 +101,7 @@ test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
     CHROMAVEL_PROPTEST_CASES=10000 cargo test -p chromavel-core --release -- --include-ignored
+    CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-imaging --release --test fuzz
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:

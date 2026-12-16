@@ -37,6 +37,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [020](#adr-020-project-name-chromavel) | The project is named Chromavel | Accepted | — |
 | [021](#adr-021-developer-certificate-of-origin-for-contributions) | Contributions under a Developer Certificate of Origin sign-off | Accepted | — |
 | [022](#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) | Bridge types generated with ts-rs; messages sent as structured-clone objects | Accepted | — |
+| [023](#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging) | Host requests as a session outbox; jobs for imaging; `chromavel-engine` may use `chromavel-imaging`; the `image` crate for decoders | Accepted | — |
 
 ## Record format
 
@@ -388,3 +389,20 @@ The patch is 193 KiB as JSON; a single-row rename patch is 296 bytes (TR-2 requi
 - No runtime or binary-size cost: `ts-rs` is not compiled into any build.
 - A new wire type needs `#[cfg_attr(test, derive(ts_rs::TS))]` and an entry in `protocol/typescript.rs`; a shape `ts-rs` gets wrong needs an annotation, so review generated diffs. A type with only a fallback variant (such as `Command` before M2.3) is not declared; the field that uses it is typed `never`.
 - Measurements were taken in Node only. The browser benchmark T-9 (M2.3) re-checks the encoding in Chrome, Firefox and Safari; if a budget fails there, revisit the encoding, not the generator.
+
+## ADR-023: Host requests as a session outbox, and jobs for imaging
+
+**Status:** Accepted · **Date:** 2026-12-16 · **Decided by:** maintainer's standing instruction, 2026-12-16 ([SPEC-AST-001](../specifications/assets/local-asset-store.md))
+
+**Context:** M2.5 needs the engine to ask its host for work that takes time: hashing and storing imported bytes, and decoding images. [rust-engine-architecture.md](rust-engine-architecture.md#host-interface) sketched `request_asset` and `spawn_job` as `Host` methods with reply callbacks. The engine runs single-threaded in a worker and must not block; a reply that calls back into the session from inside a `Host` method would re-enter it. Decoding needs `chromavel-imaging`, which the hosts (`chromavel-wasm`, `chromavel-cli`) may not depend on directly, and which `chromavel-engine` could not depend on either ([system-overview.md](system-overview.md#crate-dependency-rules)).
+
+**Decision:**
+
+- **Outbox, not callbacks.** The session queues `HostRequest`s with an ID in an outbox; the host drains it (`Session::take_host_requests`), performs each request, and answers with `Session::host_reply(id, reply)`. The bridge sends them as `host_request` messages and receives `host_reply` messages, the envelope SPEC-ENG-003 already reserved. `Host` keeps only synchronous services (random values, frame requests).
+- **Jobs own the bytes.** `ImportAsset { bytes }` hashes, probes and puts the bytes into the host's store; `DecodeImage { hash, max_dimension }` reads them from the store. The engine never holds asset bytes beyond the import command, so there is no asset-bytes request.
+- **`chromavel-engine` may depend on `chromavel-imaging`.** `chromavel_engine::jobs::run` executes jobs with `chromavel-imaging`; native hosts call it, and the browser's job worker calls the same function through `chromavel-wasm`.
+- **Decoders:** the `image` crate (0.25, no default features; `png`, `jpeg` through `zune-jpeg`, `webp` through `image-webp`, `gif`), which also reads EXIF orientation and resizes; `sha2` for hashing. All MIT or Apache-2.0 (or Zlib), pure safe Rust.
+
+**Alternatives:** callbacks on `Host` (re-entrancy, and the browser host would need to queue anyway); a separate asset-bytes request with decoding in the engine worker (blocks the engine thread, TR-2); the hosts depending on `chromavel-imaging` directly (two places that must agree on the job format); individual decoder crates with `kamadak-exif` and `fast_image_resize` (more dependencies to vet for the same behavior).
+
+**Consequences:** native callers (CLI, tests, command scripts) drive the outbox with `chromavel_engine::host::LocalHost`, which performs requests synchronously; a command whose work is a job (`ImportImage`) is answered when the job finishes, not at once. The decoders add to the WebAssembly binary, which the job worker loads as a second instance of the same module.

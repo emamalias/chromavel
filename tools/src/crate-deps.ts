@@ -17,7 +17,7 @@ export const ALLOWED_INTERNAL: Readonly<Record<string, readonly string[]>> = {
   "chromavel-text": ["chromavel-core"],
   "chromavel-io": ["chromavel-core", "chromavel-imaging"],
   "chromavel-render": ["chromavel-core", "chromavel-text", "chromavel-imaging"],
-  "chromavel-engine": ["chromavel-render", "chromavel-io", "chromavel-core"],
+  "chromavel-engine": ["chromavel-render", "chromavel-io", "chromavel-imaging", "chromavel-core"],
   "chromavel-wasm": ["chromavel-engine"],
   "chromavel-cli": ["chromavel-engine"],
   "chromavel-server": ["chromavel-engine"],

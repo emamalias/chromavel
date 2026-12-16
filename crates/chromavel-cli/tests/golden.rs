@@ -208,9 +208,9 @@ fn compositor_device_pixel_ratios() {
 }
 
 /// Renders the image scene in `view` and checks it against the reference `name`.
-fn check_image(name: &str, view: Viewport) -> Image {
+fn check_image(name: &str, view: Viewport, tolerance: Tolerance) -> Image {
     let image = render_scene_in("image", SCENE_SIZE_PX, 1.0, Some(view));
-    if let Err(failure) = Harness::for_repository().check(name, &image, Tolerance::SAME_BACKEND) {
+    if let Err(failure) = Harness::for_repository().check(name, &image, tolerance) {
         panic!("{name}: {failure}");
     }
     image
@@ -225,7 +225,11 @@ const IMAGE_BLUE: [u8; 4] = [40, 80, 230, 255];
 #[ignore = "needs Lavapipe; run with just test-golden"]
 fn image_at_100_percent() {
     // SPEC-AST-001 T-5: texel for pixel; the image spans 96 – 160.
-    let image = check_image("image-100", Viewport::new(Point::new(-28.0, -28.0), 1.0));
+    let image = check_image(
+        "image-100",
+        Viewport::new(Point::new(-28.0, -28.0), 1.0),
+        Tolerance::SAME_BACKEND,
+    );
     assert_eq!(pixel(&image, 96, 96), BLACK);
     assert_eq!(pixel(&image, 97, 96), WHITE);
     assert_eq!(pixel(&image, 127, 127), BLACK);
@@ -241,7 +245,11 @@ fn image_at_100_percent() {
 fn image_at_25_percent_is_not_aliased() {
     // SPEC-AST-001 T-5, FR-11: at a quarter, the checkerboard samples its mip chain
     // and shows an even gray; the image spans 120 – 136.
-    let image = check_image("image-25", Viewport::new(Point::new(-412.0, -412.0), 0.25));
+    let image = check_image(
+        "image-25",
+        Viewport::new(Point::new(-412.0, -412.0), 0.25),
+        Tolerance::SAME_BACKEND,
+    );
     for y in 120..136 {
         for x in 120..128 {
             assert_near(pixel(&image, x, y), [128, 128, 128, 255], 6, "checkerboard");
@@ -255,7 +263,18 @@ fn image_at_25_percent_is_not_aliased() {
 #[ignore = "needs Lavapipe; run with just test-golden"]
 fn image_at_400_percent() {
     // SPEC-AST-001 T-5: magnified with bilinear filtering; the image fills the target.
-    let image = check_image("image-400", Viewport::new(Point::new(68.0, 68.0), 4.0));
+    // Lavapipe versions round bilinear weights differently: Mesa 24.0.5 (the pinned
+    // reference) and 26.3 differ by one code value on 889 of 65,536 pixels, so one code
+    // value per channel does not count here.
+    let magnified = Tolerance {
+        channel: 1,
+        ..Tolerance::SAME_BACKEND
+    };
+    let image = check_image(
+        "image-400",
+        Viewport::new(Point::new(68.0, 68.0), 4.0),
+        magnified,
+    );
     assert_eq!(pixel(&image, 1, 1), BLACK);
     assert_eq!(pixel(&image, 200, 30), IMAGE_RED);
     assert_eq!(pixel(&image, 200, 160), IMAGE_BLUE);

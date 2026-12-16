@@ -164,7 +164,8 @@ test("the frame matches the golden reference drawn by chromavel render", async (
       SPIKE_REFERENCE,
       actual,
       "--tolerance",
-      "cross-backend",
+      // The spike's quads are not anti-aliased (TD-35).
+      "unaliased-edges",
       "--difference",
       testInfo.outputPath("spike-scene-difference.png"),
     ],

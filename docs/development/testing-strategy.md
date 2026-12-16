@@ -68,10 +68,11 @@ flowchart BT
 | --- | --- | --- | --- |
 | Same backend (`SAME_BACKEND`) | Software adapter, as the reference | At most 0.1% of pixels differ at all, and none by more than 1 | Pinned Lavapipe: identical. Lavapipe from Mesa 26.3.1: 21 pixels differ, by 1. A one-shade change of one quad's colour: 1,355 pixels |
 | Cross backend (`CROSS_BACKEND`) | Other backends (WebGPU, WebGL2, native hardware), browser versus native | At most 1% of pixels differ by more than 2 per channel, and none by more than 16 | Anti-aliased shapes (M2.6): Chromium's WebGL2 on SwiftShader differs on up to 0.67% of pixels of rotated shapes, by up to 10; Firefox's WebGL2 is identical. Before M2.6 edges were not anti-aliased and the cap was off (TD-30) |
+| Unaliased edges (`UNALIASED_EDGES`) | The M1.4 spike scene in browsers (`render-spike.spec.ts`), until the spike is removed (TD-35) | At most 0.1% of pixels differ by more than 2 per channel, by any amount | The spike's quads are not anti-aliased: Chromium's WebGL2 on SwiftShader covers 24 of 65,536 edge pixels differently, by up to 165 |
 | Export versus screen at the equivalent zoom | | Same as cross backend | |
 | With the 8-bit intermediate fallback ([OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2)) | | Per-test tolerance stated in the test, never above 4 per channel | Lavapipe, 8-bit against 16-bit float: at most 2 |
 
-Cross-backend comparisons do not cap how much a differing pixel may differ: the spike's quads are not anti-aliased, so a rasterizer may cover an edge pixel that another leaves to the backdrop (up to 165 per channel; [M1.4 report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 6). A cap returns with anti-aliased content ([TD-30](../tasks/technical-debt.md)).
+Only the spike scene's comparison leaves a differing pixel's difference uncapped: its quads are not anti-aliased, so a rasterizer may cover an edge pixel that another leaves to the backdrop (up to 165 per channel; [M1.4 report](../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 6). Everything the compositor draws is anti-aliased since M2.6, and the cross-backend tolerance caps it ([TD-30](../tasks/technical-debt.md)).
 
 A test may declare a looser tolerance only with a comment giving the reason (for example a blur with a large radius on a different backend). Tolerances are never loosened to make a failing test pass without understanding the difference.
 

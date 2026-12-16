@@ -60,6 +60,27 @@ const CASES: { name: string; scene: string; job: (script: string) => CompositorJ
       devicePixelRatio: ratio,
     }),
   })),
+  // SPEC-TYP-001 T-7 – T-9 with the bundled fonts: the text scenes and their sizes in
+  // CSS pixels, as `golden.rs` draws them.
+  ...(
+    [
+      ["text-latin", 400],
+      ["text-scripts", 400],
+      ["text-missing", 256],
+      ["text-zoom-25", 256],
+      ["text-zoom-800", 256],
+    ] as const
+  ).map(([name, size]) => ({
+    name,
+    scene: name,
+    job: (script: string): CompositorJob => ({
+      kind: "screen",
+      script,
+      widthPx: size,
+      heightPx: size,
+      devicePixelRatio: 1,
+    }),
+  })),
   {
     name: "export-transparent",
     scene: "export",

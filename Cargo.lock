@@ -241,6 +241,7 @@ version = "0.1.0"
 dependencies = [
  "chromavel-core",
  "chromavel-engine",
+ "chromavel-text",
  "js-sys",
  "serde",
  "serde-wasm-bindgen",

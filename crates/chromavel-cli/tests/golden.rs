@@ -318,6 +318,41 @@ fn text_latin_paragraphs() {
 
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
+fn text_scripts() {
+    // SPEC-TYP-001 T-7: each line draws ink through its bundled fallback.
+    let image = check_scene("text-scripts", "text-scripts", 400, 1.0);
+    let inked = |x0: u32, y0: u32, x1: u32, y1: u32| {
+        (y0..y1).any(|y| (x0..x1).any(|x| ink(&image, x, y) > 128))
+    };
+    for (name, top) in [
+        ("arabic", 22),
+        ("hebrew", 62),
+        ("devanagari", 102),
+        ("cjk", 150),
+        ("mixed", 200),
+        ("emoji", 250),
+    ] {
+        assert!(inked(26, top, 300, top + 30), "{name}");
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn text_missing_family_and_glyph() {
+    // SPEC-TYP-001 T-8: the missing family draws in Inter; the uncovered character
+    // is a hollow box between "A" and "B".
+    let image = check_scene("text-missing", "text-missing", SCENE_SIZE_PX, 1.0);
+    let row = 62 + 18;
+    let inked: Vec<u32> = (26..140).filter(|&x| ink(&image, x, row) > 128).collect();
+    assert!(inked.len() > 6, "the line draws: {inked:?}");
+    assert!(
+        (22..50).any(|y| ink(&image, 40, y) > 128),
+        "missing family in Inter"
+    );
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
 fn text_at_25_percent() {
     // SPEC-TYP-001 T-9: small text is drawn at its own scale, smooth and present.
     let image = check_scene("text-zoom-25", "text-zoom-25", SCENE_SIZE_PX, 1.0);

@@ -1,0 +1,191 @@
+{
+  "description": "SPEC-TYP-001 T-7: scripts through the bundled fallbacks, in Inter: Arabic (joined, right to left), Hebrew, Devanagari (conjuncts and vowel signs), Simplified Chinese with kana, and a mixed-direction line with digits.",
+  "view": {
+    "origin": [-10, -10],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [380, 300],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "arabic",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 12],
+          "content": "مرحبا بالعالم",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hebrew",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 52],
+          "content": "שלום עולם",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "devanagari",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 92],
+          "content": "नमस्ते दुनिया",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "cjk",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 140],
+          "content": "你好，世界。こんにちは",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "mixed",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 190],
+          "content": "Price: 25 ₪ שקלים, 30 درهم",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "emoji",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 240],
+          "content": "Ink 🎨 and type ✍️",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

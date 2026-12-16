@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M2.7](../../roadmap/phase-02-core-engine.md#m27--text-foundation) |
 | **Features** | LY-02, TY-05, TY-11 |
 | **Priority** | P0 |
@@ -191,13 +191,13 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 
 ## 11. Acceptance criteria
 
-- [ ] Text renders identically within tolerance in browser and CLI for the test corpus.
-- [ ] Fixed-width text re-wraps on width change; auto-width text never wraps.
-- [ ] Characters outside the primary font fall back or show a missing-glyph box; nothing disappears.
-- [ ] Missing families are reported and the original family name is preserved in the document.
-- [ ] Geometry queries return correct results for left-to-right text.
-- [ ] The bundled font set, its sizes and licenses are documented; the size budget is met.
-- [ ] The spike results are recorded and OQ-03 is resolved by an ADR.
+- [x] Text renders identically within tolerance in browser and CLI for the test corpus.
+- [x] Fixed-width text re-wraps on width change; auto-width text never wraps.
+- [x] Characters outside the primary font fall back or show a missing-glyph box; nothing disappears.
+- [x] Missing families are reported and the original family name is preserved in the document.
+- [x] Geometry queries return correct results for left-to-right text.
+- [x] The bundled font set, its sizes and licenses are documented; the size budget is met.
+- [x] The spike results are recorded and OQ-03 is resolved by an ADR.
 
 ## 12. Dependencies
 
@@ -221,8 +221,8 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 - [x] 9. Geometry queries (T-5).
 - [x] 10. Glyph outline extraction and text producer through the vector path; layout cache (T-9, T-11).
 - [x] 11. Text sizes for bounds through `TextExtents` from the typesetter, in the session's view models and the renderer's scene build.
-- [ ] 12. Script corpus goldens, cross-build comparison, fuzzing (T-7, T-10, T-12).
-- [ ] 13. Update specification status, limitations and milestone.
+- [x] 12. Script corpus goldens, cross-build comparison, fuzzing (T-7, T-10, T-12).
+- [x] 13. Update specification status, limitations and milestone.
 
 ## Open questions
 
@@ -241,6 +241,7 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | 2026-12-16 | Open question 4: conflicts found in the T-0040 review |
 | 2026-12-16 | Step 1 done (T-0050): ADR-010 accepted; open question 1 resolved |
 | 2026-12-16 | Steps 4 – 7 and 9 (T-0161): tabs laid out as spaces (KL-24); Thai, Khmer, Lao and Myanmar break without dictionaries (KL-25) |
+| 2026-12-16 | Steps 12 – 13 (T-0164): status Implemented. The text goldens run natively and in browsers through `/dev/compositor`, whose harness gets the bundled fonts as bytes (`LocalHost::font_bytes`); T-10 compares glyph-position fingerprints of a corpus with `crates/chromavel-text/tests/cross_build/fingerprints.txt` natively and in WebAssembly; T-12 found a reversed weight axis in damaged fonts (now normalized) and two checks Parley 0.14 makes only in debug builds (TD-41) |
 | 2026-12-16 | Steps 3 and 8 (T-0163): code `font.unavailable` for a bundled file the host cannot load; `RegisterFont` answers its faces in `CommandOutcome.fonts`; `ListFonts` also offers bundled families not loaded yet, without faces; `EditText` takes `range: [start, end]` |
 | 2026-12-16 | Steps 10 – 11 (T-0162): the renderer reaches the typesetter through `chromavel-render`, which re-exports `chromavel-text`, so the crate dependency rules stay as they are; text is culled by its laid-out box with a margin of the font size |
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0160): size through `TextExtents` and content through `EditText` (open questions 2 and 4); the typesetter, `RenderRequest::text`, fonts loaded from the host at first use (`LoadFont`), the `EditText` command, missing-glyph boxes and ignored synthesis; the bundled fonts confirmed with sizes; step 11 changed accordingly |

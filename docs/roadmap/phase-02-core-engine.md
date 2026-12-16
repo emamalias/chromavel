@@ -140,10 +140,10 @@ flowchart LR
 - **Testing:** golden images for alignment, wrapping, mixed scripts, right-to-left paragraphs, emoji, missing-glyph fallback; layout unit tests for line breaks and metrics; caret geometry tests for left-to-right text.
 - **Performance:** layout of a 5,000-character paragraph under 20 ms; relayout only when text, style or width changes.
 - **Acceptance criteria:**
-  - [ ] Text renders identically within tolerance in browser and CLI.
-  - [ ] Wrapping respects the box width and re-wraps on resize.
-  - [ ] Unsupported characters use a fallback font or a visible missing-glyph box, never disappear.
-  - [ ] The bundled font set and its licenses are documented.
+  - [x] Text renders identically within tolerance in browser and CLI.
+  - [x] Wrapping respects the box width and re-wraps on resize.
+  - [x] Unsupported characters use a fallback font or a visible missing-glyph box, never disappear.
+  - [x] The bundled font set and its licenses are documented.
   - [x] ADR-010 is accepted or replaced.
 - **Complexity:** Large
 

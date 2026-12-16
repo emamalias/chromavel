@@ -1,0 +1,10 @@
+latin: 3d49e1456a5dfeec
+arabic: 87696289d9da0a0c
+hebrew: 6e5e4b1296cd9875
+devanagari: 34971468170dbeff
+cjk wrapped: e1a6f958f91356de
+emoji: aaa9c7d876e2248b
+mixed direction: fcdfca0691c6013e
+long word: 78497a97a0ef7c1d
+explicit breaks: c840ee906e8e5fbb
+missing glyph: d3d3d24d1feb6771

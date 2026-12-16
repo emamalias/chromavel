@@ -188,6 +188,29 @@ fn the_host_reads_only_bundled_file_names() {
     ));
 }
 
+#[test]
+fn a_host_without_a_directory_answers_from_the_bytes_it_was_given() {
+    let mut host = LocalHost::default();
+    host.fonts = None;
+    host.font_bytes.insert(
+        "Inter-Variable.ttf".to_owned(),
+        std::sync::Arc::new(vec![1, 2, 3]),
+    );
+    // A name outside the bundled set is refused even when given.
+    host.font_bytes
+        .insert("Other.ttf".to_owned(), std::sync::Arc::new(vec![4]));
+    assert!(matches!(
+        host.load_font("Inter-Variable.ttf"),
+        HostReply::Font { bytes } if bytes == [1, 2, 3]
+    ));
+    for file in ["Other.ttf", "NotoSansSC-Regular.otf"] {
+        assert!(matches!(
+            host.load_font(file),
+            HostReply::Failed { error } if error.code == codes::FONT_UNAVAILABLE
+        ));
+    }
+}
+
 fn content(session: &Session, id: NodeId) -> String {
     match session.document().unwrap().node(id).unwrap().kind() {
         NodeKind::Text(text) => text.content().to_owned(),

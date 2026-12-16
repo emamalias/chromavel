@@ -1,7 +1,8 @@
 // T-7 (SPEC-ENG-003), M1.3 part: the client queues before ready, correlates results of
 // commands and queries, and handles protocol mismatch, load failure, timeouts, fatal
 // errors and dispose.
-// Revision-gap recovery is tested with view models in M2.3.
+// The M2.3 part: view-model stores apply patches in revision order and recover from a
+// revision gap with a snapshot.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
@@ -17,8 +18,10 @@ import {
   type EngineEvent,
   type EngineInfo,
   type FromEngine,
+  type LayerRow,
   PROTOCOL_VERSION,
   type ToEngine,
+  type ViewModelPatch,
 } from "./generated/protocol";
 
 const info: EngineInfo = {
@@ -324,5 +327,141 @@ describe("t7 fatal and dispose", () => {
     expect(client.status).toBe("disposed");
     expect((await failureOf(client.ready)).code).toBe("bridge.session_poisoned");
     expect((await failureOf(queued)).code).toBe("bridge.session_poisoned");
+  });
+});
+
+describe("t7 view models", () => {
+  const parent = { node: "000000000000000000000000000000aa" } as const;
+  const row = (id: string, name: string, index: number): LayerRow => ({
+    id,
+    parent,
+    depth: 1,
+    index,
+    name,
+    kind: "shape",
+    visible: true,
+    locked: false,
+    hasChildren: false,
+  });
+  const a = row("0000000000000000000000000000000a", "A", 0);
+  const b = row("0000000000000000000000000000000b", "B", 1);
+  const event = (patch: ViewModelPatch): FromEngine => ({
+    kind: "event",
+    event: { type: "ViewModel", patch },
+  });
+
+  function readyClient() {
+    const transport = new FakeTransport();
+    const client = EngineClient.start(transport, options);
+    transport.ready();
+    return { transport, client };
+  }
+
+  test("the stores start empty at revision 0", () => {
+    const { client } = readyClient();
+    expect(client.viewModels.layerTree.getState()).toEqual({
+      revision: 0,
+      rows: [],
+      byId: new Map(),
+    });
+    expect(client.viewModels.documentInfo.getState()).toEqual({ revision: 0, state: null });
+  });
+
+  test("patches in revision order apply: reset, upsert, remove and order", () => {
+    const { client, transport } = readyClient();
+    const layers = client.viewModels.layerTree;
+    transport.reply(event({ model: "LayerTree", revision: 1, reset: [b, a] }));
+    expect(layers.getState().rows).toEqual([b, a]);
+
+    const renamed = { ...a, name: "Renamed" };
+    transport.reply(event({ model: "LayerTree", revision: 2, upsert: [renamed] }));
+    expect(layers.getState().rows).toEqual([b, renamed]);
+    expect(layers.getState().byId.get(a.id)).toEqual(renamed);
+
+    transport.reply(event({ model: "LayerTree", revision: 3, order: [a.id, b.id] }));
+    expect(layers.getState().rows).toEqual([renamed, b]);
+
+    transport.reply(event({ model: "LayerTree", revision: 4, remove: [b.id], order: [a.id] }));
+    expect(layers.getState()).toEqual({
+      revision: 4,
+      rows: [renamed],
+      byId: new Map([[a.id, renamed]]),
+    });
+
+    transport.reply(
+      event({
+        model: "History",
+        revision: 1,
+        state: {
+          canUndo: true,
+          canRedo: false,
+          undoLabel: { code: "command.insert_node" },
+          lastStepUnrecorded: false,
+        },
+      }),
+    );
+    expect(client.viewModels.history.getState().state.canUndo).toBe(true);
+    // Nothing asked for a snapshot.
+    expect(transport.queryIds()).toEqual([]);
+  });
+
+  test("a stale or repeated patch is ignored", () => {
+    const { client, transport } = readyClient();
+    transport.reply(event({ model: "LayerTree", revision: 1, reset: [a] }));
+    transport.reply(event({ model: "LayerTree", revision: 1, reset: [b] }));
+    expect(client.viewModels.layerTree.getState().rows).toEqual([a]);
+  });
+
+  test("a revision gap asks for one snapshot and ignores patches until it arrives", async () => {
+    const { client, transport } = readyClient();
+    const layers = client.viewModels.layerTree;
+    transport.reply(event({ model: "LayerTree", revision: 1, reset: [a] }));
+    // Revision 2 was missed.
+    transport.reply(event({ model: "LayerTree", revision: 3, upsert: [b], order: [b.id, a.id] }));
+    transport.reply(event({ model: "LayerTree", revision: 4, remove: [a.id], order: [b.id] }));
+    const queries = transport.sent.filter((message) => message.kind === "query");
+    expect(queries).toEqual([
+      { kind: "query", id: 1, query: { type: "GetViewModel", model: "LayerTree" } },
+    ]);
+    expect(layers.getState().revision).toBe(1);
+
+    transport.reply({
+      kind: "result",
+      id: 1,
+      ok: true,
+      value: { type: "ViewModel", patch: { model: "LayerTree", revision: 4, reset: [b] } },
+    });
+    await vi.runAllTimersAsync();
+    expect(layers.getState().rows).toEqual([b]);
+    expect(layers.getState().revision).toBe(4);
+    // Patches continue from the snapshot.
+    const renamed = { ...b, name: "Renamed" };
+    transport.reply(event({ model: "LayerTree", revision: 5, upsert: [renamed] }));
+    expect(layers.getState().rows).toEqual([renamed]);
+  });
+
+  test("a gap in one model does not hold back the others", () => {
+    const { client, transport } = readyClient();
+    transport.reply(event({ model: "LayerTree", revision: 2, reset: [a] }));
+    transport.reply(
+      event({ model: "Selection", revision: 1, state: { ids: [a.id], bounds: null } }),
+    );
+    expect(client.viewModels.selection.getState().state.ids).toEqual([a.id]);
+    expect(client.viewModels.layerTree.getState().revision).toBe(0);
+  });
+
+  test("a failed snapshot lets the next gap ask again", async () => {
+    const { client, transport } = readyClient();
+    transport.reply(event({ model: "Selection", revision: 2, state: { ids: [], bounds: null } }));
+    transport.reply({
+      kind: "result",
+      id: 1,
+      ok: false,
+      error: { code: "bridge.unknown_command", severity: "error" },
+    });
+    await vi.runAllTimersAsync();
+    transport.reply(event({ model: "Selection", revision: 3, state: { ids: [], bounds: null } }));
+    expect(transport.queryIds()).toEqual([1, 2]);
+    expect(client.viewModels.selection.getState().revision).toBe(0);
   });
 });

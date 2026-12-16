@@ -15,4 +15,5 @@ export {
   type RenderSpikeOptions,
 } from "./render-spike/client";
 export type * from "./render-spike/messages";
+export { type LayerTreeState, type ModelState, type ViewModelStores } from "./view-models";
 export { startEngine, workerTransport } from "./worker-transport";

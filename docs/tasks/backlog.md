@@ -30,7 +30,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0139 | Zustand view-model stores and patch application in `engine-client`, snapshot on a revision gap; T-7 (SPEC-ENG-003 step 11) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0138 | Not started |
 | T-0140 | Interaction commands through the session; T-16 (SPEC-ENG-003 step 12) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0138 | Not started |
 | T-0141 | Read-only mode with `SessionConfig.readOnly` and `DocumentInfo.readOnly`, and `GetMemoryStats`; T-6 (SPEC-ENG-003 step 13) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | S | T-0140 | Not started |
 | T-0142 | `Session::apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, dropping deleted nodes from the selection (completes step 9), and `subscribe_transactions`; T-15 (SPEC-ENG-003 step 14; SPEC-COL-001 steps 4 and 6) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0140 | Not started |
@@ -123,6 +122,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0139 | `EngineClient.viewModels`: vanilla Zustand stores `layerTree` (rows in panel order and by node), `selection`, `history` and `documentInfo`, written only by the client; patches apply in revision order, stale ones are ignored, and a gap asks once for a `GetViewModel` snapshot, ignoring that model's patches until it arrives; T-7 (SPEC-ENG-003 step 11) | 2026-12-16 |
 | T-0138 | View-model builder: `LayerTree` (reset, upsert, remove, order), `Selection` (ids and page-space bounds), `History` and `DocumentInfo`, each with its revision; patches queued per command and sent before the result; `GetViewModel` and `GetNodeProps`; `ViewModel` events in `EngineClient`; T-4 natively; TD-33 for the full rebuild per change (SPEC-ENG-003 step 10) | 2026-12-16 |
 | T-0137 | `Select` with `Replace`, `Add`, `Toggle` and `Remove`, the selection kept in document order and not undoable; unknown IDs fail with `op.node_not_found`; filtering after remote changes moved to T-0142, where `apply_remote` arrives (SPEC-ENG-003 step 9, first part) | 2026-12-16 |
 | T-0136 | Resolvers `Group` (`command.mixed_pages`; world transforms kept), `Ungroup` (`command.not_a_group`; children take the group's place with composed transforms; KL-20 for the group's dropped opacity, blend mode and visibility) and `Duplicate` (deep copies with new IDs in front of their originals); labels in the catalog; T-14 (SPEC-ENG-003 step 8, second part) | 2026-12-16 |

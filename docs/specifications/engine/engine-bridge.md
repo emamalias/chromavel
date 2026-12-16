@@ -456,7 +456,7 @@ M2.3:
 - [x] 8. The command registry; command resolvers for the initial set, one at a time with tests: `InsertNode`, `DeleteNodes`, `SetProps`, `Reorder`, `Group`, `Ungroup`, `Duplicate` with public construction of containers with children ([T-0130](../../tasks/backlog.md)); `Undo` and `Redo`; history labels in the message catalog (T-14, T-2 natively). Done in [T-0135](../../tasks/backlog.md) and [T-0136](../../tasks/backlog.md); T-2 runs with the shared script (step 15).
 - [ ] 9. Selection state and `Select`; selection filtered after undo, redo and remote changes. Done so far: the selection, `Select` and filtering after undo and redo ([T-0135](../../tasks/backlog.md), [T-0137](../../tasks/backlog.md)); filtering after remote changes comes with `apply_remote` in step 14.
 - [x] 10. View-model builder with incremental patches and revisions; `GetViewModel`; `GetNodeProps` (T-4 natively). Done in [T-0138](../../tasks/backlog.md); `DocumentInfo.readOnly` comes with read-only mode in step 13, and the builder's full rebuild per change is [TD-33](../../tasks/technical-debt.md).
-- [ ] 11. Zustand stores and patch application in `engine-client`, with snapshot recovery on a revision gap (T-7).
+- [x] 11. Zustand stores and patch application in `engine-client`, with snapshot recovery on a revision gap (T-7). Done in [T-0139](../../tasks/backlog.md).
 - [ ] 12. UI-driven interaction commands (T-16).
 - [ ] 13. Read-only mode with `SessionConfig.readOnly`; memory stats query (T-6).
 - [ ] 14. `apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, and `subscribe_transactions` (SPEC-COL-001 steps 4 and 6; T-15).

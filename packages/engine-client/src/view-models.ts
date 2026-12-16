@@ -1,0 +1,148 @@
+// The view-model stores of SPEC-ENG-003 (section 7, "Client API", `viewModels`): vanilla
+// Zustand stores that only the client writes. Each applies the engine's patches in revision
+// order; on a revision gap it ignores patches until a snapshot from `GetViewModel` arrives.
+
+import { createStore, type StoreApi } from "zustand/vanilla";
+
+import type {
+  DocumentInfo,
+  HistoryState,
+  LayerRow,
+  NodeId,
+  SelectionState,
+  ViewModelKind,
+  ViewModelPatch,
+} from "./generated/protocol";
+
+/** The layers panel: rows in panel order, and the same rows by node. */
+export interface LayerTreeState {
+  revision: number;
+  rows: readonly LayerRow[];
+  byId: ReadonlyMap<NodeId, LayerRow>;
+}
+
+/** A view model sent as a full state. */
+export interface ModelState<S> {
+  revision: number;
+  state: S;
+}
+
+export interface ViewModelStores {
+  layerTree: StoreApi<LayerTreeState>;
+  selection: StoreApi<ModelState<SelectionState>>;
+  history: StoreApi<ModelState<HistoryState>>;
+  documentInfo: StoreApi<ModelState<DocumentInfo | null>>;
+}
+
+/** The state of every model when a session starts: empty, at revision 0. */
+export function createViewModelStores(): ViewModelStores {
+  return {
+    layerTree: createStore<LayerTreeState>(() => ({ revision: 0, rows: [], byId: new Map() })),
+    selection: createStore<ModelState<SelectionState>>(() => ({
+      revision: 0,
+      state: { ids: [], bounds: null },
+    })),
+    history: createStore<ModelState<HistoryState>>(() => ({
+      revision: 0,
+      state: { canUndo: false, canRedo: false, lastStepUnrecorded: false },
+    })),
+    documentInfo: createStore<ModelState<DocumentInfo | null>>(() => ({
+      revision: 0,
+      state: null,
+    })),
+  };
+}
+
+/**
+ * Applies patches to the stores. `requestSnapshot` asks the engine for a full state of one
+ * model and is called once per gap; its answer goes to `applySnapshot`.
+ */
+export class ViewModelSync {
+  readonly stores: ViewModelStores;
+  readonly #requestSnapshot: (model: ViewModelKind) => void;
+  readonly #awaiting = new Set<ViewModelKind>();
+
+  constructor(stores: ViewModelStores, requestSnapshot: (model: ViewModelKind) => void) {
+    this.stores = stores;
+    this.#requestSnapshot = requestSnapshot;
+  }
+
+  /** A patch from a `ViewModel` event: the next revision applies, a later one is a gap. */
+  applyPatch(patch: ViewModelPatch): void {
+    const model = patch.model;
+    if (this.#awaiting.has(model)) return;
+    const current = this.#revision(model);
+    if (patch.revision <= current) return;
+    if (patch.revision > current + 1) {
+      this.#awaiting.add(model);
+      this.#requestSnapshot(model);
+      return;
+    }
+    this.#write(patch);
+  }
+
+  /** A full state from `GetViewModel`; replaces the model unless it is older. */
+  applySnapshot(patch: ViewModelPatch): void {
+    const model = patch.model;
+    this.#awaiting.delete(model);
+    if (patch.revision < this.#revision(model)) return;
+    this.#write(patch);
+  }
+
+  /** The snapshot request for `model` failed; the next patch may ask again. */
+  snapshotFailed(model: ViewModelKind): void {
+    this.#awaiting.delete(model);
+  }
+
+  #revision(model: ViewModelKind): number {
+    switch (model) {
+      case "LayerTree":
+        return this.stores.layerTree.getState().revision;
+      case "Selection":
+        return this.stores.selection.getState().revision;
+      case "History":
+        return this.stores.history.getState().revision;
+      case "DocumentInfo":
+        return this.stores.documentInfo.getState().revision;
+    }
+  }
+
+  #write(patch: ViewModelPatch): void {
+    switch (patch.model) {
+      case "LayerTree":
+        this.stores.layerTree.setState(applyLayers(this.stores.layerTree.getState(), patch));
+        return;
+      case "Selection":
+        this.stores.selection.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "History":
+        this.stores.history.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "DocumentInfo":
+        this.stores.documentInfo.setState({ revision: patch.revision, state: patch.state });
+        return;
+    }
+  }
+}
+
+type LayerTreePatch = Extract<ViewModelPatch, { model: "LayerTree" }>;
+
+function applyLayers(current: LayerTreeState, patch: LayerTreePatch): LayerTreeState {
+  if (patch.reset !== undefined) {
+    return {
+      revision: patch.revision,
+      rows: patch.reset,
+      byId: new Map(patch.reset.map((row) => [row.id, row])),
+    };
+  }
+  const byId = new Map(current.byId);
+  for (const id of patch.remove ?? []) byId.delete(id);
+  for (const row of patch.upsert ?? []) byId.set(row.id, row);
+  const order = patch.order ?? current.rows.map((row) => row.id);
+  const rows: LayerRow[] = [];
+  for (const id of order) {
+    const row = byId.get(id);
+    if (row !== undefined) rows.push(row);
+  }
+  return { revision: patch.revision, rows, byId };
+}

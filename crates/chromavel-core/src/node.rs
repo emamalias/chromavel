@@ -284,6 +284,15 @@ impl UnknownKind {
         }
     }
 
+    /// The same unknown node with these children, in back-to-front order, replacing
+    /// any it had. For building a whole subtree for `Op::InsertSubtree`; the
+    /// op checks that the child list and the children's parent fields agree.
+    #[must_use]
+    pub fn with_children(mut self, children: Vec<NodeId>) -> Self {
+        self.children = children;
+        self
+    }
+
     /// The unrecognized `kind` tag.
     #[must_use]
     pub fn kind(&self) -> &str {
@@ -347,6 +356,15 @@ impl ArtboardData {
         self
     }
 
+    /// The same artboard with these children, in back-to-front order, replacing
+    /// any it had. For building a whole subtree for `Op::InsertSubtree`; the
+    /// op checks that the child list and the children's parent fields agree.
+    #[must_use]
+    pub fn with_children(mut self, children: Vec<NodeId>) -> Self {
+        self.children = children;
+        self
+    }
+
     /// Size; positive in both dimensions.
     #[must_use]
     pub fn size(&self) -> Size {
@@ -384,6 +402,15 @@ impl GroupData {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same group with these children, in back-to-front order, replacing
+    /// any it had. For building a whole subtree for `Op::InsertSubtree`; the
+    /// op checks that the child list and the children's parent fields agree.
+    #[must_use]
+    pub fn with_children(mut self, children: Vec<NodeId>) -> Self {
+        self.children = children;
+        self
     }
 
     /// Children in back-to-front order.

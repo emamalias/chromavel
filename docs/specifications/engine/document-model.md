@@ -268,6 +268,7 @@ Read-only API of `chromavel-core` (mutation is specified in SPEC-ENG-002):
 | `TextExtents::text_size(id) -> Option<Size>` | Trait | Laid-out size of a text node; `NoTextExtents` returns `None` |
 | `Document::validate()`, `validate_with(&Limits)` | Query | All invariants; `Result<(), ValidationError>` |
 | `IdGenerator`, `SequentialIds` | Trait, test type | Injected source of new IDs |
+| `ArtboardData::with_children`, `GroupData::with_children`, `UnknownKind::with_children` | Constructor | A container with its child list, for building a whole subtree to insert with `InsertSubtree` (T-0130) |
 
 Queries given an ID that does not exist return `None` or an empty slice; they never panic.
 
@@ -361,3 +362,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | 2026-12-16 | Approved by the maintainer; open question 3 resolved with the `TextExtents` provider |
 | 2026-12-16 | Implemented in M2.1 (T-0108 – T-0117); every acceptance criterion verified. The node and page maps use an unkeyed ID hasher for speed (TD-31) |
 | 2026-12-16 | Defaults for new nodes: base names come from the client and resolvers add the number (SPEC-ENG-003 FR-13, T-0044); no change to the model |
+| 2026-12-16 | API: `with_children` on the container kinds, so a subtree can be built outside `chromavel-core` (T-0130, M2.3) |

@@ -2,12 +2,12 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved |
 | **Milestone** | [M2.6](../../roadmap/phase-02-core-engine.md#m26--vector-shape-rendering) (rendering), [M3.5](../../roadmap/phase-03-editor.md#m35--creation-tools-shapes-images-text-placement) (creation tools, with SPEC-EDT-004) |
 | **Features** | LY-03, VG-01, VG-07 (solid) |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-core` (geometry), `chromavel-render` (rasterizer, producer) |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
@@ -42,9 +42,9 @@ Out of scope: gradients, stroke alignment and dashes (M5.1); arbitrary paths (M5
 | ID | Requirement |
 | --- | --- |
 | TR-1 | Output identical within golden tolerance on all backends (rasterization is on the CPU, so this should be exact up to upload and compositing). |
-| TR-2 | Re-rasterizing 500 visible shapes after a zoom change completes within 250 ms of wall time spread over frames, never exceeding a 4 ms budget per frame. |
-| TR-3 | Content texture size is bounded: a shape whose visible raster would exceed 4,096 px on a side is rasterized only for the visible region plus margin. |
-| TR-4 | Rasterization can run on the engine thread within the frame budget, or be offloaded to a job when a single shape exceeds it. |
+| TR-2 | Re-rasterizing 500 visible shapes after a zoom change completes within 250 ms of wall time spread over frames. Refinement is limited per frame by a texel budget (1,000,000 texels, about 4 ms in the browser by the ADR-024 measurements), so that frame time does not depend on a clock the core may not read; content a node has never had is produced at once, regardless of the budget. |
+| TR-3 | Content texture size is bounded: a shape whose raster would exceed 4,096 texels on a side is rasterized only for the visible region, snapped outward to a 256-texel grid plus one grid cell of margin, so that small pans reuse it. |
+| TR-4 | Rasterization runs on the engine thread within the frame budget. Offloading to job workers is not needed at the measured speeds (ADR-024) and is left to a later milestone (open question 2). |
 | TR-5 | The `Rasterizer` trait exposes nothing specific to one library. |
 
 ## 5. Architecture considerations
@@ -53,7 +53,9 @@ Out of scope: gradients, stroke alignment and dashes (M5.1); arbitrary paths (M5
 - Caching and scale buckets: [rendering-engine.md](../../architecture/rendering-engine.md#vector-content).
 - Geometry generation lives in `chromavel-core` (needed for bounds and hit testing without a renderer); rasterization lives in `chromavel-render`.
 - The same producer path is reused by text (SPEC-TYP-001) and paths (M5.2), so its interface takes a generic list of filled and stroked paths.
-- Colors are passed to the rasterizer as premultiplied, gamma-encoded sRGB; the rasterizer must not perform color-space conversion.
+- Colors are passed to the rasterizer as gamma-encoded sRGB with straight alpha, as the document stores them; the rasterizer produces premultiplied pixels and performs no color-space conversion.
+- **Settling.** The compositor has no gesture state. A frame whose screen scale differs from the previous frame's is *moving*: content whose key misses is drawn from the node's previous content, scaled, and the frame reports `Refining` (FR-8). The next frame at an unchanged scale is *settled* and re-rasterizes within the texel budget (FR-7, TR-2), most recently missed first in traversal order. Export frames always produce final content.
+- **Producer interface.** `ContentProducer::cache_key` and `produce` take a `ProduceRequest` with the scale bucket and the node's visible region in local units, so a producer can key and rasterize a region (TR-3); SPEC-RND-001's producers ignore the region.
 
 ## 6. Data structures
 
@@ -76,25 +78,28 @@ Polygons and stars inscribed in a non-square box are stretched (vertices lie on 
 ### Rasterizer abstraction
 
 ```rust
+// chromavel_render::raster
 pub struct PathDraw<'a> {
     pub path: &'a BezPath,
-    pub fill: Option<FillStyle>,       // paint + rule
-    pub stroke: Option<StrokeStyle>,   // paint + width, cap, join, miter limit
+    pub fill: Option<FillStyle>,       // color (straight alpha) + rule
+    pub stroke: Option<StrokeStyle>,   // color + width, cap, join, miter limit
 }
 
 pub struct RasterRequest<'a> {
     pub draws: &'a [PathDraw<'a>],
     pub transform: Affine,             // local units → texels
-    pub clip: IRect,                   // texel region to produce
+    pub clip: TexelRect,               // texel region to produce
 }
 
 pub trait Rasterizer {
-    /// Premultiplied RGBA8 pixels for `clip`.
-    fn rasterize(&mut self, request: &RasterRequest, out: &mut PixelBuffer);
+    /// Premultiplied RGBA8 pixels for `clip`; `out` becomes the clip's size.
+    fn rasterize(&mut self, request: &RasterRequest<'_>, out: &mut PixelBuffer);
 }
 
-/// sqrt(2)-spaced buckets: scale = 2^(index / 2).
-pub struct ScaleBucket(i16);
+pub fn rasterizer() -> Box<dyn Rasterizer>; // the one place naming vello_cpu (ADR-024)
+
+// chromavel_render (SPEC-RND-001): sqrt(2)-spaced buckets, scale = 2^(index / 2).
+pub struct ScaleBucket(pub i32);
 ```
 
 Content padding: the raster covers the visual bounds (geometry bounds expanded by half the stroke width times the miter factor) plus one texel on each side for anti-aliasing.
@@ -105,10 +110,12 @@ Content padding: the raster covers the visual bounds (geometry bounds expanded b
 
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `ShapeGeometry::outline(size) -> BezPath` | Core | Section 6 definitions |
+| `ShapeGeometry::outline(size) -> BezPath`, `ShapeData::outline()` | Core | Section 6 definitions |
+| `clamp_corner_radii(radii, size)` | Core | FR-5 |
 | `ShapeData::visual_bounds()` | Core | Stroke-expanded |
 | `Rasterizer` | Render trait | Replaceable implementation |
-| `VectorProducer` | `ContentProducer` | Shapes now; paths and text later |
+| `VectorProducer` | `ContentProducer` | Shapes now; paths and text later; replaces SPEC-RND-001's rectangle producer (TD-34) |
+| `ProduceRequest { scale_bucket, visible }` | Render | Argument of `ContentProducer::cache_key` and `produce` |
 | `SetProps` with `ShapePatch { geometry, size, fill, stroke }` | Command (existing) | Edit parameters |
 | `ConvertToPath` | Command | Reserved for M5.2 |
 
@@ -122,7 +129,7 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 
 | Case | Expected behavior |
 | --- | --- |
-| Zero width or height with a stroke | Rectangle and ellipse degenerate to a line or point; stroke is drawn |
+| Zero width or height with a stroke | Rectangle and ellipse degenerate to a line, whose stroke is drawn; with both zero nothing is drawn |
 | Zero width or height without a stroke | Nothing drawn; node still exists |
 | Stroke wider than the shape | Drawn as specified; overlapping stroke regions are not double-blended (single coverage) |
 | Semi-transparent fill and stroke | Stroke is drawn over the fill; the overlap shows the stroke color over the fill color (standard painter's order) |
@@ -164,14 +171,14 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 | --- | --- |
 | Requires | SPEC-ENG-001, SPEC-RND-001 |
 | Requires (decisions) | OQ-02 (resolved within this milestone) |
-| Third-party libraries | `kurbo`; one of `tiny-skia`, `vello_cpu` (both permissive; confirm at adoption) |
+| Third-party libraries | `kurbo`; `vello_cpu` (Apache-2.0 OR MIT, ADR-024) |
 | Enables | SPEC-TYP-001 (glyph rendering), M2.9 precise hit testing, M3.5, M5.1 – M5.4 |
 
 ## 13. Implementation checklist
 
-- [ ] 1. `ShapeGeometry::outline` for rectangle and ellipse with tests T-1, T-2.
-- [ ] 2. Line, polygon and star outlines.
-- [ ] 3. Visual bounds with stroke; integrate with document bounds (T-3).
+- [x] 1. `ShapeGeometry::outline` for rectangle and ellipse with tests T-1, T-2.
+- [x] 2. Line, polygon and star outlines.
+- [x] 3. Visual bounds with stroke; integrate with document bounds (T-3).
 - [x] 4. `Rasterizer` trait and `PixelBuffer`; adapter for the first candidate.
 - [x] 5. Benchmark harness; adapter for the second candidate; run T-11; write the ADR.
 - [ ] 6. `VectorProducer`: cache key, padding, upload.
@@ -184,8 +191,8 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Should strokes ignore non-uniform node scale (constant visual width)? | M5.1 | Leaning: no, follow the transform as other tools do |
-| 2 | Offload rasterization to job workers by default? | After T-11 | Open |
+| 1 | Should strokes ignore non-uniform node scale (constant visual width)? | M5.1 | Resolved 2026-12-16 (maintainer's standing instruction): no, strokes follow the transform (section 9); a constant-width option can come with M5.1 |
+| 2 | Offload rasterization to job workers by default? | After T-11 | Resolved 2026-12-16 (maintainer's standing instruction): no; 500 shapes re-rasterize in 28 – 186 ms in WebAssembly (ADR-024), within TR-2 on the engine thread |
 
 ## Change log
 
@@ -193,3 +200,4 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Steps 4 and 5 done by the T-0048 spike: the `Rasterizer` trait in `chromavel-render::raster`, `vello_cpu` and `tiny-skia` adapters, `just raster-bench` (T-11); `vello_cpu` chosen ([ADR-024](../../architecture/technical-decisions.md#adr-024-vello_cpu-as-the-vector-rasterizer)) |
+| 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0049): colors reach the rasterizer with straight alpha; settling detected from the screen scale between frames; a per-frame texel budget instead of a time budget; visible regions snapped to a 256-texel grid; `ProduceRequest` for producers; zero-by-zero shapes draw nothing; open questions 1 and 2 resolved; checklist mapped to T-0157 – T-0159. Steps 1 – 3 done (T-0157) |

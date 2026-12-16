@@ -1,0 +1,21 @@
+[package]
+name = "chromavel-io"
+description = "Chromavel project files: the .chromavel container, document.json bytes, migrations and limits (SPEC-ENG-004)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
+serde = { version = "1.0.230", features = ["derive"] }
+# `unbounded_depth`: the nesting limit is checked before parsing (TR-1), at 192 instead of 128.
+serde_json = { version = "1.0.157", features = ["unbounded_depth"] }
+sha2 = { version = "0.11.1", default-features = false }
+thiserror = "2.0.21"
+# Deflate through `flate2` (pure Rust), which the engine already contains.
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }

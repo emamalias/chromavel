@@ -42,7 +42,7 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 
 | ID | Requirement |
 | --- | --- |
-| TR-1 | Limits enforced on read (defaults, configurable): archive entries ≤ 10,000; `document.json` ≤ 64 MB uncompressed; single asset ≤ 256 MB; total uncompressed ≤ 4 GB; compression ratio per entry ≤ 200:1; JSON nesting depth ≤ 192 (a node at the deepest allowed depth, 64, sits at JSON depth 131, with its values below it). |
+| TR-1 | Limits enforced on read (defaults, configurable): archive entries ≤ 10,000; `document.json` ≤ 64 MB uncompressed; single asset ≤ 256 MB; total uncompressed ≤ 4 GB; compression ratio per entry ≤ 200:1, checked once an entry exceeds 1 MB uncompressed (small, repetitive entries compress beyond any ratio); JSON nesting depth ≤ 192 (a node at the deepest allowed depth, 64, sits at JSON depth 131, with its values below it). |
 | TR-2 | Entry names are matched against the allowed patterns; names are never used as file system paths ([security.md](../../architecture/security.md#untrusted-content)). Duplicate names, and entries whose local and central headers disagree, make the archive corrupt. |
 | TR-3 | Serialization and deserialization of the reference document excluding asset bytes under 100 ms. |
 | TR-4 | Assets are streamed; the whole archive is never required in memory at once. |
@@ -169,7 +169,7 @@ A machine-readable JSON Schema for version 1 is generated from the Rust types an
 | `chromavel validate <file>` | CLI | Exit status and report |
 | `chromavel convert <in> <out>` | CLI | Re-save at the current version |
 
-`LoadReport`: source version, migrations applied, unknown kinds and members preserved, missing assets, missing fonts, clamped values.
+`LoadReport`: source version, migrations applied, unknown kinds and members preserved, missing assets, damaged assets (hash mismatch or unreadable, treated as missing), missing fonts, clamped values, ignored entries.
 
 | Code | When |
 | --- | --- |
@@ -241,9 +241,9 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 - [x] 1. Serde representations for all model types following the encoding rules; test T-2.
 - [x] 2. Unknown-member capture on nodes, pages and document; `Unknown` node kind; test T-3.
 - [x] 3. `document_to_json` and `document_from_json` with post-load validation and clamping; test T-1.
-- [ ] 4. Migration registry and runner; synthetic fixture; test T-4.
-- [ ] 5. Container writer (streaming, manifest first, stored versus deflated).
-- [ ] 6. Container reader with limits and entry-name checks; tests T-6 – T-9.
+- [x] 4. Migration registry and runner; synthetic fixture; test T-4.
+- [x] 5. Container writer (streaming, manifest first, stored versus deflated).
+- [x] 6. Container reader with limits and entry-name checks; tests T-6 – T-9.
 - [ ] 7. `LoadReport`; `SerializeDocument` and `LoadDocument` in the session.
 - [ ] 8. Thumbnail generation hook.
 - [ ] 9. CLI `validate` and `convert`.

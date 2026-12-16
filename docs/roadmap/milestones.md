@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.8 (project file format), in progress: SPEC-ENG-004 approved and the `document.json` encoding done (T-0165); next the container, migrations and limits in `chromavel-io` (T-0166).
+**Next milestone:** M2.8 (project file format), in progress: SPEC-ENG-004 approved and the `document.json` encoding (T-0165) and `chromavel-io` with the container, migrations and limits (T-0166) done; next `SerializeDocument`, `LoadDocument` and the CLI's `validate` and `convert` (T-0167).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 

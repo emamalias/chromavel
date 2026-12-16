@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use chromavel_core::NodeId;
 
+use crate::atlas::AtlasSlot;
 use crate::content::{Content, ContentKey};
 use crate::texture::{TextureHandle, TextureStore};
 
@@ -14,6 +15,8 @@ struct Entry {
     content: Option<Content>,
     /// Textures owned by the entry, freed with it.
     textures: Vec<TextureHandle>,
+    /// Atlas placements owned by the entry, returned with it.
+    slots: Vec<AtlasSlot>,
     bytes: u64,
     last_used: u64,
 }
@@ -23,6 +26,8 @@ struct Entry {
 pub(crate) struct ContentCache {
     entries: HashMap<(NodeId, ContentKey), Entry>,
     bytes: u64,
+    /// Placements of released entries, for the renderer to return to the atlas.
+    freed: Vec<AtlasSlot>,
 }
 
 impl ContentCache {
@@ -39,7 +44,8 @@ impl ContentCache {
         Some(entry.content)
     }
 
-    /// Stores a production that owns `textures`.
+    /// Stores a production that owns `textures` and atlas `slots`.
+    #[expect(clippy::too_many_arguments, reason = "one production's parts")]
     pub(crate) fn insert(
         &mut self,
         store: &mut TextureStore,
@@ -47,15 +53,21 @@ impl ContentCache {
         key: ContentKey,
         content: Option<Content>,
         textures: Vec<TextureHandle>,
+        slots: Vec<AtlasSlot>,
         frame: u64,
     ) {
-        let bytes = textures.iter().map(|handle| store.bytes_of(*handle)).sum();
+        let bytes = textures
+            .iter()
+            .map(|handle| store.bytes_of(*handle))
+            .chain(slots.iter().map(|slot| slot.bytes))
+            .sum();
         self.bytes += bytes;
         if let Some(old) = self.entries.insert(
             (node, key),
             Entry {
                 content,
                 textures,
+                slots,
                 bytes,
                 last_used: frame,
             },
@@ -66,6 +78,7 @@ impl ContentCache {
 
     fn release(&mut self, store: &mut TextureStore, entry: Entry) {
         self.bytes -= entry.bytes;
+        self.freed.extend(entry.slots);
         for handle in entry.textures {
             store.free(handle);
         }
@@ -143,6 +156,11 @@ impl ContentCache {
         for entry in entries {
             self.release(store, entry);
         }
+    }
+
+    /// Placements released since the last call.
+    pub(crate) fn take_freed(&mut self) -> Vec<AtlasSlot> {
+        std::mem::take(&mut self.freed)
     }
 
     /// Bytes of the textures the entries own.

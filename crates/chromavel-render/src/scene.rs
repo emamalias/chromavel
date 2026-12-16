@@ -6,7 +6,9 @@ use chromavel_core::{
     Affine, Color, Document, NoTextExtents, Node, NodeId, NodeKind, PageId, Paint, Point, Rect,
 };
 
-use crate::content::{Content, NodeKindTag, ProduceContext, ProduceResult, ScaleBucket};
+use crate::content::{
+    Content, NodeKindTag, ProduceContext, ProduceRequest, ProduceResult, ScaleBucket,
+};
 use crate::frame::{Item, unit_to};
 use crate::pipeline::Instance;
 use crate::renderer::Renderer;
@@ -295,8 +297,13 @@ impl Renderer {
         layer: usize,
         pass: &mut Pass,
     ) {
-        // Culling before production (edge case "node far outside the target").
-        let Some(local) = document.geometry_bounds(node.id(), &NoTextExtents) else {
+        // Culling before production (edge case "node far outside the target"), with
+        // strokes (SPEC-VEC-001 FR-11).
+        let local = match node.kind() {
+            NodeKind::Shape(shape) => Some(shape.visual_bounds()),
+            _ => document.geometry_bounds(node.id(), &NoTextExtents),
+        };
+        let Some(local) = local else {
             return;
         };
         if !to_pixels.transform_rect_bbox(local).overlaps(visible) {
@@ -310,8 +317,15 @@ impl Renderer {
         else {
             return;
         };
-        let bucket = ScaleBucket::for_scale(to_pixels.determinant().abs().sqrt());
-        let key = self.producers[producer].cache_key(node, bucket);
+        let request = ProduceRequest {
+            scale_bucket: ScaleBucket::for_scale(to_pixels.determinant().abs().sqrt()),
+            visible: if to_pixels.determinant().abs() > 0.0 {
+                to_pixels.inverse().transform_rect_bbox(visible)
+            } else {
+                Rect::ZERO
+            },
+        };
+        let key = self.producers[producer].cache_key(node, &request);
         let frame = self.stats.frame;
         let content = if let Some(cached) = self.cache.get(node.id(), key, frame) {
             cached
@@ -326,10 +340,14 @@ impl Renderer {
                 frame,
                 max_dimension: self.gpu.info.max_texture_dimension_2d,
                 created: Vec::new(),
+                atlas: &mut self.atlas,
+                slots: Vec::new(),
                 awaiting_asset: false,
+                rasterized_texels: 0,
             };
-            let result = self.producers[producer].produce(&mut ctx, node, bucket);
+            let result = self.producers[producer].produce(&mut ctx, node, &request);
             let created = std::mem::take(&mut ctx.created);
+            let slots = std::mem::take(&mut ctx.slots);
             let awaiting_asset = ctx.awaiting_asset;
             self.stats.productions += 1;
             match result {
@@ -340,14 +358,22 @@ impl Renderer {
                         key,
                         Some(content),
                         created,
+                        slots,
                         frame,
                     );
                     self.enforce_budget();
                     Some(content)
                 }
                 ProduceResult::Empty => {
-                    self.cache
-                        .insert(&mut self.textures, node.id(), key, None, created, frame);
+                    self.cache.insert(
+                        &mut self.textures,
+                        node.id(),
+                        key,
+                        None,
+                        created,
+                        slots,
+                        frame,
+                    );
                     None
                 }
                 ProduceResult::Pending { placeholder } => {
@@ -357,6 +383,9 @@ impl Renderer {
                             self.textures.free(handle);
                         }
                     }
+                    // Placeholders come from the swatch atlas or own textures, never
+                    // from the content atlas.
+                    self.atlas.release(&mut self.textures, slots);
                     // Waiting for an asset's upload, which marks the renderer dirty,
                     // asks for no further frames meanwhile.
                     pass.refining |= !awaiting_asset;

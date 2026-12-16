@@ -9,6 +9,7 @@
 #![warn(missing_docs)]
 
 mod assets;
+mod atlas;
 mod cache;
 mod content;
 mod error;
@@ -30,11 +31,12 @@ pub mod spike;
 mod swatch;
 mod targets;
 mod texture;
+mod vector;
 
 pub use assets::{AssetImage, AssetTexture};
 pub use content::{
     Content, ContentKey, ContentProducer, IMAGE_PLACEHOLDER, ImageProducer, NodeKindTag,
-    ProduceContext, ProduceResult, ScaleBucket, SolidRectangleProducer,
+    ProduceContext, ProduceRequest, ProduceResult, ScaleBucket,
 };
 pub use error::RenderError;
 pub use gpu::{AdapterPreference, BackendPreference, GpuInfo, create_instance};
@@ -43,4 +45,5 @@ pub use renderer::{MemoryStats, RenderStats, RenderTarget, Renderer, RendererCon
 pub use scene::{ExportArea, FrameOutcome, RenderMode, RenderRequest, Viewport};
 pub use swatch::premultiplied_rgba8;
 pub use texture::TextureHandle;
+pub use vector::VectorProducer;
 pub use wgpu;

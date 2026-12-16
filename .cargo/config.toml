@@ -2,3 +2,5 @@
 # (installed by `just setup`; the version matches the `wasm-bindgen` crate).
 [target.wasm32-unknown-unknown]
 runner = "wasm-bindgen-test-runner"
+# WebAssembly SIMD, in every supported browser (NFR-40), for the vector rasterizer (ADR-024).
+rustflags = ["-C", "target-feature=+simd128"]

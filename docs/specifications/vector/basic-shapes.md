@@ -181,10 +181,10 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 - [x] 3. Visual bounds with stroke; integrate with document bounds (T-3).
 - [x] 4. `Rasterizer` trait and `PixelBuffer`; adapter for the first candidate.
 - [x] 5. Benchmark harness; adapter for the second candidate; run T-11; write the ADR.
-- [ ] 6. `VectorProducer`: cache key, padding, upload.
+- [x] 6. `VectorProducer`: cache key, padding, upload.
 - [ ] 7. Scale buckets and settle-then-refine scheduling with a per-frame budget (T-8, T-9).
 - [ ] 8. Visible-region rasterization for oversized content (T-10).
-- [ ] 9. Golden test set (T-4 – T-7).
+- [x] 9. Golden test set (T-4 – T-7).
 - [ ] 10. Update specification status and milestone.
 
 ## Open questions
@@ -201,3 +201,4 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 | 2026-12-15 | Created |
 | 2026-12-16 | Steps 4 and 5 done by the T-0048 spike: the `Rasterizer` trait in `chromavel-render::raster`, `vello_cpu` and `tiny-skia` adapters, `just raster-bench` (T-11); `vello_cpu` chosen ([ADR-024](../../architecture/technical-decisions.md#adr-024-vello_cpu-as-the-vector-rasterizer)) |
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0049): colors reach the rasterizer with straight alpha; settling detected from the screen scale between frames; a per-frame texel budget instead of a time budget; visible regions snapped to a 256-texel grid; `ProduceRequest` for producers; zero-by-zero shapes draw nothing; open questions 1 and 2 resolved; checklist mapped to T-0157 – T-0159. Steps 1 – 3 done (T-0157) |
+| 2026-12-16 | Steps 6 and 9 done (T-0158): `VectorProducer` with the content atlas; `ProduceRequest`; the engine's WebAssembly build with `simd128` and the rasterizer at `opt-level = 3`; golden scenes `shapes`, `caps-joins`, `shape-edges` and `shape-transforms` natively and in browsers |

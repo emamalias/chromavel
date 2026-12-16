@@ -28,6 +28,10 @@ const CASES: { name: string; scene: string; job: (script: string) => CompositorJ
     "image-100",
     "image-25",
     "image-400",
+    "shapes",
+    "caps-joins",
+    "shape-edges",
+    "shape-transforms",
   ].map((name) => ({
     name,
     scene: name,

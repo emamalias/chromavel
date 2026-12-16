@@ -64,6 +64,8 @@ pub enum ToleranceClass {
     SameBackend,
     /// Another backend, adapter or browser.
     CrossBackend,
+    /// Another backend for the spike scene, whose edges are not anti-aliased (TD-35).
+    UnaliasedEdges,
 }
 
 impl ToleranceClass {
@@ -71,6 +73,7 @@ impl ToleranceClass {
         match self {
             Self::SameBackend => golden::Tolerance::SAME_BACKEND,
             Self::CrossBackend => golden::Tolerance::CROSS_BACKEND,
+            Self::UnaliasedEdges => golden::Tolerance::UNALIASED_EDGES,
         }
     }
 }

@@ -210,6 +210,7 @@ name = "chromavel-render"
 version = "0.1.0"
 dependencies = [
  "chromavel-core",
+ "etagere",
  "kurbo",
  "naga",
  "pollster",

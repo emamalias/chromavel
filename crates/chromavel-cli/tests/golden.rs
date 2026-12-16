@@ -92,8 +92,25 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
 
 /// Renders `scene` and checks it against the reference `name`.
 fn check_scene(name: &str, scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
+    check_scene_within(
+        name,
+        scene,
+        size_css_px,
+        device_pixel_ratio,
+        Tolerance::SAME_BACKEND,
+    )
+}
+
+/// [`check_scene`] with a given tolerance.
+fn check_scene_within(
+    name: &str,
+    scene: &str,
+    size_css_px: u32,
+    device_pixel_ratio: f64,
+    tolerance: Tolerance,
+) -> Image {
     let image = render_scene(scene, size_css_px, device_pixel_ratio);
-    if let Err(failure) = Harness::for_repository().check(name, &image, Tolerance::SAME_BACKEND) {
+    if let Err(failure) = Harness::for_repository().check(name, &image, tolerance) {
         panic!("{name}: {failure}");
     }
     image
@@ -182,6 +199,74 @@ fn compositor_premultiplied_gamma_space() {
     assert_eq!(at(30, 100), [0, 0, 255, 255], "blue");
     assert_near(at(65, 100), [128, 0, 128, 255], 1, "50% opacity");
     assert_near(at(135, 100), [128, 0, 128, 255], 1, "50% alpha");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_fill_stroke_and_both() {
+    // SPEC-VEC-001 T-4: five geometries in three rows.
+    let image = check_scene("shapes", "shapes", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    let (orange, blue, white) = ([242, 140, 26, 255], [26, 51, 153, 255], [255; 4]);
+    // Row 1, fill only: the ellipse's center, and the line's empty cell.
+    assert_near(at(62, 28), orange, 1, "filled ellipse");
+    assert_eq!(at(102, 28), white, "a line is never filled");
+    // Row 2, stroke only: the rectangle's left edge is blue, its middle white.
+    assert_near(at(6, 92), blue, 1, "stroked rectangle edge");
+    assert_eq!(at(22, 92), white, "unfilled rectangle");
+    // Row 3, both: the stroke over the fill.
+    assert_near(at(6, 156), blue, 1, "stroke over fill");
+    assert_near(at(22, 156), orange, 1, "fill");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_caps_and_joins() {
+    // SPEC-VEC-001 T-5.
+    let image = check_scene("caps-joins", "caps-joins", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    let blue = [26, 51, 153, 255];
+    // Butt caps end at x = 40; square caps reach 35.
+    assert_eq!(at(37, 20), [255; 4], "butt cap");
+    assert_near(at(37, 68), blue, 1, "square cap");
+    // A round cap covers the point on its axis but not the corner beyond.
+    assert_near(at(36, 44), blue, 1, "round cap");
+    assert_eq!(at(35, 39), [255; 4], "round cap corner");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_edge_cases() {
+    // SPEC-VEC-001 T-6.
+    let image = check_scene("shape-edges", "shape-edges", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    // A zero-width rectangle with a 4 px stroke is a 4 px line.
+    assert_near(at(30, 70), [26, 51, 153, 255], 1, "degenerate rectangle");
+    // Radii beyond half the side: a circle, whose box corner stays white.
+    assert_near(at(150, 50), [26, 153, 140, 255], 1, "circle center");
+    assert_eq!(at(122, 22), [255; 4], "circle corner");
+    // The shape under one pixel is still faintly visible.
+    let tiny = at(60, 150);
+    assert!(tiny[0] < 255 && tiny[0] > 200, "{tiny:?}");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_rotated_and_flipped() {
+    // SPEC-VEC-001 T-7. Lavapipe versions sample the rotated and flipped atlas content
+    // differently: Mesa 24.0.5 (the pinned reference) and 26.3 differ by one code value
+    // on 132 of 65,536 pixels, so one code value per channel does not count here.
+    let sampled = Tolerance {
+        channel: 1,
+        ..Tolerance::SAME_BACKEND
+    };
+    check_scene_within(
+        "shape-transforms",
+        "shape-transforms",
+        SCENE_SIZE_PX,
+        1.0,
+        sampled,
+    );
 }
 
 #[test]

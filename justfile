@@ -50,7 +50,7 @@ _wasm features out:
     wasm-bindgen --target web --out-dir target/wasm-staging/{{ file_name(out) }} --out-name chromavel_engine \
         target/wasm32-unknown-unknown/wasm-release/chromavel_wasm.wasm
     pnpm exec wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
-        --enable-mutable-globals --enable-reference-types --enable-multivalue \
+        --enable-mutable-globals --enable-reference-types --enable-multivalue --enable-simd \
         target/wasm-staging/{{ file_name(out) }}/chromavel_engine_bg.wasm \
         -o target/wasm-staging/{{ file_name(out) }}/chromavel_engine_bg.wasm
     mkdir -p {{ out }}
@@ -118,12 +118,12 @@ test-wasm-browsers:
         cargo test -p chromavel-wasm --target wasm32-unknown-unknown --features test-hooks
 
 # The OQ-02 rasterizer benchmark (T-0048, ADR-024): speed and quality natively and in WebAssembly
-# (production profile, then with SIMD), and each candidate's Brotli size over a baseline probe.
+# (without SIMD, then with it as the engine builds), and each candidate's Brotli size over a baseline probe.
 raster-bench:
     cargo run --release -p chromavel-render --features raster-spike --example raster_bench
-    cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_bench_wasm
+    RUSTFLAGS="-C target-feature=-simd128" cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_bench_wasm
     node crates/chromavel-render/examples/raster_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/raster_bench_wasm.wasm
-    RUSTFLAGS="-C target-feature=+simd128" cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_bench_wasm
+    cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_bench_wasm
     node crates/chromavel-render/examples/raster_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/raster_bench_wasm.wasm
     cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_size_none --example raster_size_tiny_skia --example raster_size_vello_cpu
     for probe in none tiny_skia vello_cpu; do \

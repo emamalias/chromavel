@@ -1,9 +1,10 @@
 //! The session skeleton and `NewDocument` (SPEC-ENG-003 step 7; T-14 for
 //! `NewDocument`).
 
-use chromavel_core::{Color, NodeKind, OpErrorCode, Paint, ParentRef};
+use chromavel_core::{Color, NodeKind, OpError, OpErrorCode, Paint, ParentRef, Subject};
 
 use super::*;
+use crate::protocol::{ErrorParam, codes};
 
 fn session() -> Session {
     Session::new(SessionConfig::default(), Box::new(SequentialHost::new()))

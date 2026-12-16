@@ -28,6 +28,7 @@ pub type ExtensionsPatch = Vec<(String, Option<Value>)>;
 /// Changes to the properties of a node. Written as one flat object: the
 /// common properties, `kind` with the kind's properties, and `extensions`.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(as = "PropPatchRepr"))]
 #[serde(into = "PropPatchRepr", try_from = "PropPatchRepr")]
 pub struct PropPatch {
     /// Properties every node has.
@@ -559,6 +560,7 @@ mod tests {
 }
 
 /// The kinds a [`PropPatch`] can address.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum PatchKind {
@@ -571,68 +573,104 @@ enum PatchKind {
 /// A [`PropPatch`] as written: every member optional, and the kind's members
 /// allowed only with the matching `kind`.
 #[derive(Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(rename = "PropPatch"))]
 #[serde(deny_unknown_fields)]
 struct PropPatchRepr {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     name: Option<String>,
     #[serde(
         default,
         with = "wire::opt_affine",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<[f64; 6]>", optional))]
     transform: Option<Affine>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     opacity: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     blend_mode: Option<BlendMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     visible: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     locked: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional, inline))]
     kind: Option<PatchKind>,
     #[serde(
         default,
         with = "wire::opt_size",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<[f64; 2]>", optional))]
     size: Option<Size>,
     #[serde(
         default,
         deserialize_with = "wire::double",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Paint>", optional = nullable))]
     background: Option<Option<Paint>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     clip_content: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     geometry: Option<ShapeGeometry>,
     #[serde(
         default,
         deserialize_with = "wire::double",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Paint>", optional = nullable))]
     fill: Option<Option<Paint>>,
     #[serde(
         default,
         deserialize_with = "wire::double",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Stroke>", optional = nullable))]
     stroke: Option<Option<Stroke>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     asset: Option<AssetHash>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     style: Option<TextStyle>,
     #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     box_mode: Option<TextBoxMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     align: Option<TextAlign>,
     #[serde(
         default,
         with = "wire::extension_edits",
         skip_serializing_if = "Vec::is_empty"
     )]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<Vec<ExtensionEdit>>", optional, inline)
+    )]
     extensions: ExtensionsPatch,
+}
+
+/// One extension edit as written, for the TypeScript types only: `value`
+/// absent removes the extension.
+#[cfg(feature = "typescript")]
+#[derive(ts_rs::TS)]
+#[allow(
+    dead_code,
+    reason = "describes the wire form of `wire::extension_edits`"
+)]
+struct ExtensionEdit {
+    namespace: String,
+    #[ts(optional)]
+    value: Option<Value>,
 }
 
 impl From<PropPatch> for PropPatchRepr {

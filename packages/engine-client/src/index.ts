@@ -8,7 +8,7 @@ export {
   REQUEST_TIMEOUT_MS,
 } from "./client";
 export type * from "./generated/protocol";
-export { PROTOCOL_VERSION } from "./generated/protocol";
+export { HISTORY_LABELS, PROTOCOL_VERSION } from "./generated/protocol";
 export {
   RenderSpikeClient,
   RenderSpikeFrameError,

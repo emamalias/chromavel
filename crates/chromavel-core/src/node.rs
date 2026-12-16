@@ -14,6 +14,7 @@ use crate::paint::{Color, Paint, Stroke};
 use crate::wire;
 
 /// The owner of a node's child list: a page, or an artboard or group node.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ParentRef {
@@ -25,6 +26,7 @@ pub enum ParentRef {
 
 /// How a node's content is combined with what lies below it. Only `Normal`
 /// exists in version 1; M4.4 adds the other modes.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlendMode {
@@ -34,6 +36,7 @@ pub enum BlendMode {
 }
 
 /// One element of the design tree.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Node {
     pub(crate) id: NodeId,
@@ -44,20 +47,27 @@ pub struct Node {
         default = "wire::identity",
         skip_serializing_if = "wire::is_identity"
     )]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<[f64; 6]>", optional))]
     pub(crate) transform: Affine,
     #[serde(default = "wire::one", skip_serializing_if = "wire::is_one")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<f32>", optional))]
     pub(crate) opacity: f32,
     #[serde(default, skip_serializing_if = "wire::is_default")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<BlendMode>", optional))]
     pub(crate) blend_mode: BlendMode,
     #[serde(default = "wire::yes", skip_serializing_if = "wire::is_true")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<bool>", optional))]
     pub(crate) visible: bool,
     #[serde(default, skip_serializing_if = "wire::is_false")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<bool>", optional))]
     pub(crate) locked: bool,
     #[serde(flatten)]
     pub(crate) kind: NodeKind,
     #[serde(default, skip_serializing_if = "ExtensionMap::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<ExtensionMap>", optional))]
     pub(crate) extensions: ExtensionMap,
     #[serde(default, skip_serializing_if = "UnknownMembers::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<UnknownMembers>", optional))]
     pub(crate) unknown: UnknownMembers,
 }
 
@@ -221,6 +231,7 @@ impl Node {
 }
 
 /// The kind of a node, with its kind-specific data.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum NodeKind {
@@ -262,13 +273,16 @@ impl NodeKind {
 /// A node kind that this build does not know: its tag, its other members, and
 /// the children it was loaded with. It renders as a placeholder; its children
 /// stay in the tree.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnknownKind {
     #[serde(rename = "unknown_kind")]
     pub(crate) kind: String,
     #[serde(default, skip_serializing_if = "UnknownMembers::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<UnknownMembers>", optional))]
     pub(crate) data: UnknownMembers,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<NodeId>>", optional))]
     pub(crate) children: Vec<NodeId>,
 }
 
@@ -319,14 +333,18 @@ impl UnknownKind {
 }
 
 /// Data of an artboard.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArtboardData {
     #[serde(with = "wire::size")]
+    #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     pub(crate) background: Option<Paint>,
     pub(crate) clip_content: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<NodeId>>", optional))]
     pub(crate) children: Vec<NodeId>,
 }
 
@@ -391,9 +409,11 @@ impl ArtboardData {
 }
 
 /// Data of a group: only its children.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct GroupData {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript", ts(as = "Option<Vec<NodeId>>", optional))]
     pub(crate) children: Vec<NodeId>,
 }
 
@@ -421,6 +441,7 @@ impl GroupData {
 }
 
 /// Parametric geometry of a shape, fitted to the shape's size.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ShapeGeometry {
@@ -448,14 +469,18 @@ pub enum ShapeGeometry {
 }
 
 /// Data of a shape.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ShapeData {
     pub(crate) geometry: ShapeGeometry,
     #[serde(with = "wire::size")]
+    #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     pub(crate) fill: Option<Paint>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     pub(crate) stroke: Option<Stroke>,
 }
 
@@ -528,10 +553,12 @@ impl ShapeData {
 }
 
 /// Data of an image node.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImageData {
     pub(crate) asset: AssetHash,
     #[serde(with = "wire::size")]
+    #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
 }
 
@@ -556,6 +583,7 @@ impl ImageData {
 }
 
 /// How a text box is sized.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum TextBoxMode {
@@ -569,6 +597,7 @@ pub enum TextBoxMode {
 }
 
 /// Horizontal alignment of text lines.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextAlign {
@@ -584,6 +613,7 @@ pub enum TextAlign {
 }
 
 /// The single style of a text node in version 1 (runs arrive in M5.5).
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextStyle {
@@ -673,6 +703,7 @@ impl TextStyle {
 
 /// Data of a text node. Its laid-out size is not stored: bounds queries get it
 /// from a `TextExtents` provider (SPEC-ENG-001 section 5).
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TextData {
     pub(crate) content: String,

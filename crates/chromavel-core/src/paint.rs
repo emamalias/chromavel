@@ -76,6 +76,7 @@ pub enum Paint {
 }
 
 /// Shape at the open ends of a stroked line.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LineCap {
@@ -89,6 +90,7 @@ pub enum LineCap {
 }
 
 /// Shape where two stroked segments meet.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LineJoin {
@@ -102,6 +104,7 @@ pub enum LineJoin {
 }
 
 /// A solid, center-aligned stroke. Alignment and dashes arrive in M5.1.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stroke {

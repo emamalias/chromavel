@@ -54,7 +54,7 @@ impl Bridge {
     pub fn handle(&mut self, message: ToEngine) -> Vec<FromEngine> {
         match message {
             ToEngine::Init { protocol, config } => vec![self.init(protocol, config)],
-            ToEngine::Command { id, command } => vec![self.command(id, command)],
+            ToEngine::Command { id, command } => vec![self.command(id, *command)],
             ToEngine::Query { id, query } => vec![self.query(id, &query)],
             ToEngine::Dispose => {
                 self.state = State::Closed;

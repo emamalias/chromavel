@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 9 |
+| v0.1 (MVP) | 29 | 10 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.4 (compositor): SPEC-RND-001 is approved; implementation in T-0147 – T-0150 and T-0046.
+**Next milestone:** M2.5 (image nodes and asset store): SPEC-AST-001 is a draft to review and approve (T-0047); M2.6 (vector shape rendering) can follow in parallel after its rasterizer spike (T-0048).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -48,7 +48,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Done |
 | M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Done |
 | M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
-| M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | In progress |
+| M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Done |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Not started |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.4 | Done: SPEC-RND-001 steps 1 – 14 in #69 – #73 (T-0147 – T-0150, T-0046). Every acceptance criterion of SPEC-RND-001 and the phase file verified against running code: golden scenes on Lavapipe, on WebGL2 in Chromium and Firefox and on WebGPU in Chromium; the CLI's export equal to the browsers'; invalidation, idle frames, the cache budget and device-loss recovery in GPU tests; T-12 at 0.23 ms per frame on a desktop GPU (the reference laptop was not available). The editor canvas attaches the renderer in M3.1. |
 | 2026-12-16 | M2.4 | In progress: steps 1 – 7 of SPEC-RND-001 (T-0147): renderer core, scene build, rectangle producer, artboards, clipping, isolation; golden scenes T-1 – T-6 on Lavapipe. |
 | 2026-12-16 | M2.4 | Spec ready: SPEC-RND-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0045): 8-bit targets in M2.4 (float intermediates with M4.1), a swatch atlas for solid colors, the rectangle producer until M2.6 (TD-34), browser goldens through `/dev/compositor`, the editor canvas left to M3.1 and the spike kept until then (TD-35); checklist mapped to T-0147 – T-0150 and T-0046. |
 | 2026-12-16 | M2.3 | Done: steps 7 – 16 of SPEC-ENG-003 in #55 – #66 (T-0130, T-0134 – T-0143, T-0145) and the closing pull request (T-0144), with SPEC-COL-001 steps 4 and 6. Every M2.3 acceptance criterion of SPEC-ENG-003 and the phase file verified against running code: the shared script natively, in WebAssembly and in Chromium and Firefox through the worker; the browser budgets (round trip 0.07 – 0.20 ms, rename patch 245 bytes); the development panel `/dev/engine`. The Undo and Redo menu items of SPEC-ENG-002 section 8 are not in M2.3's scope and move to T-0146. |

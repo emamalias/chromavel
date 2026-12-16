@@ -93,6 +93,13 @@ const en = {
   "spike.canvasSize": "{width} × {height} device pixels, device-pixel ratio {ratio}",
   "spike.yes": "Yes",
   "spike.no": "No",
+  "compositor.title": "Compositor",
+  "compositor.intro":
+    "The compositor in this browser, for the golden scenes of the end-to-end tests. Nothing is drawn until a test asks.",
+  "compositor.options": "Compositor options",
+  "compositor.status.starting": "Starting the renderer…",
+  "compositor.status.ready": "Ready.",
+  "compositor.status.failed": "The renderer stopped.",
   "engine.title": "Engine",
   "engine.intro":
     "The engine's view models and a control for each initial command. Everything shown comes from the client's stores; nothing here holds document data.",

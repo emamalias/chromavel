@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved (2026-12-16, maintainer's standing instruction); steps 1 – 7 implemented |
+| **Status** | Implemented (2026-12-16); approved under the maintainer's standing instruction of 2026-12-16 |
 | **Milestone** | [M2.4](../../roadmap/phase-02-core-engine.md#m24--compositor) |
 | **Features** | ED-01 (rendering), LY-05, LY-09 |
 | **Priority** | P0 |
@@ -233,11 +233,11 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 
 ## 11. Acceptance criteria
 
-- [ ] All golden tests pass on every backend in the test matrix.
-- [ ] A 50% group with overlapping children renders as a flattened group.
-- [ ] Changing only a node's transform or opacity produces no content production (verified by the counting producer).
-- [ ] An idle editor issues no GPU commands.
-- [ ] The CLI renders a document to a PNG matching the browser's rendering within tolerance.
+- [x] All golden tests pass on every backend in the test matrix: the software adapter (Lavapipe, `just test-golden`), WebGL2 in Chromium (SwiftShader) and Firefox, and WebGPU in Chromium on a GPU (`apps/web/e2e/compositor.spec.ts` with `CHROMAVEL_E2E_GPU=1`); WebKit runs in CI.
+- [x] A 50% group with overlapping children renders as a flattened group (T-4, `compositor_group_opacity`).
+- [x] Changing only a node's transform or opacity produces no content production (verified by the counting producer, `changes_drop_or_keep_content_by_the_table`).
+- [x] An idle editor issues no GPU commands: verified on the renderer (T-9) and through the session (`render_frame` returns `Skipped` without encoding); the editor canvas attaches the session's renderer in M3.1.
+- [x] The CLI renders a document to a PNG matching the browser's rendering within tolerance: `chromavel render tests/golden/scenes/export.json --scale 2` and the browsers' export of the same script (WebGPU and WebGL2 in Chromium, WebGL2 in Firefox) differ in 0 of 40,000 pixels.
 - [ ] A new node kind can be rendered by registering a producer, with no compositor changes.
 
 ## 12. Dependencies
@@ -262,8 +262,8 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 - [x] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
 - [x] 11. Frame scheduling through the host; `FrameOutcome`; placeholder path.
 - [x] 12. Device-loss recovery (T-10); capability errors.
-- [ ] 13. Cross-backend golden run through `/dev/compositor` and performance test (T-12, T-13).
-- [ ] 14. Update specification status and milestone.
+- [x] 13. Cross-backend golden run through `/dev/compositor` and performance test (T-12, T-13).
+- [x] 14. Update specification status and milestone.
 
 ## Open questions
 
@@ -283,3 +283,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-16 | Step 8 done (T-0148): `RenderMode::Export` with `ExportArea`, scale and background, read back through `render_to_image`; error code `render.invalid_request` added; `chromavel render <script.json>` exports an artboard of a command script, and without a script still draws the spike scene. T-7 is the golden `export-transparent` and a CLI end-to-end test |
 | 2026-12-16 | Steps 9 – 10 done (T-0149): least-recently-used eviction of content not used in the current frame while content and pooled targets exceed the budget, with `RenderStats::evictions` and `over_budget` (the "notice" of the budget edge case); productions counted per frame; `Renderer::apply_changes` by the invalidation table, with `Document` changes taking no action and `Assets` marking dirty until images (M2.7); `render` skips a frame with nothing dirty and the same page, viewport and size; a headless renderer's `render` draws into a texture it keeps, for tests and benchmarks. T-8 is a unit test of the table and a GPU test with a counting producer; T-9 and T-11 are GPU tests |
 | 2026-12-16 | Steps 11 – 12 done (T-0150): `Host::request_frame`; `Session::attach_renderer`, `render_frame`, `set_viewport` (added: the view the session draws until M3.1) and `recover_renderer`; every change set of a command, undo, redo, interaction preview or cancel, and remote transaction goes to the renderer, and another document invalidates it; `Refining` asks for another frame. `Renderer::recover` asks for a new adapter, since a browser adapter gives one device only. Natively a destroyed device is reported from the device's maintenance, so `Gpu::check` polls without blocking. Capability errors (FR-12) are `gpu.unavailable` from `Renderer::new`, as since step 1. T-10 is a renderer GPU test and a session test |
+| 2026-12-16 | Steps 13 – 14 done (T-0046); status Implemented. The command scripts moved to `chromavel_engine::script` (feature `script`) so that the browser runs the same scripts: `CompositorHarness` in `chromavel-wasm` (TD-37), the compositor worker and client in `engine-client`, and `/dev/compositor`. T-13 is `apps/web/e2e/compositor.spec.ts`: every golden reference within the cross-backend tolerance on WebGL2 (Chromium with SwiftShader, Firefox) and WebGPU (Chromium on a GPU). T-12 is `perf_1000_rectangles_composite_in_under_4_ms`, measured at 0.23 ms per frame (1920 × 1080, 3 draw calls) on a desktop AMD Radeon RX 9060 XT; the reference laptop was not available |

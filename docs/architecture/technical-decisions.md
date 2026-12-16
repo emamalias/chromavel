@@ -188,7 +188,9 @@ Every configuration started, rendered, recovered from two device losses without 
 
 ## ADR-009: Color pipeline
 
-**Status:** Proposed — confirm in M2.4 and M4.1 · **Date:** 2026-12-15
+**Status:** Proposed — compositing confirmed in M2.4; intermediates confirm in M4.1 · **Date:** 2026-12-15
+
+**M2.4 confirmation (2026-12-16):** the compositor composites premultiplied, gamma-encoded sRGB in 8-bit targets, and the computed expected values of SPEC-RND-001 T-5 hold on the software adapter, WebGL2 and WebGPU (T-13). Float intermediates and dithering are confirmed with the first adjustment chain in M4.1 (SPEC-RND-001 open question 3).
 
 **Decision:**
 

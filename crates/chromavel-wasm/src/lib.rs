@@ -15,6 +15,13 @@
 #[cfg(target_arch = "wasm32")]
 mod render_spike;
 
+// The compositor's golden run in browsers (`/dev/compositor`).
+// TODO(TD-37): replaced by the session's canvas in M3.1, with the spike.
+#[cfg(target_arch = "wasm32")]
+mod compositor;
+
+#[cfg(target_arch = "wasm32")]
+pub use compositor::{CompositorHarness, CompositorReadback};
 #[cfg(target_arch = "wasm32")]
 pub use render_spike::{RenderSpike, RenderSpikeReadback};
 

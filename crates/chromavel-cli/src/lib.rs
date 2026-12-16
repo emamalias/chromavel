@@ -11,7 +11,7 @@
 
 pub mod golden;
 pub mod image_file;
-pub mod script;
+pub use chromavel_engine::script;
 
 use std::fmt;
 use std::path::PathBuf;

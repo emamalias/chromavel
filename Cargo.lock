@@ -143,7 +143,6 @@ dependencies = [
  "chromavel-engine",
  "clap",
  "png",
- "serde_json",
 ]
 
 [[package]]

@@ -581,3 +581,60 @@ fn pixel(image: &crate::Image, x: u32, y: u32) -> [u8; 4] {
     rgba.copy_from_slice(&image.rgba[at..at + 4]);
     rgba
 }
+
+#[test]
+#[ignore = "needs a hardware GPU; run in release with --ignored perf_"]
+fn perf_1000_rectangles_composite_in_under_4_ms() {
+    // T-12 (TR-2): mean time from `render` to the GPU's completion, over frames that each
+    // draw 1,000 cached rectangles at 1920 × 1080. Measured on a hardware adapter; a
+    // software adapter prints its time without the bound.
+    const FRAMES: u32 = 100;
+    let mut renderer =
+        Renderer::headless(AdapterPreference::Any, RendererConfig::default()).unwrap();
+    renderer.resize(1920, 1080, 1.0);
+    let mut builder = Builder::new();
+    let artboard = builder.wide_artboard(1900.0, 1060.0);
+    for index in 0..1_000_u32 {
+        let (column, row) = (f64::from(index % 40), f64::from(index / 40));
+        let color = Color::new(
+            f32::from(u8::try_from(index % 256).unwrap()) / 255.0,
+            0.5,
+            0.25,
+            0.8,
+        );
+        builder.rect(artboard, at(column * 47.0, row * 42.0, 40.0, 36.0), color);
+    }
+    let frame = |renderer: &mut Renderer, x: f64| {
+        // A new viewport each frame, so that nothing is skipped as idle.
+        let outcome = renderer
+            .render(&screen(&builder, Point::new(x, 0.0)))
+            .unwrap();
+        assert_eq!(outcome, FrameOutcome::Complete);
+        renderer
+            .gpu
+            .device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
+    };
+    for warm_up in 0..10 {
+        frame(&mut renderer, f64::from(warm_up));
+    }
+    let start = std::time::Instant::now();
+    for index in 0..FRAMES {
+        frame(&mut renderer, f64::from(index % 2));
+    }
+    let mean_ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(FRAMES);
+    let info = renderer.info();
+    println!(
+        "T-12: 1,000 rectangles in {mean_ms:.2} ms per frame on {} ({:?}), {} draw calls",
+        info.adapter,
+        info.backend,
+        renderer.stats().draw_calls
+    );
+    let software = ["llvmpipe", "lavapipe", "swiftshader"]
+        .iter()
+        .any(|name| info.adapter.to_lowercase().contains(name));
+    if !software {
+        assert!(mean_ms < 4.0, "{mean_ms:.2} ms");
+    }
+}

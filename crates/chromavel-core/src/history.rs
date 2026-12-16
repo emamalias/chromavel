@@ -71,6 +71,9 @@ impl HistoryError {
 /// The result of an undo or redo.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Undone<S> {
+    /// The transaction that was applied, as recorded; a replica that applies
+    /// it in tolerant mode makes the same change (SPEC-COL-001 FR-6).
+    pub transaction: Transaction,
     /// What changed.
     pub changes: ChangeSet,
     /// The selection to restore: the one before the step for undo, after it
@@ -203,13 +206,15 @@ impl<S: Clone + HeapSize> History<S> {
         ids: &mut dyn IdGenerator,
     ) -> Result<Undone<S>, HistoryError> {
         let mut entry = self.undo.pop_back().ok_or(HistoryError::NothingToUndo)?;
-        let applied = doc.apply_tolerant(&entry.inverse, ids);
+        let transaction = entry.inverse.clone();
+        let applied = doc.apply_tolerant(&transaction, ids);
         let selection = entry.selections.before.clone();
         entry.forward = applied.inverse;
         self.remeasure(&mut entry);
         self.redo.push_back(entry);
         self.evict();
         Ok(Undone {
+            transaction,
             changes: applied.changes,
             selection,
             outcome: applied.outcome,
@@ -227,13 +232,15 @@ impl<S: Clone + HeapSize> History<S> {
         ids: &mut dyn IdGenerator,
     ) -> Result<Undone<S>, HistoryError> {
         let mut entry = self.redo.pop_back().ok_or(HistoryError::NothingToRedo)?;
-        let applied = doc.apply_tolerant(&entry.forward, ids);
+        let transaction = entry.forward.clone();
+        let applied = doc.apply_tolerant(&transaction, ids);
         let selection = entry.selections.after.clone();
         entry.inverse = applied.inverse;
         self.remeasure(&mut entry);
         self.undo.push_back(entry);
         self.evict();
         Ok(Undone {
+            transaction,
             changes: applied.changes,
             selection,
             outcome: applied.outcome,

@@ -18,6 +18,7 @@ use crate::extension::Value;
 use crate::id::{ActorId, IdGenerator, SessionId, TaskId, TransactionId};
 use crate::node::NodeKind;
 use crate::op::{Op, OpError, OpErrorCode};
+use crate::remote::RejectReason;
 
 /// Identifies a plugin by its namespace, such as `com.example.plugin`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -196,6 +197,8 @@ pub enum ApplyOutcome {
     Applied,
     /// Applied in tolerant mode, with these adjustments in op order.
     AppliedWithAdjustments(Vec<Adjustment>),
+    /// Not applied at all; nothing changed.
+    Rejected(RejectReason),
 }
 
 /// The result of applying a transaction.

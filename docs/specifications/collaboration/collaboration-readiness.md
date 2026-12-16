@@ -104,7 +104,7 @@ pub struct Revision(pub u64);  // document-local, increments per applied transac
 pub enum ApplyOutcome {
     Applied,
     AppliedWithAdjustments(Vec<Adjustment>),  // e.g. position clamped, missing target skipped
-    Rejected(RejectReason),                   // unknown op kind, version mismatch
+    Rejected(RejectReason),                   // unknown op kind, version mismatch, malformed, no document
 }
 
 /// Per-session state, shaped so it can later be broadcast as presence.
@@ -134,6 +134,7 @@ No bridge messages, REST endpoints or UI are added by this specification.
 | `sync.unknown_op` | A transaction contains an op kind this build does not know |
 | `sync.version_mismatch` | The transaction's op format version is unsupported |
 | `sync.malformed` | The encoded transaction is not valid JSON of the op format: a missing, extra or ill-typed member |
+| `session.no_document` | `Session::apply_remote` was called while the session has no document (`RejectReason::NoDocument`) |
 
 ## 8. UI requirements
 
@@ -202,9 +203,9 @@ Carried out inside the milestones named, not as a separate milestone.
 - [ ] 1. (M2.1) 128-bit IDs from the `Host` random source; editor state separated from the document (T-1, T-9).
 - [x] 2. (M2.2) `Origin`, `Transaction`, `Revision`; serde for all ops with snapshot tests (T-2).
 - [x] 3. (M2.2) Defined outcomes for missing targets and out-of-range positions; `ApplyOutcome` (T-7).
-- [ ] 4. (M2.2) `apply_remote` and `subscribe_transactions`; undo stack filters by origin (T-6, T-8).
+- [x] 4. (M2.2) `apply_remote` and `subscribe_transactions`; undo stack filters by origin (T-6, T-8). The session part done in M2.3 ([T-0142](../../tasks/backlog.md)).
 - [x] 5. (M2.2) Two-replica simulation harness in CI (T-5); determinism test across native and WebAssembly (T-3).
-- [ ] 6. (M2.3) Selection and view models tolerate external changes (T-7).
+- [x] 6. (M2.3) Selection and view models tolerate external changes (T-7). Done in [T-0142](../../tasks/backlog.md); until step 8 a remote transaction cancels an active interaction.
 - [ ] 7. (M2.7, M3.6) Ranged text ops and caret adjustment (T-10).
 - [ ] 8. (M3.2) Interactions tolerate or cancel on external changes (T-7).
 - [x] 9. (M1.2) Add the review checklist item: "New ops target by ID, are deterministic, serializable and fine-grained (SPEC-COL-001)".
@@ -227,3 +228,4 @@ Carried out inside the milestones named, not as a separate milestone.
 | 2026-12-16 | Approved by the maintainer for the M2.1 and M2.2 scope (T-0040) |
 | 2026-12-16 | M2.2 (T-0127, T-0131): op format version 1 is defined in SPEC-ENG-002 section 6. By the maintainer's decision the remote apply is in the core now (`decode_transaction`, `Document::apply_remote`), and `Session::apply_remote` and `subscribe_transactions` wrap it in M2.3, so step 4 completes there; `sync.malformed` added for input that is not a transaction. Step 3's T-7 rows for the core are tested; the rows on selection, interactions, assets and carets belong to steps 6 – 8 |
 | 2026-12-16 | M2.3 scope approved with SPEC-ENG-003 (T-0044): `Session::apply_remote` takes the encoded transaction and returns `ApplyOutcome`, with `Rejected` added to the core type; `subscribe_transactions` reports committed local transactions only, an interaction once on commit; a remote transaction cancels an active interaction until step 8 (M3.2) |
+| 2026-12-16 | Steps 4 (session part) and 6 done (T-0142); `RejectReason::NoDocument` (`session.no_document`) for a transaction that arrives without a document, by the maintainer's decision |

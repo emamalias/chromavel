@@ -159,10 +159,10 @@ Adding a member with a default is compatible; any other change raises the versio
 | `Document::apply(&mut self, op) -> Result<(Op, ChangeSet), OpError>` | Core | The only mutator; crate-visible, called through transactions |
 | `Document::apply_transaction(&mut self, tx, mode: ApplyMode, ids: &mut dyn IdGenerator) -> Result<Applied, OpError>` | Core | Atomic application; in tolerant mode `Applied` also carries the `ApplyOutcome`; `ids` gives the inverse transaction its ID |
 | `History<S>::commit(applied, forward, selections)` | Core | Record an entry |
-| `History::undo(&mut self, doc) -> Result<Undone, HistoryError>` | Core | Returns change set and selection to restore |
+| `History::undo(&mut self, doc) -> Result<Undone, HistoryError>` | Core | Returns the transaction as applied, the change set and the selection to restore |
 | `History::redo(…)` | Core | Symmetric |
 | `History::state() -> HistoryState` | Core | `can_undo`, `can_redo`, labels of next undo and redo |
-| `Interaction::begin(selection)`, `update(doc, tx, ids)`, `commit(history, selection_after)`, `cancel(doc, ids)` | Core | Preview mechanics |
+| `Interaction::begin(selection)`, `update(doc, tx, ids)`, `commit(history, selection_after) -> Option<Transaction>`, `cancel(doc, ids)` | Core | Preview mechanics; `commit` returns the last preview, for observers |
 | `Undo`, `Redo` | Command | Session-level commands wrapping history |
 
 ### Interaction semantics
@@ -284,3 +284,4 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-16 | Step 6 (T-0123): `apply_transaction` takes the session's `IdGenerator`, because the inverse transaction needs a fresh `TransactionId` and the core has no randomness; tolerant mode clamps an index beyond the end to the end and a text range to the content, moved back to character boundaries |
 | 2026-12-16 | Step 5 (T-0122): `op.node_not_found` and `op.duplicate_id` named as covering pages and assets as well as nodes |
 | 2026-12-16 | Step 1 (T-0118): clarified how `ChangeSet` merges structural records and which mask bit each property sets (blend mode with opacity, an artboard's clipping with geometry, an image's asset with paint) |
+| 2026-12-16 | Section 7 (T-0142): `Undone` carries the transaction as applied, and `Interaction::commit` returns the last preview, so that the session reports both to its transaction observers (SPEC-ENG-003 section 5) |

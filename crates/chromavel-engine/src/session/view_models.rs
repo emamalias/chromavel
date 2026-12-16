@@ -38,6 +38,8 @@ pub(crate) struct Sources<'a> {
     pub(crate) missing_assets: &'a BTreeSet<AssetHash>,
     /// Text sizes for bounds.
     pub(crate) text: &'a Typesetter,
+    /// The format version the document was read from.
+    pub(crate) format_version: u32,
 }
 
 impl ViewModels {
@@ -270,6 +272,7 @@ fn document_info(doc: &Document, sources: &Sources<'_>) -> DocumentInfo {
             })
             .collect(),
         artboards,
+        format_version: sources.format_version,
         missing_assets: missing
             .iter()
             .copied()

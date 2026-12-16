@@ -428,5 +428,6 @@ pub(crate) fn outcome(resolution: &Resolution) -> CommandOutcome {
     CommandOutcome {
         created: resolution.created.clone(),
         fonts: Vec::new(),
+        report: None,
     }
 }

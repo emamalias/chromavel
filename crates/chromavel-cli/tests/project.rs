@@ -1,0 +1,199 @@
+//! `chromavel validate`, `convert` and `render` on project files (SPEC-ENG-004
+//! step 7). The tests that render need a GPU adapter (hardware or Lavapipe), so
+//! they are ignored by `cargo test`; `just test-golden` runs them.
+
+#![expect(clippy::unwrap_used, reason = "test helpers: a failure fails the test")]
+
+use std::fs::File;
+use std::io::BufReader;
+use std::path::{Path, PathBuf};
+
+use chromavel_cli::image_file::read_png;
+use chromavel_cli::{Cli, run, script};
+use chromavel_engine::io::{Limits, Manifest, read_project, write_project};
+use clap::Parser;
+
+const CREATED: &str = "2026-01-02T03:04:05Z";
+const MODIFIED: &str = "2026-02-03T04:05:06Z";
+
+fn scene(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/golden/scenes")
+        .join(format!("{name}.json"))
+}
+
+fn temporary(name: &str) -> PathBuf {
+    let directory = std::env::temp_dir().join(format!("chromavel-project-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    directory.join(name)
+}
+
+/// Saves the document `script` builds, with its assets.
+fn save(script: &str, path: &Path) {
+    let scripted = script::run(script).unwrap();
+    let document = scripted.session.document().unwrap();
+    let store = &scripted.host.store;
+    let mut source = |hash| Ok(store.get(hash).unwrap());
+    write_project(
+        document,
+        &Manifest::new(document, CREATED, MODIFIED),
+        &mut source,
+        None,
+        File::create(path).unwrap(),
+    )
+    .unwrap();
+}
+
+/// Saves the document the golden scene script `name` builds.
+fn save_scene(name: &str, path: &Path) {
+    save(&std::fs::read_to_string(scene(name)).unwrap(), path);
+}
+
+fn cli(arguments: &[&str]) -> Result<String, chromavel_cli::CliError> {
+    let mut all = vec!["chromavel"];
+    all.extend_from_slice(arguments);
+    run(&Cli::try_parse_from(all).unwrap().command)
+}
+
+fn text(path: &Path) -> &str {
+    path.to_str().unwrap()
+}
+
+#[test]
+fn validate_describes_a_project_with_its_assets() {
+    let path = temporary("validate.chromavel");
+    save_scene("image-100", &path);
+    let report = cli(&["validate", text(&path)]).unwrap();
+    assert!(report.contains("valid; format version 1"), "{report}");
+    assert!(report.contains("1 asset(s)"), "{report}");
+    assert!(!report.contains("missing"), "{report}");
+}
+
+#[test]
+fn validate_names_missing_fonts() {
+    let path = temporary("missing-font.chromavel");
+    save_scene("text-missing", &path);
+    let report = cli(&["validate", text(&path)]).unwrap();
+    assert!(report.contains("missing fonts: "), "{report}");
+}
+
+#[test]
+fn validate_refuses_a_file_that_is_not_a_project() {
+    let path = temporary("not-a-project.chromavel");
+    std::fs::write(&path, b"plain text, not a ZIP archive").unwrap();
+    let error = cli(&["validate", text(&path)]).unwrap_err().to_string();
+    assert!(error.contains("format.not_a_project"), "{error}");
+}
+
+#[test]
+fn convert_rewrites_deterministically_and_keeps_the_manifest_times() {
+    let input = temporary("convert-in.chromavel");
+    let first = temporary("convert-1.chromavel");
+    let second = temporary("convert-2.chromavel");
+    save_scene("image-100", &input);
+    let report = cli(&["convert", text(&input), text(&first), "--no-thumbnail"]).unwrap();
+    assert!(report.contains("-> "), "{report}");
+    cli(&["convert", text(&first), text(&second), "--no-thumbnail"]).unwrap();
+    assert_eq!(
+        std::fs::read(&first).unwrap(),
+        std::fs::read(&second).unwrap()
+    );
+    assert!(!temporary("convert-1.chromavel.partial").exists());
+
+    let mut project = read_project(
+        BufReader::new(File::open(&second).unwrap()),
+        &Limits::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            project.manifest.created.as_str(),
+            project.manifest.modified.as_str()
+        ),
+        (CREATED, MODIFIED)
+    );
+    assert!(project.report.is_clean(), "{:?}", project.report);
+    let hashes: Vec<_> = project.available_assets().collect();
+    assert_eq!(hashes.len(), 1);
+    assert!(project.asset(hashes[0]).unwrap().is_some());
+}
+
+#[test]
+fn convert_of_a_bad_file_leaves_the_output_untouched() {
+    let input = temporary("bad.chromavel");
+    let output = temporary("kept.chromavel");
+    std::fs::write(&input, b"PK\x03\x04 truncated").unwrap();
+    std::fs::write(&output, b"previous").unwrap();
+    let error = cli(&["convert", text(&input), text(&output), "--no-thumbnail"])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("format."), "{error}");
+    assert_eq!(std::fs::read(&output).unwrap(), b"previous");
+    assert!(!temporary("kept.chromavel.partial").exists());
+}
+
+#[test]
+#[ignore = "needs a GPU adapter (hardware or Lavapipe)"]
+fn render_draws_a_project_as_it_draws_its_script() {
+    for name in ["image-100", "text-latin", "shapes"] {
+        let project = temporary(&format!("{name}.chromavel"));
+        save_scene(name, &project);
+        let from_script = temporary(&format!("{name}-script.png"));
+        let from_project = temporary(&format!("{name}-project.png"));
+        for (source, output) in [(scene(name), &from_script), (project, &from_project)] {
+            cli(&[
+                "render",
+                text(&source),
+                "--adapter",
+                "software",
+                "-o",
+                text(output),
+            ])
+            .unwrap();
+        }
+        let (expected, actual) = (
+            read_png(&from_script).unwrap(),
+            read_png(&from_project).unwrap(),
+        );
+        assert_eq!(
+            (expected.width, expected.height),
+            (actual.width, actual.height)
+        );
+        assert!(expected.rgba == actual.rgba, "{name} differs");
+    }
+}
+
+#[test]
+#[ignore = "needs a GPU adapter (hardware or Lavapipe)"]
+fn convert_renders_a_thumbnail_of_the_first_artboard_within_512_pixels() {
+    let input = temporary("thumbnail-in.chromavel");
+    let output = temporary("thumbnail-out.chromavel");
+    save(
+        r#"{ "steps": [{ "command": {
+            "type": "NewDocument", "name": "Large", "pageName": "Page 1",
+            "artboardName": "Artboard", "artboardSize": [1024, 768],
+            "background": { "type": "solid", "color": [0, 0, 1, 1] }
+        } }] }"#,
+        &input,
+    );
+    cli(&[
+        "convert",
+        text(&input),
+        text(&output),
+        "--adapter",
+        "software",
+    ])
+    .unwrap();
+    let mut project = read_project(
+        BufReader::new(File::open(&output).unwrap()),
+        &Limits::default(),
+    )
+    .unwrap();
+    let png = project.thumbnail().unwrap().expect("a thumbnail");
+    let path = temporary("thumbnail.png");
+    std::fs::write(&path, png).unwrap();
+    let thumbnail = read_png(&path).unwrap();
+    assert_eq!((thumbnail.width, thumbnail.height), (512, 384));
+    // The artboard's blue background, opaque.
+    assert_eq!(&thumbnail.rgba[..4], &[0, 0, 255, 255]);
+}

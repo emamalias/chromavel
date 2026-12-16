@@ -23,5 +23,7 @@ pub mod session;
 pub use chromavel_core as core;
 /// Image hashing, probing and decoding, re-exported for hosts that run jobs.
 pub use chromavel_imaging as imaging;
+/// Project files (SPEC-ENG-004).
+pub use chromavel_io as io;
 /// The renderer, re-exported for hosts that create surfaces or render offscreen.
 pub use chromavel_render as render;

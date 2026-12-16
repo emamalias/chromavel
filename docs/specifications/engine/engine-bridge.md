@@ -15,7 +15,7 @@ Defines how a host drives the engine: the `Session` API in Rust and the message 
 
 Out of scope: input events and tools (SPEC-EDT-003, M3.2), commands added by later features (each feature specification adds its own rows to the protocol).
 
-Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): `LoadDocument`, `SerializeDocument` and the `DocumentDirty` event (M2.8, file format and autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `CursorChanged` (M3.2); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `DocumentInfo.formatVersion` (M2.8), `missingAssets` (M2.5) and `missingFonts` (M2.7).
+Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): the `DocumentDirty` event (M3.11, autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `CursorChanged` (M3.2); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `missingAssets` (M2.5) and `missingFonts` (M2.7).
 
 ## 2. User stories
 
@@ -211,7 +211,7 @@ type DocumentInfo = {
   readOnly: boolean;
   pages: { id: PageId; name: string }[];
   artboards: { id: NodeId; page: PageId; name: string; size: Size }[];   // document order
-  formatVersion: number;                       // from M2.8
+  formatVersion: number;                       // the version the document was read from; the current one for a new document (M2.8)
   missingAssets: AssetHash[];                  // from M2.5
   missingFonts: string[];                      // from M2.7
 };
@@ -264,7 +264,7 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | Command | Parameters | Effect | Selection after | Label | Undoable |
 | --- | --- | --- | --- | --- | --- |
 | `NewDocument` | `name`, `pageName`, `artboardName` (base name, FR-13), `artboardSize: Size`, `background?: Paint \| null` (default white) | Replace the session's document with a new one: one page, one artboard at the origin. Cancels an active interaction; clears history; every view model sends a full state | Empty | — | No (clears history) |
-| `LoadDocument` | Serialized document | Replace the document after validation and migration | Empty | — | No (M2.8) |
+| `LoadDocument` | `bytes` (`document.json`), `formatVersion?` (default: the current version) | Replace the document after validation and migration (SPEC-ENG-004 section 7). Cancels an active interaction; clears history; returns `CommandOutcome.report: LoadReport`, also sent as a `format.load_report` notice when it is not clean | Empty | — | No (clears history) |
 | `InsertNode` | `node: NewNode` (its `name` is a base name, FR-13), `parent: ParentRef`, `index?` (default: front, the end of the child list) | Insert with a fresh ID | The new node | `command.insert_node` | Yes |
 | `DeleteNodes` | `ids?` | Remove the subtrees | Empty | `command.delete_nodes` `{count}` | Yes |
 | `SetProps` | `ids?`, `patch: PropPatch` | Apply the same patch to each node; a patch that does not match a node's kind fails the command (`op.kind_mismatch`) | Unchanged | `command.set_props` `{count}` | Yes |
@@ -304,7 +304,7 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | `GetEngineInfo` | Version, build hash, protocol version, graphics backend |
 | `GetViewModel { model: "LayerTree" \| "Selection" \| "History" \| "DocumentInfo" }` | `{ type: "ViewModel", patch }`: a full snapshot of one view model (section 6) |
 | `GetNodeProps { id }` | `{ type: "NodeProps", node: Node }`: every property of the node in op format; `op.node_not_found` for an unknown ID; `session.no_document` without a document |
-| `SerializeDocument` | Document JSON bytes (M2.8) |
+| `SerializeDocument` | `{ type: "Document", bytes, formatVersion }`: the document as `document.json` (SPEC-ENG-004); `session.no_document` without a document |
 | `ListFonts` | `{ type: "Fonts", families: FontFamily[] }`: registered families with their faces, and the bundled families that load at first use (no faces yet), in name order (SPEC-TYP-001) |
 | `GetMemoryStats` | `{ type: "MemoryStats", historyBytes, historyBudget, nodeCount, heapBytes: number \| null }`: history memory and budget, the document's node count, and the size of WebAssembly linear memory (`null` natively). Cache bytes are added with the caches (M2.4) |
 
@@ -502,4 +502,5 @@ M2.3:
 | 2026-12-16 | Step 16 done (T-0144): `/dev/engine` with the bridge inspector, which wraps the worker transport in development and test-hooks builds only; the M2.3 acceptance criteria verified. M2.3 scope implemented; the status stays Approved until the Safari check (T-0096) |
 | 2026-12-16 | M2.5 (SPEC-AST-001, ADR-023): `host_request` and `host_reply` added with `Job` requests; `ImportImage` added, answered when its import job finishes (`Session::submit`; `Session::dispatch` refuses it with `session.deferred_command`); `command.import_image` joins the history labels; codes `command.not_a_container` and `asset.*` |
 | 2026-12-16 | M2.7 (SPEC-TYP-001, T-0163): `LoadFont` host requests answered with `Font { bytes }`; `EditText` and `RegisterFont` commands, `CommandOutcome.fonts`, the `ListFonts` query; `DocumentInfo.missingFonts`; `command.edit_text` joins the history labels; codes `font.*` and `text.invalid_offset` |
+| 2026-12-16 | M2.8 (SPEC-ENG-004, T-0167): `LoadDocument` takes `document.json` bytes and returns `CommandOutcome.report`; the `SerializeDocument` query; `DocumentInfo.formatVersion`; code `format.load_report` and the `format.*` errors; `DocumentDirty` moves to M3.11 with autosave |
 | 2026-12-16 | `FrameStats` deferred from M2.4 to M3.1: in M2.4 the compositor renders through the CLI, tests and `/dev/compositor`, not through the bridge (SPEC-RND-001 section 5); `Host::request_frame` added by SPEC-RND-001 |

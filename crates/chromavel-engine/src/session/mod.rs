@@ -6,6 +6,7 @@
 //! `init`, or call it directly in-process (TR-5).
 
 mod errors;
+mod files;
 mod fonts;
 mod host;
 mod imports;
@@ -61,6 +62,9 @@ pub struct Session {
     imports: imports::Imports,
     /// Fonts and text layouts (SPEC-TYP-001 section 5).
     typesetter: Typesetter,
+    /// The file format version the document was read from; the current one
+    /// for a new document (SPEC-ENG-004).
+    format_version: u32,
 }
 
 impl Session {
@@ -90,6 +94,7 @@ impl Session {
             renderer: rendering::Attached::default(),
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
+            format_version: chromavel_io::FORMAT_VERSION,
         }
     }
 
@@ -138,7 +143,10 @@ impl Session {
                 Severity::Error,
             ));
         }
-        let reset = matches!(command, Command::NewDocument { .. });
+        let reset = matches!(
+            command,
+            Command::NewDocument { .. } | Command::LoadDocument { .. }
+        );
         if self.config.read_only && changes_document(&command) {
             // Nothing runs, so nothing is published.
             return Err(read_only());
@@ -149,6 +157,7 @@ impl Session {
         if !matches!(
             command,
             Command::NewDocument { .. }
+                | Command::LoadDocument { .. }
                 | Command::Select { .. }
                 | Command::UpdateInteraction { .. }
                 | Command::CommitInteraction { .. }
@@ -182,6 +191,7 @@ impl Session {
             read_only: self.config.read_only,
             missing_assets: &self.imports.missing,
             text: &self.typesetter,
+            format_version: self.format_version,
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -212,6 +222,10 @@ impl Session {
             Command::CommitInteraction { interaction } => self.commit_interaction(interaction),
             Command::CancelInteraction { interaction } => self.cancel_interaction(interaction),
             Command::RegisterFont { bytes } => self.register_font(bytes),
+            Command::LoadDocument {
+                bytes,
+                format_version,
+            } => self.load_document(&bytes, format_version),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
@@ -382,6 +396,7 @@ impl Session {
             }
             Query::GetMemoryStats => Ok(self.memory_stats()),
             Query::ListFonts => Ok(self.list_fonts()),
+            Query::SerializeDocument => self.serialize_document(),
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),
@@ -453,6 +468,7 @@ impl Session {
         doc.apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
             .map_err(|error| op_error(&error))?;
         self.document = Some(doc);
+        self.format_version = chromavel_io::FORMAT_VERSION;
         self.render_document();
         // An interaction is discarded with the old document.
         self.interaction = None;
@@ -461,6 +477,7 @@ impl Session {
         Ok(CommandOutcome {
             created: vec![artboard],
             fonts: Vec::new(),
+            report: None,
         })
     }
 }
@@ -525,3 +542,6 @@ mod import_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod font_tests;
+
+#[cfg(test)]
+mod file_tests;

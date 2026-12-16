@@ -135,6 +135,7 @@ impl Session {
         Ok(CommandOutcome {
             created: Vec::new(),
             fonts: faces.iter().map(face).collect(),
+            report: None,
         })
     }
 

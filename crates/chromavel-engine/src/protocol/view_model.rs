@@ -191,6 +191,9 @@ pub struct DocumentInfo {
     pub pages: Vec<PageInfo>,
     /// Artboards in document order.
     pub artboards: Vec<ArtboardInfo>,
+    /// The file format version the document was read from, the current one
+    /// for a new document (SPEC-ENG-004); a save writes the current one.
+    pub format_version: u32,
     /// Assets of the asset table that image nodes show but whose bytes the
     /// store does not have, in hash order (SPEC-AST-001 section 7).
     pub missing_assets: Vec<AssetHash>,

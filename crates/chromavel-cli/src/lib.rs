@@ -1,8 +1,9 @@
 //! Chromavel's headless command-line tool (M1.6).
 //!
-//! `chromavel render` exports an artboard of a document built by a command script
-//! ([`script`]) to a PNG with native `wgpu`, without a browser (SPEC-RND-001), or draws
-//! the M1.4 spike scene; project files replace scripts in M2.8. The binary in `main.rs`
+//! `chromavel render` exports an artboard of a project file or of a document built by a
+//! command script ([`script`]) to a PNG with native `wgpu`, without a browser
+//! (SPEC-RND-001), or draws the M1.4 spike scene; `validate` and `convert` read and
+//! rewrite project files ([`project`], SPEC-ENG-004). The binary in `main.rs`
 //! only parses arguments and prints; everything else lives here so that tests can drive
 //! it.
 
@@ -11,6 +12,7 @@
 
 pub mod golden;
 pub mod image_file;
+pub mod project;
 pub mod store;
 pub use chromavel_engine::script;
 
@@ -36,10 +38,37 @@ pub struct Cli {
 /// The subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Export an artboard of a scripted document to a PNG, or render the spike scene.
+    /// Export an artboard of a project file or a scripted document to a PNG, or render
+    /// the spike scene.
     Render(RenderArgs),
+    /// Check that a project file opens, and report what loading noticed.
+    Validate(ValidateArgs),
+    /// Rewrite a project file at the current format version.
+    Convert(ConvertArgs),
     /// Compare an image with a reference, as golden tests do; fails beyond the tolerance.
     Compare(CompareArgs),
+}
+
+/// Arguments of `chromavel validate`.
+#[derive(Debug, clap::Args)]
+pub struct ValidateArgs {
+    /// The `.chromavel` file.
+    pub file: PathBuf,
+}
+
+/// Arguments of `chromavel convert`.
+#[derive(Debug, clap::Args)]
+pub struct ConvertArgs {
+    /// The `.chromavel` file to read.
+    pub input: PathBuf,
+    /// The `.chromavel` file to write; replaced only once it is complete.
+    pub output: PathBuf,
+    /// Which GPU adapter renders the new thumbnail.
+    #[arg(long, value_enum, default_value_t = Adapter::Any)]
+    pub adapter: Adapter,
+    /// Keep the input's thumbnail instead of rendering one.
+    #[arg(long)]
+    pub no_thumbnail: bool,
 }
 
 /// Arguments of `chromavel compare`.
@@ -81,8 +110,8 @@ impl ToleranceClass {
 /// Arguments of `chromavel render`.
 #[derive(Debug, clap::Args)]
 pub struct RenderArgs {
-    /// A command script (JSON) that builds the document to export; without it, the
-    /// built-in `--scene` is rendered.
+    /// A project file (`.chromavel`) or a command script (JSON) that builds the document
+    /// to export; without it, the built-in `--scene` is rendered.
     pub script: Option<PathBuf>,
     /// Page to export from, numbered from 0.
     #[arg(long, default_value_t = 0)]
@@ -173,6 +202,9 @@ pub enum CliError {
     Script(script::ScriptError),
     /// The page or artboard asked for does not exist.
     NotFound(String),
+    /// A project file could not be read or written; the message starts with the
+    /// `format.*` code where there is one.
+    Project(String),
 }
 
 impl fmt::Display for CliError {
@@ -183,6 +215,7 @@ impl fmt::Display for CliError {
             Self::Mismatch(report) => write!(formatter, "image.mismatch: {report}"),
             Self::Script(error) => error.fmt(formatter),
             Self::NotFound(what) => write!(formatter, "cli.not_found: {what}"),
+            Self::Project(message) => formatter.write_str(message),
         }
     }
 }
@@ -217,6 +250,12 @@ pub fn run(command: &Command) -> Result<String, CliError> {
     match command {
         Command::Render(args) => render(args),
         Command::Compare(args) => compare(args),
+        Command::Validate(args) => project::validate(&args.file),
+        Command::Convert(args) => project::convert(
+            &args.input,
+            &args.output,
+            (!args.no_thumbnail).then(|| adapter(args.adapter)),
+        ),
     }
 }
 
@@ -249,17 +288,25 @@ fn render(args: &RenderArgs) -> Result<String, CliError> {
     }
 }
 
-/// Exports an artboard of the scripted document (SPEC-RND-001 FR-7).
+/// Exports an artboard of the project file or scripted document (SPEC-RND-001 FR-7).
 fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError> {
-    let json = std::fs::read_to_string(path).map_err(|error| {
-        CliError::Script(script::ScriptError::Format(format!(
-            "{}: {error}",
-            path.display()
-        )))
-    })?;
-    let mut scripted = script::run(&json)?;
-    let document = scripted
-        .session
+    let (session, mut host) = if path
+        .extension()
+        .is_some_and(|extension| extension == "chromavel")
+    {
+        let opened = project::open(path)?;
+        (opened.session, opened.host)
+    } else {
+        let json = std::fs::read_to_string(path).map_err(|error| {
+            CliError::Script(script::ScriptError::Format(format!(
+                "{}: {error}",
+                path.display()
+            )))
+        })?;
+        let scripted = script::run(&json)?;
+        (scripted.session, scripted.host)
+    };
+    let document = session
         .document()
         .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
     let page = *document
@@ -281,9 +328,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
             CliError::NotFound(format!("artboard {} of page {}", args.artboard, args.page))
         })?;
     let mut renderer = Renderer::headless(adapter(args.adapter), RendererConfig::default())?;
-    scripted
-        .host
-        .upload_images(&mut renderer, document)
+    host.upload_images(&mut renderer, document)
         .map_err(|error| CliError::NotFound(format!("an image: {}", error.code)))?;
     let image = renderer
         .render_to_image(&RenderRequest {
@@ -294,7 +339,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
                 scale: args.scale,
                 background: args.background,
             },
-            text: scripted.session.typesetter(),
+            text: session.typesetter(),
         })?
         .wait()?;
     image_file::write_png(&args.output, &image)?;
@@ -441,6 +486,33 @@ mod tests {
             panic!("not render");
         };
         assert_eq!((args.page, args.artboard, args.background), (0, 0, None));
+    }
+
+    #[test]
+    fn validate_and_convert_take_their_files() {
+        let cli = Cli::try_parse_from(["chromavel", "validate", "a.chromavel"]).unwrap();
+        let Command::Validate(args) = cli.command else {
+            panic!("not validate");
+        };
+        assert_eq!(args.file, PathBuf::from("a.chromavel"));
+        let cli = Cli::try_parse_from([
+            "chromavel",
+            "convert",
+            "a.chromavel",
+            "b.chromavel",
+            "--no-thumbnail",
+        ])
+        .unwrap();
+        let Command::Convert(args) = cli.command else {
+            panic!("not convert");
+        };
+        assert_eq!(
+            (args.input, args.output),
+            (PathBuf::from("a.chromavel"), PathBuf::from("b.chromavel"))
+        );
+        assert!(args.no_thumbnail);
+        assert_eq!(args.adapter, Adapter::Any);
+        assert!(Cli::try_parse_from(["chromavel", "convert", "a.chromavel"]).is_err());
     }
 
     #[test]

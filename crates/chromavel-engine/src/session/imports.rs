@@ -326,6 +326,7 @@ impl Session {
         Ok(CommandOutcome {
             created: vec![id],
             fonts: Vec::new(),
+            report: None,
         })
     }
 

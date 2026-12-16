@@ -6,7 +6,7 @@
 
 use std::fmt;
 use std::fs::File;
-use std::io::{BufReader, BufWriter};
+use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use chromavel_engine::render::Image;
@@ -62,17 +62,28 @@ impl std::error::Error for ImageFileError {}
 ///
 /// [`ImageFileError::Io`] if the file cannot be created or written.
 pub fn write_png(path: &Path, image: &Image) -> Result<(), ImageFileError> {
-    let io = |source| ImageFileError::Io {
+    let file = File::create(path).map_err(|source| ImageFileError::Io {
         path: path.to_owned(),
         source,
-    };
-    let file = File::create(path).map_err(io)?;
-    let mut encoder = png::Encoder::new(BufWriter::new(file), image.width, image.height);
+    })?;
+    encode_png(BufWriter::new(file), image).map_err(|source| ImageFileError::Io {
+        path: path.to_owned(),
+        source,
+    })
+}
+
+/// Encodes `image` as an 8-bit RGBA PNG into `writer`.
+///
+/// # Errors
+///
+/// When `writer` fails.
+pub fn encode_png<W: Write>(writer: W, image: &Image) -> std::io::Result<()> {
+    let mut encoder = png::Encoder::new(writer, image.width, image.height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let to_io = |error: png::EncodingError| match error {
-        png::EncodingError::IoError(source) => io(source),
-        other => io(std::io::Error::other(other)),
+        png::EncodingError::IoError(source) => source,
+        other => std::io::Error::other(other),
     };
     let mut writer = encoder.write_header().map_err(to_io)?;
     writer

@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 14 |
+| v0.1 (MVP) | 29 | 15 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.9 (hit testing and spatial queries): [SPEC-ENG-005](../specifications/engine/hit-testing.md) approved (T-0053); point queries done (T-0054); rectangle queries and the performance test in T-0170. M2.8 (project file format) is done: the `document.json` encoding (T-0165), `chromavel-io` with the container, migrations and limits (T-0166), `LoadDocument`, `SerializeDocument` and the CLI's `validate` and `convert` (T-0167), and the version 1 fixture, the JSON Schema, the loader fuzz test and the save and load times (T-0168).
+**Next milestone:** M3.1 (viewport navigation): [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) to be approved and implemented (T-0070), with the input-latency spike (T-0023). M2.9 (hit testing and spatial queries) is done: point queries (T-0054), and rectangle queries with the property and performance tests (T-0170), in `chromavel-core::hit` ([SPEC-ENG-005](../specifications/engine/hit-testing.md)).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -53,7 +53,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Done |
 | M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Done |
-| M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | [SPEC-ENG-005](../specifications/engine/hit-testing.md) | In progress |
+| M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | [SPEC-ENG-005](../specifications/engine/hit-testing.md) | Done |
 
 ## Phase 3 — [Editor](phase-03-editor.md)
 
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.9 | Done: SPEC-ENG-005 steps 1 – 3 (T-0053, T-0054, T-0170). Every acceptance criterion was verified against the unit tests T-1 – T-11, the T-12 property test (10,000 cases in release, compared with a brute-force filter, order included), and T-14: a worst-case point query on 1,002 nodes took about 140 µs in release against the 0.5 ms budget. M2.9 is the last milestone of phase 2. |
 | 2026-12-16 | M2.9 | Spec ready: SPEC-ENG-005 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0053): geometry hit tests in `chromavel-core::hit` computed in local space; hidden and locked nodes transparent to hits; artboards hit behind their content and entered at top scope; rectangle queries by visual bounds clipped by clipping artboards; no bridge query (ADR-017); checklist mapped to T-0054 and T-0170. |
 | 2026-12-16 | M2.7 | Done: SPEC-TYP-001 steps 1 – 13 in #83 – #88 (T-0050, T-0160 – T-0164). Verified against running code: the five text goldens (Latin paragraphs, scripts, missing family and glyph, 25% and 800%) on Lavapipe and, pixel-identical to the references, in Chromium and Firefox through `/dev/compositor` (WebKit in CI); glyph positions of the corpus equal natively and in WebAssembly (T-10); wrapping, re-wrapping on width change, fallback, missing-glyph boxes, substitutions and geometry by the unit tests; 20,000 fuzz cases of random text, widths and damaged fonts without a panic in release; the engine at 1,520.9 kB Brotli of its 3,000 kB budget. |
 | 2026-12-16 | M2.6 | Done: SPEC-VEC-001 steps 1 – 10 in #79 – #82 (T-0048, T-0157 – T-0159). Verified against running code: the four shape goldens on Lavapipe and in browsers, settled rasters equal to direct rasterization at 10%, 100%, 800% and 6,400% (T-8), no rasterization while the scale changes (T-9), visible regions for oversized shapes (T-10), 500 shapes refined in 20.8 ms natively, shape changes with undo through the session. Open: the 30 fps criterion on the reference document, which needs text (M2.7) and is measured with T-0091. |

@@ -176,8 +176,8 @@ flowchart LR
 - **Testing:** unit tests for rotated and nested nodes, strokes without fill, overlapping order, locked and hidden nodes, clipped content; property test comparing rectangle queries with brute-force bounds checks.
 - **Performance:** point query on a 1,000-node document under 0.5 ms.
 - **Acceptance criteria:**
-  - [ ] A stroke-only shape is hit on its stroke and not in its empty interior.
-  - [ ] Hidden and locked nodes are excluded according to the specification.
-  - [ ] Content clipped by an artboard is not hit outside the artboard.
-  - [ ] Results are ordered front to back.
+  - [x] A stroke-only shape is hit on its stroke and not in its empty interior.
+  - [x] Hidden and locked nodes are excluded according to the specification.
+  - [x] Content clipped by an artboard is not hit outside the artboard.
+  - [x] Results are ordered front to back.
 - **Complexity:** Medium

@@ -56,7 +56,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | SPEC-AST-001 | [Local asset store](assets/local-asset-store.md) | M2.5 | Implemented |
 | SPEC-VEC-001 | [Basic shapes](vector/basic-shapes.md) | M2.6, M3.5 | Approved |
 | SPEC-TYP-001 | [Text foundation](typography/text-foundation.md) | M2.7 | Approved |
-| SPEC-ENG-005 | [Hit testing](engine/hit-testing.md) | M2.9 | Approved |
+| SPEC-ENG-005 | [Hit testing](engine/hit-testing.md) | M2.9 | Implemented |
 | SPEC-EDT-001 | [Viewport navigation](editor/viewport-navigation.md) | M3.1 | Draft |
 | SPEC-EDT-002 | [Selection and transform](editor/selection-and-transform.md) | M3.3, M3.4 | Draft |
 | SPEC-EDT-010 | [Application shell and design system](editor/application-shell.md) | M1.5 | Implemented |

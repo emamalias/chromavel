@@ -92,8 +92,25 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
 
 /// Renders `scene` and checks it against the reference `name`.
 fn check_scene(name: &str, scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
+    check_scene_within(
+        name,
+        scene,
+        size_css_px,
+        device_pixel_ratio,
+        Tolerance::SAME_BACKEND,
+    )
+}
+
+/// [`check_scene`] with a given tolerance.
+fn check_scene_within(
+    name: &str,
+    scene: &str,
+    size_css_px: u32,
+    device_pixel_ratio: f64,
+    tolerance: Tolerance,
+) -> Image {
     let image = render_scene(scene, size_css_px, device_pixel_ratio);
-    if let Err(failure) = Harness::for_repository().check(name, &image, Tolerance::SAME_BACKEND) {
+    if let Err(failure) = Harness::for_repository().check(name, &image, tolerance) {
         panic!("{name}: {failure}");
     }
     image
@@ -236,8 +253,20 @@ fn shapes_edge_cases() {
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
 fn shapes_rotated_and_flipped() {
-    // SPEC-VEC-001 T-7.
-    check_scene("shape-transforms", "shape-transforms", SCENE_SIZE_PX, 1.0);
+    // SPEC-VEC-001 T-7. Lavapipe versions sample the rotated and flipped atlas content
+    // differently: Mesa 24.0.5 (the pinned reference) and 26.3 differ by one code value
+    // on 132 of 65,536 pixels, so one code value per channel does not count here.
+    let sampled = Tolerance {
+        channel: 1,
+        ..Tolerance::SAME_BACKEND
+    };
+    check_scene_within(
+        "shape-transforms",
+        "shape-transforms",
+        SCENE_SIZE_PX,
+        1.0,
+        sampled,
+    );
 }
 
 #[test]

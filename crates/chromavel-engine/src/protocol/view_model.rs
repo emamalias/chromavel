@@ -173,8 +173,7 @@ impl From<chromavel_core::HistoryState> for HistoryView {
     }
 }
 
-/// The document's identity, pages and artboards. `readOnly` arrives with
-/// read-only sessions (step 13); `formatVersion`, `missingAssets` and
+/// The document's identity, mode, pages and artboards. `formatVersion`, `missingAssets` and
 /// `missingFonts` with M2.8, M2.5 and M2.7.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -186,6 +185,8 @@ pub struct DocumentInfo {
     pub name: String,
     /// The document revision, a 64-bit count, as a decimal string.
     pub revision: String,
+    /// The session is read-only (FR-12).
+    pub read_only: bool,
     /// Pages in document order.
     pub pages: Vec<PageInfo>,
     /// Artboards in document order.

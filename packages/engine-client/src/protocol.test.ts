@@ -51,7 +51,7 @@ test("an init message type-checks with the generated config", () => {
   const init: ToEngine = {
     kind: "init",
     protocol: PROTOCOL_VERSION,
-    config: { locale: "en", debug: false },
+    config: { locale: "en", debug: false, readOnly: false },
   };
   expect(init.kind).toBe("init");
 });

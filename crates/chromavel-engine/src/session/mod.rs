@@ -26,7 +26,7 @@ pub use host::{Host, SequentialHost};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
 pub use resolvers::LABELS;
 
-use self::errors::{no_document, op_error, unknown};
+use self::errors::{no_document, op_error, read_only, unknown};
 use self::host::HostIds;
 use crate::protocol::{
     Command, CommandOutcome, EngineError, EngineEvent, EngineInfo, Query, QueryResult, SelectMode,
@@ -108,6 +108,10 @@ impl Session {
     /// The command's [`EngineError`]; a failed command changes nothing.
     pub fn dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
         let reset = matches!(command, Command::NewDocument { .. });
+        if self.config.read_only && changes_document(&command) {
+            // Nothing runs, so nothing is published.
+            return Err(read_only());
+        }
         // Committing the active interaction first is a step of its own: it
         // stays committed if the command then fails, and its history patch
         // is sent either way.
@@ -140,6 +144,7 @@ impl Session {
             document: self.document.as_ref(),
             selection: &self.selection,
             history: self.history.state(),
+            read_only: self.config.read_only,
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -320,9 +325,20 @@ impl Session {
                     node: Box::new(node.clone()),
                 })
             }
+            Query::GetMemoryStats => Ok(self.memory_stats()),
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),
+        }
+    }
+
+    /// `GetMemoryStats`.
+    fn memory_stats(&self) -> QueryResult {
+        QueryResult::MemoryStats {
+            history_bytes: self.history.memory() as u64,
+            history_budget: self.history.budget() as u64,
+            node_count: self.document.as_ref().map_or(0, Document::node_count) as u64,
+            heap_bytes: heap_bytes(),
         }
     }
 
@@ -391,6 +407,36 @@ impl Session {
     }
 }
 
+/// Whether a command changes the document, and so fails in a read-only
+/// session (FR-12): every registered command, `Undo`, `Redo` and the
+/// interaction commands. `NewDocument` opens a document rather than change
+/// one; `Select` changes only the selection.
+fn changes_document(command: &Command) -> bool {
+    CommandKind::of(command).is_some()
+        || matches!(
+            command,
+            Command::Undo
+                | Command::Redo
+                | Command::BeginInteraction { .. }
+                | Command::UpdateInteraction { .. }
+                | Command::CommitInteraction { .. }
+                | Command::CancelInteraction { .. }
+        )
+}
+
+/// Size of WebAssembly linear memory in bytes.
+#[cfg(target_arch = "wasm32")]
+fn heap_bytes() -> Option<u64> {
+    const PAGE: u64 = 65_536;
+    Some(core::arch::wasm32::memory_size::<0>() as u64 * PAGE)
+}
+
+/// Natively there is no linear memory to report.
+#[cfg(not(target_arch = "wasm32"))]
+const fn heap_bytes() -> Option<u64> {
+    None
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -405,3 +451,6 @@ mod view_model_tests;
 
 #[cfg(test)]
 mod interaction_tests;
+
+#[cfg(test)]
+mod read_only_tests;

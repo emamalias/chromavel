@@ -34,6 +34,11 @@ pub(crate) fn no_document() -> EngineError {
     EngineError::new(codes::NO_DOCUMENT, Severity::Error)
 }
 
+/// `session.read_only`.
+pub(crate) fn read_only() -> EngineError {
+    EngineError::new(codes::READ_ONLY, Severity::Error)
+}
+
 /// `session.nothing_selected`.
 pub(crate) fn nothing_selected() -> EngineError {
     EngineError::new(codes::NOTHING_SELECTED, Severity::Error)

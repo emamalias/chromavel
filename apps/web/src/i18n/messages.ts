@@ -103,6 +103,7 @@ const en = {
   "error.session.no_document": "Open or create a design first.",
   "error.session.no_interaction": "That change has already ended.",
   "error.session.nothing_selected": "Select a layer first.",
+  "error.session.read_only": "This design is open for viewing only.",
   "error.gpu.error": "The graphics device reported an error. Reload the page to continue.",
   "error.gpu.device_lost": "The graphics device was lost and could not be recovered.",
 } as const;

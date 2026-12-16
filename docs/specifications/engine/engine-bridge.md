@@ -424,7 +424,7 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 - [ ] The development panel reflects engine state without holding document data (M2.3).
 - [ ] The performance budgets TR-1, TR-2 and TR-3 hold in a browser (T-4, T-9).
 - [ ] `apply_remote` and `subscribe_transactions` behave as specified, and selection tolerates external changes (T-15).
-- [ ] A read-only session rejects every document-mutating command (T-6).
+- [x] A read-only session rejects every document-mutating command (T-6).
 - [x] TypeScript message types are generated; CI fails when they are stale.
 - [x] A deliberate engine panic leads to the recovery screen, not a frozen UI. Verified 2026-12-15 by SPEC-EDT-010 T-19 (M1.5) in Chromium, Firefox and WebKit: the panic opens the recovery alert dialog.
 - [ ] The integration script passes unchanged against native and WebAssembly builds.
@@ -458,7 +458,7 @@ M2.3:
 - [x] 10. View-model builder with incremental patches and revisions; `GetViewModel`; `GetNodeProps` (T-4 natively). Done in [T-0138](../../tasks/backlog.md); `DocumentInfo.readOnly` comes with read-only mode in step 13, and the builder's full rebuild per change is [TD-33](../../tasks/technical-debt.md).
 - [x] 11. Zustand stores and patch application in `engine-client`, with snapshot recovery on a revision gap (T-7). Done in [T-0139](../../tasks/backlog.md).
 - [x] 12. UI-driven interaction commands (T-16). Done in [T-0140](../../tasks/backlog.md); observers of committed interactions come with `subscribe_transactions` in step 14.
-- [ ] 13. Read-only mode with `SessionConfig.readOnly`; memory stats query (T-6).
+- [x] 13. Read-only mode with `SessionConfig.readOnly`; memory stats query (T-6). Done in [T-0141](../../tasks/backlog.md).
 - [ ] 14. `apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, and `subscribe_transactions` (SPEC-COL-001 steps 4 and 6; T-15).
 - [ ] 15. The shared script in WebAssembly and in browsers (T-2, T-3), performance tests (T-9), fuzz (T-10).
 - [ ] 16. Development panel and bridge inspector; update documentation and statuses.

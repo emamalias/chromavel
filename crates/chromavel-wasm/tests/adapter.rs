@@ -86,6 +86,23 @@ fn t1_get_engine_info_round_trip() {
 }
 
 #[wasm_bindgen_test]
+fn memory_stats_report_the_size_of_linear_memory() {
+    let mut bridge = ready_bridge();
+    let result = only(
+        &bridge
+            .handle(&parse(
+                r#"{"kind":"query","id":13,"query":{"type":"GetMemoryStats"}}"#,
+            ))
+            .unwrap(),
+    );
+    let value = get(&result, "value");
+    assert_eq!(get(&value, "type"), "MemoryStats");
+    let heap = get(&value, "heapBytes").as_f64().unwrap();
+    assert!(heap >= 65_536.0 && heap % 65_536.0 == 0.0);
+    assert_eq!(get(&value, "nodeCount"), 0);
+}
+
+#[wasm_bindgen_test]
 fn t1_undecodable_message_with_id_is_a_failed_result() {
     let mut bridge = ready_bridge();
     let result = only(

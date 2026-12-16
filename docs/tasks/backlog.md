@@ -31,7 +31,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
-| T-0046 | Cross-backend golden set in browsers through `/dev/compositor` (WebGL2 on SwiftShader in CI, WebGPU locally with `CHROMAVEL_E2E_GPU=1`) and the performance test T-12; verify and close M2.4 (steps 13 – 14) | ops | M2.4 | [SPEC-RND-001](../specifications/rendering/compositor.md) §13, [testing-strategy.md](../development/testing-strategy.md#golden-image-tests) | M | T-0148, T-0150 | Not started |
 | T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L (split) | T-0046, T-0044 | Not started |
 | T-0048 | **Spike:** vector rasterizer candidates behind the `Rasterizer` trait; quality, speed, size; record ADR | spike | M2.6 | [OQ-02](../architecture/open-questions.md#oq-02-vector-rasterizer) | M | T-0046 | Not started |
 | T-0049 | Approve SPEC-VEC-001; implement shape rendering | build | M2.6 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) §13 | L (split) | T-0048 | Not started |
@@ -116,6 +115,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0046 | Cross-backend golden set in browsers: scripts in `chromavel_engine::script`, `CompositorHarness`, the compositor worker and `/dev/compositor`, `apps/web/e2e/compositor.spec.ts` (T-13); performance test T-12; M2.4 verified and closed (SPEC-RND-001 steps 13 – 14) | 2026-12-16 |
 | T-0150 | Frame scheduling: `Host::request_frame`, `Session::attach_renderer`, `render_frame`, `set_viewport` and `recover_renderer`; change sets fed to the renderer; `Refining` asks for another frame; `Renderer::recover` after device loss; T-10 (SPEC-RND-001 steps 11 – 12) | 2026-12-16 |
 | T-0149 | Content cache with least-recently-used eviction within the byte budget, `RenderStats` evictions and over-budget notice; `Renderer::apply_changes` with the invalidation table; dirty tracking and idle frames; headless screen target; T-8, T-9, T-11 (SPEC-RND-001 steps 9 – 10) | 2026-12-16 |
 | T-0148 | Export mode (`RenderMode::Export` with `ExportArea`, scale and background) and read-back; `chromavel render <script.json>` with `--page`, `--artboard`, `--scale`, `--background`; golden `export-transparent` and a CLI test for T-7 (SPEC-RND-001 step 8) | 2026-12-16 |

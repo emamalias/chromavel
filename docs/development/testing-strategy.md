@@ -55,7 +55,7 @@ flowchart BT
 
 ## Golden image tests
 
-**Harness.** Golden tests live in `crates/chromavel-cli/tests/golden.rs`. Each renders a scene with the headless renderer on the software adapter, at a device-pixel ratio of 1, and passes the image to `chromavel_cli::golden::Harness::check` with its reference name and a tolerance class; references are PNGs under `tests/golden/`. `chromavel render` draws the spike scene from the command line, and `chromavel render <script.json>` exports an artboard of a scene script (`--page`, `--artboard`, `--scale`, `--background`); and `chromavel compare <expected> <actual> --tolerance <class>` applies the same comparison to any two PNGs, which the browser test of the spike scene uses (`apps/web/e2e/render-spike.spec.ts`). Compositor scenes are documents built by command scripts in `tests/golden/scenes/` (bridge commands run through a session, `chromavel_cli::script`; SPEC-RND-001), until project files arrive with M2.8. Introduced in [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness).
+**Harness.** Golden tests live in `crates/chromavel-cli/tests/golden.rs`. Each renders a scene with the headless renderer on the software adapter, at a device-pixel ratio of 1, and passes the image to `chromavel_cli::golden::Harness::check` with its reference name and a tolerance class; references are PNGs under `tests/golden/`. `chromavel render` draws the spike scene from the command line, and `chromavel render <script.json>` exports an artboard of a scene script (`--page`, `--artboard`, `--scale`, `--background`); and `chromavel compare <expected> <actual> --tolerance <class>` applies the same comparison to any two PNGs, which the browser test of the spike scene uses (`apps/web/e2e/render-spike.spec.ts`). Compositor scenes are documents built by command scripts in `tests/golden/scenes/` (bridge commands run through a session, `chromavel_engine::script`; SPEC-RND-001); `apps/web/e2e/compositor.spec.ts` draws the same scripts with the compositor in the browser through `/dev/compositor` and compares each with its reference at the cross-backend tolerance (WebGL2 everywhere it is available, WebGPU in Chromium with `CHROMAVEL_E2E_GPU=1`), until project files arrive with M2.8. Introduced in [M1.6](../roadmap/phase-01-foundation.md#m16--headless-cli-and-golden-image-harness).
 
 **Determinism.**
 
@@ -77,7 +77,7 @@ A test may declare a looser tolerance only with a comment giving the reason (for
 
 **Failure output.** On a mismatch the harness writes `expected.png`, `actual.png` and `difference.png` to `target/golden/<name>/`, and the failure message gives the number of differing pixels and the largest difference. In the difference image, unchanged pixels are the reference in dark grey, differences within the per-channel allowance yellow and beyond it magenta, brighter when larger. CI uploads `target/golden/` as an artifact.
 
-**Running.** `just test-golden` runs the golden tests and the renderer's tests that need an adapter (`gpu_tests` in `chromavel-render`); they need Lavapipe (`mesa-vulkan-drivers` on Debian and Ubuntu, `vulkan-swrast` on Arch). Plain `cargo test` skips them (`#[ignore]`), because the Rust job has no adapter. A Lavapipe other than the pinned one stays within the same-backend class on the current scenes; if it does not, trust CI.
+**Running.** `just test-golden` runs the golden tests and the tests that need an adapter (`gpu_tests` in `chromavel-render`, `rendering_tests` in `chromavel-engine`, the CLI's `render` tests); they need Lavapipe (`mesa-vulkan-drivers` on Debian and Ubuntu, `vulkan-swrast` on Arch). Plain `cargo test` skips them (`#[ignore]`), because the Rust job has no adapter. A Lavapipe other than the pinned one stays within the same-backend class on the current scenes; if it does not, trust CI.
 
 **Adding a golden test.** Write the scene as a command script in `tests/golden/scenes/` and add a test to `crates/chromavel-cli/tests/golden.rs` that renders it (typically 256 × 256, with `check_scene`) or otherwise renders one small scene and calls `Harness::for_repository().check("<name>", &image, Tolerance::SAME_BACKEND)`, marked `#[ignore = "needs Lavapipe; run with just test-golden"]` like the others. Create its reference with `just golden-update <name>` and commit `tests/golden/<name>.png`.
 
@@ -129,6 +129,8 @@ Targets are in [non-functional-requirements.md](../product/non-functional-requir
 ## Performance tests
 
 Budgets and method are in [performance-guidelines.md](performance-guidelines.md). In short: Criterion micro-benchmarks for engine functions; a frame-time harness that replays input scripts against the reference document and reports percentiles; size checks for the WebAssembly binary and JavaScript bundles; startup timing in Playwright. Size checks gate every change; timing checks compare against a stored baseline with a noise margin and gate changes labeled `perf` and nightly runs.
+
+Until the frame-time harness exists, the compositor's TR-2 budget is a GPU test that needs a hardware adapter and is run by hand: `cargo test -p chromavel-render --release --lib perf_ -- --ignored --nocapture` (SPEC-RND-001 T-12).
 
 ## Coverage
 

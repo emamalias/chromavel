@@ -31,9 +31,9 @@ export interface RenderSpikeError {
 
 /// See `RenderSpikeError` above.
 #[derive(Serialize)]
-struct SpikeError {
-    code: &'static str,
-    debug: String,
+pub(crate) struct SpikeError {
+    pub(crate) code: &'static str,
+    pub(crate) debug: String,
 }
 
 impl From<RenderError> for SpikeError {
@@ -57,14 +57,14 @@ struct SpikeInfo {
     max_texture_dimension_2d: u32,
 }
 
-fn to_js(value: &impl Serialize) -> JsValue {
+pub(crate) fn to_js(value: &impl Serialize) -> JsValue {
     // Plain objects of strings, numbers and booleans always convert.
     value
         .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
         .unwrap_or(JsValue::UNDEFINED)
 }
 
-fn js_error(error: impl Into<SpikeError>) -> JsValue {
+pub(crate) fn js_error(error: impl Into<SpikeError>) -> JsValue {
     to_js(&error.into())
 }
 

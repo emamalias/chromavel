@@ -1,6 +1,7 @@
 //! Command scripts: documents built by running bridge commands through a session
-//! (SPEC-RND-001 section 7). Until project files arrive (M2.8), scripts are how the CLI
-//! and the golden tests describe a document.
+//! (SPEC-RND-001 section 7). Until project files arrive (M2.8), scripts are how the CLI,
+//! the golden tests and the browser's golden run (`/dev/compositor`) describe a document.
+//! Behind the `script` feature.
 //!
 //! A script is a JSON object:
 //!
@@ -23,9 +24,9 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use chromavel_engine::protocol::{Command, SessionConfig};
-use chromavel_engine::render::Viewport;
-use chromavel_engine::session::{SequentialHost, Session};
+use crate::protocol::{Command, SessionConfig};
+use crate::render::Viewport;
+use crate::session::{SequentialHost, Session};
 use serde_json::Value;
 
 /// A document built from a script.
@@ -139,10 +140,9 @@ fn parse_view(view: &Value) -> Result<Viewport, ScriptError> {
         origin.and_then(|origin| number(origin.get(1))),
         number(view.get("zoom")),
     ) {
-        (Some(x), Some(y), Some(zoom)) if zoom > 0.0 => Ok(Viewport::new(
-            chromavel_engine::core::Point::new(x, y),
-            zoom,
-        )),
+        (Some(x), Some(y), Some(zoom)) if zoom > 0.0 => {
+            Ok(Viewport::new(crate::core::Point::new(x, y), zoom))
+        }
         _ => Err(ScriptError::Format(
             "`view` needs `origin` [x, y] and a positive `zoom`".to_owned(),
         )),
@@ -219,10 +219,7 @@ mod tests {
         assert!(scripted.bindings.contains_key("rect"));
         assert_eq!(
             scripted.view,
-            Some(Viewport::new(
-                chromavel_engine::core::Point::new(-10.0, -10.0),
-                2.0
-            ))
+            Some(Viewport::new(crate::core::Point::new(-10.0, -10.0), 2.0))
         );
     }
 

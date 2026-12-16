@@ -88,10 +88,10 @@ flowchart LR
 - **Testing:** golden images for ordering, nested transforms, rotation, opacity, group opacity versus per-child opacity, artboard clipping, HiDPI scale; invalidation tests asserting that a transform-only change does not re-produce content.
 - **Performance:** 1,000 rectangles composite in under 4 ms on the reference laptop; no GPU work when nothing is dirty.
 - **Acceptance criteria:**
-  - [ ] Golden tests pass on WebGPU, WebGL2 and the CI software adapter.
-  - [ ] A group at 50% opacity with overlapping children renders as a flattened group, not as individually transparent children.
-  - [ ] Changing one node's opacity redraws without rebuilding any content texture.
-  - [ ] Cache memory stays within the configured budget under a stress test.
+  - [x] Golden tests pass on WebGPU, WebGL2 and the CI software adapter.
+  - [x] A group at 50% opacity with overlapping children renders as a flattened group, not as individually transparent children.
+  - [x] Changing one node's opacity redraws without rebuilding any content texture.
+  - [x] Cache memory stays within the configured budget under a stress test.
 - **Complexity:** Large
 
 ## M2.5 — Image nodes and asset store

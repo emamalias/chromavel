@@ -9,11 +9,14 @@ license.workspace = true
 [features]
 # Debug-only queries such as `DebugPanic` (SPEC-ENG-003, "M1.3 subset"). Never enabled in builds served to users.
 test-hooks = []
+# Command scripts (`script`): documents built from bridge commands, for the CLI and golden runs.
+script = ["dep:serde_json"]
 
 [dependencies]
 chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
 chromavel-render = { path = "../chromavel-render", version = "0.1.0" }
 serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", optional = true }
 
 [dev-dependencies]
 # The document-data types are generated with the protocol (SPEC-ENG-003 section 5).

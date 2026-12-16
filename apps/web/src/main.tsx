@@ -21,6 +21,7 @@ import { installTestHooks } from "./app/test-hooks";
 import { registerAppCommands } from "./commands/app-commands";
 import { createCommandRegistry } from "./commands/registry";
 import { isApplePlatform } from "./commands/shortcuts";
+import { createInspector } from "./dev/inspector";
 import { applyLocale } from "./i18n/locale";
 import { locales } from "./i18n/messages";
 import { createEngineStore } from "./stores/engine";
@@ -63,7 +64,14 @@ createRoot(root).render(
 function startApplication(): Services {
   // Time from start to `ready` (SPEC-ENG-003 TR-7), read by T-18 through the User Timing API.
   performance.mark("engine:start");
-  const client = startEngine({ config: { locale, debug: developmentBuild, readOnly: false } });
+  // Written out like the development routes' condition, so that production builds drop the
+  // inspector (SPEC-ENG-003 section 8).
+  const inspector =
+    import.meta.env.DEV || import.meta.env.MODE === "test-hooks" ? createInspector() : null;
+  const client = startEngine(
+    { config: { locale, debug: developmentBuild, readOnly: false } },
+    inspector?.wrap,
+  );
   client.ready.then(
     () => performance.measure("engine:ready", "engine:start"),
     () => undefined,
@@ -74,6 +82,8 @@ function startApplication(): Services {
   registerAppCommands(commands);
   return {
     engine: createEngineStore(client),
+    client,
+    inspector: inspector?.store ?? null,
     theme,
     ui: createUiStore(),
     commands,

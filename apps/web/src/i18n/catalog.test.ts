@@ -15,7 +15,7 @@ import {
   textDirection,
 } from "./catalog";
 import { applyLocale } from "./locale";
-import { catalog, errorMessage } from "./messages";
+import { catalog, errorMessage, labelMessage } from "./messages";
 
 const constructed = vi.hoisted(() => ({ count: 0 }));
 vi.mock("intl-messageformat", async (importOriginal) => {
@@ -106,6 +106,15 @@ test("t1 the pseudo-locale accents literal text and leaves parameters untouched"
   expect(t("a.param", { name: "Ada" })).toBe("[Ĥéļļö, Ada]");
   expect(t("a.plural", { count: 2 })).toBe("[2 ļàýéŕš]");
   expect(t("a.select", { kind: "image" })).toBe("[Îɱàĝé]");
+});
+
+test("history labels format with their count; an unknown code shows the code", () => {
+  expect(labelMessage({ code: "command.insert_node" })).toBe("Insert layer");
+  expect(labelMessage({ code: "command.delete_nodes", params: { count: 3 } })).toBe(
+    "Delete 3 layers",
+  );
+  expect(labelMessage({ code: "command.delete_nodes" })).toBe("command.delete_nodes");
+  expect(labelMessage({ code: "command.not_known" })).toBe("command.not_known");
 });
 
 test("t2 negotiateLocale prefers exact, then language, then English", () => {

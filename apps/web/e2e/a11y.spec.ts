@@ -75,6 +75,15 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoAxeViolations(page, "recovery dialog");
     });
 
+    test("t11 engine development panel", async ({ page }) => {
+      await page.goto("/dev/engine");
+      await expect(page.getByRole("heading", { level: 1, name: "Engine" })).toBeVisible();
+      await page.getByRole("button", { name: "New document" }).click();
+      await page.getByRole("button", { name: "Insert ellipse" }).click();
+      await expect(page.getByText("1 layer selected")).toBeVisible();
+      await expectNoAxeViolations(page, "engine panel");
+    });
+
     test("t11 component gallery", async ({ page }) => {
       await page.goto("/dev/components");
       await expect(page.getByRole("heading", { level: 1, name: "Components" })).toBeVisible();

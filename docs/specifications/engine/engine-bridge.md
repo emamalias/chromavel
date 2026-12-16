@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved; M1.3 scope implemented (2026-12-15) except the manual Safari check (T-0096); M2.3 scope approved (2026-12-16, T-0044) |
+| **Status** | Approved; M1.3 scope implemented (2026-12-15) except the manual Safari check (T-0096); M2.3 scope implemented (2026-12-16) |
 | **Milestone** | [M1.3](../../roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap) (envelope and lifecycle), [M2.3](../../roadmap/phase-02-core-engine.md#m23--session-and-bridge-protocol) (commands, view models) |
 | **Features** | Foundation for all editor features; PR-30, PR-33 |
 | **Priority** | P0 |
@@ -420,8 +420,8 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 - [x] The web app shows engine information obtained through `GetEngineInfo` (M1.3).
 - [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3). Verified in Chrome and Firefox, and in WebKit through Playwright (T-11, T-12); Safari itself: T-0096.
 - [x] Every initial command works through the worker, updates view models and is undoable where stated (M2.3). Verified by the shared script through `EngineClient` and the worker (T-3) in Chromium and Firefox; WebKit in CI.
-- [ ] Errors reach the UI with stable codes (M2.3).
-- [ ] The development panel reflects engine state without holding document data (M2.3).
+- [x] Errors reach the UI with stable codes (M2.3). Verified 2026-12-16: every rejection in the shared script carries its stable code (T-2, T-3), and the development panel shows a rejected `Ungroup`'s catalog message, "Only groups can be ungrouped.", with the code `command.not_a_group` in the inspector, in Chromium and Firefox (`dev-engine.spec.ts`; WebKit in CI).
+- [x] The development panel reflects engine state without holding document data (M2.3). Verified 2026-12-16 in Chromium and Firefox (`dev-engine.spec.ts`; WebKit in CI): `/dev/engine` renders only the client's view-model stores and sends commands; insert, duplicate, undo and select through the panel update its layer list, selection and history labels.
 - [x] The performance budgets TR-1, TR-2 and TR-3 hold in a browser (T-4, T-9). Measured 2026-12-16 in headless Chromium and Firefox on a development machine, not the reference laptop: a trivial command's round trip 0.07 – 0.10 ms on average, a single-node rename patch 245 bytes, a 5,000-row snapshot produced and applied in 16 – 25 ms; CI prints the same measures for every browser.
 - [x] `apply_remote` and `subscribe_transactions` behave as specified, and selection tolerates external changes (T-15).
 - [x] A read-only session rejects every document-mutating command (T-6).
@@ -461,7 +461,7 @@ M2.3:
 - [x] 13. Read-only mode with `SessionConfig.readOnly`; memory stats query (T-6). Done in [T-0141](../../tasks/backlog.md).
 - [x] 14. `apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, and `subscribe_transactions` (SPEC-COL-001 steps 4 and 6; T-15). Done in [T-0142](../../tasks/backlog.md).
 - [x] 15. The shared script in WebAssembly and in browsers (T-2, T-3), performance tests (T-9), fuzz (T-10). Done in [T-0143](../../tasks/backlog.md) (native and WebAssembly runners, fuzz) and [T-0145](../../tasks/backlog.md) (browser runner, T-4 and T-9 in browsers).
-- [ ] 16. Development panel and bridge inspector; update documentation and statuses.
+- [x] 16. Development panel and bridge inspector; update documentation and statuses. Done in [T-0144](../../tasks/backlog.md).
 
 ## Open questions
 
@@ -496,3 +496,4 @@ M2.3:
 | 2026-12-16 | Section 5: `apply_remote` without a document is rejected with `RejectReason::NoDocument`, code `session.no_document` (maintainer's decision, T-0142) |
 | 2026-12-16 | Section 10: which errors of section 7 the shared script cannot reach and where they are tested; step 15 split into T-0143 (native and WebAssembly runners, fuzz) and T-0145 (browser runner, performance) |
 | 2026-12-16 | Step 15 done (T-0145): the shared script in browsers through `EngineClient` and the worker; T-4 and T-9 in browsers, whose round trip is the mean of 200 because browsers coarsen `performance.now()` |
+| 2026-12-16 | Step 16 done (T-0144): `/dev/engine` with the bridge inspector, which wraps the worker transport in development and test-hooks builds only; the M2.3 acceptance criteria verified. M2.3 scope implemented; the status stays Approved until the Safari check (T-0096) |

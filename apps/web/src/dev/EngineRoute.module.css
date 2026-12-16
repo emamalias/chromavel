@@ -1,0 +1,87 @@
+/* The engine development panel (SPEC-ENG-003 section 8). */
+@layer features {
+  .page {
+    display: grid;
+    gap: var(--space-5);
+    max-inline-size: 72rem;
+    margin-inline: auto;
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .title {
+    margin: 0;
+    font-size: var(--font-size-xl);
+  }
+
+  .intro {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .section {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-l);
+    background: var(--color-surface);
+  }
+
+  .sectionTitle {
+    margin: 0;
+    font-size: var(--font-size-l);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+  }
+
+  .facts dd {
+    margin: 0;
+  }
+
+  .layers {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .layer {
+    padding-inline-start: calc(var(--space-4) * var(--depth));
+  }
+
+  .muted {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .table caption {
+    text-align: start;
+    color: var(--color-text-muted);
+  }
+
+  .table th,
+  .table td {
+    padding: var(--space-1) var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+    text-align: start;
+  }
+}

@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 8 |
+| v0.1 (MVP) | 29 | 9 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.3 (session and bridge protocol), in progress: SPEC-ENG-003 approved for its M2.3 scope; tasks T-0130 and T-0134 – T-0144.
+**Next milestone:** M2.4 (compositor): SPEC-RND-001 is Draft and needs approval first (T-0045).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -47,7 +47,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | --- | --- | --- | --- | --- | --- | --- |
 | M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Done |
 | M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Done |
-| M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | In progress |
+| M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Not started |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Not started |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.3 | Done: steps 7 – 16 of SPEC-ENG-003 in #55 – #66 (T-0130, T-0134 – T-0143, T-0145) and the closing pull request (T-0144), with SPEC-COL-001 steps 4 and 6. Every M2.3 acceptance criterion of SPEC-ENG-003 and the phase file verified against running code: the shared script natively, in WebAssembly and in Chromium and Firefox through the worker; the browser budgets (round trip 0.07 – 0.20 ms, rename patch 245 bytes); the development panel `/dev/engine`. The Undo and Redo menu items of SPEC-ENG-002 section 8 are not in M2.3's scope and move to T-0146. |
 | 2026-12-16 | M2.3 | Spec ready: SPEC-ENG-003 approved for the M2.3 scope (T-0044) with the maintainer's decisions on open questions 4 – 7 (document data in op format, selection with IDs and bounds only, observers see committed transactions, a remote transaction cancels an active interaction); SPEC-COL-001 approved for its M2.3 part; checklist mapped to T-0134 – T-0144 and T-0130. |
 | 2026-12-16 | M2.2 | Done: steps 1 – 12 of SPEC-ENG-002 in #39 – #52 (T-0118 – T-0128, T-0127, T-0131 – T-0133) and the closing pull request (T-0129), with SPEC-COL-001 steps 1 – 3 and 5; op format version 1 approved by the maintainer; the core remote apply now, its session wrapper with M2.3 (T-0044). Every acceptance criterion of SPEC-ENG-002 and the phase file verified: the mutators are crate-private and only transactions are public; T-1, T-2, T-3, T-9 and COL-001 T-5 at 10,000 cases in the CI release run; T-4 for every error code; T-6 with 500 updates; T-8 eviction and NFR-35; T-10 per property class; T-11 at 0.12 ms apply and 0.13 ms undo for 1,000 nodes in a local release build (budget 2 ms); TR-3 history accounting exact on its workload (budget 10%); COL-001 T-3 identical natively and in WebAssembly. Open: FR-10 net no-ops are recorded (TD-32); SPEC-COL-001 step 4 waits for the session. |
 | 2026-12-16 | M2.1 | Done: SPEC-ENG-001 reviewed and approved with SPEC-ENG-002 and the M2.1–M2.2 scope of SPEC-COL-001 (T-0040, #28); text bounds through a `TextExtents` provider and ranged `EditText`, by the maintainer's decision. Steps 1 – 10 in #29 – #37 and the closing pull request (T-0108 – T-0117). Every acceptance criterion of SPEC-ENG-001 and the phase file verified: unit tests T-1 – T-4, T-9, T-10; property tests T-5 and T-6 (512 cases) passing locally and in CI; T-7 at 1.4 ms for 10,020 nodes in a local release build (budget 5 ms), after replacing SipHash with an ID hasher (TD-31); WebAssembly build and Clippy for `chromavel-core`; `cargo doc` without warnings. |

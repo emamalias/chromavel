@@ -28,11 +28,17 @@ export function workerTransport(worker: Worker): EngineTransport {
   };
 }
 
-/** Starts an engine in a new worker; see `EngineClient.start`. */
-export function startEngine(options: EngineClientOptions): EngineClient {
+/**
+ * Starts an engine in a new worker; see `EngineClient.start`. `wrap`, if given, wraps the
+ * worker's transport, as the development bridge inspector does to record messages.
+ */
+export function startEngine(
+  options: EngineClientOptions,
+  wrap: (transport: EngineTransport) => EngineTransport = (transport) => transport,
+): EngineClient {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), {
     type: "module",
     name: "chromavel-engine",
   });
-  return EngineClient.start(workerTransport(worker), options);
+  return EngineClient.start(wrap(workerTransport(worker)), options);
 }

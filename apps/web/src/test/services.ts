@@ -11,6 +11,8 @@ import { createUiStore } from "../stores/ui";
 export function testServices(commands: CommandRegistry = createCommandRegistry()): Services {
   return {
     engine: createStore<EngineState>(() => ({ status: "starting", info: null, failure: null })),
+    client: null,
+    inspector: null,
     theme: createThemeStore(null, { dataset: {} }),
     ui: createUiStore(),
     commands,

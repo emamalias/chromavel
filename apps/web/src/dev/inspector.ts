@@ -1,0 +1,100 @@
+// The bridge inspector of the development panel (SPEC-ENG-003 section 8): records the last
+// 200 messages between the client and the engine, in both directions, with their kind,
+// request ID and, for a result, the time since its request was sent. It wraps the engine's
+// transport, so the client and the engine are unchanged. Development and test-hooks builds
+// only.
+
+import type { EngineTransport, FromEngine, ToEngine } from "@chromavel/engine-client";
+import { createStore, type StoreApi } from "zustand/vanilla";
+
+/** How many messages the inspector keeps. */
+export const INSPECTOR_LIMIT = 200;
+
+export interface BridgeRecord {
+  /** Increases by one per message. */
+  seq: number;
+  direction: "sent" | "received";
+  kind: (ToEngine | FromEngine)["kind"];
+  /** The request ID of a command, query or result. */
+  id: number | null;
+  /** The command, query, event or result type, or a result's error code. */
+  detail: string | null;
+  /** For a result: milliseconds from its request to it. */
+  roundTripMs: number | null;
+}
+
+export interface InspectorState {
+  records: readonly BridgeRecord[];
+}
+
+export interface Inspector {
+  store: StoreApi<InspectorState>;
+  wrap: (transport: EngineTransport) => EngineTransport;
+}
+
+function sentDetail(message: ToEngine): [number | null, string | null] {
+  switch (message.kind) {
+    case "command":
+      return [message.id, message.command.type];
+    case "query":
+      return [message.id, message.query.type];
+    case "init":
+    case "dispose":
+      return [null, null];
+  }
+}
+
+function receivedDetail(message: FromEngine): [number | null, string | null] {
+  switch (message.kind) {
+    case "result":
+      return [message.id, message.ok ? message.value.type : message.error.code];
+    case "event":
+      return [
+        null,
+        message.event.type === "ViewModel" ? message.event.patch.model : message.event.notice.code,
+      ];
+    case "fatal":
+      return [null, message.error.code];
+    case "ready":
+      return [null, null];
+  }
+}
+
+/** An inspector; `now` is the clock, in milliseconds. */
+export function createInspector(now: () => number = () => performance.now()): Inspector {
+  const store = createStore<InspectorState>(() => ({ records: [] }));
+  const sentAt = new Map<number, number>();
+  let seq = 0;
+  const record = (entry: Omit<BridgeRecord, "seq">) => {
+    seq += 1;
+    const records = [...store.getState().records, { seq, ...entry }];
+    store.setState({ records: records.slice(-INSPECTOR_LIMIT) });
+  };
+  return {
+    store,
+    wrap: (transport) => ({
+      send(message) {
+        const [id, detail] = sentDetail(message);
+        if (id !== null) sentAt.set(id, now());
+        record({ direction: "sent", kind: message.kind, id, detail, roundTripMs: null });
+        transport.send(message);
+      },
+      listen(onMessage, onError) {
+        transport.listen((message) => {
+          const [id, detail] = receivedDetail(message);
+          let roundTripMs: number | null = null;
+          if (message.kind === "result") {
+            const start = sentAt.get(message.id);
+            sentAt.delete(message.id);
+            if (start !== undefined) roundTripMs = now() - start;
+          }
+          record({ direction: "received", kind: message.kind, id, detail, roundTripMs });
+          onMessage(message);
+        }, onError);
+      },
+      terminate() {
+        transport.terminate();
+      },
+    }),
+  };
+}

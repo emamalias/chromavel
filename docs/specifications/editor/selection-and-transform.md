@@ -75,7 +75,7 @@ Out of scope: snapping and smart guides (M3.13), skew and distort (M8.8), the to
 ## 5. Architecture considerations
 
 - Tools and interactions: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#tools-and-interactions); decision [ADR-017](../../architecture/technical-decisions.md#adr-017-tools-and-interaction-logic-live-in-the-engine).
-- Hit testing comes from SPEC-ENG-005 (M2.9); this specification defines only how results map to selection.
+- Hit testing comes from [SPEC-ENG-005](../engine/hit-testing.md) (M2.9); this specification defines only how results map to selection.
 - The transform gesture computes a page-space affine `G` from the pointer state, then for each selected node derives new `size` and `transform` through a single function `apply_gesture(node, G, mode)`. Pointer gestures, keyboard nudges and numeric commands all call the same function, so they cannot diverge.
 - The gesture emits `SetProps` patches inside an interaction ([SPEC-ENG-002](../engine/operations-and-history.md#interaction-semantics)).
 - A snapping hook (`fn adjust(&self, proposed: G) -> G`) is called in the gesture pipeline and is the identity until M3.13.
@@ -184,7 +184,7 @@ pub struct OrientedBox { center: Point, size: Size, rotation: f64 }
 
 | Kind | Item |
 | --- | --- |
-| Requires | SPEC-EDT-003 (tools, overlay; M3.2), SPEC-ENG-005 (hit testing; M2.9), SPEC-ENG-002 (interactions) |
+| Requires | SPEC-EDT-003 (tools, overlay; M3.2), [SPEC-ENG-005](../engine/hit-testing.md) (hit testing; M2.9), SPEC-ENG-002 (interactions) |
 | Third-party libraries | None new |
 | Enables | M3.5 – M3.10, snapping (M3.13), crop tool (M4.3) |
 

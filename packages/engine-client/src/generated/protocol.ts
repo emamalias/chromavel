@@ -177,6 +177,42 @@ export type Command =
        */
       mode: SelectMode;
     }
+  | {
+      type: "BeginInteraction";
+      /**
+       * Chosen by the client.
+       */
+      interaction: number;
+    }
+  | {
+      type: "UpdateInteraction";
+      /**
+       * The active interaction.
+       */
+      interaction: number;
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The properties to set, in op format.
+       */
+      patch: PropPatch;
+    }
+  | {
+      type: "CommitInteraction";
+      /**
+       * The active interaction.
+       */
+      interaction: number;
+    }
+  | {
+      type: "CancelInteraction";
+      /**
+       * The active interaction.
+       */
+      interaction: number;
+    }
   | { type: "Undo" }
   | { type: "Redo" };
 

@@ -259,7 +259,7 @@ M1.3 implements only: `init` and `ready` with the protocol check; the query `Get
 
 ### Initial commands (M2.3)
 
-Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter names. "Selection" below means the session's selection; an `ids` parameter that is omitted defaults to it, and an empty default fails with `session.nothing_selected`. When both a node and one of its ancestors are targeted, the command acts on the ancestor only. Locked nodes are not protected from commands (locking affects canvas tools, M3.3). A failed command changes nothing: not the document, not the selection, not history.
+Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter names. "Selection" below means the session's selection; an `ids` parameter that is omitted defaults to it, and an empty default fails with `session.nothing_selected`. When both a node and one of its ancestors are targeted, the command acts on the ancestor only. Locked nodes are not protected from commands (locking affects canvas tools, M3.3). A failed command changes nothing: not the document, not the selection, not history; an active interaction that the command committed first (section 5) stays committed.
 
 | Command | Parameters | Effect | Selection after | Label | Undoable |
 | --- | --- | --- | --- | --- | --- |
@@ -457,7 +457,7 @@ M2.3:
 - [ ] 9. Selection state and `Select`; selection filtered after undo, redo and remote changes. Done so far: the selection, `Select` and filtering after undo and redo ([T-0135](../../tasks/backlog.md), [T-0137](../../tasks/backlog.md)); filtering after remote changes comes with `apply_remote` in step 14.
 - [x] 10. View-model builder with incremental patches and revisions; `GetViewModel`; `GetNodeProps` (T-4 natively). Done in [T-0138](../../tasks/backlog.md); `DocumentInfo.readOnly` comes with read-only mode in step 13, and the builder's full rebuild per change is [TD-33](../../tasks/technical-debt.md).
 - [x] 11. Zustand stores and patch application in `engine-client`, with snapshot recovery on a revision gap (T-7). Done in [T-0139](../../tasks/backlog.md).
-- [ ] 12. UI-driven interaction commands (T-16).
+- [x] 12. UI-driven interaction commands (T-16). Done in [T-0140](../../tasks/backlog.md); observers of committed interactions come with `subscribe_transactions` in step 14.
 - [ ] 13. Read-only mode with `SessionConfig.readOnly`; memory stats query (T-6).
 - [ ] 14. `apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, and `subscribe_transactions` (SPEC-COL-001 steps 4 and 6; T-15).
 - [ ] 15. The shared script in WebAssembly and in browsers (T-2, T-3), performance tests (T-9), fuzz (T-10).
@@ -492,3 +492,4 @@ M2.3:
 | 2026-12-16 | M2.3 scope reviewed against SPEC-ENG-001, SPEC-ENG-002, SPEC-COL-001 and the M1.4 and M1.6 results (T-0044): session design in section 5 (`Host` with only the random source, command registry, interactions, events, remote apply, observers, document data in op format); deferrals in section 1; FR-13 (names from client base names, reconciling SPEC-ENG-001 naming with FR-10) and FR-14; session types; LayerRow parent as `ParentRef`; view-model ordering, revision, snapshot and patch rules; command parameters, effects, selection, labels and read-only rules; queries and the Rust API; new errors, edge cases, tests T-14 – T-16 and the shared script; M2.3 acceptance criteria; checklist steps 7 – 16; open questions 4 – 7 |
 | 2026-12-16 | Approved by the maintainer for the M2.3 scope, with the proposals of open questions 4 – 7; steps 7 – 16 mapped to T-0134 – T-0144 and T-0130 |
 | 2026-12-16 | Step 7 done (T-0134): session skeleton, browser host through `js-sys`, `NewDocument`, `CommandOutcome`, `dispatch`; a bridge that cannot be created fails the load; the registry, `readOnly` and `ApplyOutcome::Rejected` move to steps 8, 13 and 14 |
+| 2026-12-16 | Section 7: a failed command leaves committed the active interaction it committed first (T-0140) |

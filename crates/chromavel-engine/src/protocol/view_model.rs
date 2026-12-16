@@ -1,0 +1,217 @@
+//! View models on the wire (SPEC-ENG-003 section 6, "View models").
+
+use chromavel_core::{DocumentId, Label, NodeId, PageId, ParentRef};
+use serde::{Deserialize, Serialize};
+
+/// One row of the layers panel.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayerRow {
+    /// The node.
+    pub id: NodeId,
+    /// Its parent.
+    pub parent: ParentRef,
+    /// 0 for a node directly on a page.
+    pub depth: u32,
+    /// Position in the parent's child list, 0 = back.
+    pub index: u32,
+    /// The node's name.
+    pub name: String,
+    /// The node's kind.
+    pub kind: NodeKindTag,
+    /// Visible flag.
+    pub visible: bool,
+    /// Locked flag.
+    pub locked: bool,
+    /// Whether the node has children.
+    pub has_children: bool,
+}
+
+/// The kind of a node, without its data.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NodeKindTag {
+    /// An artboard.
+    Artboard,
+    /// A group.
+    Group,
+    /// A shape.
+    Shape,
+    /// An image.
+    Image,
+    /// A text box.
+    Text,
+    /// A kind this build does not know.
+    Unknown,
+}
+
+/// The view models a client can ask a snapshot of.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ViewModelKind {
+    /// The layers panel.
+    LayerTree,
+    /// The selection.
+    Selection,
+    /// Undo and redo.
+    History,
+    /// The document's name, pages and artboards.
+    DocumentInfo,
+}
+
+/// A change to one view model, or a full snapshot of it.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "model")]
+pub enum ViewModelPatch {
+    /// The layers panel: `reset` replaces every row; otherwise `upsert` holds
+    /// the rows added or changed, `remove` the removed nodes, and `order` the
+    /// full order of rows when it changed.
+    LayerTree {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// Every row, in panel order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        reset: Option<Vec<LayerRow>>,
+        /// Rows added or changed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        upsert: Option<Vec<LayerRow>>,
+        /// Nodes removed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        remove: Option<Vec<NodeId>>,
+        /// Every node, in panel order.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        order: Option<Vec<NodeId>>,
+    },
+    /// The selection.
+    Selection {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: SelectionState,
+    },
+    /// Undo and redo.
+    History {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: HistoryView,
+    },
+    /// The document; `null` while the session has no document.
+    DocumentInfo {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: Option<DocumentInfo>,
+    },
+}
+
+/// The selection as the UI sees it. `common`, `mixed` and `schemas` arrive
+/// with the properties panel (M3.8).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SelectionState {
+    /// Back-to-front document order.
+    pub ids: Vec<NodeId>,
+    /// Page-space bounds; `null` when the selection is empty, spread over
+    /// pages, or without extent.
+    pub bounds: Option<ViewRect>,
+}
+
+/// An axis-aligned rectangle.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, ts(rename = "Rect"))]
+pub struct ViewRect {
+    /// Left edge.
+    pub x: f64,
+    /// Top edge.
+    pub y: f64,
+    /// Width.
+    pub width: f64,
+    /// Height.
+    pub height: f64,
+}
+
+/// Whether undo and redo are available, and their labels.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, ts(rename = "HistoryState"))]
+pub struct HistoryView {
+    /// Whether there is a step to undo.
+    pub can_undo: bool,
+    /// Whether there is a step to redo.
+    pub can_redo: bool,
+    /// Label of the step undo would revert.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub undo_label: Option<Label>,
+    /// Label of the step redo would reapply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub redo_label: Option<Label>,
+    /// The last step exceeded the history budget and was not recorded.
+    pub last_step_unrecorded: bool,
+}
+
+impl From<chromavel_core::HistoryState> for HistoryView {
+    fn from(state: chromavel_core::HistoryState) -> Self {
+        Self {
+            can_undo: state.can_undo,
+            can_redo: state.can_redo,
+            undo_label: state.undo_label,
+            redo_label: state.redo_label,
+            last_step_unrecorded: state.last_step_unrecorded,
+        }
+    }
+}
+
+/// The document's identity, pages and artboards. `readOnly` arrives with
+/// read-only sessions (step 13); `formatVersion`, `missingAssets` and
+/// `missingFonts` with M2.8, M2.5 and M2.7.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentInfo {
+    /// The document.
+    pub id: DocumentId,
+    /// Its name.
+    pub name: String,
+    /// The document revision, a 64-bit count, as a decimal string.
+    pub revision: String,
+    /// Pages in document order.
+    pub pages: Vec<PageInfo>,
+    /// Artboards in document order.
+    pub artboards: Vec<ArtboardInfo>,
+}
+
+/// A page of [`DocumentInfo`].
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageInfo {
+    /// The page.
+    pub id: PageId,
+    /// Its name.
+    pub name: String,
+}
+
+/// An artboard of [`DocumentInfo`].
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ArtboardInfo {
+    /// The artboard.
+    pub id: NodeId,
+    /// Its page.
+    pub page: PageId,
+    /// Its name.
+    pub name: String,
+    /// Width and height.
+    pub size: [f64; 2],
+}

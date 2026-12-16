@@ -13,15 +13,20 @@
 //! op format encoding from `chromavel-core` (SPEC-ENG-003 section 5).
 
 mod bridge;
+mod view_model;
 
 use std::collections::BTreeMap;
 
 use chromavel_core::{
-    Affine, BlendMode, Color, ExtensionMap, NodeId, NodeKind, Paint, ParentRef, PropPatch,
+    Affine, BlendMode, Color, ExtensionMap, Node, NodeId, NodeKind, Paint, ParentRef, PropPatch,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
+pub use view_model::{
+    ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
+    ViewModelKind, ViewModelPatch, ViewRect,
+};
 
 /// Version of the protocol. Increases on any incompatible change to the envelope or
 /// an existing message; additive variants and defaulted fields do not change it.
@@ -342,6 +347,18 @@ pub struct CommandOutcome {
 pub enum Query {
     /// Version and build information; answered with [`QueryResult::EngineInfo`].
     GetEngineInfo,
+    /// A full snapshot of one view model; answered with
+    /// [`QueryResult::ViewModel`].
+    GetViewModel {
+        /// Which.
+        model: ViewModelKind,
+    },
+    /// Every property of a node in op format; answered with
+    /// [`QueryResult::NodeProps`].
+    GetNodeProps {
+        /// The node.
+        id: NodeId,
+    },
     /// Test hook: panics on purpose. Exists only with the `test-hooks` feature and
     /// is honoured only when [`SessionConfig::debug`] is set.
     #[cfg(feature = "test-hooks")]
@@ -486,12 +503,22 @@ impl From<QueryResult> for ResultValue {
 
 /// Successful answers to queries.
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
 pub enum QueryResult {
     /// Answer to [`Query::GetEngineInfo`].
     EngineInfo(EngineInfo),
+    /// Answer to [`Query::GetViewModel`].
+    ViewModel {
+        /// The snapshot.
+        patch: ViewModelPatch,
+    },
+    /// Answer to [`Query::GetNodeProps`].
+    NodeProps {
+        /// The node in op format.
+        node: Box<Node>,
+    },
 }
 
 /// Version and build information.
@@ -556,6 +583,11 @@ pub struct Capabilities {
 #[serde(tag = "type")]
 #[non_exhaustive]
 pub enum EngineEvent {
+    /// A change to a view model.
+    ViewModel {
+        /// The change.
+        patch: ViewModelPatch,
+    },
     /// A non-fatal problem not tied to a request.
     Notice {
         /// What happened.

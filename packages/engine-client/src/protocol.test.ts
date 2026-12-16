@@ -40,7 +40,9 @@ test("a result narrows to its value or its error on `ok`, and the value on `type
   const seen = replies.map((reply) => {
     if (reply.kind !== "result") return null;
     if (!reply.ok) return reply.error.code;
-    return reply.value.type === "CommandOutcome" ? reply.value.created[0] : reply.value.version;
+    const value = reply.value;
+    if (value.type === "CommandOutcome") return value.created[0];
+    return value.type === "EngineInfo" ? value.version : value.type;
   });
   expect(seen).toEqual(["0.1.0", "0000000000000000000000000000001f", "bridge.unknown_command"]);
 });

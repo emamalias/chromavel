@@ -26,7 +26,10 @@ export function createEngineStore(client: EngineSource): StoreApi<EngineState> {
     store.setState({ status: client.status, failure: client.failure });
     if (client.status === "ready" && store.getState().info === null) {
       client.query({ type: "GetEngineInfo" }).then(
-        ({ version, buildHash, protocol, graphicsBackend }) => {
+        (result) => {
+          // The engine answers `GetEngineInfo` with `EngineInfo` (SPEC-ENG-003 section 7).
+          if (result.type !== "EngineInfo") return;
+          const { version, buildHash, protocol, graphicsBackend } = result;
           store.setState({ info: { version, buildHash, protocol, graphicsBackend } });
         },
         // A rejection means the client failed or was disposed; the status reports that.

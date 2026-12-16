@@ -11,11 +11,15 @@ use std::fmt::Write as _;
 use ts_rs::{Config, TS};
 
 use chromavel_core::{
-    ArtboardData, AssetHash, BlendMode, Color, GroupData, ImageData, LineCap, LineJoin, NodeId,
-    NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData, ShapeGeometry, Stroke, TextAlign,
-    TextBoxMode, TextData, TextStyle, UnknownKind, Value,
+    ArtboardData, AssetHash, BlendMode, Color, DocumentId, GroupData, ImageData, Label, LineCap,
+    LineJoin, Node, NodeId, NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData,
+    ShapeGeometry, Stroke, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind, Value,
 };
 
+use super::view_model::{
+    ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
+    ViewModelKind, ViewModelPatch, ViewRect,
+};
 use super::{
     Capabilities, Command, CommandOutcome, EngineError, EngineEvent, EngineInfo, ErrorParam,
     FromEngine, GraphicsBackend, NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult,
@@ -78,7 +82,21 @@ fn generate() -> String {
     declare::<NewNode>(&mut out, &cfg);
     declare::<ReorderTarget>(&mut out, &cfg);
     declare::<SelectMode>(&mut out, &cfg);
+    // View models (section 6).
+    declare::<ViewModelKind>(&mut out, &cfg);
+    declare::<ViewModelPatch>(&mut out, &cfg);
+    declare::<LayerRow>(&mut out, &cfg);
+    declare::<NodeKindTag>(&mut out, &cfg);
+    declare::<SelectionState>(&mut out, &cfg);
+    declare::<ViewRect>(&mut out, &cfg);
+    declare::<HistoryView>(&mut out, &cfg);
+    declare::<DocumentInfo>(&mut out, &cfg);
+    declare::<PageInfo>(&mut out, &cfg);
+    declare::<ArtboardInfo>(&mut out, &cfg);
     // Document data, in op format (section 5, "Document data on the wire").
+    declare::<Node>(&mut out, &cfg);
+    declare::<Label>(&mut out, &cfg);
+    declare::<DocumentId>(&mut out, &cfg);
     declare::<NodeId>(&mut out, &cfg);
     declare::<PageId>(&mut out, &cfg);
     declare::<AssetHash>(&mut out, &cfg);

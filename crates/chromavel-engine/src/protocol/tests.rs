@@ -242,6 +242,90 @@ fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
 }
 
 #[test]
+fn t1_view_model_queries_and_events_round_trip() {
+    let a = NodeId::from_raw(1);
+    round_trip(
+        &Query::GetViewModel {
+            model: ViewModelKind::LayerTree,
+        },
+        json!({ "type": "GetViewModel", "model": "LayerTree" }),
+    );
+    round_trip(
+        &Query::GetNodeProps { id: a },
+        json!({ "type": "GetNodeProps", "id": a.to_string() }),
+    );
+    let row = LayerRow {
+        id: a,
+        parent: chromavel_core::ParentRef::Node(NodeId::from_raw(2)),
+        depth: 1,
+        index: 0,
+        name: "Rectangle 1".to_owned(),
+        kind: NodeKindTag::Shape,
+        visible: true,
+        locked: false,
+        has_children: false,
+    };
+    round_trip(
+        &EngineEvent::ViewModel {
+            patch: ViewModelPatch::LayerTree {
+                revision: 3,
+                reset: None,
+                upsert: Some(vec![row]),
+                remove: None,
+                order: None,
+            },
+        },
+        json!({
+            "type": "ViewModel",
+            "patch": {
+                "model": "LayerTree",
+                "revision": 3,
+                "upsert": [{
+                    "id": a.to_string(),
+                    "parent": { "node": NodeId::from_raw(2).to_string() },
+                    "depth": 1,
+                    "index": 0,
+                    "name": "Rectangle 1",
+                    "kind": "shape",
+                    "visible": true,
+                    "locked": false,
+                    "hasChildren": false,
+                }],
+            },
+        }),
+    );
+    round_trip(
+        &ViewModelPatch::History {
+            revision: 2,
+            state: HistoryView {
+                can_undo: true,
+                can_redo: false,
+                undo_label: Some(chromavel_core::Label::new("command.insert_node")),
+                redo_label: None,
+                last_step_unrecorded: false,
+            },
+        },
+        json!({
+            "model": "History",
+            "revision": 2,
+            "state": {
+                "canUndo": true,
+                "canRedo": false,
+                "undoLabel": { "code": "command.insert_node" },
+                "lastStepUnrecorded": false,
+            },
+        }),
+    );
+    round_trip(
+        &ViewModelPatch::DocumentInfo {
+            revision: 1,
+            state: None,
+        },
+        json!({ "model": "DocumentInfo", "revision": 1, "state": null }),
+    );
+}
+
+#[test]
 fn t1_from_engine_variants_round_trip() {
     round_trip(
         &FromEngine::Ready {
@@ -615,14 +699,23 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             .children(chromavel_core::ParentRef::Page(
                 bridge.session().unwrap().document().unwrap().pages()[0],
             ))[0];
+    // The view-model patches of `NewDocument` come first, then the result (FR-4).
+    let (result, events) = replies.split_last().unwrap();
+    assert_eq!(events.len(), 4);
+    assert!(events.iter().all(|reply| matches!(
+        reply,
+        FromEngine::Event {
+            event: EngineEvent::ViewModel { .. }
+        }
+    )));
     assert_eq!(
-        replies,
-        vec![FromEngine::ok(
+        result,
+        &FromEngine::ok(
             RequestId(5),
             CommandOutcome {
                 created: vec![artboard]
             }
-        )]
+        )
     );
 
     let failed = bridge.handle(ToEngine::Command {

@@ -11,6 +11,7 @@ mod naming;
 mod registry;
 mod resolvers;
 mod structure;
+mod view_models;
 
 use std::collections::BTreeSet;
 
@@ -27,7 +28,7 @@ pub use resolvers::LABELS;
 use self::errors::{no_document, op_error, unknown};
 use self::host::HostIds;
 use crate::protocol::{
-    Command, CommandOutcome, EngineError, EngineInfo, Query, QueryResult, SelectMode,
+    Command, CommandOutcome, EngineError, EngineEvent, EngineInfo, Query, QueryResult, SelectMode,
     SessionConfig, Severity,
 };
 
@@ -43,6 +44,9 @@ pub struct Session {
     /// In back-to-front document order; every ID exists.
     selection: Vec<NodeId>,
     registry: Registry,
+    view_models: view_models::ViewModels,
+    /// Events not yet drained, in order.
+    events: Vec<EngineEvent>,
 }
 
 impl Session {
@@ -65,6 +69,8 @@ impl Session {
             history: History::new(),
             selection: Vec::new(),
             registry,
+            view_models: view_models::ViewModels::default(),
+            events: Vec::new(),
         }
     }
 
@@ -98,6 +104,31 @@ impl Session {
     ///
     /// The command's [`EngineError`]; a failed command changes nothing.
     pub fn dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
+        let reset = matches!(command, Command::NewDocument { .. });
+        let outcome = self.execute(command)?;
+        self.publish(reset);
+        Ok(outcome)
+    }
+
+    /// Events queued since the last call, in order: the view-model patches of
+    /// each successful command (FR-4).
+    pub fn drain_events(&mut self) -> Vec<EngineEvent> {
+        std::mem::take(&mut self.events)
+    }
+
+    /// Queues a patch for each view model that changed; with `reset`, a full
+    /// state of every model.
+    fn publish(&mut self, reset: bool) {
+        let sources = view_models::Sources {
+            document: self.document.as_ref(),
+            selection: &self.selection,
+            history: self.history.state(),
+        };
+        let events = self.view_models.update(&sources, reset);
+        self.events.extend(events);
+    }
+
+    fn execute(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
         match command {
             Command::NewDocument {
                 name,
@@ -252,6 +283,18 @@ impl Session {
     pub fn query(&self, query: &Query) -> Result<QueryResult, EngineError> {
         match query {
             Query::GetEngineInfo => Ok(QueryResult::EngineInfo(EngineInfo::current())),
+            Query::GetViewModel { model } => Ok(QueryResult::ViewModel {
+                patch: self.view_models.snapshot(*model),
+            }),
+            Query::GetNodeProps { id } => {
+                let doc = self.document.as_ref().ok_or_else(no_document)?;
+                let node = doc.node(*id).ok_or_else(|| {
+                    errors::node_error(chromavel_core::OpErrorCode::NodeNotFound, *id)
+                })?;
+                Ok(QueryResult::NodeProps {
+                    node: Box::new(node.clone()),
+                })
+            }
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),
@@ -329,3 +372,6 @@ mod command_tests;
 
 #[cfg(test)]
 mod structure_tests;
+
+#[cfg(test)]
+mod view_model_tests;

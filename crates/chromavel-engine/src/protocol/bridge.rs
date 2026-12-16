@@ -54,7 +54,20 @@ impl Bridge {
     pub fn handle(&mut self, message: ToEngine) -> Vec<FromEngine> {
         match message {
             ToEngine::Init { protocol, config } => vec![self.init(protocol, config)],
-            ToEngine::Command { id, command } => vec![self.command(id, *command)],
+            ToEngine::Command { id, command } => {
+                let result = self.command(id, *command);
+                // Events caused by the command go before its result (FR-4).
+                let mut replies: Vec<FromEngine> = match &mut self.state {
+                    State::Ready(session) => session
+                        .drain_events()
+                        .into_iter()
+                        .map(|event| FromEngine::Event { event })
+                        .collect(),
+                    State::AwaitingInit(_) | State::Closed => Vec::new(),
+                };
+                replies.push(result);
+                replies
+            }
             ToEngine::Query { id, query } => vec![self.query(id, &query)],
             ToEngine::Dispose => {
                 self.state = State::Closed;

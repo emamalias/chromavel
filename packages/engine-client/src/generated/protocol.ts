@@ -183,7 +183,23 @@ export type Command =
 /**
  * Queries.
  */
-export type Query = { type: "GetEngineInfo" } | { type: "DebugPanic" };
+export type Query =
+  | { type: "GetEngineInfo" }
+  | {
+      type: "GetViewModel";
+      /**
+       * Which.
+       */
+      model: ViewModelKind;
+    }
+  | {
+      type: "GetNodeProps";
+      /**
+       * The node.
+       */
+      id: NodeId;
+    }
+  | { type: "DebugPanic" };
 
 /**
  * A message from the engine to the host.
@@ -292,7 +308,22 @@ export type CommandOutcome = {
 /**
  * Successful answers to queries.
  */
-export type QueryResult = { type: "EngineInfo" } & EngineInfo;
+export type QueryResult =
+  | ({ type: "EngineInfo" } & EngineInfo)
+  | {
+      type: "ViewModel";
+      /**
+       * The snapshot.
+       */
+      patch: ViewModelPatch;
+    }
+  | {
+      type: "NodeProps";
+      /**
+       * The node in op format.
+       */
+      node: Node;
+    };
 
 /**
  * Version and build information.
@@ -335,13 +366,21 @@ export type Capabilities = {
 /**
  * Events.
  */
-export type EngineEvent = {
-  type: "Notice";
-  /**
-   * What happened.
-   */
-  notice: EngineError;
-};
+export type EngineEvent =
+  | {
+      type: "ViewModel";
+      /**
+       * The change.
+       */
+      patch: ViewModelPatch;
+    }
+  | {
+      type: "Notice";
+      /**
+       * What happened.
+       */
+      notice: EngineError;
+    };
 
 /**
  * An error or notice. The engine sends codes and parameters, never display text;
@@ -447,6 +486,291 @@ export type ReorderTarget =
  * How `Select` combines its nodes with the current selection.
  */
 export type SelectMode = "Replace" | "Add" | "Toggle" | "Remove";
+
+/**
+ * The view models a client can ask a snapshot of.
+ */
+export type ViewModelKind = "LayerTree" | "Selection" | "History" | "DocumentInfo";
+
+/**
+ * A change to one view model, or a full snapshot of it.
+ */
+export type ViewModelPatch =
+  | {
+      model: "LayerTree";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * Every row, in panel order.
+       */
+      reset?: Array<LayerRow>;
+      /**
+       * Rows added or changed.
+       */
+      upsert?: Array<LayerRow>;
+      /**
+       * Nodes removed.
+       */
+      remove?: Array<NodeId>;
+      /**
+       * Every node, in panel order.
+       */
+      order?: Array<NodeId>;
+    }
+  | {
+      model: "Selection";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: SelectionState;
+    }
+  | {
+      model: "History";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: HistoryState;
+    }
+  | {
+      model: "DocumentInfo";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: DocumentInfo | null;
+    };
+
+/**
+ * One row of the layers panel.
+ */
+export type LayerRow = {
+  /**
+   * The node.
+   */
+  id: NodeId;
+  /**
+   * Its parent.
+   */
+  parent: ParentRef;
+  /**
+   * 0 for a node directly on a page.
+   */
+  depth: number;
+  /**
+   * Position in the parent's child list, 0 = back.
+   */
+  index: number;
+  /**
+   * The node's name.
+   */
+  name: string;
+  /**
+   * The node's kind.
+   */
+  kind: NodeKindTag;
+  /**
+   * Visible flag.
+   */
+  visible: boolean;
+  /**
+   * Locked flag.
+   */
+  locked: boolean;
+  /**
+   * Whether the node has children.
+   */
+  hasChildren: boolean;
+};
+
+/**
+ * The kind of a node, without its data.
+ */
+export type NodeKindTag = "artboard" | "group" | "shape" | "image" | "text" | "unknown";
+
+/**
+ * The selection as the UI sees it. `common`, `mixed` and `schemas` arrive
+ * with the properties panel (M3.8).
+ */
+export type SelectionState = {
+  /**
+   * Back-to-front document order.
+   */
+  ids: Array<NodeId>;
+  /**
+   * Page-space bounds; `null` when the selection is empty, spread over
+   * pages, or without extent.
+   */
+  bounds: Rect | null;
+};
+
+/**
+ * An axis-aligned rectangle.
+ */
+export type Rect = {
+  /**
+   * Left edge.
+   */
+  x: number;
+  /**
+   * Top edge.
+   */
+  y: number;
+  /**
+   * Width.
+   */
+  width: number;
+  /**
+   * Height.
+   */
+  height: number;
+};
+
+/**
+ * Whether undo and redo are available, and their labels.
+ */
+export type HistoryState = {
+  /**
+   * Whether there is a step to undo.
+   */
+  canUndo: boolean;
+  /**
+   * Whether there is a step to redo.
+   */
+  canRedo: boolean;
+  /**
+   * Label of the step undo would revert.
+   */
+  undoLabel?: Label;
+  /**
+   * Label of the step redo would reapply.
+   */
+  redoLabel?: Label;
+  /**
+   * The last step exceeded the history budget and was not recorded.
+   */
+  lastStepUnrecorded: boolean;
+};
+
+/**
+ * The document's identity, pages and artboards. `readOnly` arrives with
+ * read-only sessions (step 13); `formatVersion`, `missingAssets` and
+ * `missingFonts` with M2.8, M2.5 and M2.7.
+ */
+export type DocumentInfo = {
+  /**
+   * The document.
+   */
+  id: DocumentId;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * The document revision, a 64-bit count, as a decimal string.
+   */
+  revision: string;
+  /**
+   * Pages in document order.
+   */
+  pages: Array<PageInfo>;
+  /**
+   * Artboards in document order.
+   */
+  artboards: Array<ArtboardInfo>;
+};
+
+/**
+ * A page of [`DocumentInfo`].
+ */
+export type PageInfo = {
+  /**
+   * The page.
+   */
+  id: PageId;
+  /**
+   * Its name.
+   */
+  name: string;
+};
+
+/**
+ * An artboard of [`DocumentInfo`].
+ */
+export type ArtboardInfo = {
+  /**
+   * The artboard.
+   */
+  id: NodeId;
+  /**
+   * Its page.
+   */
+  page: PageId;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * Width and height.
+   */
+  size: [number, number];
+};
+
+/**
+ * One element of the design tree.
+ */
+export type Node = {
+  id: NodeId;
+  name: string;
+  parent: ParentRef;
+  transform?: [number, number, number, number, number, number];
+  opacity?: number;
+  blend_mode?: BlendMode;
+  visible?: boolean;
+  locked?: boolean;
+  extensions?: { [key in string]: JsonValue };
+  unknown?: { [key in string]: JsonValue };
+} & (
+  | ({ kind: "artboard" } & ArtboardData)
+  | ({ kind: "group" } & GroupData)
+  | ({ kind: "shape" } & ShapeData)
+  | ({ kind: "image" } & ImageData)
+  | ({ kind: "text" } & TextData)
+  | ({ kind: "unknown" } & UnknownKind)
+);
+
+/**
+ * The name of a transaction for the history: a message code such as
+ * `transform.move`, and its parameters. The UI formats it through the
+ * message catalog; it plays no part in applying the transaction.
+ */
+export type Label = {
+  /**
+   * Message code.
+   */
+  code: string;
+  /**
+   * Parameters of the message.
+   */
+  params?: { [key in string]: JsonValue };
+};
+
+/**
+ * Identifies a document.
+ */
+export type DocumentId = string;
 
 /**
  * Identifies a node. Unique within a document and never reused.

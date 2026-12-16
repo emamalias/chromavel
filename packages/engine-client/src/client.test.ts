@@ -206,7 +206,7 @@ describe("t7 queueing and correlation", () => {
     const answer = client.query({ type: "GetEngineInfo" });
     transport.reply({ kind: "result", id: 99, ok: true, value: { type: "EngineInfo", ...info } });
     transport.reply({ kind: "result", id: 1, ok: true, value: { type: "EngineInfo", ...info } });
-    expect((await answer).version).toBe("0.1.0");
+    expect(await answer).toEqual({ type: "EngineInfo", ...info });
   });
 
   test("events reach subscribers until they unsubscribe", () => {

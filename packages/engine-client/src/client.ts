@@ -81,7 +81,7 @@ export class EngineClient {
   #queue: ToEngine[] = [];
   readonly #pending = new Map<number, Pending>();
   readonly #statusListeners = new Set<() => void>();
-  readonly #eventHandlers: EventHandlers = { Notice: new Set() };
+  readonly #eventHandlers: EventHandlers = { Notice: new Set(), ViewModel: new Set() };
   #readyTimer: ReturnType<typeof setTimeout> | undefined;
   #resolveReady: () => void = () => undefined;
   #rejectReady: (reason: EngineRequestError) => void = () => undefined;
@@ -284,7 +284,9 @@ export class EngineClient {
   }
 
   #emit(event: EngineEvent): void {
-    for (const handler of this.#eventHandlers[event.type]) handler(event);
+    // Each set holds handlers of its own event type, which `event.type` selects.
+    const handlers = this.#eventHandlers[event.type] as Set<(event: EngineEvent) => void>;
+    for (const handler of handlers) handler(event);
   }
 }
 

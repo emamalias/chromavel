@@ -1,0 +1,261 @@
+//! The view-model builder (SPEC-ENG-003 section 6, "Rules for view models").
+//!
+//! It keeps the state last sent of each view model with its revision. After
+//! each change the session asks it for patches: it rebuilds each model from
+//! the document, the selection and history, and sends only what differs.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use chromavel_core::{Document, HistoryState, NoTextExtents, NodeId, NodeKind, ParentRef, Rect};
+
+use crate::protocol::{
+    ArtboardInfo, DocumentInfo, EngineEvent, HistoryView, LayerRow, NodeKindTag, PageInfo,
+    SelectionState, ViewModelKind, ViewModelPatch, ViewRect,
+};
+
+/// The view models last sent, with their revisions.
+#[derive(Debug, Default)]
+pub(crate) struct ViewModels {
+    layer_revision: u32,
+    rows: BTreeMap<NodeId, LayerRow>,
+    order: Vec<NodeId>,
+    selection_revision: u32,
+    selection: SelectionState,
+    history_revision: u32,
+    history: HistoryView,
+    info_revision: u32,
+    info: Option<DocumentInfo>,
+}
+
+/// What the view models are built from.
+pub(crate) struct Sources<'a> {
+    pub(crate) document: Option<&'a Document>,
+    pub(crate) selection: &'a [NodeId],
+    pub(crate) history: HistoryState,
+}
+
+impl ViewModels {
+    /// Patches for every model that changed, in the order `DocumentInfo`,
+    /// `LayerTree`, `Selection`, `History`. With `reset`, every model sends
+    /// its full state and the layer tree a `reset`.
+    pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
+        let mut patches = Vec::new();
+
+        let info = sources.document.map(document_info);
+        if reset || info != self.info {
+            self.info = info;
+            self.info_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::DocumentInfo));
+        }
+
+        let rows = sources.document.map(layer_rows).unwrap_or_default();
+        let order: Vec<NodeId> = rows.iter().map(|row| row.id).collect();
+        if reset {
+            self.rows = rows.into_iter().map(|row| (row.id, row)).collect();
+            self.order = order;
+            self.layer_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::LayerTree));
+        } else if let Some(patch) = self.diff_layers(rows, order) {
+            patches.push(patch);
+        }
+
+        let selection = selection_state(sources.document, sources.selection);
+        if reset || selection != self.selection {
+            self.selection = selection;
+            self.selection_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::Selection));
+        }
+
+        let history = HistoryView::from(sources.history.clone());
+        if reset || history != self.history {
+            self.history = history;
+            self.history_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::History));
+        }
+
+        patches
+            .into_iter()
+            .map(|patch| EngineEvent::ViewModel { patch })
+            .collect()
+    }
+
+    /// The `LayerTree` patch from the rows sent to `rows`, if anything changed.
+    fn diff_layers(&mut self, rows: Vec<LayerRow>, order: Vec<NodeId>) -> Option<ViewModelPatch> {
+        let present: BTreeSet<NodeId> = order.iter().copied().collect();
+        let remove: Vec<NodeId> = self
+            .order
+            .iter()
+            .copied()
+            .filter(|id| !present.contains(id))
+            .collect();
+        let upsert: Vec<LayerRow> = rows
+            .into_iter()
+            .filter(|row| self.rows.get(&row.id) != Some(row))
+            .collect();
+        let order_changed = order != self.order;
+        if upsert.is_empty() && remove.is_empty() && !order_changed {
+            return None;
+        }
+        for id in &remove {
+            self.rows.remove(id);
+        }
+        for row in &upsert {
+            self.rows.insert(row.id, row.clone());
+        }
+        self.layer_revision += 1;
+        let order = order_changed.then(|| {
+            self.order = order;
+            self.order.clone()
+        });
+        Some(ViewModelPatch::LayerTree {
+            revision: self.layer_revision,
+            reset: None,
+            upsert: (!upsert.is_empty()).then_some(upsert),
+            remove: (!remove.is_empty()).then_some(remove),
+            order,
+        })
+    }
+
+    /// The current state of one model at its current revision.
+    pub(crate) fn snapshot(&self, kind: ViewModelKind) -> ViewModelPatch {
+        match kind {
+            ViewModelKind::LayerTree => ViewModelPatch::LayerTree {
+                revision: self.layer_revision,
+                reset: Some(
+                    self.order
+                        .iter()
+                        .filter_map(|id| self.rows.get(id).cloned())
+                        .collect(),
+                ),
+                upsert: None,
+                remove: None,
+                order: None,
+            },
+            ViewModelKind::Selection => ViewModelPatch::Selection {
+                revision: self.selection_revision,
+                state: self.selection.clone(),
+            },
+            ViewModelKind::History => ViewModelPatch::History {
+                revision: self.history_revision,
+                state: self.history.clone(),
+            },
+            ViewModelKind::DocumentInfo => ViewModelPatch::DocumentInfo {
+                revision: self.info_revision,
+                state: self.info.clone(),
+            },
+        }
+    }
+}
+
+/// Every layer row in panel order: pages in document order, each a pre-order
+/// walk listing each parent's children front to back.
+fn layer_rows(doc: &Document) -> Vec<LayerRow> {
+    let mut rows = Vec::with_capacity(doc.node_count());
+    for &page in doc.pages() {
+        let mut stack: Vec<(ParentRef, usize, u32)> = Vec::new();
+        push_children(doc, ParentRef::Page(page), 0, &mut stack);
+        while let Some((parent, index, depth)) = stack.pop() {
+            let Some(node) = doc.children(parent).get(index).and_then(|&id| doc.node(id)) else {
+                continue;
+            };
+            rows.push(LayerRow {
+                id: node.id(),
+                parent,
+                depth,
+                index: u32::try_from(index).unwrap_or(u32::MAX),
+                name: node.name().to_owned(),
+                kind: kind_tag(node.kind()),
+                visible: node.visible(),
+                locked: node.locked(),
+                has_children: !node.children().is_empty(),
+            });
+            push_children(doc, ParentRef::Node(node.id()), depth + 1, &mut stack);
+        }
+    }
+    rows
+}
+
+/// Pushes `parent`'s children so that the front-most is popped first.
+fn push_children(
+    doc: &Document,
+    parent: ParentRef,
+    depth: u32,
+    stack: &mut Vec<(ParentRef, usize, u32)>,
+) {
+    let count = doc.children(parent).len();
+    stack.extend((0..count).map(|index| (parent, index, depth)));
+}
+
+fn kind_tag(kind: &NodeKind) -> NodeKindTag {
+    match kind {
+        NodeKind::Artboard(_) => NodeKindTag::Artboard,
+        NodeKind::Group(_) => NodeKindTag::Group,
+        NodeKind::Shape(_) => NodeKindTag::Shape,
+        NodeKind::Image(_) => NodeKindTag::Image,
+        NodeKind::Text(_) => NodeKindTag::Text,
+        NodeKind::Unknown(_) => NodeKindTag::Unknown,
+    }
+}
+
+/// The selection with its page-space bounds: the union of the selected
+/// nodes' visual bounds. Text has no extent until text layout (M2.7).
+fn selection_state(doc: Option<&Document>, selection: &[NodeId]) -> SelectionState {
+    let bounds = doc.and_then(|doc| {
+        let first = doc.page_of(*selection.first()?);
+        if selection.iter().any(|&id| doc.page_of(id) != first) {
+            return None;
+        }
+        selection
+            .iter()
+            .filter_map(|&id| doc.visual_bounds(id, &NoTextExtents))
+            .reduce(|a, b| a.union(b))
+            .map(view_rect)
+    });
+    SelectionState {
+        ids: selection.to_vec(),
+        bounds,
+    }
+}
+
+fn view_rect(rect: Rect) -> ViewRect {
+    ViewRect {
+        x: rect.x0,
+        y: rect.y0,
+        width: rect.width(),
+        height: rect.height(),
+    }
+}
+
+fn document_info(doc: &Document) -> DocumentInfo {
+    let mut artboards = Vec::new();
+    for &page in doc.pages() {
+        for &id in doc.children(ParentRef::Page(page)) {
+            if let Some(node) = doc.node(id)
+                && let NodeKind::Artboard(data) = node.kind()
+            {
+                let size = data.size();
+                artboards.push(ArtboardInfo {
+                    id,
+                    page,
+                    name: node.name().to_owned(),
+                    size: [size.width, size.height],
+                });
+            }
+        }
+    }
+    DocumentInfo {
+        id: doc.id(),
+        name: doc.name().to_owned(),
+        revision: doc.revision().0.to_string(),
+        pages: doc
+            .pages()
+            .iter()
+            .filter_map(|&id| doc.page(id))
+            .map(|page| PageInfo {
+                id: page.id(),
+                name: page.name().to_owned(),
+            })
+            .collect(),
+        artboards,
+    }
+}

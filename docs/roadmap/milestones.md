@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.3 (session and bridge protocol), spec ready: SPEC-ENG-003 approved for its M2.3 scope; tasks T-0130 and T-0134 – T-0144.
+**Next milestone:** M2.3 (session and bridge protocol), in progress: SPEC-ENG-003 approved for its M2.3 scope; tasks T-0130 and T-0134 – T-0144.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -47,7 +47,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | --- | --- | --- | --- | --- | --- | --- |
 | M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Done |
 | M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Done |
-| M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Spec ready |
+| M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | In progress |
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Not started |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Not started |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |

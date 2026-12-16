@@ -1,6 +1,7 @@
 //! Performance tests: T-7 of SPEC-ENG-001 (TR-4), a full bounds pass on a
 //! 10,000-node document within 5 ms; T-11 of SPEC-ENG-002 (TR-1, TR-2), a
-//! transaction moving 1,000 nodes, and its undo, each within 2 ms. The budgets
+//! transaction moving 1,000 nodes, and its undo, each within 2 ms; T-14 of
+//! SPEC-ENG-005 (TR-1), a point query on a 1,000-node document within 0.5 ms. The budgets
 //! apply to release builds, so the tests are ignored in debug builds;
 //! `just test-rust` runs them in release.
 
@@ -182,5 +183,89 @@ fn t11_moving_1000_nodes_and_undoing_within_2_ms() {
     assert!(
         best_undo < Duration::from_millis(2),
         "undo took {best_undo:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "the budget applies to release builds")]
+fn t14_point_query_on_1000_nodes_within_half_a_millisecond() {
+    use crate::geometry::Point;
+    use crate::hit::{HitOptions, HitScope};
+
+    // 2 artboards × 10 rotated groups × 49 overlapping stroked shapes: 1,002 nodes.
+    let mut ids = SequentialIds::new();
+    let mut doc = Document::new(&mut ids, "Perf", "Page 1");
+    let page = doc.pages()[0];
+    for a in 0..2u32 {
+        let artboard = NodeId::generate(&mut ids);
+        doc.push_node(
+            Node::new(
+                artboard,
+                ParentRef::Page(page),
+                "Artboard",
+                NodeKind::Artboard(ArtboardData::new(Size::new(1080.0, 1080.0))),
+            )
+            .with_transform(Affine::translate((f64::from(a) * 1200.0, 0.0))),
+        );
+        for g in 0..10u32 {
+            let group = NodeId::generate(&mut ids);
+            doc.push_node(
+                Node::new(
+                    group,
+                    ParentRef::Node(artboard),
+                    "Group",
+                    NodeKind::Group(GroupData::new()),
+                )
+                .with_transform(
+                    Affine::translate((f64::from(g) * 10.0, 50.0)) * Affine::rotate(0.1),
+                ),
+            );
+            for s in 0..49u32 {
+                let geometry = match s % 3 {
+                    0 => ShapeGeometry::Rectangle {
+                        corner_radii: [4.0; 4],
+                    },
+                    1 => ShapeGeometry::Ellipse,
+                    _ => ShapeGeometry::Star {
+                        points: 5,
+                        inner_ratio: 0.5,
+                    },
+                };
+                let shape = ShapeData::new(geometry, Size::new(200.0, 150.0))
+                    .with_stroke(Some(Stroke::new(Paint::Solid(Color::BLACK), 2.0)));
+                doc.push_node(
+                    Node::new(
+                        NodeId::generate(&mut ids),
+                        ParentRef::Node(group),
+                        "Shape",
+                        NodeKind::Shape(shape),
+                    )
+                    .with_transform(Affine::translate((f64::from(s) * 2.0, f64::from(s)))),
+                );
+            }
+        }
+    }
+    assert_eq!(doc.node_count(), 1002);
+    assert_eq!(doc.validate(), Ok(()));
+
+    // A point inside most of the shapes of the first artboard: the worst case,
+    // where every shape passes the bounds check and its outline is tested.
+    let point = Point::new(150.0, 150.0);
+    let options = HitOptions::new(4.0, HitScope::Deep);
+    let mut best = Duration::MAX;
+    let mut hits = 0;
+    for _ in 0..20 {
+        let start = Instant::now();
+        hits = doc.hit_point(page, point, options, &NoTextExtents).len();
+        best = best.min(start.elapsed());
+    }
+    println!("point query on 1,002 nodes, {hits} hits: {best:?}");
+    assert!(
+        hits > 100,
+        "only {hits} hits; the query should be the worst case"
+    );
+    assert!(
+        best < Duration::from_micros(500),
+        "point query took {best:?}"
     );
 }

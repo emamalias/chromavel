@@ -191,27 +191,95 @@ fn shape_hit(shape: &ShapeData, local: &Local) -> bool {
     if !contains_inclusive(shape.visual_bounds().inflate(reach, reach), local.point) {
         return false;
     }
-    let outline = shape.outline();
     let filled = shape.fill().is_some() && shape.geometry() != ShapeGeometry::Line;
-    if filled && outline.winding(local.point) != 0 {
-        return true;
-    }
     let half_width = shape
         .stroke()
         .map(|stroke| stroke.width() / 2.0)
         .filter(|half| half.is_finite() && *half > 0.0)
         .unwrap_or(0.0);
     let band = half_width + reach;
+    let size = shape.size();
+    let (w, h) = (size.width.max(0.0), size.height.max(0.0));
+    // Exact shortcuts for the common geometries, which give the outline's
+    // answer without building it (TR-1).
+    match shape.geometry() {
+        ShapeGeometry::Rectangle { corner_radii } => {
+            if let Some(distance) = rounded_rect_distance(corner_radii, w, h, local.point) {
+                return (filled && distance <= 0.0) || distance.abs() <= band;
+            }
+        }
+        ShapeGeometry::Ellipse => {
+            if let Some(hit) = ellipse_shortcut(w, h, filled, band, local.point) {
+                return hit;
+            }
+        }
+        ShapeGeometry::Line | ShapeGeometry::Polygon { .. } | ShapeGeometry::Star { .. } => {}
+    }
+    outline_hit(&shape.outline(), filled, band, local.point)
+}
+
+/// The general test on the outline: inside its fill by non-zero winding, or
+/// within `band` of it.
+fn outline_hit(outline: &kurbo::BezPath, filled: bool, band: f64, point: Point) -> bool {
+    if filled && outline.winding(point) != 0 {
+        return true;
+    }
     outline.segments().any(|segment| {
-        let nearest = segment.nearest(local.point, NEAREST_ACCURACY).distance_sq;
+        let nearest = segment.nearest(point, NEAREST_ACCURACY).distance_sq;
         let distance_sq = if nearest.is_finite() {
             nearest
         } else {
             // A degenerate segment (a zero-size shape): its start point.
-            (segment.start() - local.point).hypot2()
+            (segment.start() - point).hypot2()
         };
         distance_sq <= band * band
     })
+}
+
+/// Signed distance from `point` to the rectangle `(0, 0)–(w, h)` with the
+/// clamped corner radii of its outline: negative inside. `None` when a radius
+/// exceeds half the shorter side, where the per-quadrant formula is not exact.
+fn rounded_rect_distance(radii: [f64; 4], w: f64, h: f64, point: Point) -> Option<f64> {
+    let [tl, tr, br, bl] = crate::outline::clamp_corner_radii(radii, Size::new(w, h));
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let (x, y) = (point.x - hw, point.y - hh);
+    // Y points down: the top corners are at negative y.
+    let radius = match (x >= 0.0, y >= 0.0) {
+        (true, true) => br,
+        (true, false) => tr,
+        (false, true) => bl,
+        (false, false) => tl,
+    };
+    if [tl, tr, br, bl].iter().any(|&r| r > hw.min(hh)) {
+        return None;
+    }
+    let qx = x.abs() - hw + radius;
+    let qy = y.abs() - hh + radius;
+    let outside = qx.max(0.0).hypot(qy.max(0.0));
+    Some(outside + qx.max(qy).min(0.0) - radius)
+}
+
+/// Exact decisions for an ellipse inscribed in `(0, 0)–(w, h)` that avoid the
+/// outline: `None` when only the outline can tell. With `m` the shorter
+/// semi-axis, every point inside the ellipse scaled by `1 − band / m` lies at
+/// least `band` from the boundary, and every point within `band` of the
+/// ellipse lies inside it scaled by `1 + band / m` (by support functions).
+fn ellipse_shortcut(w: f64, h: f64, filled: bool, band: f64, point: Point) -> Option<bool> {
+    let (a, b) = (w / 2.0, h / 2.0);
+    let m = a.min(b);
+    if m <= 0.0 {
+        return None;
+    }
+    let (x, y) = ((point.x - a) / a, (point.y - b) / b);
+    let radius = (x * x + y * y).sqrt();
+    if radius > 1.0 + band / m {
+        return Some(false);
+    }
+    let inner = 1.0 - band / m;
+    if inner > 0.0 && radius < inner {
+        return Some(filled);
+    }
+    None
 }
 
 impl Document {
@@ -254,7 +322,178 @@ impl Document {
         }
         query.hits
     }
+
+    /// The candidate nodes of `page` at `scope` that `rect` selects in `mode`,
+    /// front to back (SPEC-ENG-005 FR-20 – FR-24). Candidates are tested by
+    /// their visual bounds clipped by clipping artboards. Empty for an unknown
+    /// page or a non-finite rectangle.
+    #[must_use]
+    pub fn query_rect(
+        &self,
+        page: PageId,
+        rect: Rect,
+        mode: RectMode,
+        scope: HitScope,
+        text: &dyn TextExtents,
+    ) -> Vec<NodeId> {
+        let Some(page_data) = self.page(page) else {
+            return Vec::new();
+        };
+        // Checked before normalizing, which would drop a NaN.
+        if !rect.is_finite() {
+            return Vec::new();
+        }
+        let rect = rect.abs();
+        let container = match scope {
+            HitScope::Within(container) if self.page_of(container) == Some(page) => Some(container),
+            HitScope::Top | HitScope::Within(_) | HitScope::Deep => None,
+        };
+        let mut query = RectQuery {
+            doc: self,
+            text,
+            rect,
+            mode,
+            deep: scope == HitScope::Deep,
+            container,
+            budget: self.node_count(),
+            found: Vec::new(),
+        };
+        for &child in page_data.children().iter().rev() {
+            if let Some(node) = self.node(child) {
+                query.visit(node, None, 0, false);
+            }
+        }
+        query.found
+    }
+}
+
+/// How a rectangle query selects candidates (FR-23).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RectMode {
+    /// Query bounds that overlap or touch the rectangle.
+    Intersect,
+    /// Query bounds entirely inside the rectangle, edges included.
+    Contain,
+}
+
+/// State of one rectangle query.
+struct RectQuery<'a> {
+    doc: &'a Document,
+    text: &'a dyn TextExtents,
+    rect: Rect,
+    mode: RectMode,
+    deep: bool,
+    /// The `Within` container on the page, if any.
+    container: Option<NodeId>,
+    /// Nodes still allowed to be visited, so that a child-list cycle ends.
+    budget: usize,
+    found: Vec<NodeId>,
+}
+
+impl RectQuery<'_> {
+    /// Visits `node` and its subtree front to back. `clip` is the page-space
+    /// clip of the clipping artboard above it, `depth` its depth below the
+    /// page, and `in_container` whether its parent is the `Within` container.
+    fn visit(&mut self, node: &Node, clip: Option<Rect>, depth: usize, in_container: bool) {
+        let Some(budget) = self.budget.checked_sub(1) else {
+            return;
+        };
+        self.budget = budget;
+        // FR-21: hidden and locked candidates and subtrees are left out.
+        if !node.visible() || node.locked() {
+            return;
+        }
+        let is_artboard = matches!(node.kind(), NodeKind::Artboard(_));
+        let candidate = if self.deep {
+            !matches!(node.kind(), NodeKind::Group(_) | NodeKind::Unknown(_))
+        } else if self.container.is_some() {
+            in_container
+        } else {
+            // Top descends only into the page's artboards, so every node it
+            // visits is a candidate: a direct child of the page or of an artboard.
+            depth <= 1
+        };
+        let child_clip = match node.kind() {
+            NodeKind::Artboard(artboard) if artboard.clip_content() => self
+                .doc
+                .local_to_page(node.id())
+                .map(|to_page| to_page.transform_rect_bbox(artboard.size().to_rect()))
+                .or(clip),
+            _ => clip,
+        };
+        // Only Deep and Within look below the Top candidates.
+        let descend = self.deep || self.container.is_some() || depth == 0 && is_artboard;
+        if descend {
+            let enters_container = self.container == Some(node.id());
+            for &child in node.children().iter().rev() {
+                if let Some(child) = self.doc.node(child) {
+                    self.visit(child, child_clip, depth + 1, enters_container);
+                }
+            }
+        }
+        if candidate && self.selects(node.id(), clip) {
+            self.found.push(node.id());
+        }
+    }
+
+    fn selects(&self, id: NodeId, clip: Option<Rect>) -> bool {
+        let Some(bounds) = query_bounds(self.doc, id, clip, self.text) else {
+            return false;
+        };
+        rect_selects(self.rect, self.mode, bounds)
+    }
+}
+
+/// Query bounds (FR-22): visual bounds, or an artboard's own rectangle,
+/// intersected with `clip`; `None` when they don't overlap or there are no
+/// bounds.
+pub(crate) fn query_bounds(
+    doc: &Document,
+    id: NodeId,
+    clip: Option<Rect>,
+    text: &dyn TextExtents,
+) -> Option<Rect> {
+    let bounds = match doc.node(id)?.kind() {
+        // An artboard's own rectangle: its content are separate candidates.
+        NodeKind::Artboard(artboard) => doc
+            .local_to_page(id)?
+            .transform_rect_bbox(artboard.size().to_rect()),
+        _ => doc.visual_bounds(id, text)?,
+    };
+    match clip {
+        None => Some(bounds),
+        Some(clip) => {
+            let clipped = Rect::new(
+                bounds.x0.max(clip.x0),
+                bounds.y0.max(clip.y0),
+                bounds.x1.min(clip.x1),
+                bounds.y1.min(clip.y1),
+            );
+            (clipped.x0 <= clipped.x1 && clipped.y0 <= clipped.y1).then_some(clipped)
+        }
+    }
+}
+
+/// FR-23 for a normalized `rect`.
+pub(crate) fn rect_selects(rect: Rect, mode: RectMode, bounds: Rect) -> bool {
+    match mode {
+        RectMode::Intersect => {
+            bounds.x0 <= rect.x1
+                && bounds.x1 >= rect.x0
+                && bounds.y0 <= rect.y1
+                && bounds.y1 >= rect.y0
+        }
+        RectMode::Contain => {
+            bounds.x0 >= rect.x0
+                && bounds.x1 <= rect.x1
+                && bounds.y0 >= rect.y0
+                && bounds.y1 <= rect.y1
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod rect_tests;

@@ -2,7 +2,10 @@
 
 use std::f64::consts::FRAC_PI_4;
 
+use proptest::prelude::*;
+
 use super::*;
+use crate::arb::cases;
 use crate::asset::AssetHash;
 use crate::bounds::NoTextExtents;
 use crate::id::SequentialIds;
@@ -519,4 +522,51 @@ fn t13_child_list_cycle_terminates() {
     let hits = b.deep(5.0, 5.0, 0.0);
     assert!(hits.len() <= 1);
     assert!(hits.iter().all(|&id| id == leaf));
+}
+
+/// The distance from `point` to the outline, by the general path.
+fn outline_distance(outline: &kurbo::BezPath, point: Point) -> f64 {
+    outline
+        .segments()
+        .map(|segment| {
+            let d = segment.nearest(point, 1e-9).distance_sq;
+            if d.is_finite() {
+                d.sqrt()
+            } else {
+                (segment.start() - point).hypot()
+            }
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(cases(512)))]
+
+    // T-1, T-2: the exact shortcuts for rectangles and ellipses give the
+    // outline's answer, away from the outline's curve tolerance of 1e-3.
+    #[test]
+    fn t1_shortcuts_agree_with_the_outline(
+        kind in 0usize..3,
+        w in 0.0..300.0f64,
+        h in 0.0..300.0f64,
+        radii in prop::array::uniform4(0.0..200.0f64),
+        filled in any::<bool>(),
+        band in 0.0..20.0f64,
+        fx in -0.3..1.3f64,
+        fy in -0.3..1.3f64,
+    ) {
+        let geometry = match kind {
+            0 => ShapeGeometry::Rectangle { corner_radii: [0.0; 4] },
+            1 => ShapeGeometry::Rectangle { corner_radii: radii },
+            _ => ShapeGeometry::Ellipse,
+        };
+        let mut data = ShapeData::new(geometry, Size::new(w, h));
+        data = data.with_fill(filled.then_some(Paint::Solid(Color::BLACK)));
+        let point = Point::new(fx * w, fy * h);
+        let outline = data.outline();
+        let distance = outline_distance(&outline, point);
+        prop_assume!((distance - band).abs() > 1e-2 && distance > 1e-2);
+        let local = Local { point, tolerance: band };
+        prop_assert_eq!(shape_hit(&data, &local), outline_hit(&outline, filled, band, point));
+    }
 }

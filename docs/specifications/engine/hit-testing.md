@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M2.9](../../roadmap/phase-02-core-engine.md#m29--hit-testing-and-spatial-queries) |
 | **Features** | Supports ED-06, ED-07 |
 | **Priority** | P0 |
@@ -47,7 +47,7 @@ Out of scope: what a hit means for the selection (clicks, shift-click, select-be
 | --- | --- |
 | FR-20 | `query_rect` must return the page's candidate nodes at the requested scope that the rectangle selects, front to back. |
 | FR-21 | The candidates are: with `Top`, the page's direct children and the direct children of its artboards. With `Within(container)`, the container's direct children (or the `Top` candidates if the container doesn't exist on the page). With `Deep`, every node that FR-3 to FR-7 give geometry of its own (shapes, images, text and artboards). Candidates that are hidden or locked, or have a hidden or locked ancestor, are left out. |
-| FR-22 | A candidate is tested by its *query bounds*: its visual bounds (SPEC-ENG-001), intersected with the page-space bounds of every clipping artboard above it. A candidate without query bounds (an empty group, or text without a layout) is never selected. |
+| FR-22 | A candidate is tested by its *query bounds*: its visual bounds (SPEC-ENG-001), or for an artboard its own page-space rectangle (its content are separate candidates), intersected with the page-space bounds of every clipping artboard above it. A candidate without query bounds (an empty group, or text without a layout) is never selected. |
 | FR-23 | In `Intersect` mode a candidate is selected when its query bounds and the rectangle overlap or touch. In `Contain` mode it's selected when its query bounds lie entirely inside the rectangle, edges included. |
 | FR-24 | The rectangle is normalized first, so any two corners describe it. A rectangle with a non-finite coordinate selects nothing. |
 
@@ -63,7 +63,7 @@ Out of scope: what a hit means for the selection (clicks, shift-click, select-be
 | --- | --- |
 | TR-1 | A point query on a 1,000-node document takes under 0.5 ms in a release build (phase 2, M2.9 "Performance"). |
 | TR-2 | The queries are deterministic and identical natively and in WebAssembly: `f64` arithmetic only, with no clock, randomness or platform dependency (the `chromavel-core` rules of [system-overview.md](../../architecture/system-overview.md#crate-dependency-rules)). |
-| TR-3 | Hit tests use the shape outline of SPEC-VEC-001 section 6 (`ShapeGeometry::outline`), the same one the renderer rasterizes, so they can't diverge. |
+| TR-3 | Hit tests use the shape outline of SPEC-VEC-001 section 6 (`ShapeGeometry::outline`), the same one the renderer rasterizes, so they can't diverge. Rectangles (radii at most half the shorter side) and ellipses may be decided by exact closed-form tests on the same geometry instead, provided they give the outline's answer everywhere except within the outline's curve tolerance (1e-3 units). A property test checks this. |
 | TR-4 | The queries scan the page (no spatial index, [TD-05](../../tasks/technical-debt.md#td-05--no-spatial-index)). They skip a shape's outline unless the point lies within the shape's visual bounds inflated by the tolerance. |
 
 ## 5. Architecture considerations
@@ -145,7 +145,7 @@ None. The canvas forwards pointer events to the engine's tools, and the tools ca
 
 | ID | Level | Scenario | Covers |
 | --- | --- | --- | --- |
-| T-1 | Unit | Filled rectangle, ellipse, polygon and star: inside, outside, and near the edge with and without tolerance | FR-3, US-1 |
+| T-1 | Unit, property | Filled rectangle, ellipse, polygon and star: inside, outside, and near the edge with and without tolerance; the rectangle and ellipse shortcuts agree with the outline | FR-3, TR-3, US-1 |
 | T-2 | Unit | Stroke-only shape: center not hit, stroke hit, tolerance band hit; zero-size shape; shape with neither fill nor stroke | FR-3, US-2 |
 | T-3 | Unit | Line: hit along the segment within half the width plus the tolerance, not beyond its ends plus that distance | FR-4 |
 | T-4 | Unit | Images and text by box; text without a layout not hit | FR-5 |
@@ -162,11 +162,11 @@ None. The canvas forwards pointer events to the engine's tools, and the tools ca
 
 ## 11. Acceptance criteria
 
-- [ ] A stroke-only shape is hit on its stroke and not in its empty interior.
-- [ ] Hidden and locked nodes are excluded according to this specification (FR-8, FR-21).
-- [ ] Content clipped by an artboard is not hit outside the artboard.
-- [ ] Results are ordered front to back.
-- [ ] A point query on a 1,000-node document takes under 0.5 ms in release.
+- [x] A stroke-only shape is hit on its stroke and not in its empty interior (`t2_stroke_only_shape_is_hit_on_its_stroke_not_inside`).
+- [x] Hidden and locked nodes are excluded according to this specification (FR-8, FR-21) (`t6_hidden_and_locked_nodes_pass_hits_through`, `t11_hidden_locked_and_unbounded_candidates_are_left_out`, and the T-12 property test).
+- [x] Content clipped by an artboard is not hit outside the artboard (`t7_clipping_artboard_hides_content_outside_it`, `t11_clipping_artboards_clip_query_bounds`).
+- [x] Results are ordered front to back (`t8_results_are_ordered_front_to_back`, and the T-12 property test, which compares order).
+- [x] A point query on a 1,000-node document takes under 0.5 ms in release (`t14_point_query_on_1000_nodes_within_half_a_millisecond`: about 140 µs locally in the worst case, a point inside 457 of the 1,002 nodes).
 
 ## 12. Dependencies
 
@@ -180,8 +180,8 @@ None. The canvas forwards pointer events to the engine's tools, and the tools ca
 ## 13. Implementation checklist
 
 - [x] 1. `chromavel-core::hit` with `HitScope`, `HitOptions`, `tolerance_from_screen` and `hit_point`: per-kind tests, visibility, lock, clipping, scopes and ordering (T-1 – T-10, T-13), as [T-0054](../../tasks/backlog.md).
-- [ ] 2. `query_rect` with `RectMode`, the brute-force property test and the 1,000-node point-query performance test (T-11, T-12, T-14), as [T-0170](../../tasks/backlog.md).
-- [ ] 3. Verify the acceptance criteria, and update this specification's status, the milestone, the phase file and the feature inventory.
+- [x] 2. `query_rect` with `RectMode`, the brute-force property test and the 1,000-node point-query performance test (T-11, T-12, T-14), as [T-0170](../../tasks/backlog.md).
+- [x] 3. Verify the acceptance criteria, and update this specification's status, the milestone, the phase file and the feature inventory.
 
 ## Open questions
 
@@ -198,5 +198,6 @@ None. Each choice below was made under the maintainer's standing instruction of 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-16 | Steps 2 and 3 done (T-0170): `query_rect` and `RectMode`, T-11, the T-12 property test against a brute-force filter, and the T-14 performance test. FR-22 now says an artboard's query bounds are its own rectangle, because the visual bounds of an artboard that doesn't clip include its content, which are separate candidates. T-14 at first took about 350 µs alone and 570 µs under the parallel test load, so exact closed-form tests for rectangles and ellipses were added (TR-3), with a property test against the outline. Every acceptance criterion was verified; status Implemented |
 | 2026-12-16 | Step 1 done (T-0054): `hit_point`, `HitScope`, `HitOptions` and `tolerance_from_screen` in `chromavel-core::hit`, with T-1 – T-10 and T-13 |
 | 2026-12-16 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0053). The checklist is mapped to T-0054 and T-0170. |

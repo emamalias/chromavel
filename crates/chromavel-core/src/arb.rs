@@ -277,6 +277,22 @@ pub(crate) fn document() -> impl Strategy<Value = Document> {
     doc_plan(60).prop_map(|plan| plan.build(&mut SequentialIds::new()))
 }
 
+/// Random valid documents like [`document`], but with about one node in ten
+/// locked, so that queries that skip locked subtrees see most of the tree
+/// (SPEC-ENG-005 T-12).
+pub(crate) fn document_few_locked() -> impl Strategy<Value = Document> {
+    (
+        doc_plan(60),
+        prop::collection::vec(prop::bool::weighted(0.1), 60),
+    )
+        .prop_map(|(mut plan, locks)| {
+            for (spec, locked) in plan.nodes.iter_mut().zip(locks) {
+                spec.locked = locked;
+            }
+            plan.build(&mut SequentialIds::new())
+        })
+}
+
 /// Every node of `doc` in tree order: pages in order, each subtree back to
 /// front in pre-order.
 pub(crate) fn all_nodes(doc: &Document) -> Vec<NodeId> {

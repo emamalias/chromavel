@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use parley::FontContext;
 use parley::fontique::{
     Blob, Collection, CollectionOptions, FallbackKey, FontStyle, GenericFamily, Script, SourceCache,
 };
+use parley::{FontContext, LayoutContext};
 
 use crate::bundled::{BundledFont, Coverage};
 use crate::error::TextError;
@@ -56,6 +56,8 @@ impl Default for FontLimits {
 /// Registered fonts, with no access to system fonts (FR-1).
 pub struct FontRegistry {
     fonts: FontContext,
+    /// Parley's scratch space, reused between layouts.
+    layouts: LayoutContext<()>,
     faces: Vec<FontFaceInfo>,
     revision: u64,
     limits: FontLimits,
@@ -99,6 +101,7 @@ impl FontRegistry {
                 }),
                 source_cache: SourceCache::default(),
             },
+            layouts: LayoutContext::new(),
             faces: Vec::new(),
             revision: 0,
             limits,
@@ -213,6 +216,11 @@ impl FontRegistry {
     #[must_use]
     pub fn limits(&self) -> FontLimits {
         self.limits
+    }
+
+    /// Parley's font and layout contexts, for layout.
+    pub(crate) fn contexts(&mut self) -> (&mut FontContext, &mut LayoutContext<()>) {
+        (&mut self.fonts, &mut self.layouts)
     }
 }
 

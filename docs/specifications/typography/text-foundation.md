@@ -165,7 +165,7 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | Mixed left-to-right and right-to-left text | Reordered per the Unicode bidirectional algorithm; paragraph direction from the first strong character |
 | Emoji and color glyphs | Rendered in color if the glyph renderer supports the font's color format; otherwise the monochrome outline or missing-glyph box, recorded in [known-limitations.md](../../tasks/known-limitations.md) |
 | Combining marks, zero-width joiner sequences | Treated as single clusters for caret and selection |
-| Tab characters | Advance to the next multiple of four space widths, or as Parley lays them out if it cannot; any difference is recorded in known-limitations.md |
+| Tab characters | Advance to the next multiple of four space widths, or as Parley lays them out if it cannot; any difference is recorded in known-limitations.md. Parley has no tab stops: a tab is laid out as one space ([KL-24](../../tasks/known-limitations.md#kl-24--a-tab-is-as-wide-as-a-space)) |
 | Fallback font arrives later (on demand) | Registry revision changes; affected layouts, bounds and content are recomputed; missing-glyph boxes are replaced |
 | A bundled font cannot be loaded (host error) | Not asked for again in the session; the text keeps its fallback or missing-glyph boxes |
 | Text size extremely small or large | Clamped to the allowed range by validation |
@@ -212,12 +212,12 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 - [x] 1. Spike: evaluate candidates against the corpus and the geometry API needs; write the ADR.
 - [x] 2. `chromavel-text` crate with `FontRegistry` and font registration (T-1).
 - [ ] 3. Select and package the bundled fonts with licenses; loading through the host. (Fonts, licenses and notice in `assets/fonts/` done in T-0160; loading through the host in T-0163.)
-- [ ] 4. Layout function for auto-width, single style (T-6 subset).
-- [ ] 5. Fixed-width wrapping and long-word breaking (T-2).
-- [ ] 6. Alignment and justification (T-3).
-- [ ] 7. Face matching, fallback chain, substitutions reporting (T-4, T-8).
+- [x] 4. Layout function for auto-width, single style (T-6 subset).
+- [x] 5. Fixed-width wrapping and long-word breaking (T-2).
+- [x] 6. Alignment and justification (T-3).
+- [x] 7. Face matching, fallback chain, substitutions reporting (T-4, T-8).
 - [ ] 8. On-demand fallback font requests and relayout on registry change.
-- [ ] 9. Geometry queries (T-5).
+- [x] 9. Geometry queries (T-5).
 - [ ] 10. Glyph outline extraction and text producer through the vector path; layout cache (T-9, T-11).
 - [ ] 11. Text sizes for bounds through `TextExtents` from the typesetter, in the session's view models and the renderer's scene build.
 - [ ] 12. Script corpus goldens, cross-build comparison, fuzzing (T-7, T-10, T-12).
@@ -239,4 +239,5 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | 2026-12-15 | Created |
 | 2026-12-16 | Open question 4: conflicts found in the T-0040 review |
 | 2026-12-16 | Step 1 done (T-0050): ADR-010 accepted; open question 1 resolved |
+| 2026-12-16 | Steps 4 – 7 and 9 (T-0161): tabs laid out as spaces (KL-24); Thai, Khmer, Lao and Myanmar break without dictionaries (KL-25) |
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0160): size through `TextExtents` and content through `EditText` (open questions 2 and 4); the typesetter, `RenderRequest::text`, fonts loaded from the host at first use (`LoadFont`), the `EditText` command, missing-glyph boxes and ignored synthesis; the bundled fonts confirmed with sizes; step 11 changed accordingly |

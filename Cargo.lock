@@ -223,12 +223,14 @@ dependencies = [
 name = "chromavel-text"
 version = "0.1.0"
 dependencies = [
+ "chromavel-core",
  "cosmic-text",
  "parley",
  "proptest",
  "skrifa 0.50.0",
  "thiserror",
  "unicode-script",
+ "unicode-segmentation",
 ]
 
 [[package]]

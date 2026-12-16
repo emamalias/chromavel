@@ -62,9 +62,10 @@ fn t1_to_engine_variants_round_trip() {
             config: SessionConfig {
                 locale: "de-DE".to_owned(),
                 debug: true,
+                read_only: true,
             },
         },
-        json!({ "kind": "init", "protocol": 1, "config": { "locale": "de-DE", "debug": true } }),
+        json!({ "kind": "init", "protocol": 1, "config": { "locale": "de-DE", "debug": true, "readOnly": true } }),
     );
     round_trip(
         &ToEngine::Command {
@@ -276,6 +277,22 @@ fn t1_view_model_queries_and_events_round_trip() {
         &Query::GetNodeProps { id: a },
         json!({ "type": "GetNodeProps", "id": a.to_string() }),
     );
+    round_trip(&Query::GetMemoryStats, json!({ "type": "GetMemoryStats" }));
+    round_trip(
+        &QueryResult::MemoryStats {
+            history_bytes: 10,
+            history_budget: 20,
+            node_count: 3,
+            heap_bytes: None,
+        },
+        json!({
+            "type": "MemoryStats",
+            "historyBytes": 10,
+            "historyBudget": 20,
+            "nodeCount": 3,
+            "heapBytes": null
+        }),
+    );
     let row = LayerRow {
         id: a,
         parent: chromavel_core::ParentRef::Node(NodeId::from_raw(2)),
@@ -471,7 +488,7 @@ fn t1_unknown_command_and_query_names_decode_as_unregistered() {
         }
     );
     let query: ToEngine =
-        decode(json!({ "kind": "query", "id": 2, "query": { "type": "GetMemoryStats" } }));
+        decode(json!({ "kind": "query", "id": 2, "query": { "type": "SerializeDocument" } }));
     assert_eq!(
         query,
         ToEngine::Query {

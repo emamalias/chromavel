@@ -30,7 +30,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0141 | Read-only mode with `SessionConfig.readOnly` and `DocumentInfo.readOnly`, and `GetMemoryStats`; T-6 (SPEC-ENG-003 step 13) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | S | T-0140 | Not started |
 | T-0142 | `Session::apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, dropping deleted nodes from the selection (completes step 9), and `subscribe_transactions`; T-15 (SPEC-ENG-003 step 14; SPEC-COL-001 steps 4 and 6) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0140 | Not started |
 | T-0143 | Shared command script natively, in WebAssembly (Node) and in browsers (T-2, T-3); performance tests T-9 and T-4 in browsers; fuzz T-10 (SPEC-ENG-003 step 15) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | L | T-0141, T-0142, T-0139 | Not started |
 | T-0144 | Development panel `/dev/engine` with bridge inspector; verify and close M2.3 (SPEC-ENG-003 step 16) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0143 | Not started |
@@ -121,6 +120,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0141 | Read-only mode: `SessionConfig.readOnly` rejects every registered command, `Undo`, `Redo` and the interaction commands with `session.read_only`, while `NewDocument`, `Select` and queries still work; `DocumentInfo.readOnly`; `GetMemoryStats` with `historyBytes`, `historyBudget`, `nodeCount` and `heapBytes` (WebAssembly linear memory, `null` natively); T-6 (SPEC-ENG-003 step 13) | 2026-12-16 |
 | T-0140 | Interaction commands `BeginInteraction`, `UpdateInteraction` (a `SetProps` preview replacing the last), `CommitInteraction` (one history step) and `CancelInteraction` (state at begin restored); other commands, `Undo`, `Redo` and `BeginInteraction` commit the active one first, `Select` and queries do not, `NewDocument` discards it; `session.no_interaction`; T-16 (SPEC-ENG-003 step 12) | 2026-12-16 |
 | T-0139 | `EngineClient.viewModels`: vanilla Zustand stores `layerTree` (rows in panel order and by node), `selection`, `history` and `documentInfo`, written only by the client; patches apply in revision order, stale ones are ignored, and a gap asks once for a `GetViewModel` snapshot, ignoring that model's patches until it arrives; T-7 (SPEC-ENG-003 step 11) | 2026-12-16 |
 | T-0138 | View-model builder: `LayerTree` (reset, upsert, remove, order), `Selection` (ids and page-space bounds), `History` and `DocumentInfo`, each with its revision; patches queued per command and sent before the result; `GetViewModel` and `GetNodeProps`; `ViewModel` events in `EngineClient`; T-4 natively; TD-33 for the full rebuild per change (SPEC-ENG-003 step 10) | 2026-12-16 |

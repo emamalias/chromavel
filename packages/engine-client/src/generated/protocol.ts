@@ -68,6 +68,10 @@ export type SessionConfig = {
    * Development build: enables test hooks when they are compiled in.
    */
   debug: boolean;
+  /**
+   * Every document-changing command fails with [`codes::READ_ONLY`] (FR-12).
+   */
+  readOnly: boolean;
 };
 
 /**
@@ -235,6 +239,7 @@ export type Query =
        */
       id: NodeId;
     }
+  | { type: "GetMemoryStats" }
   | { type: "DebugPanic" };
 
 /**
@@ -359,6 +364,25 @@ export type QueryResult =
        * The node in op format.
        */
       node: Node;
+    }
+  | {
+      type: "MemoryStats";
+      /**
+       * Memory held by the history (TR-3).
+       */
+      historyBytes: number;
+      /**
+       * The history's memory budget.
+       */
+      historyBudget: number;
+      /**
+       * Nodes in the document; 0 without one.
+       */
+      nodeCount: number;
+      /**
+       * Size of WebAssembly linear memory; `null` natively.
+       */
+      heapBytes: number | null;
     };
 
 /**
@@ -701,8 +725,7 @@ export type HistoryState = {
 };
 
 /**
- * The document's identity, pages and artboards. `readOnly` arrives with
- * read-only sessions (step 13); `formatVersion`, `missingAssets` and
+ * The document's identity, mode, pages and artboards. `formatVersion`, `missingAssets` and
  * `missingFonts` with M2.8, M2.5 and M2.7.
  */
 export type DocumentInfo = {
@@ -718,6 +741,10 @@ export type DocumentInfo = {
    * The document revision, a 64-bit count, as a decimal string.
    */
   revision: string;
+  /**
+   * The session is read-only (FR-12).
+   */
+  readOnly: boolean;
   /**
    * Pages in document order.
    */

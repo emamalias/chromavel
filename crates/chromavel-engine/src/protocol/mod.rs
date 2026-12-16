@@ -79,6 +79,8 @@ pub struct SessionConfig {
     pub locale: String,
     /// Development build: enables test hooks when they are compiled in.
     pub debug: bool,
+    /// Every document-changing command fails with [`codes::READ_ONLY`] (FR-12).
+    pub read_only: bool,
 }
 
 impl Default for SessionConfig {
@@ -86,6 +88,7 @@ impl Default for SessionConfig {
         Self {
             locale: "en".to_owned(),
             debug: false,
+            read_only: false,
         }
     }
 }
@@ -386,6 +389,8 @@ pub enum Query {
         /// The node.
         id: NodeId,
     },
+    /// Memory use; answered with [`QueryResult::MemoryStats`].
+    GetMemoryStats,
     /// Test hook: panics on purpose. Exists only with the `test-hooks` feature and
     /// is honoured only when [`SessionConfig::debug`] is set.
     #[cfg(feature = "test-hooks")]
@@ -545,6 +550,23 @@ pub enum QueryResult {
     NodeProps {
         /// The node in op format.
         node: Box<Node>,
+    },
+    /// Answer to [`Query::GetMemoryStats`]. Cache bytes arrive with the
+    /// caches (M2.4).
+    #[serde(rename_all = "camelCase")]
+    MemoryStats {
+        /// Memory held by the history (TR-3).
+        #[cfg_attr(test, ts(type = "number"))]
+        history_bytes: u64,
+        /// The history's memory budget.
+        #[cfg_attr(test, ts(type = "number"))]
+        history_budget: u64,
+        /// Nodes in the document; 0 without one.
+        #[cfg_attr(test, ts(type = "number"))]
+        node_count: u64,
+        /// Size of WebAssembly linear memory; `null` natively.
+        #[cfg_attr(test, ts(type = "number | null"))]
+        heap_bytes: Option<u64>,
     },
 }
 
@@ -716,6 +738,8 @@ pub mod codes {
     pub const NOTHING_SELECTED: &str = "session.nothing_selected";
     /// An interaction command names an interaction that is not active.
     pub const NO_INTERACTION: &str = "session.no_interaction";
+    /// A document-changing command in a read-only session (FR-12).
+    pub const READ_ONLY: &str = "session.read_only";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

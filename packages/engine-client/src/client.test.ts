@@ -31,7 +31,7 @@ const info: EngineInfo = {
   graphicsBackend: "none",
 };
 
-const options: EngineClientOptions = { config: { locale: "en", debug: false } };
+const options: EngineClientOptions = { config: { locale: "en", debug: false, readOnly: false } };
 
 class FakeTransport implements EngineTransport {
   readonly sent: ToEngine[] = [];

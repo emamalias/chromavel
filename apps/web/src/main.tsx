@@ -63,7 +63,7 @@ createRoot(root).render(
 function startApplication(): Services {
   // Time from start to `ready` (SPEC-ENG-003 TR-7), read by T-18 through the User Timing API.
   performance.mark("engine:start");
-  const client = startEngine({ config: { locale, debug: developmentBuild } });
+  const client = startEngine({ config: { locale, debug: developmentBuild, readOnly: false } });
   client.ready.then(
     () => performance.measure("engine:ready", "engine:start"),
     () => undefined,

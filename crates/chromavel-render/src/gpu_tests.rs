@@ -19,8 +19,8 @@ use chromavel_core::{
 
 use crate::{
     AdapterPreference, Content, ContentKey, ContentProducer, FrameOutcome, NodeKindTag,
-    ProduceContext, ProduceResult, RenderMode, RenderRequest, Renderer, RendererConfig,
-    ScaleBucket, Viewport,
+    ProduceContext, ProduceRequest, ProduceResult, RenderMode, RenderRequest, Renderer,
+    RendererConfig, Viewport,
 };
 
 /// Builds documents op by op.
@@ -312,7 +312,7 @@ impl ContentProducer for CountingProducer {
         NodeKindTag::Shape
     }
 
-    fn cache_key(&self, _node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
+    fn cache_key(&self, _node: &Node, _request: &ProduceRequest) -> ContentKey {
         ContentKey(0)
     }
 
@@ -320,7 +320,7 @@ impl ContentProducer for CountingProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        _scale_bucket: ScaleBucket,
+        _request: &ProduceRequest,
     ) -> ProduceResult {
         self.productions.fetch_add(1, Ordering::Relaxed);
         let NodeKind::Shape(shape) = node.kind() else {
@@ -626,10 +626,11 @@ fn perf_1000_rectangles_composite_in_under_4_ms() {
     let mean_ms = start.elapsed().as_secs_f64() * 1000.0 / f64::from(FRAMES);
     let info = renderer.info();
     println!(
-        "T-12: 1,000 rectangles in {mean_ms:.2} ms per frame on {} ({:?}), {} draw calls",
+        "T-12: 1,000 rectangles in {mean_ms:.2} ms per frame on {} ({:?}), {} draw calls, {} productions",
         info.adapter,
         info.backend,
-        renderer.stats().draw_calls
+        renderer.stats().draw_calls,
+        renderer.stats().productions
     );
     let software = ["llvmpipe", "lavapipe", "swiftshader"]
         .iter()

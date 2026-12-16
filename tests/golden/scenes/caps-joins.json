@@ -1,0 +1,249 @@
+{
+  "description": "SPEC-VEC-001 T-5: butt, round and square caps on lines; miter, round and bevel joins on stars; a sharp star at miter limits 1 (beveled) and 10.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "line butt",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [120, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 40, 20],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 10,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "line round",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [120, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 40, 44],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 10,
+            "cap": "round",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "line square",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [120, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 40, 68],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 10,
+            "cap": "square",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "star miter",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 5,
+            "inner_ratio": 0.5
+          },
+          "size": [50, 50],
+          "transform": [1.0, 0.0, -0.0, 1.0, 10, 96],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.6, 0.55, 1]
+            },
+            "width": 6,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "star round",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 5,
+            "inner_ratio": 0.5
+          },
+          "size": [50, 50],
+          "transform": [1.0, 0.0, -0.0, 1.0, 74, 96],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.6, 0.55, 1]
+            },
+            "width": 6,
+            "cap": "butt",
+            "join": "round",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "star bevel",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 5,
+            "inner_ratio": 0.5
+          },
+          "size": [50, 50],
+          "transform": [1.0, 0.0, -0.0, 1.0, 138, 96],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.6, 0.55, 1]
+            },
+            "width": 6,
+            "cap": "butt",
+            "join": "bevel",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "sharp star, miter limit 1",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 6,
+            "inner_ratio": 0.2
+          },
+          "size": [50, 50],
+          "transform": [1.0, 0.0, -0.0, 1.0, 20, 150],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.5, 0.2, 0.75, 1]
+            },
+            "width": 4,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 1
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "sharp star, miter limit 10",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 6,
+            "inner_ratio": 0.2
+          },
+          "size": [50, 50],
+          "transform": [1.0, 0.0, -0.0, 1.0, 110, 150],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.5, 0.2, 0.75, 1]
+            },
+            "width": 4,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 10
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

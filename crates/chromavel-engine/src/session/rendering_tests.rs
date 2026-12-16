@@ -14,7 +14,7 @@ use std::rc::Rc;
 use chromavel_core::{BlendMode, ExtensionMap, NodeKind, PropPatch, ShapeData, ShapeGeometry};
 use chromavel_render::{
     AdapterPreference, Content, ContentKey, ContentProducer, FrameOutcome, NodeKindTag,
-    ProduceContext, ProduceResult, Renderer, RendererConfig, ScaleBucket, Viewport,
+    ProduceContext, ProduceRequest, ProduceResult, Renderer, RendererConfig, Viewport,
 };
 
 use super::*;
@@ -158,7 +158,7 @@ impl ContentProducer for SlowProducer {
         NodeKindTag::Shape
     }
 
-    fn cache_key(&self, _node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
+    fn cache_key(&self, _node: &Node, _request: &ProduceRequest) -> ContentKey {
         ContentKey(0)
     }
 
@@ -166,7 +166,7 @@ impl ContentProducer for SlowProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         _node: &Node,
-        _scale_bucket: ScaleBucket,
+        _request: &ProduceRequest,
     ) -> ProduceResult {
         self.calls.set(self.calls.get() + 1);
         let content: Content = ctx.swatch(chromavel_core::Color::new(0.0, 0.0, 1.0, 1.0));

@@ -1,0 +1,291 @@
+{
+  "description": "SPEC-VEC-001 T-6: extreme aspect ratios, zero-size rectangles with a stroke, hairline strokes, clamped corner radii, a shape under one pixel, and a stroke wider than its shape (single coverage, drawn over the fill).",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "wide 180 \u00d7 2",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [180, 2],
+          "transform": [1.0, 0.0, -0.0, 1.0, 10, 10],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "tall 2 \u00d7 120",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [2, 120],
+          "transform": [1.0, 0.0, -0.0, 1.0, 10, 24],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "zero width, stroked",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [0, 100],
+          "transform": [1.0, 0.0, -0.0, 1.0, 30, 24],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 4,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "zero by zero, stroked",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [0, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 40, 24],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 4,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hairline ellipse",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [60, 40],
+          "transform": [1.0, 0.0, -0.0, 1.0, 50, 24],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 0.25,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hairline line",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [60, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 50, 80],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 0.5,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "radii beyond half: a circle",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [1000, 1000, 1000, 1000]
+          },
+          "size": [60, 60],
+          "transform": [1.0, 0.0, -0.0, 1.0, 120, 20],
+          "fill": {
+            "type": "solid",
+            "color": [0.1, 0.6, 0.55, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "radii 60 + 60 on an 80 side",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [60, 60, 0, 0]
+          },
+          "size": [80, 50],
+          "transform": [1.0, 0.0, -0.0, 1.0, 110, 100],
+          "fill": {
+            "type": "solid",
+            "color": [0.5, 0.2, 0.75, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 2,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "tiny 0.4 \u00d7 0.4",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [0.4, 0.4],
+          "transform": [1.0, 0.0, -0.0, 1.0, 60, 150],
+          "fill": {
+            "type": "solid",
+            "color": [0, 0, 0, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "thick stroke over a small ellipse",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [16, 10],
+          "transform": [1.0, 0.0, -0.0, 1.0, 30, 160],
+          "fill": {
+            "type": "solid",
+            "color": [1, 0.9, 0.2, 0.8]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 0.6]
+            },
+            "width": 12,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

@@ -41,13 +41,14 @@ impl Tolerance {
         max_channel: 1,
     };
 
-    /// Another backend, adapter or browser than the reference. Differing pixels are not
-    /// capped, because unaliased edges may flip entirely between rasterizers (M1.6
-    /// calibration: 24 of 65,536 pixels in Chromium on SwiftShader; TD-30).
+    /// Another backend, adapter or browser than the reference. Edges are anti-aliased
+    /// since the shape producer (M2.6), so backends differ only in how they sample and
+    /// blend them: M2.6 calibration, rotated shapes in Chromium on SwiftShader, up to 439
+    /// of 65,536 pixels (0.67%) by up to 10 code values (TD-30).
     pub const CROSS_BACKEND: Self = Self {
         channel: 2,
-        pixel_share: 0.001,
-        max_channel: 255,
+        pixel_share: 0.01,
+        max_channel: 16,
     };
 }
 

@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.6 (vector shape rendering), in progress: the rasterizer spike is done (T-0048, ADR-024); SPEC-VEC-001 approved; shape geometry done (T-0157), the shape producer (T-0158) and zoom refinement (T-0159) next.
+**Next milestone:** M2.6 (vector shape rendering), in progress: the rasterizer spike is done (T-0048, ADR-024); SPEC-VEC-001 approved; shape geometry (T-0157) and the shape producer (T-0158) done; zoom refinement and oversized content (T-0159) next.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 

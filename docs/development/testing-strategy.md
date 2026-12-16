@@ -67,7 +67,7 @@ flowchart BT
 | Class | Comparison | Passes when | Calibration |
 | --- | --- | --- | --- |
 | Same backend (`SAME_BACKEND`) | Software adapter, as the reference | At most 0.1% of pixels differ at all, and none by more than 1 | Pinned Lavapipe: identical. Lavapipe from Mesa 26.3.1: 21 pixels differ, by 1. A one-shade change of one quad's colour: 1,355 pixels |
-| Cross backend (`CROSS_BACKEND`) | Other backends (WebGPU, WebGL2, native hardware), browser versus native | At most 0.1% of pixels differ by more than 2 per channel | Chromium's WebGL2 on SwiftShader: 24 pixels; Firefox's WebGL2 and native Vulkan on an AMD GPU: at most 1 pixel. Native hardware differs by at most 1 everywhere |
+| Cross backend (`CROSS_BACKEND`) | Other backends (WebGPU, WebGL2, native hardware), browser versus native | At most 1% of pixels differ by more than 2 per channel, and none by more than 16 | Anti-aliased shapes (M2.6): Chromium's WebGL2 on SwiftShader differs on up to 0.67% of pixels of rotated shapes, by up to 10; Firefox's WebGL2 is identical. Before M2.6 edges were not anti-aliased and the cap was off (TD-30) |
 | Export versus screen at the equivalent zoom | | Same as cross backend | |
 | With the 8-bit intermediate fallback ([OQ-06](../architecture/open-questions.md#oq-06-float-render-targets-on-webgl2)) | | Per-test tolerance stated in the test, never above 4 per channel | Lavapipe, 8-bit against 16-bit float: at most 2 |
 

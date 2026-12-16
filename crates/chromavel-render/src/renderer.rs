@@ -5,8 +5,9 @@ use chromavel_core::{Affine, AssetHash, ChangeSet, Color, Node, NodeId, NodeKind
 
 use crate::RenderError;
 use crate::assets::{AssetImage, AssetTexture, AssetTextures};
+use crate::atlas::ContentAtlas;
 use crate::cache::ContentCache;
-use crate::content::{Content, ContentProducer, ImageProducer, SolidRectangleProducer};
+use crate::content::{Content, ContentProducer, ImageProducer};
 use crate::frame::{Frame, Item};
 use crate::gpu::{Gpu, GpuInfo};
 use crate::invalidation::Invalidation;
@@ -16,6 +17,7 @@ use crate::scene::{ExportArea, FrameOutcome, FrameSpec, RenderMode, RenderReques
 use crate::swatch::{SwatchAtlas, premultiplied_rgba8};
 use crate::targets::TargetPool;
 use crate::texture::{self, Binding, Sampling, TextureHandle, TextureStore, Usage};
+use crate::vector::VectorProducer;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AdapterPreference;
@@ -150,6 +152,7 @@ pub struct Renderer {
     pub(crate) swatches: SwatchAtlas,
     pub(crate) targets: TargetPool,
     pub(crate) cache: ContentCache,
+    pub(crate) atlas: ContentAtlas,
     pub(crate) assets: AssetTextures,
     pub(crate) producers: Vec<Box<dyn ContentProducer>>,
     pub(crate) checkerboard: TextureHandle,
@@ -319,8 +322,9 @@ impl Renderer {
             swatches,
             targets: TargetPool::default(),
             cache: ContentCache::default(),
+            atlas: ContentAtlas::default(),
             assets: AssetTextures::default(),
-            producers: vec![Box::new(SolidRectangleProducer), Box::new(ImageProducer)],
+            producers: vec![Box::new(VectorProducer::new()), Box::new(ImageProducer)],
             checkerboard,
             frame: Frame::default(),
             instance_data: Vec::new(),
@@ -493,6 +497,8 @@ impl Renderer {
         let built = self.build_mode(request)?;
         self.enforce_budget();
         self.enforce_asset_budget();
+        let freed = self.cache.take_freed();
+        self.atlas.release(&mut self.textures, freed);
         self.stats.over_budget =
             self.cache.bytes() + self.targets.bytes() > self.config.cache_budget_bytes;
         Ok(built)

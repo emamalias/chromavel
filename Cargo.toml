@@ -11,6 +11,20 @@ lto = true
 codegen-units = 1
 panic = "abort"
 
+# The vector rasterizer at full optimization inside the size-optimized build: three times
+# as fast for about 16 KB Brotli (ADR-024).
+[profile.wasm-release.package.vello_cpu]
+opt-level = 3
+
+[profile.wasm-release.package.vello_common]
+opt-level = 3
+
+[profile.wasm-release.package.fearless_simd]
+opt-level = 3
+
+[profile.wasm-release.package.kurbo]
+opt-level = 3
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

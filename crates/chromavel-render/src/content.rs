@@ -3,10 +3,11 @@
 
 use std::hash::{Hash, Hasher};
 
-use chromavel_core::{AssetHash, Color, Node, NodeKind, Paint, Rect, ShapeGeometry, Size};
+use chromavel_core::{AssetHash, Color, Node, NodeKind, Rect};
 
 use crate::RenderError;
 use crate::assets::{AssetTexture, AssetTextures};
+use crate::atlas::{AtlasSlot, ContentAtlas};
 use crate::swatch::SwatchAtlas;
 use crate::texture::{Binding, Sampling, TextureHandle, TextureStore, Usage, texture_bytes};
 
@@ -99,6 +100,16 @@ impl ScaleBucket {
     }
 }
 
+/// What content is asked for (SPEC-VEC-001 section 5).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProduceRequest {
+    /// Resolution.
+    pub scale_bucket: ScaleBucket,
+    /// The part of the node's local space visible in the target, for producers that
+    /// rasterize oversized content by region (SPEC-VEC-001 TR-3); others ignore it.
+    pub visible: Rect,
+}
+
 /// What [`ContentProducer::produce`] returns.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ProduceResult {
@@ -120,13 +131,13 @@ pub trait ContentProducer {
     /// The kind of node it draws.
     fn kind(&self) -> NodeKindTag;
     /// Key that changes whenever the produced pixels would change.
-    fn cache_key(&self, node: &Node, scale_bucket: ScaleBucket) -> ContentKey;
+    fn cache_key(&self, node: &Node, request: &ProduceRequest) -> ContentKey;
     /// Produces or schedules production.
     fn produce(
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        scale_bucket: ScaleBucket,
+        request: &ProduceRequest,
     ) -> ProduceResult;
 }
 
@@ -142,9 +153,14 @@ pub struct ProduceContext<'a> {
     pub(crate) max_dimension: u32,
     /// Textures created during this production, for the cache's accounting.
     pub(crate) created: Vec<TextureHandle>,
+    pub(crate) atlas: &'a mut ContentAtlas,
+    /// Atlas placements made during this production.
+    pub(crate) slots: Vec<AtlasSlot>,
     /// An asset was missing: a pending result waits for an upload, not for later
     /// frames.
     pub(crate) awaiting_asset: bool,
+    /// Texels rasterized on the CPU by this production (SPEC-VEC-001 TR-2).
+    pub(crate) rasterized_texels: u64,
 }
 
 impl ProduceContext<'_> {
@@ -200,6 +216,36 @@ impl ProduceContext<'_> {
         Ok(handle)
     }
 
+    /// Content of `width` × `height` premultiplied RGBA8 pixels: placed in the shared
+    /// content atlas when small, so that it batches with other nodes' content, or else
+    /// in a texture of its own. Returns the texture and the pixels' texture coordinates.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::upload`].
+    pub fn upload_content(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<(TextureHandle, Rect), RenderError> {
+        if rgba.len() as u64 == texture_bytes(width, height)
+            && let Some((slot, uv)) = self.atlas.place(
+                self.device,
+                self.queue,
+                self.binding,
+                self.textures,
+                (width, height),
+                rgba,
+            )
+        {
+            self.slots.push(slot);
+            return Ok((slot.page, uv));
+        }
+        let texture = self.upload(width, height, rgba)?;
+        Ok((texture, Rect::new(0.0, 0.0, 1.0, 1.0)))
+    }
+
     /// The texture of asset `hash`, or `None` while it has none: the asset is then
     /// reported as wanted, and the frame waits for its upload instead of refining
     /// (SPEC-AST-001 FR-10). The texture belongs to the renderer, not to the content.
@@ -225,64 +271,6 @@ impl ProduceContext<'_> {
     }
 }
 
-/// The M2.4 producer: shapes of rectangle geometry with a solid fill, as a filled box
-/// (SPEC-RND-001 section 5).
-// TODO(TD-34): replaced by SPEC-VEC-001's shape producer in M2.6.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct SolidRectangleProducer;
-
-impl SolidRectangleProducer {
-    fn fill(node: &Node) -> Option<(Color, Size)> {
-        let NodeKind::Shape(shape) = node.kind() else {
-            return None;
-        };
-        if !matches!(shape.geometry(), ShapeGeometry::Rectangle { .. }) {
-            return None;
-        }
-        let Some(Paint::Solid(color)) = shape.fill() else {
-            return None;
-        };
-        Some((*color, shape.size()))
-    }
-}
-
-impl ContentProducer for SolidRectangleProducer {
-    fn kind(&self) -> NodeKindTag {
-        NodeKindTag::Shape
-    }
-
-    fn cache_key(&self, node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
-        // A swatch is exact at every scale, so the bucket is not part of the key.
-        match Self::fill(node) {
-            Some((color, size)) => ContentKey::of(&(
-                color.components().map(f32::to_bits),
-                size.width.to_bits(),
-                size.height.to_bits(),
-            )),
-            None => ContentKey(0),
-        }
-    }
-
-    fn produce(
-        &self,
-        ctx: &mut ProduceContext<'_>,
-        node: &Node,
-        _scale_bucket: ScaleBucket,
-    ) -> ProduceResult {
-        let Some((color, size)) = Self::fill(node) else {
-            return ProduceResult::Empty;
-        };
-        if color.a() <= 0.0 || size.width <= 0.0 || size.height <= 0.0 {
-            return ProduceResult::Empty;
-        }
-        let swatch = ctx.swatch(color);
-        ProduceResult::Ready(Content {
-            local_rect: size.to_rect(),
-            ..swatch
-        })
-    }
-}
-
 /// Fill of the placeholder of an image whose texture is pending or missing
 /// (SPEC-AST-001 FR-10; the missing-asset icon arrives with M3.5, KL-21).
 pub const IMAGE_PLACEHOLDER: Color = Color::new(196.0 / 255.0, 196.0 / 255.0, 196.0 / 255.0, 1.0);
@@ -297,7 +285,7 @@ impl ContentProducer for ImageProducer {
         NodeKindTag::Image
     }
 
-    fn cache_key(&self, node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
+    fn cache_key(&self, node: &Node, _request: &ProduceRequest) -> ContentKey {
         // Mipmapped sampling serves every scale from one texture.
         match node.kind() {
             NodeKind::Image(image) => ContentKey::of(&(
@@ -313,7 +301,7 @@ impl ContentProducer for ImageProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        _scale_bucket: ScaleBucket,
+        _request: &ProduceRequest,
     ) -> ProduceResult {
         let NodeKind::Image(image) = node.kind() else {
             return ProduceResult::Empty;

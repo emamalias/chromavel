@@ -10,6 +10,8 @@ license.workspace = true
 chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
 # Browser backends (WebGPU, WebGL2 fallback); native targets add Vulkan below.
 wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+# Packing of small content into shared atlas pages (SPEC-VEC-001, SPEC-RND-001 TR-2).
+etagere = { version = "0.3.1", default-features = false }
 # The vector rasterizer (SPEC-VEC-001, ADR-024), single-threaded, with its own `kurbo`.
 vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "u8_pipeline"] }
 # The other OQ-02 candidate, for the rasterizer benchmark only (`raster-spike`).

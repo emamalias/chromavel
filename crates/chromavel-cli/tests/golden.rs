@@ -186,6 +186,62 @@ fn compositor_premultiplied_gamma_space() {
 
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_fill_stroke_and_both() {
+    // SPEC-VEC-001 T-4: five geometries in three rows.
+    let image = check_scene("shapes", "shapes", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    let (orange, blue, white) = ([242, 140, 26, 255], [26, 51, 153, 255], [255; 4]);
+    // Row 1, fill only: the ellipse's center, and the line's empty cell.
+    assert_near(at(62, 28), orange, 1, "filled ellipse");
+    assert_eq!(at(102, 28), white, "a line is never filled");
+    // Row 2, stroke only: the rectangle's left edge is blue, its middle white.
+    assert_near(at(6, 92), blue, 1, "stroked rectangle edge");
+    assert_eq!(at(22, 92), white, "unfilled rectangle");
+    // Row 3, both: the stroke over the fill.
+    assert_near(at(6, 156), blue, 1, "stroke over fill");
+    assert_near(at(22, 156), orange, 1, "fill");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_caps_and_joins() {
+    // SPEC-VEC-001 T-5.
+    let image = check_scene("caps-joins", "caps-joins", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    let blue = [26, 51, 153, 255];
+    // Butt caps end at x = 40; square caps reach 35.
+    assert_eq!(at(37, 20), [255; 4], "butt cap");
+    assert_near(at(37, 68), blue, 1, "square cap");
+    // A round cap covers the point on its axis but not the corner beyond.
+    assert_near(at(36, 44), blue, 1, "round cap");
+    assert_eq!(at(35, 39), [255; 4], "round cap corner");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_edge_cases() {
+    // SPEC-VEC-001 T-6.
+    let image = check_scene("shape-edges", "shape-edges", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    // A zero-width rectangle with a 4 px stroke is a 4 px line.
+    assert_near(at(30, 70), [26, 51, 153, 255], 1, "degenerate rectangle");
+    // Radii beyond half the side: a circle, whose box corner stays white.
+    assert_near(at(150, 50), [26, 153, 140, 255], 1, "circle center");
+    assert_eq!(at(122, 22), [255; 4], "circle corner");
+    // The shape under one pixel is still faintly visible.
+    let tiny = at(60, 150);
+    assert!(tiny[0] < 255 && tiny[0] > 200, "{tiny:?}");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shapes_rotated_and_flipped() {
+    // SPEC-VEC-001 T-7.
+    check_scene("shape-transforms", "shape-transforms", SCENE_SIZE_PX, 1.0);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
 fn compositor_device_pixel_ratios() {
     // SPEC-RND-001 T-6: the same 128 CSS px view at ratios 1, 1.5 and 2.
     for (name, ratio) in [("hidpi-1x", 1.0), ("hidpi-1.5x", 1.5), ("hidpi-2x", 2.0)] {

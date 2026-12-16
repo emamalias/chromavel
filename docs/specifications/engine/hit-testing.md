@@ -179,7 +179,7 @@ None. The canvas forwards pointer events to the engine's tools, and the tools ca
 
 ## 13. Implementation checklist
 
-- [ ] 1. `chromavel-core::hit` with `HitScope`, `HitOptions`, `tolerance_from_screen` and `hit_point`: per-kind tests, visibility, lock, clipping, scopes and ordering (T-1 – T-10, T-13), as [T-0054](../../tasks/backlog.md).
+- [x] 1. `chromavel-core::hit` with `HitScope`, `HitOptions`, `tolerance_from_screen` and `hit_point`: per-kind tests, visibility, lock, clipping, scopes and ordering (T-1 – T-10, T-13), as [T-0054](../../tasks/backlog.md).
 - [ ] 2. `query_rect` with `RectMode`, the brute-force property test and the 1,000-node point-query performance test (T-11, T-12, T-14), as [T-0170](../../tasks/backlog.md).
 - [ ] 3. Verify the acceptance criteria, and update this specification's status, the milestone, the phase file and the feature inventory.
 
@@ -198,4 +198,5 @@ None. Each choice below was made under the maintainer's standing instruction of 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-16 | Step 1 done (T-0054): `hit_point`, `HitScope`, `HitOptions` and `tolerance_from_screen` in `chromavel-core::hit`, with T-1 – T-10 and T-13 |
 | 2026-12-16 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0053). The checklist is mapped to T-0054 and T-0170. |

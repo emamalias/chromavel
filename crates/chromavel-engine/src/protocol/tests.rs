@@ -237,6 +237,28 @@ fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
             json!({ "type": "Select", "ids": [a.to_string()], "mode": wire }),
         );
     }
+    round_trip(
+        &Command::BeginInteraction { interaction: 4 },
+        json!({ "type": "BeginInteraction", "interaction": 4 }),
+    );
+    let mut patch = PropPatch::default();
+    patch.common.opacity = Some(0.25);
+    round_trip(
+        &Command::UpdateInteraction {
+            interaction: 4,
+            ids: None,
+            patch,
+        },
+        json!({ "type": "UpdateInteraction", "interaction": 4, "patch": { "opacity": 0.25 } }),
+    );
+    round_trip(
+        &Command::CommitInteraction { interaction: 4 },
+        json!({ "type": "CommitInteraction", "interaction": 4 }),
+    );
+    round_trip(
+        &Command::CancelInteraction { interaction: 4 },
+        json!({ "type": "CancelInteraction", "interaction": 4 }),
+    );
     round_trip(&Command::Undo, json!({ "type": "Undo" }));
     round_trip(&Command::Redo, json!({ "type": "Redo" }));
 }

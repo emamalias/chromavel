@@ -179,6 +179,33 @@ pub enum Command {
         /// How they combine with the current selection.
         mode: SelectMode,
     },
+    /// Starts an interaction, first committing the active one.
+    BeginInteraction {
+        /// Chosen by the client.
+        interaction: u32,
+    },
+    /// Replaces the interaction's preview with `SetProps` of `patch`, resolved
+    /// against the state at begin.
+    UpdateInteraction {
+        /// The active interaction.
+        interaction: u32,
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The properties to set, in op format.
+        patch: PropPatch,
+    },
+    /// Ends the interaction with one history step holding its last preview.
+    CommitInteraction {
+        /// The active interaction.
+        interaction: u32,
+    },
+    /// Ends the interaction, reverting its preview.
+    CancelInteraction {
+        /// The active interaction.
+        interaction: u32,
+    },
     /// Reverts the last undo step.
     Undo,
     /// Reapplies the last undone step.
@@ -687,6 +714,8 @@ pub mod codes {
     pub const NO_DOCUMENT: &str = "session.no_document";
     /// The command defaults to the selection, which is empty.
     pub const NOTHING_SELECTED: &str = "session.nothing_selected";
+    /// An interaction command names an interaction that is not active.
+    pub const NO_INTERACTION: &str = "session.no_interaction";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

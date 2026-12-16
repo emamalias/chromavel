@@ -7,6 +7,7 @@
 
 mod errors;
 mod host;
+mod interactions;
 mod naming;
 mod registry;
 mod resolvers;
@@ -45,6 +46,7 @@ pub struct Session {
     selection: Vec<NodeId>,
     registry: Registry,
     view_models: view_models::ViewModels,
+    interaction: Option<interactions::Active>,
     /// Events not yet drained, in order.
     events: Vec<EngineEvent>,
 }
@@ -70,6 +72,7 @@ impl Session {
             selection: Vec::new(),
             registry,
             view_models: view_models::ViewModels::default(),
+            interaction: None,
             events: Vec::new(),
         }
     }
@@ -105,9 +108,23 @@ impl Session {
     /// The command's [`EngineError`]; a failed command changes nothing.
     pub fn dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
         let reset = matches!(command, Command::NewDocument { .. });
-        let outcome = self.execute(command)?;
-        self.publish(reset);
-        Ok(outcome)
+        // Committing the active interaction first is a step of its own: it
+        // stays committed if the command then fails, and its history patch
+        // is sent either way.
+        if !matches!(
+            command,
+            Command::NewDocument { .. }
+                | Command::Select { .. }
+                | Command::UpdateInteraction { .. }
+                | Command::CommitInteraction { .. }
+                | Command::CancelInteraction { .. }
+                | Command::Unregistered
+        ) {
+            self.commit_active();
+        }
+        let result = self.execute(command);
+        self.publish(reset && result.is_ok());
+        result
     }
 
     /// Events queued since the last call, in order: the view-model patches of
@@ -144,6 +161,14 @@ impl Session {
                 background,
             ),
             Command::Select { ids, mode } => self.select(&ids, mode),
+            Command::BeginInteraction { interaction } => self.begin_interaction(interaction),
+            Command::UpdateInteraction {
+                interaction,
+                ids,
+                patch,
+            } => self.update_interaction(interaction, ids, patch),
+            Command::CommitInteraction { interaction } => self.commit_interaction(interaction),
+            Command::CancelInteraction { interaction } => self.cancel_interaction(interaction),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
@@ -356,6 +381,8 @@ impl Session {
         doc.apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
             .map_err(|error| op_error(&error))?;
         self.document = Some(doc);
+        // An interaction is discarded with the old document.
+        self.interaction = None;
         self.history.clear();
         self.selection.clear();
         Ok(CommandOutcome {
@@ -375,3 +402,6 @@ mod structure_tests;
 
 #[cfg(test)]
 mod view_model_tests;
+
+#[cfg(test)]
+mod interaction_tests;

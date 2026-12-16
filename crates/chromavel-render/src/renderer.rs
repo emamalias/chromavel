@@ -1,7 +1,7 @@
 //! The renderer: GPU state, pools and the executor of a frame's layers
 //! (SPEC-RND-001 steps 1 – 3).
 
-use chromavel_core::{Color, Rect};
+use chromavel_core::{Affine, Color, Node, NodeId, NodeKind, Rect};
 
 use crate::RenderError;
 use crate::cache::ContentCache;
@@ -10,7 +10,7 @@ use crate::frame::{Frame, Item};
 use crate::gpu::{Gpu, GpuInfo};
 use crate::pipeline::{INSTANCE_BYTES, Instance, QuadPipelines};
 use crate::readback::PendingReadback;
-use crate::scene::{FrameOutcome, RenderMode, RenderRequest};
+use crate::scene::{ExportArea, FrameOutcome, FrameSpec, RenderMode, RenderRequest};
 use crate::swatch::{SwatchAtlas, premultiplied_rgba8};
 use crate::targets::TargetPool;
 use crate::texture::{self, Binding, Sampling, TextureHandle, TextureStore, Usage};
@@ -310,7 +310,12 @@ impl Renderer {
     /// validation error or a lost surface.
     pub fn render(&mut self, request: &RenderRequest<'_>) -> Result<FrameOutcome, RenderError> {
         self.gpu.check()?;
-        let Some(refining) = self.build(request) else {
+        if !matches!(request.mode, RenderMode::Screen { .. }) {
+            return Err(RenderError::InvalidRequest(
+                "the surface shows screen mode; export renders offscreen".to_owned(),
+            ));
+        }
+        let Some(refining) = self.build(request)? else {
             return Ok(FrameOutcome::Skipped);
         };
         if !self.execute_to_surface()? {
@@ -324,19 +329,21 @@ impl Renderer {
     }
 
     /// Renders `request` into an offscreen target and starts reading it back (FR-8):
-    /// screen mode at the size of [`Self::resize`]. Natively, `wait()` for the image; in
-    /// browsers, poll it once per task.
+    /// screen mode at the size of [`Self::resize`], export mode at the size of its area.
+    /// Natively, `wait()` for the image; in browsers, poll it once per task.
     ///
     /// # Errors
     ///
     /// [`RenderError::TargetTooLarge`] for a zero-size target or one above the device
-    /// limit; [`RenderError::DeviceLost`] once the device is lost.
+    /// limit; [`RenderError::InvalidRequest`] for an export of something that is not an
+    /// artboard on the page, or with a scale that is not positive and finite;
+    /// [`RenderError::DeviceLost`] once the device is lost.
     pub fn render_to_image(
         &mut self,
         request: &RenderRequest<'_>,
     ) -> Result<PendingReadback, RenderError> {
         self.gpu.check()?;
-        if self.build(request).is_none() {
+        if self.build(request)?.is_none() {
             return Err(RenderError::TargetTooLarge(format!(
                 "empty target {} × {}",
                 self.size.width_px, self.size.height_px
@@ -347,7 +354,7 @@ impl Renderer {
 
     /// Builds the frame of `request`; `None` for a zero-size target, else whether some
     /// content is pending.
-    fn build(&mut self, request: &RenderRequest<'_>) -> Option<bool> {
+    fn build(&mut self, request: &RenderRequest<'_>) -> Result<Option<bool>, RenderError> {
         match request.mode {
             RenderMode::Screen { viewport } => {
                 let TargetSize {
@@ -356,16 +363,43 @@ impl Renderer {
                     device_pixel_ratio,
                 } = self.size;
                 if width_px == 0 || height_px == 0 {
-                    return None;
+                    return Ok(None);
                 }
-                Some(self.build_frame(
+                Ok(Some(self.build_frame(
                     request.document,
                     request.page,
-                    viewport.page_to_pixels(device_pixel_ratio),
-                    [width_px, height_px],
-                    Some(self.config.pasteboard),
-                    true,
-                ))
+                    &FrameSpec {
+                        page_to_pixels: viewport.page_to_pixels(device_pixel_ratio),
+                        size: [width_px, height_px],
+                        clear: Some(self.config.pasteboard),
+                        decorations: true,
+                        only: None,
+                    },
+                )))
+            }
+            RenderMode::Export {
+                area,
+                scale,
+                background,
+            } => {
+                if !(scale.is_finite() && scale > 0.0) {
+                    return Err(RenderError::InvalidRequest(format!("export scale {scale}")));
+                }
+                let (region, only) = export_region(request, area)?;
+                let size = export_size(region, scale, self.gpu.info.max_texture_dimension_2d)?;
+                let page_to_pixels =
+                    Affine::scale(scale) * Affine::translate(-region.origin().to_vec2());
+                Ok(Some(self.build_frame(
+                    request.document,
+                    request.page,
+                    &FrameSpec {
+                        page_to_pixels,
+                        size,
+                        clear: background,
+                        decorations: false,
+                        only,
+                    },
+                )))
             }
         }
     }
@@ -702,6 +736,57 @@ impl Renderer {
             .as_ref()
             .is_some_and(|surface| surface.config.format == wgpu::TextureFormat::Bgra8Unorm)
     }
+}
+
+/// The page region of an export and the only node to draw, if it is an artboard export.
+fn export_region(
+    request: &RenderRequest<'_>,
+    area: ExportArea,
+) -> Result<(Rect, Option<NodeId>), RenderError> {
+    match area {
+        ExportArea::Region(region) => Ok((region, None)),
+        ExportArea::Artboard(id) => {
+            let document = request.document;
+            let artboard = document
+                .node(id)
+                .filter(|_| document.page_of(id) == Some(request.page));
+            match (artboard.map(Node::kind), document.local_to_page(id)) {
+                (Some(NodeKind::Artboard(data)), Some(to_page)) => {
+                    Ok((to_page.transform_rect_bbox(data.size().to_rect()), Some(id)))
+                }
+                _ => Err(RenderError::InvalidRequest(format!(
+                    "{id} is not an artboard on page {}",
+                    request.page
+                ))),
+            }
+        }
+    }
+}
+
+/// Whole pixels of an export of `region` at `scale`: rounded up, so that partial
+/// pixels at the edges are kept.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "checked against the device limit, far below u32::MAX"
+)]
+fn export_size(region: Rect, scale: f64, max: u32) -> Result<[u32; 2], RenderError> {
+    let width = (region.width() * scale).ceil();
+    let height = (region.height() * scale).ceil();
+    if !(width.is_finite() && height.is_finite()) || width < 1.0 || height < 1.0 {
+        return Err(RenderError::TargetTooLarge(format!(
+            "export of {} × {} at scale {scale} is empty",
+            region.width(),
+            region.height()
+        )));
+    }
+    if width > f64::from(max) || height > f64::from(max) {
+        // TODO(TD-36): tiled rendering above the texture limit (TR-7, M3.12).
+        return Err(RenderError::TargetTooLarge(format!(
+            "{width} × {height} exceeds the device limit {max}"
+        )));
+    }
+    Ok([width as u32, height as u32])
 }
 
 /// A whole-pixel rectangle as a scissor `[x, y, width, height]` within `size`.

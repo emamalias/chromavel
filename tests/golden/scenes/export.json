@@ -1,0 +1,93 @@
+{
+  "description": "SPEC-RND-001 T-7: export of a transparent artboard away from the page origin, holding an opaque blue rectangle and a red one at 50% that extends past the clipping edge; an overlapping second artboard must not appear in the export.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Export",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [100, 100],
+        "background": null
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "SetProps",
+        "ids": ["@artboard"],
+        "patch": {
+          "transform": [1, 0, 0, 1, 40, 20]
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Blue",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [40, 40],
+          "fill": {
+            "type": "solid",
+            "color": [0, 0, 1, 1]
+          },
+          "transform": [1, 0, 0, 1, 10, 10]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Red",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [90, 40],
+          "fill": {
+            "type": "solid",
+            "color": [1, 0, 0, 1]
+          },
+          "transform": [1, 0, 0, 1, 30, 30],
+          "opacity": 0.5
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Other",
+          "kind": "artboard",
+          "size": [60, 60],
+          "clip_content": true,
+          "transform": [1, 0, 0, 1, 120, 80],
+          "background": {
+            "type": "solid",
+            "color": [0.1, 0.7, 0.25, 1]
+          }
+        },
+        "parent": {
+          "page": "@page"
+        }
+      }
+    }
+  ]
+}

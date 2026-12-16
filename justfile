@@ -132,6 +132,7 @@ test-e2e: build-web build-web-test-hooks
 test-golden:
     cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
     cargo test -p chromavel-render --lib gpu_tests -- --ignored --test-threads 1
+    cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
 golden-update names:

@@ -16,6 +16,10 @@ pub enum RenderError {
     TargetTooLarge(String),
     /// An allocation failed after cache eviction.
     OutOfMemory(String),
+    /// The request names something the renderer cannot render: an export of a node
+    /// that is not an artboard on the page, a scale that is not positive, or export
+    /// mode on a surface.
+    InvalidRequest(String),
 }
 
 impl RenderError {
@@ -28,6 +32,7 @@ impl RenderError {
             Self::Gpu(_) => "gpu.error",
             Self::TargetTooLarge(_) => "render.target_too_large",
             Self::OutOfMemory(_) => "render.out_of_memory",
+            Self::InvalidRequest(_) => "render.invalid_request",
         }
     }
 
@@ -39,7 +44,8 @@ impl RenderError {
             | Self::DeviceLost(detail)
             | Self::Gpu(detail)
             | Self::TargetTooLarge(detail)
-            | Self::OutOfMemory(detail) => detail,
+            | Self::OutOfMemory(detail)
+            | Self::InvalidRequest(detail) => detail,
         }
     }
 }
@@ -69,6 +75,10 @@ mod tests {
             (
                 RenderError::OutOfMemory(String::new()),
                 "render.out_of_memory",
+            ),
+            (
+                RenderError::InvalidRequest(String::new()),
+                "render.invalid_request",
             ),
         ];
         for (error, code) in cases {

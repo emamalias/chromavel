@@ -44,6 +44,25 @@ pub enum RenderMode {
         /// The view.
         viewport: Viewport,
     },
+    /// An artboard or a region at a scale into an image the size of the area, without
+    /// pasteboard or decorations.
+    Export {
+        /// What to export.
+        area: ExportArea,
+        /// Pixels per page unit; positive.
+        scale: f64,
+        /// Color behind the content; `None` keeps transparent areas transparent.
+        background: Option<Color>,
+    },
+}
+
+/// What an export renders.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ExportArea {
+    /// That artboard and its descendants only, at its bounds.
+    Artboard(NodeId),
+    /// Everything on the page within a page-space rectangle.
+    Region(Rect),
 }
 
 /// What to render.
@@ -73,6 +92,17 @@ pub enum FrameOutcome {
 /// Edge of one checkerboard cell in device pixels.
 const CHECKER_CELL_PX: f64 = 8.0;
 
+/// What a frame draws: layer 0 of `size` cleared to `clear`, the page (or only the node
+/// `only`) drawn with `page_to_pixels`, with or without screen decorations.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FrameSpec {
+    pub(crate) page_to_pixels: Affine,
+    pub(crate) size: [u32; 2],
+    pub(crate) clear: Option<Color>,
+    pub(crate) decorations: bool,
+    pub(crate) only: Option<NodeId>,
+}
+
 /// Per-frame parameters of the traversal.
 pub(crate) struct Pass {
     /// Screen decorations: outlines and checkerboards.
@@ -86,17 +116,21 @@ pub(crate) struct Pass {
 }
 
 impl Renderer {
-    /// Builds the frame of `request` into `self.frame`: layer 0 of `size` cleared to
-    /// `clear`, the page drawn with `page_to_pixels`.
+    /// Builds the frame described by `spec` into `self.frame`; returns whether some
+    /// content is pending.
     pub(crate) fn build_frame(
         &mut self,
         document: &Document,
         page: PageId,
-        page_to_pixels: Affine,
-        size: [u32; 2],
-        clear: Option<Color>,
-        decorations: bool,
+        spec: &FrameSpec,
     ) -> bool {
+        let FrameSpec {
+            page_to_pixels,
+            size,
+            clear,
+            decorations,
+            only,
+        } = *spec;
         self.frame.reset();
         let root = self.frame.add_layer(size, Self::clear_color(clear));
         let mut pass = Pass {
@@ -105,7 +139,9 @@ impl Renderer {
             budget: document.node_count(),
             refining: false,
         };
-        if let Some(page) = document.page(page) {
+        if let Some(id) = only {
+            self.visit(document, id, page_to_pixels, None, root, &mut pass);
+        } else if let Some(page) = document.page(page) {
             for &child in page.children() {
                 self.visit(document, child, page_to_pixels, None, root, &mut pass);
             }

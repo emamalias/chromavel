@@ -15,9 +15,10 @@ use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
 use chromavel_cli::{image_file, script};
+use chromavel_engine::core::Color;
 use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
-    AdapterPreference, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
+    AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
 
 /// Scene time of the spike scene's reference frame; the browser test reads the same.
@@ -231,4 +232,58 @@ fn rendering_and_comparing_1024_pixels_takes_under_a_second() {
     eprintln!("1024 × 1024 render and compare: {elapsed:?}");
     assert!(difference.passes(Tolerance::SAME_BACKEND), "{difference}");
     assert!(elapsed < LARGE_BUDGET, "took {elapsed:?}");
+}
+
+/// Exports the first artboard of `scene` at `scale` on the software adapter.
+fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
+    let path = format!(
+        "{}/../../tests/golden/scenes/{scene}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let document = scripted.session.document().unwrap();
+    let page = document.pages()[0];
+    let artboard = document.page(page).unwrap().children()[0];
+    let mut renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    renderer
+        .render_to_image(&RenderRequest {
+            document,
+            page,
+            mode: RenderMode::Export {
+                area: ExportArea::Artboard(artboard),
+                scale,
+                background,
+            },
+        })
+        .unwrap()
+        .wait()
+        .unwrap()
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_export_transparent() {
+    // SPEC-RND-001 T-7: the artboard alone, at twice its size, with a transparent
+    // background; the pixels are premultiplied.
+    let image = export_scene("export", 2.0, None);
+    assert_eq!((image.width, image.height), (200, 200));
+    if let Err(failure) =
+        Harness::for_repository().check("export-transparent", &image, Tolerance::SAME_BACKEND)
+    {
+        panic!("export-transparent: {failure}");
+    }
+    let at = |x: u32, y: u32| pixel(&image, x * 2 + 1, y * 2 + 1);
+    assert_eq!(at(2, 2), [0, 0, 0, 0], "transparent background");
+    assert_eq!(at(15, 15), [0, 0, 255, 255], "opaque blue");
+    assert_near(at(90, 50), [128, 0, 0, 128], 1, "red at 50% alone");
+    assert_near(at(40, 40), [128, 0, 128, 255], 1, "red at 50% over blue");
+    // The other artboard overlaps the exported one's bottom right, and is left out.
+    assert_eq!(at(95, 95), [0, 0, 0, 0], "other artboard");
+    // With a background color, transparent areas take it.
+    let filled = export_scene("export", 1.0, Some(Color::WHITE));
+    assert_eq!((filled.width, filled.height), (100, 100));
+    assert_eq!(pixel(&filled, 2, 2), [255, 255, 255, 255]);
 }

@@ -133,11 +133,10 @@ raster-bench:
 
 # The OQ-03 text-stack benchmark (T-0050, ADR-010): layout time natively and in WebAssembly, corpus
 # correctness, glyph-position hashes to compare between the builds, and each candidate's Brotli size.
-# CHROMAVEL_SPIKE_FONTS names a directory with the fonts listed in `chromavel_text::spike::FONT_FILES`.
 text-bench:
     cargo run --release -p chromavel-text --features text-spike --example text_bench
     cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-text --features text-spike --example text_bench_wasm
-    node crates/chromavel-text/examples/text_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/text_bench_wasm.wasm "$CHROMAVEL_SPIKE_FONTS"
+    node crates/chromavel-text/examples/text_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/text_bench_wasm.wasm assets/fonts
     cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-text --features text-spike --example text_size_none --example text_size_parley --example text_size_cosmic_text
     for probe in none parley cosmic_text; do \
         pnpm exec wasm-opt -Oz --all-features target/wasm32-unknown-unknown/wasm-release/examples/text_size_$probe.wasm -o target/text_size_$probe.wasm; \

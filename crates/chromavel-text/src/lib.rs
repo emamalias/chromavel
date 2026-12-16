@@ -1,7 +1,19 @@
-//! Chromavel text (SPEC-TYP-001): fonts, shaping and layout.
+//! Chromavel text (SPEC-TYP-001): fonts, shaping and layout on Parley and Skrifa
+//! (ADR-010), behind this crate's own types.
 //!
-//! For now the crate holds the OQ-03 text-stack spike (T-0050), behind the
-//! `text-spike` feature; the font registry and layout follow in T-0051.
+//! Fonts are registered from bytes only; the engine never reads system fonts (FR-1).
+//! Font bytes are untrusted input: they are parsed by memory-safe code and refused
+//! with a [`TextError`] rather than a panic (TR-4).
+
+mod bundled;
+mod error;
+mod registry;
+
+pub use bundled::{
+    BUNDLED_FONTS, BundledFont, Coverage, DEFAULT_FAMILY, bundled, bundled_fallback, bundled_family,
+};
+pub use error::TextError;
+pub use registry::{FontFaceInfo, FontLimits, FontRegistry, FontSource};
 
 #[cfg(feature = "text-spike")]
 pub mod spike;

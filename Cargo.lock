@@ -225,7 +225,9 @@ version = "0.1.0"
 dependencies = [
  "cosmic-text",
  "parley",
+ "proptest",
  "skrifa 0.50.0",
+ "thiserror",
  "unicode-script",
 ]
 

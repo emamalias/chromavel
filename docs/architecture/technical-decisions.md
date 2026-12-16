@@ -217,7 +217,7 @@ Every configuration started, rendered, recovered from two device losses without 
 
 ### Spike report (M2.7, 2026-12-16)
 
-**What ran.** Both candidates behind one trait in `crates/chromavel-text/src/spike/` (`text-spike` feature), over the same fonts with system fonts off: Inter (variable) as the requested family, and Noto Sans Arabic, Hebrew, Devanagari, SC and Noto Emoji as script and emoji fallbacks. `just text-bench` lays out the corpus and two 5,000-character paragraphs natively and in WebAssembly in Node, and measures each candidate's Brotli size over a baseline probe. Native: release build on an AMD Ryzen 7 7700 desktop (x86-64), Linux. WebAssembly: Node 26 (V8), the engine's `wasm-release` profile (`opt-level = "z"`, LTO, `simd128`). The median of 20 runs after 3 warm-up runs, each building the layout from the text (shaping included).
+**What ran.** Both candidates behind one trait in `crates/chromavel-text/src/spike/` (`text-spike` feature), over the same fonts with system fonts off: Inter (variable) as the requested family, and Noto Sans Arabic, Hebrew, Devanagari, SC and Noto Emoji as script and emoji fallbacks. `just text-bench` lays out the corpus (on the files now bundled in `assets/fonts/`, T-0160) and two 5,000-character paragraphs natively and in WebAssembly in Node, and measures each candidate's Brotli size over a baseline probe. Native: release build on an AMD Ryzen 7 7700 desktop (x86-64), Linux. WebAssembly: Node 26 (V8), the engine's `wasm-release` profile (`opt-level = "z"`, LTO, `simd128`). The median of 20 runs after 3 warm-up runs, each building the layout from the text (shaping included).
 
 | Scenario (median ms) | Parley native | cosmic-text native | Parley Wasm | cosmic-text Wasm |
 | --- | ---: | ---: | ---: | ---: |

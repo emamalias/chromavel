@@ -12,12 +12,12 @@ const scenarios = [
   "corpus, all samples",
 ];
 const files = [
-  "Inter[opsz,wght].ttf",
-  "NotoSansArabic[wdth,wght].ttf",
-  "NotoSansHebrew[wdth,wght].ttf",
-  "NotoSansDevanagari[wdth,wght].ttf",
+  "Inter-Variable.ttf",
+  "NotoSansArabic-Variable.ttf",
+  "NotoSansHebrew-Variable.ttf",
+  "NotoSansDevanagari-Variable.ttf",
   "NotoSansSC-Regular.otf",
-  "NotoEmoji[wght].ttf",
+  "NotoEmoji-Variable.ttf",
 ];
 const samples = 9;
 

@@ -105,11 +105,11 @@ flowchart LR
 - **Testing:** decode corpus including malformed, truncated, huge-dimension and all EXIF orientations; golden images of an image node at several zooms; memory test importing ten 24 MP photos; fuzzing run in CI for a bounded time.
 - **Performance:** [NFR-15](../product/non-functional-requirements.md#loading-and-size): preview visible within 1.5 s for a 24 MP JPEG; engine thread never blocked longer than one frame during import.
 - **Acceptance criteria:**
-  - [ ] Importing the same file twice stores one asset.
-  - [ ] Images over the size limit are downscaled with a notice, and the original bytes are retained.
-  - [ ] Malformed files produce an error event, never a crash or hang.
-  - [ ] Rotated EXIF images appear upright.
-  - [ ] Minified images show no aliasing artifacts in golden tests.
+  - [x] Importing the same file twice stores one asset.
+  - [x] Images over the size limit are downscaled with a notice, and the original bytes are retained.
+  - [x] Malformed files produce an error event, never a crash or hang.
+  - [x] Rotated EXIF images appear upright.
+  - [x] Minified images show no aliasing artifacts in golden tests.
 - **Complexity:** Large
 
 ## M2.6 — Vector shape rendering

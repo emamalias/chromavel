@@ -96,12 +96,14 @@ lint-web:
 
 # Rust tests, natively with and without optional features; then chromavel-core in release, with
 # the performance tests (ignored in debug builds; SPEC-ENG-001 T-7, SPEC-ENG-002 T-11) and the
-# SPEC-ENG-002 property tests at 10,000 cases.
+# SPEC-ENG-002 property tests at 10,000 cases; the decoder fuzz test; the import time and memory
+# tests (SPEC-AST-001 T-10, T-11).
 test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
     CHROMAVEL_PROPTEST_CASES=10000 cargo test -p chromavel-core --release -- --include-ignored
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-imaging --release --test fuzz
+    cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:

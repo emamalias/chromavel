@@ -283,7 +283,11 @@ importers:
         specifier: 31.3.0
         version: 31.3.0
 
-  packages/engine-client: {}
+  packages/engine-client:
+    dependencies:
+      zustand:
+        specifier: 5.1.0
+        version: 5.1.0(@types/react@19.3.3)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
 
   packages/ui:
     dependencies:

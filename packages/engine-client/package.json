@@ -17,5 +17,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "zustand": "5.1.0"
   }
 }

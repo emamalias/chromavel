@@ -18,6 +18,7 @@ import {
   type SessionConfig,
   type ToEngine,
 } from "./generated/protocol";
+import { createViewModelStores, type ViewModelStores, ViewModelSync } from "./view-models";
 
 /**
  * A channel to one engine: a worker in the browser, a fake in unit tests (TR-5).
@@ -73,6 +74,7 @@ export class EngineClient {
 
   readonly #transport: EngineTransport;
   readonly #requestTimeoutMs: number;
+  readonly #sync: ViewModelSync;
   #status: EngineStatus = "starting";
   #info: EngineInfo | null = null;
   #capabilities: Capabilities | null = null;
@@ -101,8 +103,22 @@ export class EngineClient {
     return client;
   }
 
+  /** The view-model stores; only the client writes them (SPEC-ENG-003 section 7). */
+  readonly viewModels: ViewModelStores = createViewModelStores();
+
   private constructor(transport: EngineTransport, options: EngineClientOptions) {
     this.#transport = transport;
+    this.#sync = new ViewModelSync(this.viewModels, (model) => {
+      this.query({ type: "GetViewModel", model }).then(
+        (result) => {
+          if (result.type === "ViewModel") this.#sync.applySnapshot(result.patch);
+          else this.#sync.snapshotFailed(model);
+        },
+        () => {
+          this.#sync.snapshotFailed(model);
+        },
+      );
+    });
     this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.ready = new Promise<void>((resolve, reject) => {
       this.#resolveReady = resolve;
@@ -230,6 +246,7 @@ export class EngineClient {
         return;
       }
       case "event":
+        if (message.event.type === "ViewModel") this.#sync.applyPatch(message.event.patch);
         this.#emit(message.event);
         return;
       case "fatal":

@@ -161,13 +161,14 @@ A machine-readable JSON Schema for version 1 is generated from the Rust types an
 | --- | --- | --- |
 | `chromavel_io::write_project(doc, assets, thumbnail, writer)` | Rust | Streams an archive |
 | `chromavel_io::read_project(reader, limits) -> LoadedProject` | Rust | Manifest, migrated document, asset index, load report |
-| `chromavel_io::document_to_json(doc)`, `document_from_json(bytes, limits)` | Rust | Document only, with migrations and limits; used by the session, autosave and the server |
+| `chromavel_io::document_to_json(doc)`, `document_from_json(bytes, version, limits)` | Rust | Document only, with migrations and limits; used by the session, autosave and the server |
 | `chromavel_core::document_to_value(doc)`, `document_from_value(value, limits)` | Rust | The encoding on a JSON value, after migration; validation and clamping |
 | `Migration` trait and registry | Rust | `fn migrate(&self, value: &mut JsonValue) -> Result<()>` from version N to N+1 |
 | `SerializeDocument` | Query | Returns `document.json` bytes |
 | `LoadDocument` | Command | Loads `document.json` bytes; replaces the document and clears history and selection; non-undoable; returns the `LoadReport`, and emits it as a notice when it is not clean |
-| `chromavel validate <file>` | CLI | Exit status and report |
-| `chromavel convert <in> <out>` | CLI | Re-save at the current version |
+| `chromavel validate <file>` | CLI | Exit status and report: counts, then one line per kind of thing the load report noticed |
+| `chromavel convert <in> <out> [--adapter any\|software] [--no-thumbnail]` | CLI | Re-save at the current version through a temporary file renamed over `<out>`; the manifest keeps its times; the thumbnail is the first artboard rendered to fit 512 px, or the input's when rendering is off or fails |
+| `chromavel render <file.chromavel>` | CLI | Exports an artboard of a project file, as of a command script (SPEC-RND-001) |
 
 `LoadReport`: source version, migrations applied, unknown kinds and members preserved, missing assets, damaged assets (hash mismatch or unreadable, treated as missing), missing fonts, clamped values, ignored entries.
 
@@ -226,7 +227,7 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 - [ ] Crafted hostile archives fail safely with `format.limit_exceeded` or `format.corrupt`.
 - [ ] The fixture for version 1 is committed and tested in CI.
 - [ ] The JSON Schema is generated and committed.
-- [ ] `chromavel validate` and `chromavel convert` work.
+- [x] `chromavel validate` and `chromavel convert` work.
 
 ## 12. Dependencies
 
@@ -244,9 +245,9 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 - [x] 4. Migration registry and runner; synthetic fixture; test T-4.
 - [x] 5. Container writer (streaming, manifest first, stored versus deflated).
 - [x] 6. Container reader with limits and entry-name checks; tests T-6 – T-9.
-- [ ] 7. `LoadReport`; `SerializeDocument` and `LoadDocument` in the session.
-- [ ] 8. Thumbnail generation hook.
-- [ ] 9. CLI `validate` and `convert`.
+- [x] 7. `LoadReport`; `SerializeDocument` and `LoadDocument` in the session.
+- [x] 8. Thumbnail generation hook.
+- [x] 9. CLI `validate` and `convert`.
 - [ ] 10. Version 1 fixture and golden image; JSON Schema generation; tests T-5, T-11.
 - [ ] 11. Fuzz target and CI budget; performance test.
 - [ ] 12. Update specification status, milestone, and the format section of release strategy if anything changed.
@@ -265,3 +266,4 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed, completed and approved (maintainer's standing instruction, 2026-12-16): asset entries carry an extension (question 1); document and node members, key order and layout stated; nested values closed in version 1; JSON depth limit 192 so that the deepest allowed node fits; duplicate entry names refused; `document_to_value` and `document_from_value` in `chromavel-core`; `LoadDocument` takes `document.json`, and archives are handled by `chromavel-io` where the files are; unknown entries not written back (KL-26) |
+| 2026-12-16 | Steps 7 – 9 (T-0167): `LoadDocument` and `SerializeDocument` in the session and bridge, with `DocumentInfo.formatVersion`; the thumbnail hook; `chromavel validate`, `convert`, and `render` of project files |

@@ -164,6 +164,7 @@ test-golden:
     cargo test -p chromavel-render --lib -- --ignored --test-threads 1 gpu_tests image_tests vector_tests
     cargo test -p chromavel-render --lib --release -- --ignored --test-threads 1 vector_tests::perf_
     cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
+    cargo test -p chromavel-cli --test project -- --ignored --test-threads 1
     cargo test -p chromavel-engine --lib rendering_tests -- --ignored --test-threads 1
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.

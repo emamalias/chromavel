@@ -268,6 +268,17 @@ export type Command =
       insert: string;
     }
   | {
+      type: "LoadDocument";
+      /**
+       * The bytes of `document.json`.
+       */
+      bytes: Uint8Array;
+      /**
+       * Their format version; absent: the current one.
+       */
+      formatVersion?: number;
+    }
+  | {
       type: "RegisterFont";
       /**
        * The font file's bytes (TrueType, OpenType or a collection).
@@ -295,6 +306,7 @@ export type Query =
       id: NodeId;
     }
   | { type: "GetMemoryStats" }
+  | { type: "SerializeDocument" }
   | { type: "ListFonts" }
   | { type: "DebugPanic" };
 
@@ -415,6 +427,10 @@ export type CommandOutcome = {
    * Faces `RegisterFont` registered; absent for other commands.
    */
   fonts?: Array<FontFace>;
+  /**
+   * What `LoadDocument` noticed; absent for other commands.
+   */
+  report?: LoadReport;
 };
 
 /**
@@ -456,12 +472,54 @@ export type QueryResult =
       heapBytes: number | null;
     }
   | {
+      type: "Document";
+      /**
+       * The bytes of `document.json`.
+       */
+      bytes: Uint8Array;
+      /**
+       * Their format version.
+       */
+      formatVersion: number;
+    }
+  | {
       type: "Fonts";
       /**
        * The families.
        */
       families: Array<FontFamily>;
     };
+
+/**
+ * What loading a document noticed (SPEC-ENG-004 section 7, `LoadReport`),
+ * for the notice shown once after opening (section 8).
+ */
+export type LoadReport = {
+  /**
+   * The format version of the bytes.
+   */
+  sourceVersion: number;
+  /**
+   * The versions migrated from, in order.
+   */
+  migrations: Array<number>;
+  /**
+   * Node kinds this build does not know, each once, in name order; shown as placeholders.
+   */
+  unknownKinds: Array<string>;
+  /**
+   * How many members this build does not know were kept for saving.
+   */
+  unknownMembers: number;
+  /**
+   * How many out-of-range values were clamped.
+   */
+  clamped: number;
+  /**
+   * Font families the document uses that are neither registered nor bundled.
+   */
+  missingFonts: Array<string>;
+};
 
 /**
  * A registered font face (SPEC-TYP-001 section 7).
@@ -1038,6 +1096,11 @@ export type DocumentInfo = {
    * Artboards in document order.
    */
   artboards: Array<ArtboardInfo>;
+  /**
+   * The file format version the document was read from, the current one
+   * for a new document (SPEC-ENG-004); a save writes the current one.
+   */
+  formatVersion: number;
   /**
    * Assets of the asset table that image nodes show but whose bytes the
    * store does not have, in hash order (SPEC-AST-001 section 7).

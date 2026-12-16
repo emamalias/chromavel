@@ -391,6 +391,7 @@ fn t1_from_engine_variants_round_trip() {
             CommandOutcome {
                 created: vec![NodeId::from_raw(0x1f)],
                 fonts: Vec::new(),
+                report: None,
             },
         ),
         json!({
@@ -489,7 +490,7 @@ fn t1_unknown_command_and_query_names_decode_as_unregistered() {
         }
     );
     let query: ToEngine =
-        decode(json!({ "kind": "query", "id": 2, "query": { "type": "SerializeDocument" } }));
+        decode(json!({ "kind": "query", "id": 2, "query": { "type": "GetFrameStats" } }));
     assert_eq!(
         query,
         ToEngine::Query {
@@ -755,6 +756,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             CommandOutcome {
                 created: vec![artboard],
                 fonts: Vec::new(),
+                report: None,
             }
         )
     );

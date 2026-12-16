@@ -23,8 +23,9 @@ use super::view_model::{
 use super::{
     Capabilities, Command, CommandOutcome, DecodedPixels, EngineError, EngineEvent, EngineInfo,
     ErrorParam, FontFace, FontFamily, FromEngine, GraphicsBackend, HostReply, HostRequest,
-    HostRequestId, ImportedAsset, Job, NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult,
-    ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity, ToEngine,
+    HostRequestId, ImportedAsset, Job, LoadReport, NewNode, Outcome, PROTOCOL_VERSION, Query,
+    QueryResult, ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity,
+    ToEngine,
 };
 
 #[cfg(feature = "test-hooks")]
@@ -72,6 +73,7 @@ fn generate() -> String {
     declare::<ResultValue>(&mut out, &cfg);
     declare::<CommandOutcome>(&mut out, &cfg);
     declare::<QueryResult>(&mut out, &cfg);
+    declare::<LoadReport>(&mut out, &cfg);
     declare::<FontFace>(&mut out, &cfg);
     declare::<FontFamily>(&mut out, &cfg);
     declare::<EngineInfo>(&mut out, &cfg);

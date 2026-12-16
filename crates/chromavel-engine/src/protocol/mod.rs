@@ -253,6 +253,22 @@ pub enum Command {
         /// The text to put in its place.
         insert: String,
     },
+    /// Replaces the session's document with one read from `document.json`
+    /// (SPEC-ENG-004): migrated, validated, with out-of-range cosmetic values
+    /// clamped. Clears history and selection; not undoable; allowed in
+    /// read-only sessions. Answered with the load report in
+    /// `CommandOutcome::report`, which is also sent as a `format.load_report`
+    /// notice when it is not clean. Fails with the `format.*` codes.
+    LoadDocument {
+        /// The bytes of `document.json`.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+        /// Their format version; absent: the current one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        format_version: Option<u32>,
+    },
     /// Registers the fonts in a file (SPEC-TYP-001 FR-1): editor state, not
     /// undoable, allowed in read-only sessions. Answered with the faces in
     /// `CommandOutcome::fonts`; text that asked for the family is laid out again.
@@ -420,6 +436,42 @@ pub struct CommandOutcome {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(as = "Option<Vec<FontFace>>", optional))]
     pub fonts: Vec<FontFace>,
+    /// What `LoadDocument` noticed; absent for other commands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub report: Option<LoadReport>,
+}
+
+/// What loading a document noticed (SPEC-ENG-004 section 7, `LoadReport`),
+/// for the notice shown once after opening (section 8).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadReport {
+    /// The format version of the bytes.
+    pub source_version: u32,
+    /// The versions migrated from, in order.
+    pub migrations: Vec<u32>,
+    /// Node kinds this build does not know, each once, in name order; shown as placeholders.
+    pub unknown_kinds: Vec<String>,
+    /// How many members this build does not know were kept for saving.
+    pub unknown_members: u32,
+    /// How many out-of-range values were clamped.
+    pub clamped: u32,
+    /// Font families the document uses that are neither registered nor bundled.
+    pub missing_fonts: Vec<String>,
+}
+
+impl LoadReport {
+    /// Whether there is nothing to tell the user.
+    #[must_use]
+    pub fn is_clean(&self) -> bool {
+        self.migrations.is_empty()
+            && self.unknown_kinds.is_empty()
+            && self.unknown_members == 0
+            && self.clamped == 0
+            && self.missing_fonts.is_empty()
+    }
 }
 
 /// A registered font face (SPEC-TYP-001 section 7).
@@ -468,6 +520,9 @@ pub enum Query {
     },
     /// Memory use; answered with [`QueryResult::MemoryStats`].
     GetMemoryStats,
+    /// The document as `document.json` (SPEC-ENG-004), at the current format
+    /// version; answered with [`QueryResult::Document`].
+    SerializeDocument,
     /// Font families for the font picker: the registered ones and the bundled
     /// ones that load at first use, in name order; answered with
     /// [`QueryResult::Fonts`].
@@ -655,6 +710,16 @@ pub enum QueryResult {
         /// Size of WebAssembly linear memory; `null` natively.
         #[cfg_attr(test, ts(type = "number | null"))]
         heap_bytes: Option<u64>,
+    },
+    /// Answer to [`Query::SerializeDocument`].
+    #[serde(rename_all = "camelCase")]
+    Document {
+        /// The bytes of `document.json`.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+        /// Their format version.
+        format_version: u32,
     },
     /// Answer to [`Query::ListFonts`].
     Fonts {
@@ -868,6 +933,8 @@ pub mod codes {
     pub const FONT_UNAVAILABLE: &str = "font.unavailable";
     /// A text offset is not on a grapheme boundary or is out of range.
     pub const TEXT_INVALID_OFFSET: &str = "text.invalid_offset";
+    /// A loaded document's report is not clean (notice; SPEC-ENG-004 section 8).
+    pub const FORMAT_LOAD_REPORT: &str = "format.load_report";
 }
 
 #[cfg(test)]

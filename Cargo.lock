@@ -184,6 +184,7 @@ version = "0.1.0"
 dependencies = [
  "chromavel-core",
  "chromavel-imaging",
+ "chromavel-io",
  "chromavel-render",
  "image",
  "pollster",

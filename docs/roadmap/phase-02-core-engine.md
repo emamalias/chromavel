@@ -172,7 +172,7 @@ flowchart LR
 - **Features:** supports ED-06, ED-07.
 - **Technical considerations:** geometry-based in `chromavel-core`, independent of the renderer; tolerance specified in screen pixels and converted through the viewport scale; transparent image pixels are treated as hit in the MVP (alpha-aware hit testing later).
 - **Dependencies:** M2.1, M2.6 (shape geometry).
-- **Deliverables:** `chromavel-core::hit`; the planned specification SPEC-ENG-005 written before implementation.
+- **Deliverables:** `chromavel-core::hit`; the specification [SPEC-ENG-005](../specifications/engine/hit-testing.md), written before implementation.
 - **Testing:** unit tests for rotated and nested nodes, strokes without fill, overlapping order, locked and hidden nodes, clipped content; property test comparing rectangle queries with brute-force bounds checks.
 - **Performance:** point query on a 1,000-node document under 0.5 ms.
 - **Acceptance criteria:**

@@ -33,8 +33,8 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
 | T-0156 | Firefox "Page crashed" in the axe check of `/dev/engine` (`a11y.spec.ts`, t11 engine development panel): about one run in six, on main as well, locally and in CI; find the cause (axe on the inspector, or the engine worker) and fix it | test | — | `apps/web/e2e/a11y.spec.ts` | S | — | Not started |
 | T-0169 | Measure the memory overhead of saving the reference document, against the M2.8 target of under twice the `document.json` size (phase-02, M2.8 "Performance"); not measured when M2.8 closed | test | — | [phase-02-core-engine.md](../roadmap/phase-02-core-engine.md#m28--project-file-format) | S | — | Not started |
-| T-0053 | Write SPEC-ENG-005 (hit testing) | spec | M2.9 | [specification index](../specifications/README.md) | S | T-0041 | Not started |
-| T-0054 | Implement hit testing and rectangle queries | build | M2.9 | SPEC-ENG-005 | M | T-0053, T-0049, T-0051 | Not started |
+| T-0054 | SPEC-ENG-005 step 1: `chromavel-core::hit` with `HitScope`, `HitOptions`, `tolerance_from_screen` and `hit_point` (T-1 – T-10, T-13) | build | M2.9 | [SPEC-ENG-005](../specifications/engine/hit-testing.md) | M | T-0053 | Not started |
+| T-0170 | SPEC-ENG-005 steps 2 – 3: `query_rect` with `RectMode`, the brute-force property test, the 1,000-node point-query performance test (T-11, T-12, T-14); verify the acceptance criteria and close M2.9 | build | M2.9 | [SPEC-ENG-005](../specifications/engine/hit-testing.md) | M | T-0054 | Not started |
 
 ## Later in the MVP: Phases 3 and 4
 
@@ -111,6 +111,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0053 | Write SPEC-ENG-005 (hit testing): written, completed and approved under the maintainer's standing instruction of 2026-12-16; checklist mapped to T-0054 and T-0170 | 2026-12-16 |
 | T-0168 | SPEC-ENG-004 steps 10 – 12: the version 1 fixture `tests/fixtures/format/v1/all-kinds.chromavel` with its golden image (T-5); the session's save written byte for byte natively and in WebAssembly (T-11); the JSON Schema generated from the core types (`schema` feature, `just gen-schema`) and committed; the loader fuzz test, 20,000 cases in release (T-10); save and load of the reference document (T-12); acceptance criteria verified, M2.8 closed | 2026-12-16 |
 | T-0052 | Approve SPEC-ENG-004; implement the container, migrations, limits, fixtures, fuzz target (done in T-0165 – T-0168) | 2026-12-16 |
 | T-0167 | SPEC-ENG-004 steps 7 – 9: `LoadDocument` (with `CommandOutcome.report`, the bridge `LoadReport` with missing fonts, and the `format.load_report` notice) and `SerializeDocument` in the session and bridge; `DocumentInfo.formatVersion`; the thumbnail hook (first artboard, fit to 512 px); `chromavel validate`, `chromavel convert` (temporary file, manifest times kept) and `chromavel render` of project files | 2026-12-16 |

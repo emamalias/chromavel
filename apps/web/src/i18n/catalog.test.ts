@@ -1,4 +1,5 @@
 // SPEC-EDT-010 T-1 and T-2: the message catalog mechanism and locale negotiation.
+import { HISTORY_LABELS } from "@chromavel/engine-client";
 import { parse } from "@formatjs/icu-messageformat-parser";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -138,4 +139,14 @@ test("t2 applyLocale sets the active locale, lang and dir; the pseudo-locale onl
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("SPEC-ENG-003 every engine history label is a message that takes its parameters", () => {
+  const t = createTranslator(catalog);
+  for (const label of HISTORY_LABELS) {
+    expect(Object.hasOwn(catalog.source, label), label).toBe(true);
+    expect(t(label, { count: 2 })).not.toBe("");
+  }
+  expect(t("command.delete_nodes", { count: 1 })).toBe("Delete layer");
+  expect(t("command.delete_nodes", { count: 3 })).toBe("Delete 3 layers");
 });

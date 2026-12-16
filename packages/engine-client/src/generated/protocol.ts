@@ -5,6 +5,14 @@
 
 export const PROTOCOL_VERSION = 1;
 
+/** History label codes of the commands, message codes in the UI's catalog. */
+export const HISTORY_LABELS = [
+  "command.insert_node",
+  "command.delete_nodes",
+  "command.set_props",
+  "command.reorder",
+] as const;
+
 /**
  * A message from the host to the engine.
  */
@@ -62,29 +70,76 @@ export type SessionConfig = {
 /**
  * Commands (SPEC-ENG-003 section 7, "Initial commands").
  */
-export type Command = {
-  type: "NewDocument";
-  /**
-   * Document name.
-   */
-  name: string;
-  /**
-   * Name of the page.
-   */
-  pageName: string;
-  /**
-   * Base name of the artboard, numbered by the engine (FR-13).
-   */
-  artboardName: string;
-  /**
-   * Width and height of the artboard; positive.
-   */
-  artboardSize: [number, number];
-  /**
-   * Background paint; `null` is transparent. Absent: white.
-   */
-  background?: Paint | null;
-};
+export type Command =
+  | {
+      type: "NewDocument";
+      /**
+       * Document name.
+       */
+      name: string;
+      /**
+       * Name of the page.
+       */
+      pageName: string;
+      /**
+       * Base name of the artboard, numbered by the engine (FR-13).
+       */
+      artboardName: string;
+      /**
+       * Width and height of the artboard; positive.
+       */
+      artboardSize: [number, number];
+      /**
+       * Background paint; `null` is transparent. Absent: white.
+       */
+      background?: Paint | null;
+    }
+  | {
+      type: "InsertNode";
+      /**
+       * The node; its `name` is a base name, numbered by the engine (FR-13).
+       */
+      node: NewNode;
+      /**
+       * Where to insert it.
+       */
+      parent: ParentRef;
+      /**
+       * Position in the parent's child list; absent: the front (the end).
+       */
+      index?: number;
+    }
+  | {
+      type: "DeleteNodes";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+    }
+  | {
+      type: "SetProps";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The properties to set, in op format.
+       */
+      patch: PropPatch;
+    }
+  | {
+      type: "Reorder";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * Where to.
+       */
+      to: ReorderTarget;
+    }
+  | { type: "Undo" }
+  | { type: "Redo" };
 
 /**
  * Queries.
@@ -288,9 +343,236 @@ export type Severity = "info" | "warning" | "error" | "fatal";
 export type RequestId = number;
 
 /**
+ * The node of `InsertNode`: a node in op format without `id` and `parent`,
+ * which the engine supplies. A container is inserted empty.
+ */
+export type NewNode = {
+  /**
+   * Base name (FR-13).
+   */
+  name: string;
+  /**
+   * Local-to-parent transform `[a, b, c, d, e, f]`; absent: identity.
+   */
+  transform?: [number, number, number, number, number, number];
+  /**
+   * Opacity in `0.0..=1.0`; absent: 1.
+   */
+  opacity?: number;
+  /**
+   * Blend mode; absent: normal.
+   */
+  blend_mode?: BlendMode;
+  /**
+   * Visible flag; absent: visible.
+   */
+  visible?: boolean;
+  /**
+   * Locked flag; absent: unlocked.
+   */
+  locked?: boolean;
+  /**
+   * Extension data.
+   */
+  extensions?: { [key in string]: JsonValue };
+} & (
+  | ({ kind: "artboard" } & ArtboardData)
+  | ({ kind: "group" } & GroupData)
+  | ({ kind: "shape" } & ShapeData)
+  | ({ kind: "image" } & ImageData)
+  | ({ kind: "text" } & TextData)
+  | ({ kind: "unknown" } & UnknownKind)
+);
+
+/**
+ * Where `Reorder` moves nodes (SPEC-ENG-003 section 7, `ReorderTarget`).
+ */
+export type ReorderTarget =
+  | {
+      type: "Into";
+      /**
+       * The new parent.
+       */
+      parent: ParentRef;
+      /**
+       * The first position.
+       */
+      index: number;
+    }
+  | { type: "Forward" }
+  | { type: "Backward" }
+  | { type: "Front" }
+  | { type: "Back" };
+
+/**
  * Identifies a node. Unique within a document and never reused.
  */
 export type NodeId = string;
+
+/**
+ * Identifies a page. Unique within a document and never reused.
+ */
+export type PageId = string;
+
+/**
+ * SHA-256 of an asset's bytes, which identifies it.
+ */
+export type AssetHash = string;
+
+/**
+ * The owner of a node's child list: a page, or an artboard or group node.
+ */
+export type ParentRef = { page: PageId } | { node: NodeId };
+
+/**
+ * The kind of a node, with its kind-specific data.
+ */
+export type NodeKind =
+  | ({ kind: "artboard" } & ArtboardData)
+  | ({ kind: "group" } & GroupData)
+  | ({ kind: "shape" } & ShapeData)
+  | ({ kind: "image" } & ImageData)
+  | ({ kind: "text" } & TextData)
+  | ({ kind: "unknown" } & UnknownKind);
+
+/**
+ * Data of an artboard.
+ */
+export type ArtboardData = {
+  size: [number, number];
+  background?: Paint;
+  clip_content: boolean;
+  children?: Array<NodeId>;
+};
+
+/**
+ * Data of a group: only its children.
+ */
+export type GroupData = { children?: Array<NodeId> };
+
+/**
+ * Data of a shape.
+ */
+export type ShapeData = {
+  geometry: ShapeGeometry;
+  size: [number, number];
+  fill?: Paint;
+  stroke?: Stroke;
+};
+
+/**
+ * Parametric geometry of a shape, fitted to the shape's size.
+ */
+export type ShapeGeometry =
+  | {
+      type: "rectangle";
+      /**
+       * Radii, each at least 0.
+       */
+      corner_radii: [number, number, number, number];
+    }
+  | { type: "ellipse" }
+  | { type: "line" }
+  | {
+      type: "polygon";
+      /**
+       * Number of sides, `3..=64`.
+       */
+      sides: number;
+    }
+  | {
+      type: "star";
+      /**
+       * Number of points, `3..=64`.
+       */
+      points: number;
+      /**
+       * Inner radius as a fraction of the outer one, `0.05..=0.95`.
+       */
+      inner_ratio: number;
+    };
+
+/**
+ * Data of an image node.
+ */
+export type ImageData = { asset: AssetHash; size: [number, number] };
+
+/**
+ * Data of a text node. Its laid-out size is not stored: bounds queries get it
+ * from a `TextExtents` provider (SPEC-ENG-001 section 5).
+ */
+export type TextData = { content: string; style: TextStyle; box: TextBoxMode; align: TextAlign };
+
+/**
+ * The single style of a text node in version 1 (runs arrive in M5.5).
+ */
+export type TextStyle = {
+  family: string;
+  weight: number;
+  italic: boolean;
+  size: number;
+  fill: Paint;
+};
+
+/**
+ * How a text box is sized.
+ */
+export type TextBoxMode =
+  | { mode: "auto_width" }
+  | {
+      mode: "fixed_width";
+      /**
+       * Wrapping width in local units.
+       */
+      width: number;
+    };
+
+/**
+ * Horizontal alignment of text lines.
+ */
+export type TextAlign = "start" | "center" | "end" | "justify";
+
+/**
+ * A node kind that this build does not know: its tag, its other members, and
+ * the children it was loaded with. It renders as a placeholder; its children
+ * stay in the tree.
+ */
+export type UnknownKind = {
+  unknown_kind: string;
+  data?: { [key in string]: JsonValue };
+  children?: Array<NodeId>;
+};
+
+/**
+ * How a node's content is combined with what lies below it. Only `Normal`
+ * exists in version 1; M4.4 adds the other modes.
+ */
+export type BlendMode = "normal";
+
+/**
+ * Changes to the properties of a node. Written as one flat object: the
+ * common properties, `kind` with the kind's properties, and `extensions`.
+ */
+export type PropPatch = {
+  name?: string;
+  transform?: [number, number, number, number, number, number];
+  opacity?: number;
+  blend_mode?: BlendMode;
+  visible?: boolean;
+  locked?: boolean;
+  kind?: "artboard" | "shape" | "image" | "text";
+  size?: [number, number];
+  background?: Paint | null;
+  clip_content?: boolean;
+  geometry?: ShapeGeometry;
+  fill?: Paint | null;
+  stroke?: Stroke | null;
+  asset?: AssetHash;
+  style?: TextStyle;
+  box?: TextBoxMode;
+  align?: TextAlign;
+  extensions?: Array<{ namespace: string; value?: JsonValue }>;
+};
 
 /**
  * How an area or a stroke is painted. Gradients arrive in M5.1, image and
@@ -303,3 +585,27 @@ export type Paint = { type: "solid"; color: Color };
  * in `0.0..=1.0`.
  */
 export type Color = [number, number, number, number];
+
+/**
+ * A solid, center-aligned stroke. Alignment and dashes arrive in M5.1.
+ */
+export type Stroke = {
+  paint: Paint;
+  width: number;
+  cap: LineCap;
+  join: LineJoin;
+  miter_limit: number;
+};
+
+/**
+ * Shape at the open ends of a stroked line.
+ */
+export type LineCap = "butt" | "round" | "square";
+
+/**
+ * Shape where two stroked segments meet.
+ */
+export type LineJoin = "miter" | "round" | "bevel";
+
+export type JsonValue =
+  number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null;

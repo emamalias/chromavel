@@ -113,6 +113,7 @@ impl Origin {
 /// The name of a transaction for the history: a message code such as
 /// `transform.move`, and its parameters. The UI formats it through the
 /// message catalog; it plays no part in applying the transaction.
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Label {
@@ -120,6 +121,10 @@ pub struct Label {
     pub code: String,
     /// Parameters of the message.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<BTreeMap<String, Value>>", optional)
+    )]
     pub params: BTreeMap<String, Value>,
 }
 

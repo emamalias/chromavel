@@ -10,12 +10,16 @@ use std::fmt::Write as _;
 
 use ts_rs::{Config, TS};
 
-use chromavel_core::{Color, NodeId, Paint};
+use chromavel_core::{
+    ArtboardData, AssetHash, BlendMode, Color, GroupData, ImageData, LineCap, LineJoin, NodeId,
+    NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData, ShapeGeometry, Stroke, TextAlign,
+    TextBoxMode, TextData, TextStyle, UnknownKind, Value,
+};
 
 use super::{
     Capabilities, Command, CommandOutcome, EngineError, EngineEvent, EngineInfo, ErrorParam,
-    FromEngine, GraphicsBackend, Outcome, PROTOCOL_VERSION, Query, QueryResult, RequestId,
-    ResultValue, SessionConfig, Severity, ToEngine,
+    FromEngine, GraphicsBackend, NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult,
+    ReorderTarget, RequestId, ResultValue, SessionConfig, Severity, ToEngine,
 };
 
 #[cfg(feature = "test-hooks")]
@@ -44,6 +48,16 @@ fn generate() -> String {
     let cfg = Config::new();
     let mut out = String::from(HEADER);
     let _ = writeln!(out, "\nexport const PROTOCOL_VERSION = {PROTOCOL_VERSION};");
+    out.push_str(
+        "\n/** History label codes of the commands, message codes in the UI's catalog. */\n",
+    );
+    let _ = writeln!(
+        out,
+        "export const HISTORY_LABELS = [{}] as const;",
+        crate::session::LABELS
+            .map(|label| format!("\"{label}\""))
+            .join(", ")
+    );
     declare::<ToEngine>(&mut out, &cfg);
     declare::<SessionConfig>(&mut out, &cfg);
     declare::<Command>(&mut out, &cfg);
@@ -61,9 +75,32 @@ fn generate() -> String {
     declare::<ErrorParam>(&mut out, &cfg);
     declare::<Severity>(&mut out, &cfg);
     declare::<RequestId>(&mut out, &cfg);
+    declare::<NewNode>(&mut out, &cfg);
+    declare::<ReorderTarget>(&mut out, &cfg);
+    // Document data, in op format (section 5, "Document data on the wire").
     declare::<NodeId>(&mut out, &cfg);
+    declare::<PageId>(&mut out, &cfg);
+    declare::<AssetHash>(&mut out, &cfg);
+    declare::<ParentRef>(&mut out, &cfg);
+    declare::<NodeKind>(&mut out, &cfg);
+    declare::<ArtboardData>(&mut out, &cfg);
+    declare::<GroupData>(&mut out, &cfg);
+    declare::<ShapeData>(&mut out, &cfg);
+    declare::<ShapeGeometry>(&mut out, &cfg);
+    declare::<ImageData>(&mut out, &cfg);
+    declare::<TextData>(&mut out, &cfg);
+    declare::<TextStyle>(&mut out, &cfg);
+    declare::<TextBoxMode>(&mut out, &cfg);
+    declare::<TextAlign>(&mut out, &cfg);
+    declare::<UnknownKind>(&mut out, &cfg);
+    declare::<BlendMode>(&mut out, &cfg);
+    declare::<PropPatch>(&mut out, &cfg);
     declare::<Paint>(&mut out, &cfg);
     declare::<Color>(&mut out, &cfg);
+    declare::<Stroke>(&mut out, &cfg);
+    declare::<LineCap>(&mut out, &cfg);
+    declare::<LineJoin>(&mut out, &cfg);
+    declare::<Value>(&mut out, &cfg);
     out
 }
 
@@ -75,33 +112,42 @@ fn write_typescript_bindings() {
 }
 
 #[test]
-fn t8_every_type_referenced_by_the_envelope_is_declared() {
+fn t8_every_type_referenced_is_declared() {
     let generated = generate();
-    for name in [
-        "ToEngine",
-        "FromEngine",
-        "SessionConfig",
-        "Command",
-        "CommandOutcome",
-        "ResultValue",
-        "NodeId",
-        "Paint",
-        "Color",
-        "Query",
-        "Outcome",
-        "QueryResult",
-        "EngineInfo",
-        "GraphicsBackend",
-        "Capabilities",
-        "EngineEvent",
-        "EngineError",
-        "ErrorParam",
-        "Severity",
-        "RequestId",
-    ] {
+    // Type names: capitalized identifiers outside comments and string literals.
+    let code: String = generated
+        .lines()
+        .filter(|line| {
+            let line = line.trim_start();
+            !(line.starts_with("//") || line.starts_with("/*") || line.starts_with('*'))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut names = std::collections::BTreeSet::new();
+    let mut in_string = false;
+    let mut word = String::new();
+    for c in code.chars().chain(std::iter::once(' ')) {
+        if c == '"' {
+            in_string = !in_string;
+        } else if !in_string && (c.is_ascii_alphanumeric() || c == '_') {
+            word.push(c);
+            continue;
+        }
+        // Constants such as `PROTOCOL_VERSION` are all capitals.
+        let constant = word.chars().all(|c| c.is_ascii_uppercase() || c == '_');
+        if word.starts_with(|c: char| c.is_ascii_uppercase()) && !constant {
+            names.insert(std::mem::take(&mut word));
+        }
+        word.clear();
+    }
+    let builtin = ["Array", "Record"];
+    for name in names {
         assert!(
-            generated.contains(&format!("export type {name} ")),
-            "{name} is not declared"
+            builtin.contains(&name.as_str()) || generated.contains(&format!("export type {name} ")),
+            "{name} is referenced but not declared"
         );
+    }
+    for name in ["ToEngine", "FromEngine", "Command", "Query", "ResultValue"] {
+        assert!(generated.contains(&format!("export type {name} ")));
     }
 }

@@ -16,7 +16,7 @@ serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 thiserror = "2.0.21"
 # Bridge types for document data (SPEC-ENG-003 section 5, ADR-022); enabled only by
 # `chromavel-engine`'s tests, which generate the TypeScript types. Never part of a build.
-ts-rs = { version = "12.0.1", features = ["no-serde-warnings"], optional = true }
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings", "serde-json-impl"], optional = true }
 
 [features]
 # Derives `ts_rs::TS` on the types the bridge carries in their op format encoding.

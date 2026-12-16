@@ -16,7 +16,9 @@ mod bridge;
 
 use std::collections::BTreeMap;
 
-use chromavel_core::{Color, NodeId, Paint};
+use chromavel_core::{
+    Affine, BlendMode, Color, ExtensionMap, NodeId, NodeKind, Paint, ParentRef, PropPatch,
+};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
@@ -49,7 +51,7 @@ pub enum ToEngine {
         /// Correlation ID.
         id: RequestId,
         /// The command.
-        command: Command,
+        command: Box<Command>,
     },
     /// A read-only question; answered by exactly one [`FromEngine::Result`].
     Query {
@@ -105,10 +107,169 @@ pub enum Command {
         #[cfg_attr(test, ts(optional = nullable))]
         background: Option<Paint>,
     },
+    /// Inserts a node with a fresh ID and selects it.
+    InsertNode {
+        /// The node; its `name` is a base name, numbered by the engine (FR-13).
+        node: NewNode,
+        /// Where to insert it.
+        parent: ParentRef,
+        /// Position in the parent's child list; absent: the front (the end).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        index: Option<u32>,
+    },
+    /// Removes the nodes with their subtrees and clears the selection.
+    DeleteNodes {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+    },
+    /// Applies the same patch to each node.
+    SetProps {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The properties to set, in op format.
+        patch: PropPatch,
+    },
+    /// Moves nodes in the tree.
+    Reorder {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// Where to.
+        to: ReorderTarget,
+    },
+    /// Reverts the last undo step.
+    Undo,
+    /// Reapplies the last undone step.
+    Redo,
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
     Unregistered,
+}
+
+/// Where `Reorder` moves nodes (SPEC-ENG-003 section 7, `ReorderTarget`).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum ReorderTarget {
+    /// To consecutive positions in `parent` from `index`, counted in the child
+    /// list without the moved nodes; world transforms are kept.
+    Into {
+        /// The new parent.
+        parent: ParentRef,
+        /// The first position.
+        index: u32,
+    },
+    /// One step in front of the nearest sibling that is not moved.
+    Forward,
+    /// One step behind the nearest sibling that is not moved.
+    Backward,
+    /// To the front of the parent.
+    Front,
+    /// To the back of the parent.
+    Back,
+}
+
+/// The node of `InsertNode`: a node in op format without `id` and `parent`,
+/// which the engine supplies. A container is inserted empty.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NewNode {
+    /// Base name (FR-13).
+    pub name: String,
+    /// Local-to-parent transform `[a, b, c, d, e, f]`; absent: identity.
+    #[serde(default = "identity", skip_serializing_if = "is_identity")]
+    #[cfg_attr(test, ts(as = "Option<[f64; 6]>", optional))]
+    pub transform: [f64; 6],
+    /// Opacity in `0.0..=1.0`; absent: 1.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[cfg_attr(test, ts(as = "Option<f32>", optional))]
+    pub opacity: f32,
+    /// Blend mode; absent: normal.
+    #[serde(default, skip_serializing_if = "is_normal")]
+    #[cfg_attr(test, ts(as = "Option<BlendMode>", optional))]
+    pub blend_mode: BlendMode,
+    /// Visible flag; absent: visible.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub visible: bool,
+    /// Locked flag; absent: unlocked.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub locked: bool,
+    /// The kind with its data.
+    #[serde(flatten)]
+    pub kind: NodeKind,
+    /// Extension data.
+    #[serde(default, skip_serializing_if = "ExtensionMap::is_empty")]
+    #[cfg_attr(test, ts(as = "Option<ExtensionMap>", optional))]
+    pub extensions: ExtensionMap,
+}
+
+impl NewNode {
+    /// The transform as an [`Affine`].
+    #[must_use]
+    pub fn affine(&self) -> Affine {
+        Affine::new(self.transform)
+    }
+}
+
+const IDENTITY: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+fn identity() -> [f64; 6] {
+    IDENTITY
+}
+
+#[allow(clippy::float_cmp, reason = "exactly the default value is omitted")]
+fn is_identity(transform: &[f64; 6]) -> bool {
+    *transform == IDENTITY
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+#[allow(clippy::float_cmp, reason = "exactly the default value is omitted")]
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_one(value: &f32) -> bool {
+    *value == 1.0
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_normal(mode: &BlendMode) -> bool {
+    *mode == BlendMode::Normal
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[expect(
@@ -121,7 +282,7 @@ fn white() -> Option<Paint> {
 
 /// The answer to a successful command.
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "CommandOutcome")]
 pub struct CommandOutcome {
     /// Nodes the command created, in back-to-front document order; usually empty.
@@ -445,6 +606,10 @@ pub mod codes {
     pub const SESSION_POISONED: &str = "bridge.session_poisoned";
     /// The engine panicked; the panic message is in `debug`.
     pub const ENGINE_PANIC: &str = "engine.panic";
+    /// The command needs a document and none is open.
+    pub const NO_DOCUMENT: &str = "session.no_document";
+    /// The command defaults to the selection, which is empty.
+    pub const NOTHING_SELECTED: &str = "session.nothing_selected";
 }
 
 #[cfg(test)]

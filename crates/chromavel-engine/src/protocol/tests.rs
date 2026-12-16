@@ -69,7 +69,7 @@ fn t1_to_engine_variants_round_trip() {
     round_trip(
         &ToEngine::Command {
             id: RequestId(3),
-            command: Command::Unregistered,
+            command: Box::new(Command::Unregistered),
         },
         json!({ "kind": "command", "id": 3, "command": { "type": "Unregistered" } }),
     );
@@ -116,6 +116,103 @@ fn t1_new_document_round_trips_with_document_data_in_op_format() {
         decode::<Command>(absent),
         new_document(Some(Paint::Solid(Color::WHITE)))
     );
+}
+
+#[test]
+fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
+    use chromavel_core::{
+        GroupData, NodeKind, ParentRef, PropPatch, ShapeData, ShapeGeometry, Size,
+    };
+
+    let parent = NodeId::from_raw(0xab);
+    let a = NodeId::from_raw(1);
+    let rectangle = NodeKind::Shape(
+        ShapeData::new(
+            ShapeGeometry::Rectangle {
+                corner_radii: [4.0; 4],
+            },
+            Size::new(10.0, 20.0),
+        )
+        .with_fill(Some(Paint::Solid(Color::WHITE))),
+    );
+    let node = NewNode {
+        name: "Rectangle".to_owned(),
+        transform: [1.0, 0.0, 0.0, 1.0, 5.0, 6.0],
+        opacity: 1.0,
+        blend_mode: chromavel_core::BlendMode::Normal,
+        visible: true,
+        locked: false,
+        kind: rectangle,
+        extensions: chromavel_core::ExtensionMap::new(),
+    };
+    round_trip(
+        &Command::InsertNode {
+            node,
+            parent: ParentRef::Node(parent),
+            index: Some(2),
+        },
+        json!({
+            "type": "InsertNode",
+            "node": {
+                "name": "Rectangle",
+                "transform": [1.0, 0.0, 0.0, 1.0, 5.0, 6.0],
+                "kind": "shape",
+                "geometry": { "type": "rectangle", "corner_radii": [4.0, 4.0, 4.0, 4.0] },
+                "size": [10.0, 20.0],
+                "fill": { "type": "solid", "color": [1.0, 1.0, 1.0, 1.0] },
+            },
+            "parent": { "node": parent.to_string() },
+            "index": 2,
+        }),
+    );
+    // Absent members take the defaults of a new node.
+    let Command::InsertNode { node, index, .. } = decode(json!({
+        "type": "InsertNode",
+        "node": { "name": "Group", "kind": "group" },
+        "parent": { "node": parent.to_string() },
+    })) else {
+        panic!("expected InsertNode");
+    };
+    assert_eq!(index, None);
+    assert_eq!(node.kind, NodeKind::Group(GroupData::new()));
+    assert_eq!(node.affine(), chromavel_core::Affine::IDENTITY);
+    assert!(node.visible && !node.locked);
+
+    let mut patch = PropPatch::default();
+    patch.common.opacity = Some(0.5);
+    round_trip(
+        &Command::SetProps {
+            ids: Some(vec![a]),
+            patch,
+        },
+        json!({ "type": "SetProps", "ids": [a.to_string()], "patch": { "opacity": 0.5 } }),
+    );
+    round_trip(
+        &Command::DeleteNodes { ids: None },
+        json!({ "type": "DeleteNodes" }),
+    );
+    round_trip(
+        &Command::Reorder {
+            ids: None,
+            to: ReorderTarget::Into {
+                parent: ParentRef::Node(parent),
+                index: 0,
+            },
+        },
+        json!({
+            "type": "Reorder",
+            "to": { "type": "Into", "parent": { "node": parent.to_string() }, "index": 0 },
+        }),
+    );
+    round_trip(
+        &Command::Reorder {
+            ids: Some(vec![a]),
+            to: ReorderTarget::Front,
+        },
+        json!({ "type": "Reorder", "ids": [a.to_string()], "to": { "type": "Front" } }),
+    );
+    round_trip(&Command::Undo, json!({ "type": "Undo" }));
+    round_trip(&Command::Redo, json!({ "type": "Redo" }));
 }
 
 #[test]
@@ -238,7 +335,7 @@ fn t1_unknown_command_and_query_names_decode_as_unregistered() {
         command,
         ToEngine::Command {
             id: RequestId(1),
-            command: Command::Unregistered
+            command: Box::new(Command::Unregistered)
         }
     );
     let query: ToEngine =
@@ -355,7 +452,7 @@ fn t1_unregistered_command_and_query_are_unknown() {
     let mut bridge = ready_bridge();
     let command = bridge.handle(ToEngine::Command {
         id: RequestId(1),
-        command: Command::Unregistered,
+        command: Box::new(Command::Unregistered),
     });
     let query = bridge.handle(ToEngine::Query {
         id: RequestId(2),
@@ -481,7 +578,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
     let mut bridge = ready_bridge();
     let replies = bridge.handle(ToEngine::Command {
         id: RequestId(5),
-        command: new_document(None),
+        command: Box::new(new_document(None)),
     });
     let artboard =
         bridge
@@ -504,13 +601,13 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
 
     let failed = bridge.handle(ToEngine::Command {
         id: RequestId(6),
-        command: Command::NewDocument {
+        command: Box::new(Command::NewDocument {
             name: String::new(),
             page_name: String::new(),
             artboard_name: String::new(),
             artboard_size: [0.0, 0.0],
             background: None,
-        },
+        }),
     });
     assert_eq!(error_code(&failed[0]), "op.invalid_value");
 }

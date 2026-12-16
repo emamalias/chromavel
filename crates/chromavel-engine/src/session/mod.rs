@@ -5,20 +5,26 @@
 //! reach it through the [`crate::protocol::Bridge`], which creates it on
 //! `init`, or call it directly in-process (TR-5).
 
+mod errors;
 mod host;
 mod naming;
+mod registry;
+mod resolvers;
 
 use chromavel_core::{
-    ActorId, ApplyMode, ArtboardData, Document, Label, Node, NodeId, NodeKind, Op, OpError, Origin,
-    OriginKind, Paint, ParentRef, SessionId, Size, Subject, Transaction, TransactionId,
+    ActorId, ApplyMode, ArtboardData, Document, History, HistoryError, Label, Node, NodeId,
+    NodeKind, Op, Origin, OriginKind, Paint, ParentRef, Selections, SessionId, Size, Transaction,
+    TransactionId,
 };
 
 pub use host::{Host, SequentialHost};
+pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
+pub use resolvers::LABELS;
 
+use self::errors::{no_document, op_error, unknown};
 use self::host::HostIds;
 use crate::protocol::{
-    Command, CommandOutcome, EngineError, EngineInfo, ErrorParam, Query, QueryResult,
-    SessionConfig, Severity, codes,
+    Command, CommandOutcome, EngineError, EngineInfo, Query, QueryResult, SessionConfig, Severity,
 };
 
 /// One engine session.
@@ -29,6 +35,10 @@ pub struct Session {
     actor: ActorId,
     id: SessionId,
     document: Option<Document>,
+    history: History<Vec<NodeId>>,
+    /// In back-to-front document order; every ID exists.
+    selection: Vec<NodeId>,
+    registry: Registry,
 }
 
 impl Session {
@@ -40,12 +50,17 @@ impl Session {
         let mut ids = HostIds(host);
         let actor = ActorId::generate(&mut ids);
         let id = SessionId::generate(&mut ids);
+        let mut registry = Registry::default();
+        resolvers::register_builtin(&mut registry);
         Self {
             config,
             ids,
             actor,
             id,
             document: None,
+            history: History::new(),
+            selection: Vec::new(),
+            registry,
         }
     }
 
@@ -59,6 +74,18 @@ impl Session {
     #[must_use]
     pub fn document(&self) -> Option<&Document> {
         self.document.as_ref()
+    }
+
+    /// The selected nodes, in back-to-front document order.
+    #[must_use]
+    pub fn selection(&self) -> &[NodeId] {
+        &self.selection
+    }
+
+    /// Undo and redo state.
+    #[must_use]
+    pub fn history(&self) -> &History<Vec<NodeId>> {
+        &self.history
     }
 
     /// Executes a command.
@@ -81,8 +108,95 @@ impl Session {
                 Size::new(width, height),
                 background,
             ),
-            Command::Unregistered => Err(EngineError::new(codes::UNKNOWN_COMMAND, Severity::Error)),
+            Command::Undo => self.step(true),
+            Command::Redo => self.step(false),
+            Command::Unregistered => Err(unknown()),
+            command => self.resolve(&command),
         }
+    }
+
+    /// A registered command: resolves it, then applies its ops as one strict,
+    /// undoable user transaction. A command that resolves to no ops succeeds
+    /// without a transaction.
+    fn resolve(&mut self, command: &Command) -> Result<CommandOutcome, EngineError> {
+        let kind = CommandKind::of(command).ok_or_else(unknown)?;
+        let resolver = self.registry.get(kind).ok_or_else(unknown)?;
+        let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let resolution = resolver.resolve(
+            &mut ResolveContext {
+                document: doc,
+                selection: &self.selection,
+                ids: &mut self.ids,
+            },
+            command,
+        )?;
+        let outcome = resolvers::outcome(&resolution);
+        let Resolution {
+            ops,
+            label,
+            selection,
+            ..
+        } = resolution;
+        if ops.is_empty() {
+            return Ok(outcome);
+        }
+        let tx = Transaction {
+            id: TransactionId::generate(&mut self.ids),
+            origin: Origin {
+                actor: self.actor,
+                session: self.id,
+                kind: OriginKind::User,
+            },
+            base_revision: doc.revision(),
+            ops,
+            label,
+            undoable: true,
+        };
+        let applied = doc
+            .apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
+            .map_err(|error| op_error(&error))?;
+        let before = self.selection.clone();
+        let after = selection.unwrap_or_else(|| before.clone());
+        self.history.commit(
+            applied,
+            tx,
+            Selections {
+                before,
+                after: after.clone(),
+            },
+        );
+        self.selection = after;
+        self.filter_selection();
+        Ok(outcome)
+    }
+
+    /// `Undo` (when `undo`) or `Redo`: restores the selection of the step,
+    /// without nodes that no longer exist.
+    fn step(&mut self, undo: bool) -> Result<CommandOutcome, EngineError> {
+        let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let done = if undo {
+            self.history.undo(doc, &mut self.ids)
+        } else {
+            self.history.redo(doc, &mut self.ids)
+        }
+        .map_err(|error: HistoryError| EngineError::new(error.code(), Severity::Error))?;
+        self.selection = done.selection;
+        self.filter_selection();
+        Ok(CommandOutcome::default())
+    }
+
+    /// Drops selected IDs that no longer exist and puts the rest in document
+    /// order.
+    fn filter_selection(&mut self) {
+        let Some(doc) = self.document.as_ref() else {
+            self.selection.clear();
+            return;
+        };
+        let selected: std::collections::BTreeSet<NodeId> = self.selection.iter().copied().collect();
+        self.selection = resolvers::document_order(doc)
+            .into_iter()
+            .filter(|id| selected.contains(id))
+            .collect();
     }
 
     /// Answers a query.
@@ -100,7 +214,7 @@ impl Session {
             Query::GetEngineInfo => Ok(QueryResult::EngineInfo(EngineInfo::current())),
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
-            Query::Unregistered => Err(EngineError::new(codes::UNKNOWN_COMMAND, Severity::Error)),
+            Query::Unregistered => Err(unknown()),
         }
     }
 
@@ -110,7 +224,7 @@ impl Session {
         if self.config.debug {
             panic!("DebugPanic requested");
         }
-        Err(EngineError::new(codes::UNKNOWN_COMMAND, Severity::Error))
+        Err(unknown())
     }
 
     /// The origin of a transaction made by this session.
@@ -159,26 +273,16 @@ impl Session {
         doc.apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
             .map_err(|error| op_error(&error))?;
         self.document = Some(doc);
+        self.history.clear();
+        self.selection.clear();
         Ok(CommandOutcome {
             created: vec![artboard],
         })
     }
 }
 
-/// An op error as an [`EngineError`]: its code, the index of the failing op
-/// as `opIndex`, and the ID it is about as `node`, `page` or `asset`.
-fn op_error(error: &OpError) -> EngineError {
-    let mut engine = EngineError::new(error.code().as_str(), Severity::Error);
-    if let Some(index) = error.op_index() {
-        engine = engine.with_param("opIndex", ErrorParam::Number(index as f64));
-    }
-    match error.subject() {
-        Subject::Document => engine,
-        Subject::Page(id) => engine.with_param("page", ErrorParam::Text(id.to_string())),
-        Subject::Node(id) => engine.with_param("node", ErrorParam::Text(id.to_string())),
-        Subject::Asset(hash) => engine.with_param("asset", ErrorParam::Text(hash.to_string())),
-    }
-}
-
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod command_tests;

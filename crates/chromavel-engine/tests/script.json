@@ -1,0 +1,488 @@
+{
+  "description": "SPEC-ENG-003 shared script (T-2, T-3): every initial command, undo and redo of each undoable one, and the errors of section 7. The format is described in tests/script/runner.rs.",
+  "steps": [
+    {
+      "note": "undo without a document",
+      "command": { "type": "Undo" },
+      "error": "session.no_document"
+    },
+    {
+      "note": "delete without a document",
+      "command": { "type": "DeleteNodes" },
+      "error": "session.no_document"
+    },
+    {
+      "note": "an empty selection without a document",
+      "command": { "type": "Select", "ids": [], "mode": "Replace" }
+    },
+    {
+      "note": "a command this build does not know",
+      "command": { "type": "Frobnicate" },
+      "error": "bridge.unknown_command"
+    },
+    {
+      "note": "new document",
+      "command": {
+        "type": "NewDocument",
+        "name": "Poster",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [800, 600]
+      },
+      "bind": ["artboard"],
+      "expect": {
+        "DocumentInfo": {
+          "name": "Poster",
+          "readOnly": false,
+          "pages": [{ "name": "Page 1" }],
+          "artboards": [{ "id": "@artboard", "name": "Artboard 1", "size": [800, 600] }]
+        },
+        "LayerTree": [
+          {
+            "id": "@artboard",
+            "depth": 0,
+            "index": 0,
+            "name": "Artboard 1",
+            "kind": "artboard",
+            "hasChildren": false
+          }
+        ],
+        "Selection": { "ids": [], "bounds": null },
+        "History": { "canUndo": false, "canRedo": false, "lastStepUnrecorded": false }
+      }
+    },
+    {
+      "note": "nothing to undo",
+      "command": { "type": "Undo" },
+      "error": "history.nothing_to_undo"
+    },
+    {
+      "note": "nothing to redo",
+      "command": { "type": "Redo" },
+      "error": "history.nothing_to_redo"
+    },
+    {
+      "note": "insert a first ellipse",
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Ellipse",
+          "kind": "shape",
+          "geometry": { "type": "ellipse" },
+          "size": [100, 50]
+        },
+        "parent": { "node": "@artboard" }
+      },
+      "bind": ["a"],
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard", "depth": 0, "hasChildren": true },
+          {
+            "id": "@a",
+            "parent": { "node": "@artboard" },
+            "depth": 1,
+            "index": 0,
+            "name": "Ellipse 1",
+            "kind": "shape",
+            "visible": true,
+            "locked": false,
+            "hasChildren": false
+          }
+        ],
+        "Selection": { "ids": ["@a"], "bounds": { "x": 0, "y": 0, "width": 100, "height": 50 } },
+        "History": {
+          "canUndo": true,
+          "canRedo": false,
+          "undoLabel": { "code": "command.insert_node" }
+        }
+      }
+    },
+    {
+      "note": "insert a second ellipse at (200, 100)",
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Ellipse",
+          "transform": [1, 0, 0, 1, 200, 100],
+          "kind": "shape",
+          "geometry": { "type": "ellipse" },
+          "size": [100, 50]
+        },
+        "parent": { "node": "@artboard" }
+      },
+      "bind": ["b"],
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          { "id": "@b", "index": 1, "name": "Ellipse 2" },
+          { "id": "@a", "index": 0, "name": "Ellipse 1" }
+        ],
+        "Selection": { "ids": ["@b"], "bounds": { "x": 200, "y": 100, "width": 100, "height": 50 } }
+      }
+    },
+    {
+      "note": "undo the insert",
+      "command": { "type": "Undo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a", "index": 0 }],
+        "Selection": { "ids": ["@a"] },
+        "History": {
+          "canUndo": true,
+          "canRedo": true,
+          "redoLabel": { "code": "command.insert_node" }
+        }
+      }
+    },
+    {
+      "note": "redo the insert",
+      "command": { "type": "Redo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@b" }, { "id": "@a" }],
+        "Selection": { "ids": ["@b"] },
+        "History": { "canUndo": true, "canRedo": false }
+      }
+    },
+    {
+      "note": "set the first ellipse's opacity and name",
+      "command": { "type": "SetProps", "ids": ["@a"], "patch": { "opacity": 0.5, "name": "Moon" } },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@b" }, { "id": "@a", "name": "Moon" }],
+        "Selection": { "ids": ["@b"] },
+        "History": { "undoLabel": { "code": "command.set_props", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "the new opacity",
+      "query": { "type": "GetNodeProps", "id": "@a" },
+      "result": { "type": "NodeProps", "node": { "id": "@a", "name": "Moon", "opacity": 0.5 } }
+    },
+    {
+      "note": "undo set props",
+      "command": { "type": "Undo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@b" }, { "id": "@a", "name": "Ellipse 1" }]
+      }
+    },
+    {
+      "note": "the old opacity",
+      "query": { "type": "GetNodeProps", "id": "@a" },
+      "result": { "node": { "opacity": null } }
+    },
+    {
+      "note": "redo set props",
+      "command": { "type": "Redo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@b" }, { "id": "@a", "name": "Moon" }]
+      }
+    },
+    {
+      "note": "props of an unknown node",
+      "query": { "type": "GetNodeProps", "id": "ffffffffffffffffffffffffffffffff" },
+      "error": "op.node_not_found"
+    },
+    {
+      "note": "select both",
+      "command": { "type": "Select", "ids": ["@b", "@a"], "mode": "Replace" },
+      "expect": {
+        "Selection": {
+          "ids": ["@a", "@b"],
+          "bounds": { "x": 0, "y": 0, "width": 300, "height": 150 }
+        }
+      }
+    },
+    {
+      "note": "remove one",
+      "command": { "type": "Select", "ids": ["@b"], "mode": "Remove" },
+      "expect": { "Selection": { "ids": ["@a"] } }
+    },
+    {
+      "note": "add it back",
+      "command": { "type": "Select", "ids": ["@b"], "mode": "Add" },
+      "expect": { "Selection": { "ids": ["@a", "@b"] } }
+    },
+    {
+      "note": "toggle both",
+      "command": { "type": "Select", "ids": ["@a", "@b"], "mode": "Toggle" },
+      "expect": { "Selection": { "ids": [], "bounds": null } }
+    },
+    {
+      "note": "delete with nothing selected",
+      "command": { "type": "DeleteNodes" },
+      "error": "session.nothing_selected"
+    },
+    {
+      "note": "select an unknown node",
+      "command": {
+        "type": "Select",
+        "ids": ["ffffffffffffffffffffffffffffffff"],
+        "mode": "Replace"
+      },
+      "error": "op.node_not_found"
+    },
+    {
+      "note": "select both again",
+      "command": { "type": "Select", "ids": ["@a", "@b"], "mode": "Replace" }
+    },
+    {
+      "note": "group the selection",
+      "command": { "type": "Group", "name": "Group" },
+      "bind": ["g"],
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          {
+            "id": "@g",
+            "parent": { "node": "@artboard" },
+            "depth": 1,
+            "index": 0,
+            "name": "Group 1",
+            "kind": "group",
+            "hasChildren": true
+          },
+          { "id": "@b", "parent": { "node": "@g" }, "depth": 2, "index": 1 },
+          { "id": "@a", "parent": { "node": "@g" }, "depth": 2, "index": 0 }
+        ],
+        "Selection": { "ids": ["@g"], "bounds": { "x": 0, "y": 0, "width": 300, "height": 150 } },
+        "History": { "undoLabel": { "code": "command.group" } }
+      }
+    },
+    {
+      "note": "undo group",
+      "command": { "type": "Undo" },
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          { "id": "@b", "depth": 1 },
+          { "id": "@a", "depth": 1 }
+        ],
+        "Selection": { "ids": ["@a", "@b"] }
+      }
+    },
+    {
+      "note": "redo group",
+      "command": { "type": "Redo" },
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          { "id": "@g" },
+          { "id": "@b", "depth": 2 },
+          { "id": "@a", "depth": 2 }
+        ],
+        "Selection": { "ids": ["@g"] }
+      }
+    },
+    {
+      "note": "ungroup a shape",
+      "command": { "type": "Ungroup", "ids": ["@a"] },
+      "error": "command.not_a_group"
+    },
+    {
+      "note": "ungroup the group",
+      "command": { "type": "Ungroup" },
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          { "id": "@b", "parent": { "node": "@artboard" }, "depth": 1, "index": 1 },
+          { "id": "@a", "depth": 1, "index": 0 }
+        ],
+        "Selection": { "ids": ["@a", "@b"] },
+        "History": { "undoLabel": { "code": "command.ungroup", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "undo ungroup",
+      "command": { "type": "Undo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@g" }, { "id": "@b" }, { "id": "@a" }],
+        "Selection": { "ids": ["@g"] }
+      }
+    },
+    {
+      "note": "redo ungroup",
+      "command": { "type": "Redo" },
+      "expect": { "LayerTree": [{ "id": "@artboard" }, { "id": "@b" }, { "id": "@a" }] }
+    },
+    {
+      "note": "bring the first ellipse to the front",
+      "command": { "type": "Reorder", "ids": ["@a"], "to": { "type": "Front" } },
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          { "id": "@a", "index": 1 },
+          { "id": "@b", "index": 0 }
+        ],
+        "History": { "undoLabel": { "code": "command.reorder", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "undo reorder",
+      "command": { "type": "Undo" },
+      "expect": { "LayerTree": [{ "id": "@artboard" }, { "id": "@b" }, { "id": "@a" }] }
+    },
+    {
+      "note": "redo reorder",
+      "command": { "type": "Redo" },
+      "expect": { "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@b" }] }
+    },
+    {
+      "note": "reorder into a shape",
+      "command": {
+        "type": "Reorder",
+        "ids": ["@b"],
+        "to": { "type": "Into", "parent": { "node": "@a" }, "index": 0 }
+      },
+      "error": "op.invalid_parent"
+    },
+    {
+      "note": "duplicate the second ellipse",
+      "command": { "type": "Duplicate", "ids": ["@b"] },
+      "bind": ["c"],
+      "expect": {
+        "LayerTree": [
+          { "id": "@artboard" },
+          { "id": "@a" },
+          { "id": "@c", "index": 1, "name": "Ellipse 2", "kind": "shape" },
+          { "id": "@b", "index": 0 }
+        ],
+        "Selection": {
+          "ids": ["@c"],
+          "bounds": { "x": 200, "y": 100, "width": 100, "height": 50 }
+        },
+        "History": { "undoLabel": { "code": "command.duplicate", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "undo duplicate",
+      "command": { "type": "Undo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@b" }],
+        "Selection": { "ids": ["@b", "@a"] }
+      }
+    },
+    {
+      "note": "redo duplicate",
+      "command": { "type": "Redo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@c" }, { "id": "@b" }],
+        "Selection": { "ids": ["@c"] }
+      }
+    },
+    {
+      "note": "delete an unknown node",
+      "command": { "type": "DeleteNodes", "ids": ["ffffffffffffffffffffffffffffffff"] },
+      "error": "op.node_not_found"
+    },
+    {
+      "note": "delete the copy",
+      "command": { "type": "DeleteNodes" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@b" }],
+        "Selection": { "ids": [] },
+        "History": { "undoLabel": { "code": "command.delete_nodes", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "undo delete",
+      "command": { "type": "Undo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@c" }, { "id": "@b" }],
+        "Selection": { "ids": ["@c"] }
+      }
+    },
+    {
+      "note": "redo delete",
+      "command": { "type": "Redo" },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@b" }],
+        "Selection": { "ids": [] }
+      }
+    },
+    { "note": "begin an interaction", "command": { "type": "BeginInteraction", "interaction": 1 } },
+    {
+      "note": "preview an opacity",
+      "command": {
+        "type": "UpdateInteraction",
+        "interaction": 1,
+        "ids": ["@b"],
+        "patch": { "opacity": 0.8 }
+      }
+    },
+    {
+      "note": "replace the preview",
+      "command": {
+        "type": "UpdateInteraction",
+        "interaction": 1,
+        "ids": ["@b"],
+        "patch": { "opacity": 0.3 }
+      },
+      "expect": { "History": { "undoLabel": { "code": "command.delete_nodes" } } }
+    },
+    {
+      "note": "the previewed opacity",
+      "query": { "type": "GetNodeProps", "id": "@b" },
+      "result": { "node": { "opacity": 0.3 } }
+    },
+    {
+      "note": "commit the interaction",
+      "command": { "type": "CommitInteraction", "interaction": 1 },
+      "expect": {
+        "History": { "undoLabel": { "code": "command.set_props", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "commit it again",
+      "command": { "type": "CommitInteraction", "interaction": 1 },
+      "error": "session.no_interaction"
+    },
+    {
+      "note": "undo the interaction",
+      "command": { "type": "Undo" },
+      "expect": { "History": { "undoLabel": { "code": "command.delete_nodes" } } }
+    },
+    {
+      "note": "the opacity before it",
+      "query": { "type": "GetNodeProps", "id": "@b" },
+      "result": { "node": { "opacity": null } }
+    },
+    { "note": "redo the interaction", "command": { "type": "Redo" } },
+    {
+      "note": "the committed opacity",
+      "query": { "type": "GetNodeProps", "id": "@b" },
+      "result": { "node": { "opacity": 0.3 } }
+    },
+    {
+      "note": "begin another interaction",
+      "command": { "type": "BeginInteraction", "interaction": 2 }
+    },
+    {
+      "note": "preview a rename",
+      "command": {
+        "type": "UpdateInteraction",
+        "interaction": 2,
+        "ids": ["@b"],
+        "patch": { "name": "Star" }
+      },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@b", "name": "Star" }]
+      }
+    },
+    {
+      "note": "cancel it",
+      "command": { "type": "CancelInteraction", "interaction": 2 },
+      "expect": {
+        "LayerTree": [{ "id": "@artboard" }, { "id": "@a" }, { "id": "@b", "name": "Ellipse 2" }],
+        "History": { "undoLabel": { "code": "command.set_props" } }
+      }
+    },
+    {
+      "note": "update the cancelled interaction",
+      "command": { "type": "UpdateInteraction", "interaction": 2, "patch": { "name": "Star" } },
+      "error": "session.no_interaction"
+    },
+    {
+      "note": "engine information",
+      "query": { "type": "GetEngineInfo" },
+      "result": { "type": "EngineInfo", "protocol": 1 }
+    }
+  ]
+}

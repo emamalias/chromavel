@@ -74,7 +74,7 @@ flowchart LR
   - [ ] The UI development panel reflects engine state without holding document data.
   - [ ] TypeScript types for all messages are generated and used; no `any` at the boundary.
   - [ ] Errors reach the UI with stable codes.
-  - [ ] The same test script runs against native and WebAssembly builds.
+  - [x] The same test script runs against native and WebAssembly builds.
 - **Complexity:** Large
 
 ## M2.4 — Compositor

@@ -411,7 +411,7 @@ View-model patches are applied to stores by the client package; components do no
 | T-15 | Integration (native) | `apply_remote`: rejection codes change nothing; no history entry; deleted nodes leave the selection; view models match those of the same ops applied locally. `subscribe_transactions`: a replica fed the reported transactions through `apply_remote` equals the session's document after a random command sequence with undo, redo and interactions | FR-14; SPEC-COL-001 T-6, T-7 (FR-11 rows), T-8 |
 | T-16 | Unit (Rust) | Interactions through the session: 500 updates give one history step; cancel restores the state at begin; another command, `Undo` or `BeginInteraction` commits the active one first; `Select` does not | FR-9 |
 
-**The shared script** of T-2 and T-3 is one JSON file in `chromavel-engine`'s tests: a list of steps, each a message to send and the expected result code and view-model states, where an ID created by an earlier step is referred to by a name bound to that step's `created` list. Each runner (native, WebAssembly, browser) reads the same file; IDs differ between hosts, so the runners compare through the bindings, never through literal IDs.
+**The shared script** of T-2 and T-3 is one JSON file in `chromavel-engine`'s tests: a list of steps, each a message to send and the expected result code and view-model states, where an ID created by an earlier step is referred to by a name bound to that step's `created` list. Each runner (native, WebAssembly, browser) reads the same file; IDs differ between hosts, so the runners compare through the bindings, never through literal IDs. The script covers every error of section 7 that a session can reach with the initial commands from one configuration; `session.read_only` needs a read-only session and is T-6, and `command.mixed_pages` needs a second page, which no initial command creates, and is T-14.
 
 WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Safari itself is manual and recorded in the milestone.
 
@@ -427,7 +427,7 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 - [x] A read-only session rejects every document-mutating command (T-6).
 - [x] TypeScript message types are generated; CI fails when they are stale.
 - [x] A deliberate engine panic leads to the recovery screen, not a frozen UI. Verified 2026-12-15 by SPEC-EDT-010 T-19 (M1.5) in Chromium, Firefox and WebKit: the panic opens the recovery alert dialog.
-- [ ] The integration script passes unchanged against native and WebAssembly builds.
+- [x] The integration script passes unchanged against native and WebAssembly builds. Verified natively (T-2) and in WebAssembly in Node (T-3); in browsers with T-0145.
 - [ ] Patches are incremental as specified.
 
 ## 12. Dependencies
@@ -460,7 +460,7 @@ M2.3:
 - [x] 12. UI-driven interaction commands (T-16). Done in [T-0140](../../tasks/backlog.md); observers of committed interactions in [T-0142](../../tasks/backlog.md).
 - [x] 13. Read-only mode with `SessionConfig.readOnly`; memory stats query (T-6). Done in [T-0141](../../tasks/backlog.md).
 - [x] 14. `apply_remote` with `ApplyOutcome::Rejected` in `chromavel-core`, and `subscribe_transactions` (SPEC-COL-001 steps 4 and 6; T-15). Done in [T-0142](../../tasks/backlog.md).
-- [ ] 15. The shared script in WebAssembly and in browsers (T-2, T-3), performance tests (T-9), fuzz (T-10).
+- [ ] 15. The shared script in WebAssembly and in browsers (T-2, T-3), performance tests (T-9), fuzz (T-10). Done so far ([T-0143](../../tasks/backlog.md)): the script with its runner natively and in WebAssembly in Node, and the fuzz test; the browser runner and the performance tests are [T-0145](../../tasks/backlog.md).
 - [ ] 16. Development panel and bridge inspector; update documentation and statuses.
 
 ## Open questions
@@ -494,3 +494,4 @@ M2.3:
 | 2026-12-16 | Step 7 done (T-0134): session skeleton, browser host through `js-sys`, `NewDocument`, `CommandOutcome`, `dispatch`; a bridge that cannot be created fails the load; the registry, `readOnly` and `ApplyOutcome::Rejected` move to steps 8, 13 and 14 |
 | 2026-12-16 | Section 7: a failed command leaves committed the active interaction it committed first (T-0140) |
 | 2026-12-16 | Section 5: `apply_remote` without a document is rejected with `RejectReason::NoDocument`, code `session.no_document` (maintainer's decision, T-0142) |
+| 2026-12-16 | Section 10: which errors of section 7 the shared script cannot reach and where they are tested; step 15 split into T-0143 (native and WebAssembly runners, fuzz) and T-0145 (browser runner, performance) |

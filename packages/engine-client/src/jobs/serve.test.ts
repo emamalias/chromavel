@@ -179,3 +179,29 @@ test("the conformance run uses the scratch store", async () => {
     failure: null,
   });
 });
+
+test("the module loads with the first job and the store with the first message", async () => {
+  const scope = new FakeScope();
+  const loaded: string[] = [];
+  serveJobs(scope, {
+    module: () => {
+      loaded.push("module");
+      return Promise.resolve(module);
+    },
+    store: () => {
+      loaded.push("store");
+      return Promise.resolve(new MemoryAssetStore());
+    },
+    scratchStore: () =>
+      Promise.resolve({ store: new MemoryAssetStore(), remove: () => Promise.resolve() }),
+  });
+  expect(loaded).toEqual([]);
+  await scope.deliver({ kind: "list", id: 1 });
+  expect(loaded).toEqual(["store"]);
+  await scope.deliver({
+    kind: "request",
+    id: 2,
+    request: { type: "Job", job: { type: "DecodeImage", hash: "a".repeat(64), maxDimension: 8 } },
+  });
+  expect(loaded).toEqual(["store", "module"]);
+});

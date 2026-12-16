@@ -41,7 +41,7 @@ class FakeWorker implements JobWorker {
 
 test("replies resolve their own requests, and import bytes are transferred", async () => {
   const worker = new FakeWorker();
-  const host = new JobHost(worker);
+  const host = new JobHost(() => worker);
   const bytes = new Uint8Array([1, 2]);
   const first = host.run({ type: "Job", job: { type: "ImportAsset", bytes, maxDimension: 8192 } });
   const second = host.list();
@@ -59,7 +59,7 @@ test("replies resolve their own requests, and import bytes are transferred", asy
 
 test("a worker that fails answers pending and later requests with a failure", async () => {
   const worker = new FakeWorker();
-  const host = new JobHost(worker);
+  const host = new JobHost(() => worker);
   const pending = host.run({
     type: "Job",
     job: { type: "DecodeImage", hash: "a".repeat(64), maxDimension: 8192 },
@@ -73,4 +73,19 @@ test("a worker that fails answers pending and later requests with a failure", as
   expect(await host.conformance()).toBe("script failed");
   host.terminate();
   expect(worker.terminated).toBe(true);
+});
+
+test("the worker starts with the first request, not before", async () => {
+  let started = 0;
+  const worker = new FakeWorker();
+  const host = new JobHost(() => {
+    started += 1;
+    return worker;
+  });
+  expect(started).toBe(0);
+  const hashes = host.list();
+  void host.list();
+  expect(started).toBe(1);
+  worker.answer({ kind: "list", id: 1, hashes: [] });
+  expect(await hashes).toEqual([]);
 });

@@ -15,12 +15,20 @@ export interface JobWorker {
 type Waiting = (message: FromJobs) => void;
 
 export class JobHost {
-  readonly #worker: JobWorker;
+  readonly #start: () => JobWorker;
+  #worker: JobWorker | null = null;
   readonly #waiting = new Map<number, Waiting>();
   #nextId = 1;
   #failure: string | null = null;
 
-  constructor(worker: JobWorker) {
+  /** `start` creates the worker, on the first request: pages that never import hold none. */
+  constructor(start: () => JobWorker) {
+    this.#start = start;
+  }
+
+  #connect(): JobWorker {
+    if (this.#worker !== null) return this.#worker;
+    const worker = this.#start();
     this.#worker = worker;
     worker.addEventListener("message", (event) => {
       const waiting = this.#waiting.get(event.data.id);
@@ -34,15 +42,17 @@ export class JobHost {
       this.#waiting.clear();
       for (const answer of waiting) answer(this.#failed(-1));
     });
+    return worker;
   }
 
   /** Starts a job worker running `job-worker.ts`. */
   static start(): JobHost {
     return new JobHost(
-      new Worker(new URL("../job-worker.ts", import.meta.url), {
-        type: "module",
-        name: "chromavel-jobs",
-      }),
+      () =>
+        new Worker(new URL("../job-worker.ts", import.meta.url), {
+          type: "module",
+          name: "chromavel-jobs",
+        }),
     );
   }
 
@@ -60,9 +70,10 @@ export class JobHost {
   #send(message: (id: number) => ToJobs, transfer: Transferable[] = []): Promise<FromJobs> {
     const id = this.#nextId++;
     if (this.#failure !== null) return Promise.resolve(this.#failed(id));
+    const worker = this.#connect();
     return new Promise((resolve) => {
       this.#waiting.set(id, resolve);
-      this.#worker.postMessage(message(id), transfer);
+      worker.postMessage(message(id), transfer);
     });
   }
 
@@ -89,6 +100,6 @@ export class JobHost {
   }
 
   terminate(): void {
-    this.#worker.terminate();
+    this.#worker?.terminate();
   }
 }

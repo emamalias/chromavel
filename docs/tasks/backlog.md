@@ -31,6 +31,7 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
+| T-0156 | Firefox "Page crashed" in the axe check of `/dev/engine` (`a11y.spec.ts`, t11 engine development panel): about one run in six, on main as well, locally and in CI; find the cause (axe on the inspector, or the engine worker) and fix it | test | — | `apps/web/e2e/a11y.spec.ts` | S | — | Not started |
 | T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes. Split into T-0151 – T-0155 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L (split) | T-0046, T-0044 | In progress |
 | T-0155 | SPEC-AST-001 step 11: memory (T-11) and performance (T-10) tests; verify the acceptance criteria and close M2.5 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §11 | M | T-0154 | Not started |
 | T-0048 | **Spike:** vector rasterizer candidates behind the `Rasterizer` trait; quality, speed, size; record ADR | spike | M2.6 | [OQ-02](../architecture/open-questions.md#oq-02-vector-rasterizer) | M | T-0046 | Not started |

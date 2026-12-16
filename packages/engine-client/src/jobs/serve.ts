@@ -73,13 +73,15 @@ function transferables(reply: HostReply): Transferable[] {
   return reply.type === "Imported" || reply.type === "Decoded" ? [reply.image.pixels.buffer] : [];
 }
 
-/** Answers each message of `scope`, one at a time, in arrival order. */
+/**
+ * Answers each message of `scope`, one at a time, in arrival order. The module and the
+ * store load with the first message that needs them, so an idle worker holds neither.
+ */
 export function serveJobs(scope: JobScope, services: JobServices): void {
-  const module = services.module();
-  const store = services.store();
-  // Unhandled until a request awaits them.
-  module.catch(() => undefined);
-  store.catch(() => undefined);
+  let module: Promise<JobModule> | undefined;
+  let store: Promise<AssetStore> | undefined;
+  const loadModule = (): Promise<JobModule> => (module ??= services.module());
+  const loadStore = (): Promise<AssetStore> => (store ??= services.store());
   let queue = Promise.resolve();
 
   async function handle(message: ToJobs): Promise<void> {
@@ -87,7 +89,7 @@ export function serveJobs(scope: JobScope, services: JobServices): void {
       case "request": {
         let reply: HostReply;
         try {
-          reply = await performRequest(message.request, await module, await store);
+          reply = await performRequest(message.request, await loadModule(), await loadStore());
         } catch (reason) {
           reply = failed("asset.storage_failed", `the job worker failed: ${describe(reason)}`);
         }
@@ -95,7 +97,9 @@ export function serveJobs(scope: JobScope, services: JobServices): void {
         return;
       }
       case "list": {
-        const hashes = await (await store).list().catch(() => []);
+        const hashes = await loadStore()
+          .then((opened) => opened.list())
+          .catch(() => []);
         scope.postMessage({ kind: "list", id: message.id, hashes });
         return;
       }

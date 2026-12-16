@@ -1,0 +1,117 @@
+{
+  "description": "SPEC-RND-001 T-2: a rotated, scaled group holding a rectangle and a nested rotated, scaled group with another.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Outer",
+          "kind": "group",
+          "transform": [1.127247, 0.411477, -0.411477, 1.127247, 100.0, 100.0]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["outer"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Orange",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [80, 80],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "transform": [1, 0, 0, 1, -40, -40]
+        },
+        "parent": {
+          "node": "@outer"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Inner",
+          "kind": "group",
+          "transform": [0.438791, 0.239713, -0.239713, 0.438791, 30.0, 30.0]
+        },
+        "parent": {
+          "node": "@outer"
+        }
+      },
+      "bind": ["inner"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Purple",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [60, 60],
+          "fill": {
+            "type": "solid",
+            "color": [0.5, 0.2, 0.8, 1]
+          },
+          "transform": [1, 0, 0, 1, -30, -30]
+        },
+        "parent": {
+          "node": "@inner"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Teal",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [40, 20],
+          "fill": {
+            "type": "solid",
+            "color": [0.1, 0.6, 0.6, 1]
+          },
+          "transform": [1, 0, 0, 1, 20, -20]
+        },
+        "parent": {
+          "node": "@inner"
+        }
+      }
+    }
+  ]
+}

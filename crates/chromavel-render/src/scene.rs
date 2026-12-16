@@ -1,0 +1,384 @@
+//! Scene build and composite plan (SPEC-RND-001 steps 4 – 7): the visible part of a
+//! page, back to front, with world transforms, culling, content resolution, artboard
+//! backgrounds, clipping, screen decorations and group-opacity isolation.
+
+use chromavel_core::{
+    Affine, Color, Document, NoTextExtents, Node, NodeId, NodeKind, PageId, Paint, Point, Rect,
+};
+
+use crate::content::{Content, NodeKindTag, ProduceContext, ProduceResult, ScaleBucket};
+use crate::frame::{Item, unit_to};
+use crate::pipeline::Instance;
+use crate::renderer::Renderer;
+
+/// The view of a page in screen mode, as in SPEC-EDT-001: `origin` is the page point at
+/// the target's top-left, `zoom` CSS pixels per page unit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Viewport {
+    /// Page point at the target's top-left.
+    pub origin: Point,
+    /// CSS pixels per page unit.
+    pub zoom: f64,
+}
+
+impl Viewport {
+    /// A viewport at `origin` and `zoom`.
+    #[must_use]
+    pub const fn new(origin: Point, zoom: f64) -> Self {
+        Self { origin, zoom }
+    }
+
+    /// Page to device pixels at `device_pixel_ratio`.
+    #[must_use]
+    pub fn page_to_pixels(&self, device_pixel_ratio: f64) -> Affine {
+        Affine::scale(self.zoom * device_pixel_ratio) * Affine::translate(-self.origin.to_vec2())
+    }
+}
+
+/// How a page is rendered (FR-7).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RenderMode {
+    /// The editor's view: viewport transform, pasteboard and decorations, at the size and
+    /// device-pixel ratio of [`Renderer::resize`].
+    Screen {
+        /// The view.
+        viewport: Viewport,
+    },
+}
+
+/// What to render.
+#[derive(Clone, Copy, Debug)]
+pub struct RenderRequest<'a> {
+    /// The document; the renderer only reads it.
+    pub document: &'a Document,
+    /// The page.
+    pub page: PageId,
+    /// How.
+    pub mode: RenderMode,
+}
+
+/// How a frame ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameOutcome {
+    /// Everything was drawn with final content.
+    Complete,
+    /// Some content is pending and a placeholder or nothing was drawn; render another
+    /// frame.
+    Refining,
+    /// Nothing was rendered: a zero-size target, or a surface that could not take a
+    /// frame at the moment.
+    Skipped,
+}
+
+/// Edge of one checkerboard cell in device pixels.
+const CHECKER_CELL_PX: f64 = 8.0;
+
+/// Per-frame parameters of the traversal.
+pub(crate) struct Pass {
+    /// Screen decorations: outlines and checkerboards.
+    pub(crate) decorations: bool,
+    /// The root target's rectangle in pixels.
+    pub(crate) target: Rect,
+    /// Remaining nodes the traversal may visit, against cycles in corrupt trees.
+    pub(crate) budget: usize,
+    /// Whether some content is pending.
+    pub(crate) refining: bool,
+}
+
+impl Renderer {
+    /// Builds the frame of `request` into `self.frame`: layer 0 of `size` cleared to
+    /// `clear`, the page drawn with `page_to_pixels`.
+    pub(crate) fn build_frame(
+        &mut self,
+        document: &Document,
+        page: PageId,
+        page_to_pixels: Affine,
+        size: [u32; 2],
+        clear: Option<Color>,
+        decorations: bool,
+    ) -> bool {
+        self.frame.reset();
+        let root = self.frame.add_layer(size, Self::clear_color(clear));
+        let mut pass = Pass {
+            decorations,
+            target: Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1])),
+            budget: document.node_count(),
+            refining: false,
+        };
+        if let Some(page) = document.page(page) {
+            for &child in page.children() {
+                self.visit(document, child, page_to_pixels, None, root, &mut pass);
+            }
+        }
+        pass.refining
+    }
+
+    /// Appends `id` and its visible descendants to `layer`. `parent_to_pixels` maps the
+    /// parent's space to root pixels; `clip` is the current clip in root pixels.
+    fn visit(
+        &mut self,
+        document: &Document,
+        id: NodeId,
+        parent_to_pixels: Affine,
+        clip: Option<Rect>,
+        layer: usize,
+        pass: &mut Pass,
+    ) {
+        let Some(budget) = pass.budget.checked_sub(1) else {
+            return;
+        };
+        pass.budget = budget;
+        let Some(node) = document.node(id) else {
+            return;
+        };
+        // FR-5 and the edge case "opacity 0": skipped, with their descendants.
+        if !node.visible() || node.opacity().is_nan() || node.opacity() <= 0.0 {
+            return;
+        }
+        let to_pixels = parent_to_pixels * node.transform();
+        let visible = clip.map_or(pass.target, |clip| clip.intersect(pass.target));
+        match node.kind() {
+            NodeKind::Artboard(_) | NodeKind::Group(_) | NodeKind::Unknown(_) => {
+                self.visit_container(document, node, to_pixels, clip, visible, layer, pass);
+            }
+            NodeKind::Shape(_) | NodeKind::Image(_) | NodeKind::Text(_) => {
+                self.visit_leaf(document, node, to_pixels, visible, layer, pass);
+            }
+        }
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the traversal's state, passed down"
+    )]
+    fn visit_container(
+        &mut self,
+        document: &Document,
+        node: &Node,
+        to_pixels: Affine,
+        clip: Option<Rect>,
+        visible: Rect,
+        layer: usize,
+        pass: &mut Pass,
+    ) {
+        let opacity = node.opacity().min(1.0);
+        // Children are built into a layer of their own, in root pixels; whether it stays
+        // a layer (isolation) or dissolves into the parent is decided afterwards.
+        let own = self.frame.add_layer([0, 0], [0.0; 4]);
+        let mut child_clip = clip;
+        let mut artboard_pixels = None;
+        if let NodeKind::Artboard(artboard) = node.kind() {
+            let bounds = to_pixels.transform_rect_bbox(artboard.size().to_rect());
+            artboard_pixels = Some(bounds);
+            if bounds.overlaps(visible) {
+                match artboard.background() {
+                    Some(Paint::Solid(color)) => {
+                        let swatch = self.swatch(*color);
+                        self.push_content(
+                            own,
+                            swatch,
+                            unit_to(artboard.size().to_rect(), to_pixels),
+                            1.0,
+                        );
+                    }
+                    None if pass.decorations => self.push_checkerboard(own, bounds),
+                    None => {}
+                }
+            }
+            if artboard.clip_content() {
+                let rounded = bounds.round();
+                let clipped = clip.map_or(rounded, |clip| clip.intersect(rounded));
+                child_clip = Some(clipped);
+                self.frame
+                    .layer_mut(own)
+                    .items
+                    .push(Item::Scissor(Some(clipped)));
+            }
+        }
+        let child_visible = child_clip.map_or(pass.target, |clip| clip.intersect(pass.target));
+        if child_visible.width() > 0.0 && child_visible.height() > 0.0 {
+            for &child in node.kind().children() {
+                self.visit(document, child, to_pixels, child_clip, own, pass);
+            }
+        }
+        if child_clip != clip {
+            self.frame.layer_mut(own).items.push(Item::Scissor(clip));
+        }
+
+        let mut items = self.frame.dissolve(own);
+        let drawables = items.iter().filter(|item| item.is_drawable()).count();
+        if opacity < 1.0 && drawables > 1 {
+            // Isolation (section 5): the group as a whole at its opacity.
+            let bounds = items
+                .iter()
+                .filter_map(Item::bounds)
+                .reduce(|a, b| a.union(b))
+                .map(|bounds| bounds.intersect(visible).expand());
+            match bounds {
+                Some(bounds) if bounds.width() > 0.0 && bounds.height() > 0.0 => {
+                    let offset = -bounds.origin().to_vec2();
+                    for item in &mut items {
+                        item.translate(offset);
+                    }
+                    let layer_size = [pixels(bounds.width()), pixels(bounds.height())];
+                    let own_layer = self.frame.layer_mut(own);
+                    own_layer.size = layer_size;
+                    own_layer.items = items;
+                    self.frame.layer_mut(layer).items.push(Item::Layer {
+                        index: own,
+                        bounds,
+                        opacity,
+                    });
+                }
+                _ => self.frame.recycle(own, items),
+            }
+        } else {
+            // Opacity 1, or a single drawable: the opacity multiplies into it.
+            let parent = &mut self.frame.layer_mut(layer).items;
+            parent.extend(items.drain(..).map(|mut item| {
+                item.fade(opacity);
+                item
+            }));
+            self.frame.recycle(own, items);
+        }
+
+        if let Some(bounds) = artboard_pixels
+            && pass.decorations
+            && bounds.overlaps(visible)
+        {
+            self.push_outline(layer, bounds.round());
+        }
+    }
+
+    fn visit_leaf(
+        &mut self,
+        document: &Document,
+        node: &Node,
+        to_pixels: Affine,
+        visible: Rect,
+        layer: usize,
+        pass: &mut Pass,
+    ) {
+        // Culling before production (edge case "node far outside the target").
+        let Some(local) = document.geometry_bounds(node.id(), &NoTextExtents) else {
+            return;
+        };
+        if !to_pixels.transform_rect_bbox(local).overlaps(visible) {
+            return;
+        }
+        let tag = NodeKindTag::of(node.kind());
+        let Some(producer) = self
+            .producers
+            .iter()
+            .position(|producer| producer.kind() == tag)
+        else {
+            return;
+        };
+        let bucket = ScaleBucket::for_scale(to_pixels.determinant().abs().sqrt());
+        let key = self.producers[producer].cache_key(node, bucket);
+        let frame = self.stats.frame;
+        let content = if let Some(cached) = self.cache.get(node.id(), key, frame) {
+            cached
+        } else {
+            let mut ctx = ProduceContext {
+                device: &self.gpu.device,
+                queue: &self.gpu.queue,
+                binding: &self.binding,
+                textures: &mut self.textures,
+                swatches: &mut self.swatches,
+                max_dimension: self.gpu.info.max_texture_dimension_2d,
+                created: Vec::new(),
+            };
+            let result = self.producers[producer].produce(&mut ctx, node, bucket);
+            let created = std::mem::take(&mut ctx.created);
+            self.stats.productions += 1;
+            match result {
+                ProduceResult::Ready(content) => {
+                    self.cache.insert(
+                        &mut self.textures,
+                        node.id(),
+                        key,
+                        Some(content),
+                        created,
+                        frame,
+                    );
+                    Some(content)
+                }
+                ProduceResult::Empty => {
+                    self.cache
+                        .insert(&mut self.textures, node.id(), key, None, created, frame);
+                    None
+                }
+                ProduceResult::Pending { placeholder } => {
+                    // Not cached: the producer is asked again next frame.
+                    for handle in created {
+                        if placeholder.is_none_or(|content| content.texture != handle) {
+                            self.textures.free(handle);
+                        }
+                    }
+                    pass.refining = true;
+                    placeholder
+                }
+            }
+        };
+        if let Some(content) = content {
+            self.push_content(
+                layer,
+                content,
+                unit_to(content.local_rect, to_pixels),
+                node.opacity().min(1.0),
+            );
+        }
+    }
+
+    fn push_content(&mut self, layer: usize, content: Content, to_pixels: Affine, opacity: f32) {
+        self.frame.layer_mut(layer).items.push(Item::Quad {
+            texture: content.texture,
+            instance: Instance {
+                to_pixels,
+                uv: content.uv,
+                opacity,
+            },
+        });
+    }
+
+    /// The transparent-background checkerboard of screen mode, anchored at the
+    /// artboard's top-left, in device pixels.
+    fn push_checkerboard(&mut self, layer: usize, bounds: Rect) {
+        let cells = 2.0 * CHECKER_CELL_PX;
+        let uv = Rect::new(0.0, 0.0, bounds.width() / cells, bounds.height() / cells);
+        let texture = self.checkerboard;
+        self.frame.layer_mut(layer).items.push(Item::Quad {
+            texture,
+            instance: Instance {
+                to_pixels: unit_to(bounds, Affine::IDENTITY),
+                uv,
+                opacity: 1.0,
+            },
+        });
+    }
+
+    /// The one-device-pixel outline of an artboard in screen mode, just outside `bounds`.
+    fn push_outline(&mut self, layer: usize, bounds: Rect) {
+        let swatch = self.swatch(self.config.artboard_outline);
+        let Rect { x0, y0, x1, y1 } = bounds;
+        for edge in [
+            Rect::new(x0 - 1.0, y0 - 1.0, x1 + 1.0, y0),
+            Rect::new(x0 - 1.0, y1, x1 + 1.0, y1 + 1.0),
+            Rect::new(x0 - 1.0, y0, x0, y1),
+            Rect::new(x1, y0, x1 + 1.0, y1),
+        ] {
+            self.push_content(layer, swatch, unit_to(edge, Affine::IDENTITY), 1.0);
+        }
+    }
+}
+
+/// Whole pixels of a rounded-out length.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "lengths are clamped to the target, far below u32::MAX"
+)]
+fn pixels(length: f64) -> u32 {
+    length.round().max(0.0) as u32
+}

@@ -48,7 +48,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.1 | Document model | v0.1 | L | M1.1 | [SPEC-ENG-001](../specifications/engine/document-model.md) | Done |
 | M2.2 | Ops, transactions and history | v0.1 | L | M2.1 | [SPEC-ENG-002](../specifications/engine/operations-and-history.md) | Done |
 | M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
-| M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Spec ready |
+| M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | In progress |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Not started |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.4 | In progress: steps 1 – 7 of SPEC-RND-001 (T-0147): renderer core, scene build, rectangle producer, artboards, clipping, isolation; golden scenes T-1 – T-6 on Lavapipe. |
 | 2026-12-16 | M2.4 | Spec ready: SPEC-RND-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0045): 8-bit targets in M2.4 (float intermediates with M4.1), a swatch atlas for solid colors, the rectangle producer until M2.6 (TD-34), browser goldens through `/dev/compositor`, the editor canvas left to M3.1 and the spike kept until then (TD-35); checklist mapped to T-0147 – T-0150 and T-0046. |
 | 2026-12-16 | M2.3 | Done: steps 7 – 16 of SPEC-ENG-003 in #55 – #66 (T-0130, T-0134 – T-0143, T-0145) and the closing pull request (T-0144), with SPEC-COL-001 steps 4 and 6. Every M2.3 acceptance criterion of SPEC-ENG-003 and the phase file verified against running code: the shared script natively, in WebAssembly and in Chromium and Firefox through the worker; the browser budgets (round trip 0.07 – 0.20 ms, rename patch 245 bytes); the development panel `/dev/engine`. The Undo and Redo menu items of SPEC-ENG-002 section 8 are not in M2.3's scope and move to T-0146. |
 | 2026-12-16 | M2.3 | Spec ready: SPEC-ENG-003 approved for the M2.3 scope (T-0044) with the maintainer's decisions on open questions 4 – 7 (document data in op format, selection with IDs and bounds only, observers see committed transactions, a remote transaction cancels an active interaction); SPEC-COL-001 approved for its M2.3 part; checklist mapped to T-0134 – T-0144 and T-0130. |

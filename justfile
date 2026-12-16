@@ -128,9 +128,10 @@ test-e2e: build-web build-web-test-hooks
     cargo build -p chromavel-cli
     pnpm --filter @chromavel/web exec playwright test
 
-# Golden-image tests on the software adapter (Lavapipe); on failure the images are in target/golden/<name>/.
+# Golden-image tests and the renderer's GPU tests on the software adapter (Lavapipe); on failure the images are in target/golden/<name>/.
 test-golden:
     cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
+    cargo test -p chromavel-render --lib gpu_tests -- --ignored --test-threads 1
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
 golden-update names:

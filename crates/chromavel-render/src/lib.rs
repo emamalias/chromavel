@@ -1,12 +1,40 @@
-//! Chromavel GPU renderer (ADR-003).
+//! Chromavel GPU renderer (ADR-003): the compositor of SPEC-RND-001.
 //!
-//! In M1.4 this crate holds only the rendering [`spike`]. The compositor, content
-//! caches and overlay of M2.4 (SPEC-RND-001) follow. `wgpu` is re-exported so that
-//! hosts create surfaces with the same version the renderer uses.
+//! The renderer draws a document's pages to a surface or an offscreen image. It reads
+//! the document and never changes it. The M1.4 rendering [`spike`] stays beside it until
+//! the editor canvas renders documents (M3.1, TD-35). `wgpu` is re-exported so that hosts
+//! create surfaces with the same version the renderer uses.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod cache;
+mod content;
+mod error;
+mod frame;
+mod gpu;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod gpu_tests;
+mod pipeline;
+mod readback;
+mod renderer;
+mod scene;
+#[cfg(test)]
+mod shader_tests;
 pub mod spike;
+mod swatch;
+mod targets;
+mod texture;
 
+pub use content::{
+    Content, ContentKey, ContentProducer, NodeKindTag, ProduceContext, ProduceResult, ScaleBucket,
+    SolidRectangleProducer,
+};
+pub use error::RenderError;
+pub use gpu::{AdapterPreference, BackendPreference, GpuInfo, create_instance};
+pub use readback::{Image, PendingReadback};
+pub use renderer::{MemoryStats, RenderStats, RenderTarget, Renderer, RendererConfig};
+pub use scene::{FrameOutcome, RenderMode, RenderRequest, Viewport};
+pub use swatch::premultiplied_rgba8;
+pub use texture::TextureHandle;
 pub use wgpu;

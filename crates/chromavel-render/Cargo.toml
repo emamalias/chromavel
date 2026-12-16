@@ -1,12 +1,13 @@
 [package]
 name = "chromavel-render"
-description = "Chromavel GPU renderer; in M1.4 the rendering spike (ADR-003)."
+description = "Chromavel GPU renderer: the compositor (SPEC-RND-001) and the M1.4 rendering spike."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
 # Browser backends (WebGPU, WebGL2 fallback); native targets add Vulkan below.
 wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
 

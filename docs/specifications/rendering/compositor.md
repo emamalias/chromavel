@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved (2026-12-16, maintainer's standing instruction) |
+| **Status** | Approved (2026-12-16, maintainer's standing instruction); steps 1 – 7 implemented |
 | **Milestone** | [M2.4](../../roadmap/phase-02-core-engine.md#m24--compositor) |
 | **Features** | ED-01 (rendering), LY-05, LY-09 |
 | **Priority** | P0 |
@@ -246,13 +246,13 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 
 ## 13. Implementation checklist
 
-- [ ] 1. Device and surface management with backend selection, resize, headless mode.
-- [ ] 2. Texture and render-target pools with byte accounting.
-- [ ] 3. Quad pipeline (instanced, premultiplied blending) and solid-fill pipeline; shader validation in CI.
-- [ ] 4. Scene build: visible traversal, world transforms, culling, draw-list generation without isolation.
-- [ ] 5. Solid-rectangle producer; first golden tests (T-1, T-2).
-- [ ] 6. Artboard backgrounds, clipping, screen decorations (T-3).
-- [ ] 7. Group-opacity isolation with pooled targets (T-4, T-5).
+- [x] 1. Device and surface management with backend selection, resize, headless mode.
+- [x] 2. Texture and render-target pools with byte accounting.
+- [x] 3. Quad pipeline (instanced, premultiplied blending); solid fills are swatch quads on it (section 5); shader validation in CI.
+- [x] 4. Scene build: visible traversal, world transforms, culling, draw-list generation without isolation.
+- [x] 5. Solid-rectangle producer; first golden tests (T-1, T-2).
+- [x] 6. Artboard backgrounds, clipping, screen decorations (T-3).
+- [x] 7. Group-opacity isolation with pooled targets (T-4, T-5).
 - [ ] 8. Export mode and read-back; CLI `render` (T-7).
 - [ ] 9. Content cache with keys, LRU eviction and budget (T-11).
 - [ ] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
@@ -275,3 +275,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against ADR-003, ADR-009, the M1.4 spike report, SPEC-ENG-001 – 003 and SPEC-EDT-001, and approved under the maintainer's standing instruction (2026-12-16): 8-bit targets in M2.4, swatch atlas instead of a fill pipeline, the M2.4 producer's scope, drawable descendants, isolation-target pool, screen space as in SPEC-EDT-001, GPU tests in the golden job, `/dev/compositor` for browser goldens, the spike kept until M3.1; data structures and interfaces made concrete (`RendererConfig`, `RenderTarget`, `ExportArea`, `FrameOutcome::Skipped`, `ProduceResult::Empty`, `ProduceContext`, `Renderer::stats`, `Host::request_frame`, `Session::attach_renderer`, CLI scripts); T-14 and T-15 added; open question 1 resolved, 3 added and resolved; steps mapped to T-0147 – T-0150 and T-0046 |
+| 2026-12-16 | Steps 1 – 7 done (T-0147): `chromavel-render` with `Renderer`, `RendererConfig`, `RenderTarget`, the swatch atlas, pooled targets, the quad pipeline, the scene build and `SolidRectangleProducer`. The `DrawItem` list is executed as a tree of layers, one per target (`frame.rs`). Golden scenes are command scripts in `tests/golden/scenes/` (T-1 – T-6 in `crates/chromavel-cli/tests/golden.rs`); T-14 and T-15 are GPU tests in `chromavel-render`, run by `just test-golden` |

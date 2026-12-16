@@ -1,0 +1,290 @@
+//! Content: what a node draws, as a texture region in the node's local space
+//! (SPEC-RND-001 section 6).
+
+use std::hash::{Hash, Hasher};
+
+use chromavel_core::{Color, Node, NodeKind, Paint, Rect, ShapeGeometry, Size};
+
+use crate::RenderError;
+use crate::swatch::SwatchAtlas;
+use crate::texture::{Binding, Sampling, TextureHandle, TextureStore, Usage, texture_bytes};
+
+/// Content of one node in its local space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Content {
+    /// A texture or a swatch-atlas page.
+    pub texture: TextureHandle,
+    /// Where the texture maps in node-local units.
+    pub local_rect: Rect,
+    /// The sub-region of the texture shown, in texture coordinates (0 – 1).
+    pub uv: Rect,
+    /// Texels per local unit this was produced at.
+    pub scale: f64,
+}
+
+/// The kind of node a producer draws (SPEC-RND-001 FR-13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NodeKindTag {
+    /// Artboards; their backgrounds are drawn by the compositor itself.
+    Artboard,
+    /// Groups; drawn through their children.
+    Group,
+    /// Parametric shapes.
+    Shape,
+    /// Placed images.
+    Image,
+    /// Text boxes.
+    Text,
+    /// Kinds this build does not know.
+    Unknown,
+}
+
+impl NodeKindTag {
+    /// The tag of `kind`.
+    #[must_use]
+    pub fn of(kind: &NodeKind) -> Self {
+        match kind {
+            NodeKind::Artboard(_) => Self::Artboard,
+            NodeKind::Group(_) => Self::Group,
+            NodeKind::Shape(_) => Self::Shape,
+            NodeKind::Image(_) => Self::Image,
+            NodeKind::Text(_) => Self::Text,
+            NodeKind::Unknown(_) => Self::Unknown,
+        }
+    }
+}
+
+/// A key that changes whenever the produced pixels would change; with the node's ID it
+/// names an entry of the content cache.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ContentKey(pub u64);
+
+impl ContentKey {
+    /// A key from anything hashable, deterministic within a build.
+    #[must_use]
+    pub fn of(value: &impl Hash) -> Self {
+        let mut hasher = std::hash::DefaultHasher::new();
+        value.hash(&mut hasher);
+        Self(hasher.finish())
+    }
+}
+
+/// Resolution content is produced at: `sqrt(2)^bucket` texels per local unit
+/// (rendering-engine.md, "Scale buckets").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ScaleBucket(pub i32);
+
+impl ScaleBucket {
+    /// Range of buckets: 2^-16 to 2^16 texels per unit.
+    const LIMIT: i32 = 32;
+
+    /// The smallest bucket not below `texels_per_unit`.
+    #[must_use]
+    pub fn for_scale(texels_per_unit: f64) -> Self {
+        if !(texels_per_unit.is_finite() && texels_per_unit > 0.0) {
+            return Self(0);
+        }
+        let bucket = (2.0 * texels_per_unit.log2() - 1e-9).ceil();
+        // Clamped to ±LIMIT first, so the cast neither truncates nor wraps.
+        #[expect(clippy::cast_possible_truncation, reason = "clamped to ±32")]
+        let bucket = bucket.clamp(-f64::from(Self::LIMIT), f64::from(Self::LIMIT)) as i32;
+        Self(bucket)
+    }
+
+    /// Texels per local unit of the bucket.
+    #[must_use]
+    pub fn scale(self) -> f64 {
+        std::f64::consts::SQRT_2.powi(self.0)
+    }
+}
+
+/// What [`ContentProducer::produce`] returns.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ProduceResult {
+    /// The content is ready.
+    Ready(Content),
+    /// The node draws nothing, for example a shape without fill.
+    Empty,
+    /// Production continues in later frames; the frame draws the placeholder, if any,
+    /// and reports `FrameOutcome::Refining`.
+    Pending {
+        /// What to draw meanwhile.
+        placeholder: Option<Content>,
+    },
+}
+
+/// Draws one kind of node into content (SPEC-RND-001 FR-13). Registering a producer is
+/// the only change needed to render a new kind (US-3).
+pub trait ContentProducer {
+    /// The kind of node it draws.
+    fn kind(&self) -> NodeKindTag;
+    /// Key that changes whenever the produced pixels would change.
+    fn cache_key(&self, node: &Node, scale_bucket: ScaleBucket) -> ContentKey;
+    /// Produces or schedules production.
+    fn produce(
+        &self,
+        ctx: &mut ProduceContext<'_>,
+        node: &Node,
+        scale_bucket: ScaleBucket,
+    ) -> ProduceResult;
+}
+
+/// What a producer can allocate.
+pub struct ProduceContext<'a> {
+    pub(crate) device: &'a wgpu::Device,
+    pub(crate) queue: &'a wgpu::Queue,
+    pub(crate) binding: &'a Binding,
+    pub(crate) textures: &'a mut TextureStore,
+    pub(crate) swatches: &'a mut SwatchAtlas,
+    pub(crate) max_dimension: u32,
+    /// Textures created during this production, for the cache's accounting.
+    pub(crate) created: Vec<TextureHandle>,
+}
+
+impl ProduceContext<'_> {
+    /// A texture from `width` × `height` premultiplied RGBA8 pixels, rows top to bottom.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::TargetTooLarge`] if a dimension is zero or exceeds the device
+    /// limit; [`RenderError::Gpu`] if `rgba` has the wrong length.
+    pub fn upload(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<TextureHandle, RenderError> {
+        if width == 0 || height == 0 || width > self.max_dimension || height > self.max_dimension {
+            return Err(RenderError::TargetTooLarge(format!(
+                "content {width} × {height}, limit {}",
+                self.max_dimension
+            )));
+        }
+        if rgba.len() as u64 != texture_bytes(width, height) {
+            return Err(RenderError::Gpu(format!(
+                "{} bytes for a {width} × {height} texture",
+                rgba.len()
+            )));
+        }
+        let handle = self.textures.create(
+            self.device,
+            self.binding,
+            width,
+            height,
+            Usage::Content,
+            Sampling::Linear,
+        );
+        if let Some(entry) = self.textures.get(handle) {
+            self.queue.write_texture(
+                entry.texture.as_image_copy(),
+                rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(width * 4),
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+        self.created.push(handle);
+        Ok(handle)
+    }
+
+    /// Content of one color over the unit square, from the swatch atlas.
+    pub fn swatch(&mut self, color: Color) -> Content {
+        match self.swatches.swatch(self.queue, self.textures, color) {
+            Some(content) => content,
+            None => Content {
+                texture: TextureHandle::NONE,
+                local_rect: Rect::ZERO,
+                uv: Rect::ZERO,
+                scale: 1.0,
+            },
+        }
+    }
+}
+
+/// The M2.4 producer: shapes of rectangle geometry with a solid fill, as a filled box
+/// (SPEC-RND-001 section 5).
+// TODO(TD-34): replaced by SPEC-VEC-001's shape producer in M2.6.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SolidRectangleProducer;
+
+impl SolidRectangleProducer {
+    fn fill(node: &Node) -> Option<(Color, Size)> {
+        let NodeKind::Shape(shape) = node.kind() else {
+            return None;
+        };
+        if !matches!(shape.geometry(), ShapeGeometry::Rectangle { .. }) {
+            return None;
+        }
+        let Some(Paint::Solid(color)) = shape.fill() else {
+            return None;
+        };
+        Some((*color, shape.size()))
+    }
+}
+
+impl ContentProducer for SolidRectangleProducer {
+    fn kind(&self) -> NodeKindTag {
+        NodeKindTag::Shape
+    }
+
+    fn cache_key(&self, node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
+        // A swatch is exact at every scale, so the bucket is not part of the key.
+        match Self::fill(node) {
+            Some((color, size)) => ContentKey::of(&(
+                color.components().map(f32::to_bits),
+                size.width.to_bits(),
+                size.height.to_bits(),
+            )),
+            None => ContentKey(0),
+        }
+    }
+
+    fn produce(
+        &self,
+        ctx: &mut ProduceContext<'_>,
+        node: &Node,
+        _scale_bucket: ScaleBucket,
+    ) -> ProduceResult {
+        let Some((color, size)) = Self::fill(node) else {
+            return ProduceResult::Empty;
+        };
+        if color.a() <= 0.0 || size.width <= 0.0 || size.height <= 0.0 {
+            return ProduceResult::Empty;
+        }
+        let swatch = ctx.swatch(color);
+        ProduceResult::Ready(Content {
+            local_rect: size.to_rect(),
+            ..swatch
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scale_buckets_are_powers_of_root_two_not_below_the_scale() {
+        assert_eq!(ScaleBucket::for_scale(1.0), ScaleBucket(0));
+        assert_eq!(ScaleBucket::for_scale(2.0), ScaleBucket(2));
+        assert_eq!(ScaleBucket::for_scale(1.5), ScaleBucket(2));
+        assert_eq!(ScaleBucket::for_scale(1.3), ScaleBucket(1));
+        assert_eq!(ScaleBucket::for_scale(0.5), ScaleBucket(-2));
+        assert_eq!(ScaleBucket::for_scale(0.0), ScaleBucket(0));
+        assert_eq!(ScaleBucket::for_scale(1e30), ScaleBucket(32));
+        assert!(ScaleBucket::for_scale(1.3).scale() >= 1.3);
+    }
+
+    #[test]
+    fn content_keys_follow_the_value() {
+        assert_eq!(ContentKey::of(&(1, 2)), ContentKey::of(&(1, 2)));
+        assert_ne!(ContentKey::of(&(1, 2)), ContentKey::of(&(2, 1)));
+    }
+}

@@ -1,5 +1,5 @@
-//! Reading a rendered frame back to the CPU, for comparing backends (M1.4) and later
-//! for golden images and export.
+//! Reading a rendered frame back to the CPU: golden images, export (SPEC-RND-001 FR-8)
+//! and comparing backends.
 //!
 //! Mapping completes asynchronously. On WebGL2 the fence that signals it can only
 //! change between browser tasks, so a future that polls in a loop would never finish;
@@ -8,7 +8,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::RenderError;
+use crate::RenderError;
 
 /// `bytes_per_row` of a texture-to-buffer copy must be a multiple of this.
 const COPY_ROW_ALIGNMENT_BYTES: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
@@ -42,7 +42,7 @@ pub struct PendingReadback {
 impl PendingReadback {
     /// Records the copy of `texture` into a new buffer. Call [`Self::map`] after the
     /// encoder is submitted.
-    pub(super) fn start(
+    pub(crate) fn start(
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         texture: &wgpu::Texture,
@@ -80,7 +80,7 @@ impl PendingReadback {
     }
 
     /// Requests the mapping; the copy must have been submitted.
-    pub(super) fn map(&self) {
+    pub(crate) fn map(&self) {
         let mapped = Arc::clone(&self.mapped);
         self.buffer
             .slice(..)

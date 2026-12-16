@@ -143,6 +143,7 @@ dependencies = [
  "chromavel-engine",
  "clap",
  "png",
+ "serde_json",
 ]
 
 [[package]]
@@ -173,6 +174,7 @@ dependencies = [
 name = "chromavel-render"
 version = "0.1.0"
 dependencies = [
+ "chromavel-core",
  "naga",
  "pollster",
  "wgpu",

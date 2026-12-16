@@ -10,6 +10,7 @@ mod host;
 mod interactions;
 mod naming;
 mod registry;
+mod remote;
 mod resolvers;
 mod structure;
 mod view_models;
@@ -24,6 +25,7 @@ use chromavel_core::{
 
 pub use host::{Host, SequentialHost};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
+pub use remote::TransactionObserver;
 pub use resolvers::LABELS;
 
 use self::errors::{no_document, op_error, read_only, unknown};
@@ -49,6 +51,7 @@ pub struct Session {
     interaction: Option<interactions::Active>,
     /// Events not yet drained, in order.
     events: Vec<EngineEvent>,
+    observers: remote::Observers,
 }
 
 impl Session {
@@ -74,6 +77,7 @@ impl Session {
             view_models: view_models::ViewModels::default(),
             interaction: None,
             events: Vec::new(),
+            observers: remote::Observers::default(),
         }
     }
 
@@ -221,6 +225,7 @@ impl Session {
         let applied = doc
             .apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
             .map_err(|error| op_error(&error))?;
+        self.observers.notify(&tx);
         let before = self.selection.clone();
         let after = selection.unwrap_or_else(|| before.clone());
         self.history.commit(
@@ -246,6 +251,7 @@ impl Session {
             self.history.redo(doc, &mut self.ids)
         }
         .map_err(|error: HistoryError| EngineError::new(error.code(), Severity::Error))?;
+        self.observers.notify(&done.transaction);
         self.selection = done.selection;
         self.filter_selection();
         Ok(CommandOutcome::default())
@@ -454,3 +460,6 @@ mod interaction_tests;
 
 #[cfg(test)]
 mod read_only_tests;
+
+#[cfg(test)]
+mod remote_tests;

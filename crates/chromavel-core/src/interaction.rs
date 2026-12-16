@@ -87,10 +87,12 @@ impl<S: Clone + HeapSize> Interaction<S> {
     /// Ends the interaction and records one history entry: the last preview,
     /// with an inverse that restores the state at begin. Nothing is recorded
     /// if there was no preview or no preview changed anything (FR-10).
-    pub fn commit(self, history: &mut History<S>, selection_after: S) {
-        let Some(Preview { forward, inverse }) = self.preview else {
-            return;
-        };
+    ///
+    /// Returns the last preview, if there was one: resolved against the
+    /// state at begin, it is what a replica that saw no preview applies.
+    pub fn commit(self, history: &mut History<S>, selection_after: S) -> Option<Transaction> {
+        let Preview { forward, inverse } = self.preview?;
+        let reported = forward.clone();
         let applied = Applied {
             inverse,
             changes: self.changes,
@@ -104,6 +106,7 @@ impl<S: Clone + HeapSize> Interaction<S> {
                 after: selection_after,
             },
         );
+        Some(reported)
     }
 
     /// Ends the interaction, reverting the preview, and returns what changed.

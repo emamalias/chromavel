@@ -41,6 +41,9 @@ pub enum RejectReason {
     /// extra or ill-typed member.
     #[error("sync.malformed: {0}")]
     Malformed(String),
+    /// The session has no document to apply it to.
+    #[error("session.no_document")]
+    NoDocument,
 }
 
 impl RejectReason {
@@ -51,6 +54,7 @@ impl RejectReason {
             Self::VersionMismatch => "sync.version_mismatch",
             Self::UnknownOp => "sync.unknown_op",
             Self::Malformed(_) => "sync.malformed",
+            Self::NoDocument => "session.no_document",
         }
     }
 }

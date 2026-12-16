@@ -20,6 +20,17 @@ pub(super) struct Active {
     interaction: Interaction<Vec<NodeId>>,
 }
 
+impl Active {
+    /// Reverts the preview; records nothing.
+    pub(super) fn cancel(
+        self,
+        doc: &mut chromavel_core::Document,
+        ids: &mut dyn chromavel_core::IdGenerator,
+    ) {
+        self.interaction.cancel(doc, ids);
+    }
+}
+
 fn no_interaction() -> EngineError {
     EngineError::new(codes::NO_INTERACTION, Severity::Error)
 }
@@ -28,10 +39,12 @@ impl Session {
     /// Commits the active interaction, if any (rule 5 of SPEC-ENG-002
     /// interaction semantics).
     pub(super) fn commit_active(&mut self) {
-        if let Some(active) = self.interaction.take() {
-            active
+        if let Some(active) = self.interaction.take()
+            && let Some(tx) = active
                 .interaction
-                .commit(&mut self.history, self.selection.clone());
+                .commit(&mut self.history, self.selection.clone())
+        {
+            self.observers.notify(&tx);
         }
     }
 
@@ -97,9 +110,13 @@ impl Session {
 
     /// `CommitInteraction`: one history step with the last preview.
     pub(super) fn commit_interaction(&mut self, id: u32) -> Result<CommandOutcome, EngineError> {
-        self.take_active(id)?
+        if let Some(tx) = self
+            .take_active(id)?
             .interaction
-            .commit(&mut self.history, self.selection.clone());
+            .commit(&mut self.history, self.selection.clone())
+        {
+            self.observers.notify(&tx);
+        }
         Ok(CommandOutcome::default())
     }
 
@@ -107,7 +124,7 @@ impl Session {
     pub(super) fn cancel_interaction(&mut self, id: u32) -> Result<CommandOutcome, EngineError> {
         let active = self.take_active(id)?;
         if let Some(doc) = self.document.as_mut() {
-            active.interaction.cancel(doc, &mut self.ids);
+            active.cancel(doc, &mut self.ids);
         }
         Ok(CommandOutcome::default())
     }

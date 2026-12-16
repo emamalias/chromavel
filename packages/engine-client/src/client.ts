@@ -278,7 +278,9 @@ export class EngineClient {
           const transfer =
             reply.type === "Imported" || reply.type === "Decoded"
               ? [reply.image.pixels.buffer]
-              : [];
+              : reply.type === "Font"
+                ? [reply.bytes.buffer]
+                : [];
           this.#transport.send({ kind: "host_reply", id, reply }, transfer);
         },
         () => undefined,

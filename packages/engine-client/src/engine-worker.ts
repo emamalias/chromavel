@@ -66,7 +66,9 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
     for (const reply of replies) {
       // Imported bytes move to the main thread rather than being copied (SPEC-AST-001).
       const transfer =
-        reply.kind === "host_request" && reply.request.job.type === "ImportAsset"
+        reply.kind === "host_request" &&
+        reply.request.type === "Job" &&
+        reply.request.job.type === "ImportAsset"
           ? [reply.request.job.bytes.buffer]
           : [];
       scope.postMessage(reply, transfer);

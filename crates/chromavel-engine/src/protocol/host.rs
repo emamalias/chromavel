@@ -1,4 +1,5 @@
-//! Host requests (SPEC-ENG-003 envelope; SPEC-AST-001 section 6, ADR-023):
+//! Host requests (SPEC-ENG-003 envelope; SPEC-AST-001 section 6, SPEC-TYP-001
+//! section 5, ADR-023):
 //! work the engine asks of its host, and the host's replies.
 
 use chromavel_core::{AssetHash, ImageMeta};
@@ -21,6 +22,12 @@ pub enum HostRequest {
     Job {
         /// The job.
         job: Job,
+    },
+    /// Load a bundled font file (SPEC-TYP-001 section 5), at its first use;
+    /// answered by [`HostReply::Font`] or [`HostReply::Failed`].
+    LoadFont {
+        /// The file name, one of the bundled set's, such as `Inter-Variable.ttf`.
+        file: String,
     },
 }
 
@@ -68,7 +75,14 @@ pub enum HostReply {
         /// The pixels.
         image: DecodedPixels,
     },
-    /// The job failed.
+    /// `LoadFont` succeeded.
+    Font {
+        /// The font file's bytes.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+    },
+    /// The request failed.
     Failed {
         /// Why, with an `asset.*` code.
         error: EngineError,

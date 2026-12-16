@@ -13,6 +13,7 @@ use chromavel_core::{
     NodeKind, Op, ParentRef, Point, Size, Vec2,
 };
 use chromavel_imaging::Limits;
+use chromavel_render::chromavel_text::BundledFont;
 
 use super::Session;
 use super::errors::{no_document, read_only};
@@ -28,13 +29,15 @@ const IMPORT_LABEL: &str = LABELS[7];
 
 /// What the session waits for from the host.
 #[derive(Debug)]
-enum Pending {
+pub(super) enum Pending {
     Import(Box<PendingImport>),
     Decode(AssetHash),
+    /// A bundled font file (SPEC-TYP-001 section 5).
+    Font(&'static BundledFont),
 }
 
 #[derive(Debug)]
-struct PendingImport {
+pub(super) struct PendingImport {
     ticket: u32,
     name: String,
     target: Option<NodeId>,
@@ -48,7 +51,7 @@ struct PendingImport {
 pub(super) struct Imports {
     next: u32,
     outbox: Vec<(HostRequestId, HostRequest)>,
-    pending: BTreeMap<HostRequestId, Pending>,
+    pub(super) pending: BTreeMap<HostRequestId, Pending>,
     completed: Vec<(u32, Result<CommandOutcome, EngineError>)>,
     /// Assets with a decode in flight.
     decoding: BTreeSet<AssetHash>,
@@ -56,10 +59,12 @@ pub(super) struct Imports {
     pub(super) missing: BTreeSet<AssetHash>,
     /// Assets whose decode failed otherwise; not asked for again.
     failed: BTreeSet<AssetHash>,
+    /// Bundled font files asked for, each once per session.
+    pub(super) fonts: BTreeSet<&'static str>,
 }
 
 impl Imports {
-    fn request(&mut self, request: HostRequest) -> HostRequestId {
+    pub(super) fn request(&mut self, request: HostRequest) -> HostRequestId {
         self.next = self.next.wrapping_add(1);
         let id = HostRequestId(self.next);
         self.outbox.push((id, request));
@@ -125,6 +130,7 @@ impl Session {
         };
         match pending {
             Pending::Decode(hash) => self.decoded(hash, reply),
+            Pending::Font(font) => self.font_loaded(font, reply),
             Pending::Import(import) => {
                 let ticket = import.ticket;
                 let result = match reply {
@@ -132,9 +138,9 @@ impl Session {
                         self.finish_import(&import, &asset, image)
                     }
                     HostReply::Failed { error } => Err(error),
-                    HostReply::Decoded { .. } => {
+                    HostReply::Decoded { .. } | HostReply::Font { .. } => {
                         Err(EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error)
-                            .with_debug("decode reply to an import request"))
+                            .with_debug("another reply to an import request"))
                     }
                 };
                 if result.is_ok() {
@@ -183,7 +189,7 @@ impl Session {
                 self.imports.failed.insert(hash);
                 self.events.push(EngineEvent::Notice { notice: error });
             }
-            HostReply::Imported { .. } => {}
+            HostReply::Imported { .. } | HostReply::Font { .. } => {}
         }
     }
 
@@ -317,7 +323,10 @@ impl Session {
         self.commit_user(ops, Label::new(IMPORT_LABEL), Some(vec![id]))?;
         self.import_notices(asset);
         self.image_decoded(asset.hash, image);
-        Ok(CommandOutcome { created: vec![id] })
+        Ok(CommandOutcome {
+            created: vec![id],
+            fonts: Vec::new(),
+        })
     }
 
     /// The notices of section 7 for a finished import.

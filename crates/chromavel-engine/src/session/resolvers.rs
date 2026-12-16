@@ -2,9 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chromavel_core::{Affine, Document, Label, Node, NodeId, Op, OpErrorCode, ParentRef, Value};
+use chromavel_core::{
+    Affine, Document, Label, Node, NodeId, NodeKind, Op, OpErrorCode, ParentRef, Value,
+};
+use chromavel_render::chromavel_text::{TextError, check_offset};
 
 use super::errors::{node_error, nothing_selected};
+use super::fonts::font_error;
 use super::naming::numbered;
 use super::registry::{
     CommandKind, CommandResolver, Registry, Resolution, ResolveContext, wrong_command,
@@ -14,7 +18,7 @@ use crate::protocol::{Command, CommandOutcome, EngineError, NewNode, ReorderTarg
 /// History label codes of the commands, message codes in the UI's catalog
 /// (SPEC-ENG-003 section 7). Exported to TypeScript so that a test can check
 /// that the catalog has each.
-pub const LABELS: [&str; 8] = [
+pub const LABELS: [&str; 9] = [
     "command.insert_node",
     "command.delete_nodes",
     "command.set_props",
@@ -23,6 +27,7 @@ pub const LABELS: [&str; 8] = [
     "command.ungroup",
     "command.duplicate",
     "command.import_image",
+    "command.edit_text",
 ];
 
 /// Registers the resolvers of the initial commands.
@@ -31,6 +36,7 @@ pub(crate) fn register_builtin(registry: &mut Registry) {
     registry.register(CommandKind::DeleteNodes, Box::new(DeleteNodes));
     registry.register(CommandKind::SetProps, Box::new(SetProps));
     registry.register(CommandKind::Reorder, Box::new(Reorder));
+    registry.register(CommandKind::EditText, Box::new(EditText));
     super::structure::register(registry);
 }
 
@@ -189,6 +195,52 @@ impl CommandResolver for SetProps {
                     patch: patch.clone(),
                 })
                 .collect(),
+            selection: None,
+            created: Vec::new(),
+        })
+    }
+}
+
+/// `EditText`: one `EditText` op, whose range must lie on grapheme boundaries
+/// (SPEC-TYP-001 TR-6).
+struct EditText;
+
+impl CommandResolver for EditText {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::EditText { id, range, insert } = command else {
+            return Err(wrong_command());
+        };
+        let node = cx
+            .document
+            .node(*id)
+            .ok_or_else(|| node_error(OpErrorCode::NodeNotFound, *id))?;
+        let NodeKind::Text(text) = node.kind() else {
+            return Err(node_error(OpErrorCode::KindMismatch, *id));
+        };
+        let [start, end] = range.map(|offset| usize::try_from(offset).unwrap_or(usize::MAX));
+        let content = text.content();
+        check_offset(content, start)
+            .and_then(|()| check_offset(content, end))
+            .and_then(|()| {
+                (start <= end)
+                    .then_some(())
+                    .ok_or(TextError::InvalidOffset {
+                        offset: start,
+                        len: content.len(),
+                    })
+            })
+            .map_err(|error| font_error(&error))?;
+        Ok(Resolution {
+            ops: vec![Op::EditText {
+                id: *id,
+                range: start..end,
+                insert: insert.clone(),
+            }],
+            label: Label::new(LABELS[8]),
             selection: None,
             created: Vec::new(),
         })
@@ -375,5 +427,6 @@ fn moves(
 pub(crate) fn outcome(resolution: &Resolution) -> CommandOutcome {
     CommandOutcome {
         created: resolution.created.clone(),
+        fonts: Vec::new(),
     }
 }

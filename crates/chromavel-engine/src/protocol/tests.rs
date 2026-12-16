@@ -390,6 +390,7 @@ fn t1_from_engine_variants_round_trip() {
             RequestId(9),
             CommandOutcome {
                 created: vec![NodeId::from_raw(0x1f)],
+                fonts: Vec::new(),
             },
         ),
         json!({
@@ -752,7 +753,8 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
         &FromEngine::ok(
             RequestId(5),
             CommandOutcome {
-                created: vec![artboard]
+                created: vec![artboard],
+                fonts: Vec::new(),
             }
         )
     );

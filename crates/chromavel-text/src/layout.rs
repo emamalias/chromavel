@@ -198,22 +198,30 @@ fn narrow(value: f64) -> f32 {
     value as f32
 }
 
+/// Checks that `offset` is a grapheme boundary of `content` (TR-6): the start of a
+/// user-perceived character, or the end of the text.
+///
+/// # Errors
+///
+/// [`TextError::InvalidOffset`] otherwise.
+pub fn check_offset(content: &str, offset: usize) -> Result<(), TextError> {
+    let ok = offset == content.len()
+        || content
+            .grapheme_indices(true)
+            .any(|(start, _)| start == offset);
+    if ok {
+        Ok(())
+    } else {
+        Err(TextError::InvalidOffset {
+            offset,
+            len: content.len(),
+        })
+    }
+}
+
 impl TextLayout {
-    /// Checks that `offset` is a grapheme boundary of the content (TR-6).
     fn check(&self, offset: usize) -> Result<(), TextError> {
-        let ok = offset == self.content.len()
-            || self
-                .content
-                .grapheme_indices(true)
-                .any(|(start, _)| start == offset);
-        if ok {
-            Ok(())
-        } else {
-            Err(TextError::InvalidOffset {
-                offset,
-                len: self.content.len(),
-            })
-        }
+        check_offset(&self.content, offset)
     }
 
     /// The caret at `offset`, a thin rectangle as tall as its line (FR-12).

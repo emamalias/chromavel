@@ -82,7 +82,10 @@ export class JobHost {
    * import are transferred to the worker, so the caller must not use them afterwards.
    */
   readonly run = async (request: HostRequest): Promise<HostReply> => {
-    const transfer = request.job.type === "ImportAsset" ? [request.job.bytes.buffer] : [];
+    const transfer =
+      request.type === "Job" && request.job.type === "ImportAsset"
+        ? [request.job.bytes.buffer]
+        : [];
     const answer = await this.#send((id) => ({ kind: "request", id, request }), transfer);
     return answer.kind === "reply" ? answer.reply : this.#failedReply();
   };

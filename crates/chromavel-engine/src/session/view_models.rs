@@ -47,9 +47,7 @@ impl ViewModels {
     pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
         let mut patches = Vec::new();
 
-        let info = sources
-            .document
-            .map(|doc| document_info(doc, sources.read_only, sources.missing_assets));
+        let info = sources.document.map(|doc| document_info(doc, sources));
         if reset || info != self.info {
             self.info = info;
             self.info_revision += 1;
@@ -238,7 +236,9 @@ fn view_rect(rect: Rect) -> ViewRect {
     }
 }
 
-fn document_info(doc: &Document, read_only: bool, missing: &BTreeSet<AssetHash>) -> DocumentInfo {
+fn document_info(doc: &Document, sources: &Sources<'_>) -> DocumentInfo {
+    let read_only = sources.read_only;
+    let missing = sources.missing_assets;
     let mut artboards = Vec::new();
     for &page in doc.pages() {
         for &id in doc.children(ParentRef::Page(page)) {
@@ -275,5 +275,6 @@ fn document_info(doc: &Document, read_only: bool, missing: &BTreeSet<AssetHash>)
             .copied()
             .filter(|&hash| doc.asset(hash).is_some())
             .collect(),
+        missing_fonts: super::fonts::missing_fonts(doc, &sources.text.registry()),
     }
 }

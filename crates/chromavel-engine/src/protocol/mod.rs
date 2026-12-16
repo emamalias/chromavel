@@ -242,6 +242,26 @@ pub enum Command {
     },
     /// Reapplies the last undone step.
     Redo,
+    /// Replaces a byte range of a text node's content (SPEC-TYP-001 section 7);
+    /// one undo step. Both ends must be grapheme boundaries
+    /// (`text.invalid_offset`).
+    EditText {
+        /// The text node.
+        id: NodeId,
+        /// The UTF-8 byte range `[start, end)` to replace.
+        range: [u32; 2],
+        /// The text to put in its place.
+        insert: String,
+    },
+    /// Registers the fonts in a file (SPEC-TYP-001 FR-1): editor state, not
+    /// undoable, allowed in read-only sessions. Answered with the faces in
+    /// `CommandOutcome::fonts`; text that asked for the family is laid out again.
+    RegisterFont {
+        /// The font file's bytes (TrueType, OpenType or a collection).
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+    },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
@@ -396,6 +416,34 @@ fn white() -> Option<Paint> {
 pub struct CommandOutcome {
     /// Nodes the command created, in back-to-front document order; usually empty.
     pub created: Vec<NodeId>,
+    /// Faces `RegisterFont` registered; absent for other commands.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(as = "Option<Vec<FontFace>>", optional))]
+    pub fonts: Vec<FontFace>,
+}
+
+/// A registered font face (SPEC-TYP-001 section 7).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FontFace {
+    /// Family name, as the font declares it.
+    pub family: String,
+    /// Weights the face covers: one value, or a range for a variable font.
+    pub weight: [u16; 2],
+    /// Whether the face is italic.
+    pub italic: bool,
+}
+
+/// A family the font picker offers (SPEC-TYP-001 section 8).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FontFamily {
+    /// Family name.
+    pub name: String,
+    /// Its registered faces; empty for a bundled family that loads at first use.
+    pub faces: Vec<FontFace>,
+    /// Whether the family is one of the bundled set.
+    pub bundled: bool,
 }
 
 /// Queries.
@@ -420,6 +468,10 @@ pub enum Query {
     },
     /// Memory use; answered with [`QueryResult::MemoryStats`].
     GetMemoryStats,
+    /// Font families for the font picker: the registered ones and the bundled
+    /// ones that load at first use, in name order; answered with
+    /// [`QueryResult::Fonts`].
+    ListFonts,
     /// Test hook: panics on purpose. Exists only with the `test-hooks` feature and
     /// is honoured only when [`SessionConfig::debug`] is set.
     #[cfg(feature = "test-hooks")]
@@ -603,6 +655,11 @@ pub enum QueryResult {
         /// Size of WebAssembly linear memory; `null` natively.
         #[cfg_attr(test, ts(type = "number | null"))]
         heap_bytes: Option<u64>,
+    },
+    /// Answer to [`Query::ListFonts`].
+    Fonts {
+        /// The families.
+        families: Vec<FontFamily>,
     },
 }
 
@@ -803,6 +860,14 @@ pub mod codes {
     pub const ASSET_COLOR_PROFILE_IGNORED: &str = "asset.color_profile_ignored";
     /// Notice: a CMYK JPEG was converted to RGB.
     pub const ASSET_CMYK_CONVERTED: &str = "asset.cmyk_converted";
+    /// Bytes are not a parseable font (SPEC-TYP-001).
+    pub const FONT_INVALID: &str = "font.invalid";
+    /// A font file exceeds the size limit.
+    pub const FONT_TOO_LARGE: &str = "font.too_large";
+    /// The host could not load a bundled font file.
+    pub const FONT_UNAVAILABLE: &str = "font.unavailable";
+    /// A text offset is not on a grapheme boundary or is out of range.
+    pub const TEXT_INVALID_OFFSET: &str = "text.invalid_offset";
 }
 
 #[cfg(test)]

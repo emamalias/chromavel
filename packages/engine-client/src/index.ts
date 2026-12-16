@@ -9,6 +9,7 @@ export {
 } from "./client";
 export { CompositorClient, CompositorError, type CompositorWorker } from "./compositor/client";
 export type * from "./compositor/messages";
+export { BUNDLED_FONT_URLS, loadFont } from "./fonts";
 export type * from "./generated/protocol";
 export { HISTORY_LABELS, PROTOCOL_VERSION } from "./generated/protocol";
 export { JobHost, type JobWorker } from "./jobs/client";

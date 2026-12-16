@@ -194,6 +194,9 @@ pub struct DocumentInfo {
     /// Assets of the asset table that image nodes show but whose bytes the
     /// store does not have, in hash order (SPEC-AST-001 section 7).
     pub missing_assets: Vec<AssetHash>,
+    /// Families text nodes ask for that are neither registered nor bundled, in
+    /// name order (SPEC-TYP-001 section 7); the text uses the default family.
+    pub missing_fonts: Vec<String>,
 }
 
 /// A page of [`DocumentInfo`].

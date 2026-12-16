@@ -4,6 +4,7 @@
 // `editor.spec.ts` (T-10, T-13), `unsupported.spec.ts` (T-16), `theme.spec.ts` (T-12) and
 // `layout-shift.spec.ts` (T-14). Against the test-hooks build `dist-test-hooks/`, which has
 // the development routes and the pseudo-locale: `test-hooks.spec.ts` (T-19),
+// `script.spec.ts` and `bridge-performance.spec.ts` (SPEC-ENG-003 T-3, T-4, T-9),
 // `render-spike.spec.ts` (M1.4), `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11),
 // `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17). Build both first:
 // `just test-e2e` does.
@@ -52,6 +53,8 @@ export default defineConfig({
       name: `${name}-test-hooks`,
       testMatch: [
         "test-hooks.spec.ts",
+        "script.spec.ts",
+        "bridge-performance.spec.ts",
         "render-spike.spec.ts",
         "gallery.spec.ts",
         "a11y.spec.ts",

@@ -167,6 +167,13 @@ pub enum Command {
         #[cfg_attr(test, ts(optional))]
         ids: Option<Vec<NodeId>>,
     },
+    /// Changes the selection; not a document change and not undoable.
+    Select {
+        /// The nodes; each must exist.
+        ids: Vec<NodeId>,
+        /// How they combine with the current selection.
+        mode: SelectMode,
+    },
     /// Reverts the last undo step.
     Undo,
     /// Reapplies the last undone step.
@@ -175,6 +182,20 @@ pub enum Command {
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
     Unregistered,
+}
+
+/// How `Select` combines its nodes with the current selection.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SelectMode {
+    /// The nodes become the selection.
+    Replace,
+    /// The nodes are added.
+    Add,
+    /// Each node is added if unselected, removed if selected.
+    Toggle,
+    /// The nodes are removed.
+    Remove,
 }
 
 /// Where `Reorder` moves nodes (SPEC-ENG-003 section 7, `ReorderTarget`).

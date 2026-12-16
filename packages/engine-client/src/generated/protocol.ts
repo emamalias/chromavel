@@ -166,6 +166,17 @@ export type Command =
        */
       ids?: Array<NodeId>;
     }
+  | {
+      type: "Select";
+      /**
+       * The nodes; each must exist.
+       */
+      ids: Array<NodeId>;
+      /**
+       * How they combine with the current selection.
+       */
+      mode: SelectMode;
+    }
   | { type: "Undo" }
   | { type: "Redo" };
 
@@ -431,6 +442,11 @@ export type ReorderTarget =
   | { type: "Backward" }
   | { type: "Front" }
   | { type: "Back" };
+
+/**
+ * How `Select` combines its nodes with the current selection.
+ */
+export type SelectMode = "Replace" | "Add" | "Toggle" | "Remove";
 
 /**
  * Identifies a node. Unique within a document and never reused.

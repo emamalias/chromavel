@@ -12,6 +12,8 @@ mod registry;
 mod resolvers;
 mod structure;
 
+use std::collections::BTreeSet;
+
 use chromavel_core::{
     ActorId, ApplyMode, ArtboardData, Document, History, HistoryError, Label, Node, NodeId,
     NodeKind, Op, Origin, OriginKind, Paint, ParentRef, Selections, SessionId, Size, Transaction,
@@ -25,7 +27,8 @@ pub use resolvers::LABELS;
 use self::errors::{no_document, op_error, unknown};
 use self::host::HostIds;
 use crate::protocol::{
-    Command, CommandOutcome, EngineError, EngineInfo, Query, QueryResult, SessionConfig, Severity,
+    Command, CommandOutcome, EngineError, EngineInfo, Query, QueryResult, SelectMode,
+    SessionConfig, Severity,
 };
 
 /// One engine session.
@@ -109,6 +112,7 @@ impl Session {
                 Size::new(width, height),
                 background,
             ),
+            Command::Select { ids, mode } => self.select(&ids, mode),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
@@ -182,6 +186,41 @@ impl Session {
         }
         .map_err(|error: HistoryError| EngineError::new(error.code(), Severity::Error))?;
         self.selection = done.selection;
+        self.filter_selection();
+        Ok(CommandOutcome::default())
+    }
+
+    /// `Select`: changes the selection, kept in document order. Every ID must
+    /// exist; with no document only an empty `ids` succeeds.
+    fn select(&mut self, ids: &[NodeId], mode: SelectMode) -> Result<CommandOutcome, EngineError> {
+        let Some(doc) = self.document.as_ref() else {
+            return if ids.is_empty() {
+                Ok(CommandOutcome::default())
+            } else {
+                Err(no_document())
+            };
+        };
+        if let Some(&missing) = ids.iter().find(|&&id| doc.node(id).is_none()) {
+            return Err(errors::node_error(
+                chromavel_core::OpErrorCode::NodeNotFound,
+                missing,
+            ));
+        }
+        let given: BTreeSet<NodeId> = ids.iter().copied().collect();
+        let mut selected: BTreeSet<NodeId> = self.selection.iter().copied().collect();
+        match mode {
+            SelectMode::Replace => selected = given,
+            SelectMode::Add => selected.extend(given),
+            SelectMode::Remove => selected.retain(|id| !given.contains(id)),
+            SelectMode::Toggle => {
+                for id in given {
+                    if !selected.remove(&id) {
+                        selected.insert(id);
+                    }
+                }
+            }
+        }
+        self.selection = selected.into_iter().collect();
         self.filter_selection();
         Ok(CommandOutcome::default())
     }

@@ -1,6 +1,6 @@
 //! The OQ-03 text-stack benchmark, native (T-0050): `just text-bench` runs it with the
-//! WebAssembly runner and the size probes. Fonts come from `CHROMAVEL_SPIKE_FONTS`, a
-//! directory holding the files of `spike::FONT_FILES`.
+//! WebAssembly runner and the size probes. Fonts come from the repository's
+//! `assets/fonts/`.
 #![allow(
     clippy::print_stdout,
     clippy::expect_used,
@@ -15,7 +15,7 @@ use std::time::Instant;
 use chromavel_text::spike::{self, FontFile};
 
 fn main() {
-    let dir = std::env::var("CHROMAVEL_SPIKE_FONTS").expect("CHROMAVEL_SPIKE_FONTS");
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts");
     let fonts: Vec<FontFile> = spike::FONT_FILES
         .iter()
         .map(|(name, role)| FontFile {

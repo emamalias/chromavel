@@ -49,12 +49,12 @@ pub enum Role {
 /// The files the corpus needs, by file name, with their roles: the primary family
 /// first, then the fallbacks.
 pub const FONT_FILES: [(&str, Role); 6] = [
-    ("Inter[opsz,wght].ttf", Role::Primary),
-    ("NotoSansArabic[wdth,wght].ttf", Role::Script("Arab")),
-    ("NotoSansHebrew[wdth,wght].ttf", Role::Script("Hebr")),
-    ("NotoSansDevanagari[wdth,wght].ttf", Role::Script("Deva")),
+    ("Inter-Variable.ttf", Role::Primary),
+    ("NotoSansArabic-Variable.ttf", Role::Script("Arab")),
+    ("NotoSansHebrew-Variable.ttf", Role::Script("Hebr")),
+    ("NotoSansDevanagari-Variable.ttf", Role::Script("Deva")),
     ("NotoSansSC-Regular.otf", Role::Script("Hani")),
-    ("NotoEmoji[wght].ttf", Role::Emoji),
+    ("NotoEmoji-Variable.ttf", Role::Emoji),
 ];
 
 /// The family name of the primary file.

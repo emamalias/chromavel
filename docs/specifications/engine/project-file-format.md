@@ -2,12 +2,12 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved |
 | **Milestone** | [M2.8](../../roadmap/phase-02-core-engine.md#m28--project-file-format) |
 | **Features** | IO-13; PR-10, PR-11, PR-15 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-io`, `chromavel-core` (schema types) |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
@@ -27,10 +27,10 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 | --- | --- |
 | FR-1 | A project file must be a ZIP archive with the entries in section 6. |
 | FR-2 | `document.json` must fully describe the document model of SPEC-ENG-001. |
-| FR-3 | Every asset referenced by the document must be present under `assets/` named by its SHA-256 hash, unless marked external by a future version. |
+| FR-3 | Every asset referenced by the document must be present under `assets/` named by its SHA-256 hash (with an extension for convenience, ignored on read), unless marked external by a future version. |
 | FR-4 | The writer must omit properties equal to their defaults and must write object keys in a stable order. |
 | FR-5 | Saving a loaded document without changes must produce a semantically identical `document.json`. |
-| FR-6 | The reader must preserve unknown object members and unknown node kinds and write them back unchanged. |
+| FR-6 | The reader must preserve unknown members of the document, of pages and of nodes, and unknown node kinds, and write them back unchanged. Nested values (paints, strokes, geometry, text style and box, asset entries) are closed in version 1: an unknown member there is a schema error, and adding one needs a format version. |
 | FR-7 | The reader must apply migrations in sequence from the file's version to the current version before deserialization. |
 | FR-8 | The reader must refuse files with a `format_version` greater than it supports, reporting both versions. |
 | FR-9 | The reader must validate limits (section 4) before allocating memory proportional to untrusted values. |
@@ -42,8 +42,8 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 
 | ID | Requirement |
 | --- | --- |
-| TR-1 | Limits enforced on read (defaults, configurable): archive entries ≤ 10,000; `document.json` ≤ 64 MB uncompressed; single asset ≤ 256 MB; total uncompressed ≤ 4 GB; compression ratio per entry ≤ 200:1; JSON nesting depth ≤ 128. |
-| TR-2 | Entry names are matched against the allowed patterns; names are never used as file system paths ([security.md](../../architecture/security.md#untrusted-content)). |
+| TR-1 | Limits enforced on read (defaults, configurable): archive entries ≤ 10,000; `document.json` ≤ 64 MB uncompressed; single asset ≤ 256 MB; total uncompressed ≤ 4 GB; compression ratio per entry ≤ 200:1; JSON nesting depth ≤ 192 (a node at the deepest allowed depth, 64, sits at JSON depth 131, with its values below it). |
+| TR-2 | Entry names are matched against the allowed patterns; names are never used as file system paths ([security.md](../../architecture/security.md#untrusted-content)). Duplicate names, and entries whose local and central headers disagree, make the archive corrupt. |
 | TR-3 | Serialization and deserialization of the reference document excluding asset bytes under 100 ms. |
 | TR-4 | Assets are streamed; the whole archive is never required in memory at once. |
 | TR-5 | The loader is fuzz-tested and never panics. |
@@ -52,7 +52,8 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 ## 5. Architecture considerations
 
 - Decision: [ADR-008](../../architecture/technical-decisions.md#adr-008-project-file-is-a-zip-container-with-json-and-content-addressed-assets). Overview: [data-model.md](../../architecture/data-model.md#project-file-format).
-- The JSON schema types live next to the model in `chromavel-core` (serde representations); the container, migrations and limits live in `chromavel-io`.
+- The JSON encoding lives next to the model in `chromavel-core` (`format`: the serde representations of the op format, nested, with `document_to_value` and `document_from_value` on a `serde_json::Value`); the bytes, the container, migrations and limits live in `chromavel-io`, on the `zip` crate (MIT) with Deflate through `flate2`, which the engine already contains.
+- Archives are read and written where the files are: by `chromavel-io` in the CLI, and in the browser by the host side that owns the asset store (SPEC-EDT-009). The session sees only `document.json` (`SerializeDocument`, `LoadDocument`) and takes asset bytes from its asset store as before.
 - Migrations operate on a generic JSON value tree, not on Rust model types, so old shapes never need to exist as Rust structs.
 - The same `document.json` encoding is the payload for clipboard node data (subset), autosave and server versions.
 - Compatibility policy: [release-strategy.md](../../development/release-strategy.md#file-format-compatibility).
@@ -65,10 +66,10 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 | --- | --- | --- |
 | `manifest.json` | Yes; must be the first entry | See below |
 | `document.json` | Yes | The document |
-| `assets/<sha256-hex>` | Per referenced asset | Original bytes; no extension required (type is in the document's asset table); stored without recompression when already compressed |
+| `assets/<sha256-hex>.<ext>` | Per referenced asset | Original bytes. The extension follows the media type (`png`, `jpg`, `webp`, `gif`, otherwise `bin`); readers ignore it and also accept the hash alone. Stored without recompression when already compressed (the image types), deflated otherwise |
 | `thumbnail.png` | No | At most 512 px on the longest side |
 | `rasters/…` | Reserved | Phase 8 |
-| Any other entry | — | Ignored on read, preserved on write when feasible |
+| Any other entry | — | Ignored on read and not written back ([KL-26](../../tasks/known-limitations.md)) |
 
 ### `manifest.json`
 
@@ -91,8 +92,9 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
   "name": "Summer sale",
   "color_space": "srgb",
   "assets": {
-    "3f2a…c1": { "media_type": "image/jpeg", "byte_length": 2481930,
-                 "width": 4032, "height": 3024, "name": "beach.jpg" }
+    "3f2a…c1": { "media_type": "image/jpeg", "byte_length": 2481930, "name": "beach.jpg",
+                 "image": { "width": 4032, "height": 3024, "has_alpha": false,
+                            "orientation": 1, "has_color_profile": false } }
   },
   "pages": [
     {
@@ -133,6 +135,10 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 | Topic | Rule |
 | --- | --- |
 | Tree | Nodes are nested in `children` arrays in back-to-front order; `parent` is implied by nesting and not written |
+| Members | A node has the members of the op format (SPEC-ENG-002 section 6) without `parent`, so both formats share one encoding; an unknown kind writes its tag in `kind` and its other members beside the common ones. An unknown kind's `children` hold nodes only when every element is an object; otherwise they are data |
+| Document | `id`, `name`, `color_space` (`srgb`), `dpi` (omitted when 96), `assets` (by hash; each entry is SPEC-AST-001's asset reference without its hash), `pages` |
+| Key order | Members sorted by name (Unicode code point order), at every level |
+| Layout | Two-space indentation, as written by `serde_json`'s pretty printer; readers accept any whitespace |
 | IDs | 32 lowercase hexadecimal characters |
 | Node kind | `kind` string tag: `artboard`, `group`, `shape`, `image`, `text`; unknown tags preserved |
 | Transform | Array of six numbers `[a, b, c, d, e, f]` (column-major affine); omitted when identity |
@@ -143,7 +149,7 @@ Out of scope: browser storage layout (SPEC-EDT-009) and server storage (Phase 6)
 | Tagged unions | Object with a `type` member |
 | Extensions | `"extensions": { "<namespace>": <any JSON> }` on document, page or node |
 | Text | JSON strings (UTF-8); no normalization applied |
-| Numbers | Finite only; `NaN` and infinities are invalid |
+| Numbers | Finite only; `NaN` and infinities are invalid. `f32` values (opacity, color components) are written with the shortest digits that read back as the same `f32` |
 
 A machine-readable JSON Schema for version 1 is generated from the Rust types and committed next to this specification when M2.8 is implemented.
 
@@ -155,10 +161,11 @@ A machine-readable JSON Schema for version 1 is generated from the Rust types an
 | --- | --- | --- |
 | `chromavel_io::write_project(doc, assets, thumbnail, writer)` | Rust | Streams an archive |
 | `chromavel_io::read_project(reader, limits) -> LoadedProject` | Rust | Manifest, migrated document, asset index, load report |
-| `chromavel_io::document_to_json(doc)`, `document_from_json(bytes)` | Rust | Document only; used by autosave and the server |
+| `chromavel_io::document_to_json(doc)`, `document_from_json(bytes, limits)` | Rust | Document only, with migrations and limits; used by the session, autosave and the server |
+| `chromavel_core::document_to_value(doc)`, `document_from_value(value, limits)` | Rust | The encoding on a JSON value, after migration; validation and clamping |
 | `Migration` trait and registry | Rust | `fn migrate(&self, value: &mut JsonValue) -> Result<()>` from version N to N+1 |
 | `SerializeDocument` | Query | Returns `document.json` bytes |
-| `LoadDocument` | Command | Loads bytes; non-undoable; emits a `LoadReport` notice when not clean |
+| `LoadDocument` | Command | Loads `document.json` bytes; replaces the document and clears history and selection; non-undoable; returns the `LoadReport`, and emits it as a notice when it is not clean |
 | `chromavel validate <file>` | CLI | Exit status and report |
 | `chromavel convert <in> <out>` | CLI | Re-save at the current version |
 
@@ -183,7 +190,7 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 | Case | Expected behavior |
 | --- | --- |
 | Archive contains `../` or absolute entry names | Entry ignored; never written to disk by name |
-| Duplicate entry names | First occurrence wins; reported |
+| Duplicate entry names | Refused with `format.corrupt`: an archive that two readers could read differently is not opened |
 | Asset present but unreferenced | Ignored on load; not written on next save |
 | Asset referenced but absent | Document opens; asset listed as missing; node shows placeholder; the reference is kept on save |
 | Unknown node kind with unknown members | Preserved; rendered as a placeholder; can be moved, reordered and deleted |
@@ -231,9 +238,9 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 
 ## 13. Implementation checklist
 
-- [ ] 1. Serde representations for all model types following the encoding rules; test T-2.
-- [ ] 2. Unknown-member capture on nodes, pages and document; `Unknown` node kind; test T-3.
-- [ ] 3. `document_to_json` and `document_from_json` with post-load validation and clamping; test T-1.
+- [x] 1. Serde representations for all model types following the encoding rules; test T-2.
+- [x] 2. Unknown-member capture on nodes, pages and document; `Unknown` node kind; test T-3.
+- [x] 3. `document_to_json` and `document_from_json` with post-load validation and clamping; test T-1.
 - [ ] 4. Migration registry and runner; synthetic fixture; test T-4.
 - [ ] 5. Container writer (streaming, manifest first, stored versus deflated).
 - [ ] 6. Container reader with limits and entry-name checks; tests T-6 – T-9.
@@ -248,7 +255,7 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Should asset entries carry a file extension for the convenience of people unzipping the archive? | M2.8 | Leaning: yes, `assets/<hash>.<ext>` with the extension ignored on read |
+| 1 | Should asset entries carry a file extension for the convenience of people unzipping the archive? | M2.8 | Yes: `assets/<hash>.<ext>`, the extension ignored on read (maintainer's standing instruction, 2026-12-16: take the recommended option) |
 | 2 | Media type registration and file-association details | M12.4 | Open |
 | 3 | Reserve fields for color profile and bit depth now? | Before v1.0 | [OQ-09](../../architecture/open-questions.md#oq-09-color-management-beyond-srgb) |
 
@@ -257,3 +264,4 @@ Specified with the project lifecycle (SPEC-EDT-009). Requirements originating he
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-16 | Reviewed, completed and approved (maintainer's standing instruction, 2026-12-16): asset entries carry an extension (question 1); document and node members, key order and layout stated; nested values closed in version 1; JSON depth limit 192 so that the deepest allowed node fits; duplicate entry names refused; `document_to_value` and `document_from_value` in `chromavel-core`; `LoadDocument` takes `document.json`, and archives are handled by `chromavel-io` where the files are; unknown entries not written back (KL-26) |

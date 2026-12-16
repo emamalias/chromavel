@@ -219,9 +219,9 @@ mod tests {
 }
 
 impl Serialize for Color {
-    /// As `[r, g, b, a]`.
+    /// As `[r, g, b, a]`, each with its shortest digits.
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.components().serialize(s)
+        self.components().map(crate::wire::shortest).serialize(s)
     }
 }
 

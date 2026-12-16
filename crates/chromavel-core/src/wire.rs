@@ -162,6 +162,27 @@ pub(crate) fn is_identity(affine: &Affine) -> bool {
     *affine == Affine::IDENTITY
 }
 
+/// An `f32` as the `f64` with the same shortest decimal form, so that it is
+/// written with the digits of the `f32` (SPEC-ENG-004 TR-6) also through a
+/// `serde_json::Value`, which widens `f32` exactly and would print the
+/// widened value's longer digits. Reading the digits back as `f32` gives the
+/// same value.
+pub(crate) fn shortest(value: f32) -> f64 {
+    if !value.is_finite() {
+        return f64::from(value);
+    }
+    value.to_string().parse().unwrap_or(f64::from(value))
+}
+
+/// Writes an `f32` with its shortest digits; see [`shortest`].
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+pub(crate) fn shortest_f32<S: Serializer>(value: &f32, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_f64(shortest(*value))
+}
+
 pub(crate) const fn one() -> f32 {
     1.0
 }

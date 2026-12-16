@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 11 |
+| v0.1 (MVP) | 29 | 12 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.6 (vector shape rendering), in progress: the rasterizer spike is done (T-0048, ADR-024); SPEC-VEC-001 approved; shape geometry (T-0157) and the shape producer (T-0158) done; zoom refinement and oversized content (T-0159) next.
+**Next milestone:** M2.7 (text foundation), starting with the text-stack spike (T-0050, OQ-03).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -50,7 +50,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Done |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Done |
-| M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | In progress |
+| M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Not started |
 | M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Not started |
 | M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | SPEC-ENG-005 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.6 | Done: SPEC-VEC-001 steps 1 – 10 in #79 – #82 (T-0048, T-0157 – T-0159). Verified against running code: the four shape goldens on Lavapipe and in browsers, settled rasters equal to direct rasterization at 10%, 100%, 800% and 6,400% (T-8), no rasterization while the scale changes (T-9), visible regions for oversized shapes (T-10), 500 shapes refined in 20.8 ms natively, shape changes with undo through the session. Open: the 30 fps criterion on the reference document, which needs text (M2.7) and is measured with T-0091. |
 | 2026-12-16 | M2.6 | Spec ready: SPEC-VEC-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0049): straight-alpha colors to the rasterizer, settling from the screen scale between frames, a per-frame texel budget, visible regions on a 256-texel grid, `ProduceRequest` for producers; checklist mapped to T-0157 – T-0159. |
 | 2026-12-16 | M2.6 | In progress: the OQ-02 spike (T-0048) measured `tiny-skia` and `vello_cpu` behind the `Rasterizer` trait natively and in WebAssembly; `vello_cpu` chosen under the maintainer's standing instruction of 2026-12-16 (ADR-024), ADR-004 accepted. Only `vello_cpu` meets SPEC-VEC-001 TR-2 in the production WebAssembly profile (186 ms against 429 ms for 500 shapes; 83 ms with `simd128`). |
 | 2026-12-16 | M2.5 | In progress: SPEC-AST-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0047): host requests as a session outbox with `ImportAsset` and `DecodeImage` jobs (ADR-023), the `image` crate for decoders, the mip chain built in the decode job, Rust decoding only, live assets computed; checklist mapped to T-0151 – T-0155. |

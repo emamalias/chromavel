@@ -32,8 +32,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
 | T-0156 | Firefox "Page crashed" in the axe check of `/dev/engine` (`a11y.spec.ts`, t11 engine development panel): about one run in six, on main as well, locally and in CI; find the cause (axe on the inspector, or the engine worker) and fix it | test | — | `apps/web/e2e/a11y.spec.ts` | S | — | Not started |
-| T-0049 | Approve SPEC-VEC-001; implement shape rendering | build | M2.6 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) §13 | L (split) | T-0048 | In progress (split into T-0157 – T-0159) |
-| T-0159 | SPEC-VEC-001 steps 7, 8 and 10: settling and the per-frame texel budget with stale content (T-8, T-9), visible-region rasterization of oversized content (T-10), the 500-shape timing; acceptance criteria; close M2.6 | build | M2.6 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) §13 | M | T-0158 | Not started |
 | T-0050 | **Spike:** text stack (shaping, layout, rasterization, WebAssembly size, bidirectional text); record ADR | spike | M2.7 | [OQ-03](../architecture/open-questions.md#oq-03-text-stack) | M | T-0048 | Not started |
 | T-0051 | Approve SPEC-TYP-001; implement text layout and rendering; confirm bundled fonts and licenses | build | M2.7 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) §13 | L (split) | T-0050 | Not started |
 | T-0052 | Approve SPEC-ENG-004; implement the container, migrations, limits, fixtures, fuzz target | build | M2.8 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) §13 | L (split) | T-0047, T-0051 | Not started |
@@ -115,6 +113,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0159 | SPEC-VEC-001 steps 7, 8 and 10: settling from the screen scale with stale content, the per-frame texel budget (T-8, T-9, TR-2), visible-region rasterization (T-10), shape changes with undo through the session; acceptance criteria verified; M2.6 closed | 2026-12-16 |
+| T-0049 | SPEC-VEC-001 approved and implemented (T-0157 – T-0159) | 2026-12-16 |
 | T-0158 | SPEC-VEC-001 steps 6 and 9: `VectorProducer` replacing the rectangle producer (TD-34), the content atlas, `ProduceRequest`, culling by visual bounds, `simd128` and the rasterizer at `opt-level = 3` in the engine build (ADR-024), golden scenes T-4 – T-7 natively and in Chromium and Firefox; the cross-backend tolerance capped again (TD-30) | 2026-12-16 |
 | T-0157 | SPEC-VEC-001 reviewed and approved; steps 1 – 3: `ShapeGeometry::outline`, `ShapeData::outline` and `visual_bounds`, `clamp_corner_radii` (T-1 – T-3) | 2026-12-16 |
 | T-0048 | **Spike:** vector rasterizer: the `Rasterizer` trait with `vello_cpu` and `tiny-skia` adapters in `chromavel-render::raster`, their shared tests, and `just raster-bench` (speed natively and in WebAssembly, quality against exact coverage, Brotli size); `vello_cpu` chosen (ADR-024), ADR-004 accepted, OQ-02 resolved; SPEC-VEC-001 steps 4 and 5 | 2026-12-16 |

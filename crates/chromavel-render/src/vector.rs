@@ -51,12 +51,12 @@ impl VectorProducer {
 }
 
 /// The paint of a shape that draws something.
-struct Paints {
-    fill: Option<FillStyle>,
-    stroke: Option<StrokeStyle>,
+pub(crate) struct Paints {
+    pub(crate) fill: Option<FillStyle>,
+    pub(crate) stroke: Option<StrokeStyle>,
 }
 
-fn paints(shape: &ShapeData) -> Option<Paints> {
+pub(crate) fn paints(shape: &ShapeData) -> Option<Paints> {
     // A line is never filled (section 6).
     let fill = match (shape.geometry(), shape.fill()) {
         (ShapeGeometry::Line, _) | (_, None) => None,

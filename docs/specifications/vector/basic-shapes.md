@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M2.6](../../roadmap/phase-02-core-engine.md#m26--vector-shape-rendering) (rendering), [M3.5](../../roadmap/phase-03-editor.md#m35--creation-tools-shapes-images-text-placement) (creation tools, with SPEC-EDT-004) |
 | **Features** | LY-03, VG-01, VG-07 (solid) |
 | **Priority** | P0 |
@@ -158,12 +158,12 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 
 ## 11. Acceptance criteria
 
-- [ ] All five geometries render correctly with any combination of fill and stroke.
-- [ ] Shapes are sharp at 10% and 6,400% zoom after settling.
-- [ ] Changing shape parameters updates the canvas and is undoable.
-- [ ] Re-rasterization after zoom never drops the frame rate below 30 fps on the reference document.
+- [x] All five geometries render correctly with any combination of fill and stroke.
+- [x] Shapes are sharp at 10% and 6,400% zoom after settling.
+- [x] Changing shape parameters updates the canvas and is undoable.
+- [ ] Re-rasterization after zoom never drops the frame rate below 30 fps on the reference document. (Measured natively: 500 shapes refine in 20.8 ms over two frames on Lavapipe in release; the reference document needs text (M2.7), and its frame rate on the reference laptop is measured with T-0091.)
 - [x] The benchmark results are recorded and OQ-02 is resolved by an ADR.
-- [ ] Replacing the rasterizer implementation requires changes in one module only.
+- [x] Replacing the rasterizer implementation requires changes in one module only.
 
 ## 12. Dependencies
 
@@ -182,10 +182,10 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 - [x] 4. `Rasterizer` trait and `PixelBuffer`; adapter for the first candidate.
 - [x] 5. Benchmark harness; adapter for the second candidate; run T-11; write the ADR.
 - [x] 6. `VectorProducer`: cache key, padding, upload.
-- [ ] 7. Scale buckets and settle-then-refine scheduling with a per-frame budget (T-8, T-9).
-- [ ] 8. Visible-region rasterization for oversized content (T-10).
+- [x] 7. Scale buckets and settle-then-refine scheduling with a per-frame budget (T-8, T-9).
+- [x] 8. Visible-region rasterization for oversized content (T-10).
 - [x] 9. Golden test set (T-4 – T-7).
-- [ ] 10. Update specification status and milestone.
+- [x] 10. Update specification status and milestone.
 
 ## Open questions
 
@@ -202,3 +202,4 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 | 2026-12-16 | Steps 4 and 5 done by the T-0048 spike: the `Rasterizer` trait in `chromavel-render::raster`, `vello_cpu` and `tiny-skia` adapters, `just raster-bench` (T-11); `vello_cpu` chosen ([ADR-024](../../architecture/technical-decisions.md#adr-024-vello_cpu-as-the-vector-rasterizer)) |
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0049): colors reach the rasterizer with straight alpha; settling detected from the screen scale between frames; a per-frame texel budget instead of a time budget; visible regions snapped to a 256-texel grid; `ProduceRequest` for producers; zero-by-zero shapes draw nothing; open questions 1 and 2 resolved; checklist mapped to T-0157 – T-0159. Steps 1 – 3 done (T-0157) |
 | 2026-12-16 | Steps 6 and 9 done (T-0158): `VectorProducer` with the content atlas; `ProduceRequest`; the engine's WebAssembly build with `simd128` and the rasterizer at `opt-level = 3`; golden scenes `shapes`, `caps-joins`, `shape-edges` and `shape-transforms` natively and in browsers |
+| 2026-12-16 | Steps 7, 8 and 10 done (T-0159): settling from the screen scale, stale content from the cache's latest entry per node, `RendererConfig::refine_texel_budget` (T-8, T-9, TR-2 in `chromavel-render`'s `vector_tests`), visible regions (T-10), shape changes with undo through the session. Acceptance criteria verified except the reference document's frame rate, which waits for text (M2.7) and T-0091. Status Implemented |

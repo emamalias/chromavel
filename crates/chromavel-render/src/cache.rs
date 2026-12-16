@@ -28,6 +28,9 @@ pub(crate) struct ContentCache {
     bytes: u64,
     /// Placements of released entries, for the renderer to return to the atlas.
     freed: Vec<AtlasSlot>,
+    /// Each node's most recently produced or used key: the content shown while the
+    /// node's current key misses (SPEC-VEC-001 section 5, "Settling").
+    latest: HashMap<NodeId, ContentKey>,
 }
 
 impl ContentCache {
@@ -39,6 +42,16 @@ impl ContentCache {
         key: ContentKey,
         frame: u64,
     ) -> Option<Option<Content>> {
+        let entry = self.entries.get_mut(&(node, key))?;
+        entry.last_used = frame;
+        self.latest.insert(node, key);
+        Some(entry.content)
+    }
+
+    /// The content of `node` under its latest key, marked as used in `frame`, whatever
+    /// the key of this frame: `None` if the node has none.
+    pub(crate) fn latest(&mut self, node: NodeId, frame: u64) -> Option<Option<Content>> {
+        let key = *self.latest.get(&node)?;
         let entry = self.entries.get_mut(&(node, key))?;
         entry.last_used = frame;
         Some(entry.content)
@@ -62,6 +75,7 @@ impl ContentCache {
             .chain(slots.iter().map(|slot| slot.bytes))
             .sum();
         self.bytes += bytes;
+        self.latest.insert(node, key);
         if let Some(old) = self.entries.insert(
             (node, key),
             Entry {
@@ -143,7 +157,10 @@ impl ContentCache {
     }
 
     fn remove(&mut self, store: &mut TextureStore, keys: &[(NodeId, ContentKey)]) {
-        for key in keys {
+        for key @ (node, content_key) in keys {
+            if self.latest.get(node) == Some(content_key) {
+                self.latest.remove(node);
+            }
             if let Some(entry) = self.entries.remove(key) {
                 self.release(store, entry);
             }
@@ -152,6 +169,7 @@ impl ContentCache {
 
     /// Drops every entry.
     pub(crate) fn clear(&mut self, store: &mut TextureStore) {
+        self.latest.clear();
         let entries: Vec<Entry> = self.entries.drain().map(|(_, entry)| entry).collect();
         for entry in entries {
             self.release(store, entry);

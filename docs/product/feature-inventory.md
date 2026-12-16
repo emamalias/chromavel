@@ -40,7 +40,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | --- | --- | --- | --- | --- | --- |
 | LY-01 | Image layers | P0 | v0.1 | M2.5 | Image nodes import, store and render since M2.5 (engine and development routes); placed from the editor in M3.5 |
 | LY-02 | Text layers | P0 | v0.1 | M2.7 | Text nodes exist as data since M2.1; bounds take the laid-out size from the engine |
-| LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star; data and bounds since M2.1 |
+| LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star; data and bounds since M2.1, rendered since M2.6 (engine and development routes); created from the editor in M3.5 |
 | LY-04 | Vector (path) layers | P1 | v0.3 | M5.2 | |
 | LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind (in the model since M2.1) |
 | LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | M2.1: group nodes with bounds from their visible children; grouping commands and the layers panel in M3.7 |
@@ -113,13 +113,13 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
-| VG-01 | Basic shapes | P0 | v0.1 | M2.6, M3.5 | |
+| VG-01 | Basic shapes | P0 | v0.1 | M2.6, M3.5 | Rendered sharp at every zoom since M2.6; creation tools in M3.5 |
 | VG-02 | Custom paths | P1 | v0.3 | M5.2 | |
 | VG-03 | Bézier curves | P1 | v0.3 | M5.2 | |
 | VG-04 | Pen tool | P1 | v0.3 | M5.2 | |
 | VG-05 | SVG import and export | P1 | v0.5 | M7.2, M7.3 | |
 | VG-06 | Path editing | P1 | v0.3 | M5.3 | |
-| VG-07 | Stroke and fill | P0 | v0.1 | M2.6, M3.8 | Solid colors in the MVP |
+| VG-07 | Stroke and fill | P0 | v0.1 | M2.6, M3.8 | Solid colors in the MVP; solid fill and center-aligned stroke with caps and joins rendered since M2.6, edited from the inspector in M3.8 |
 | VG-08 | Gradients | P1 | v0.3 | M5.1 | |
 | VG-09 | Pattern fills | P2 | v0.3 | M5.9 | |
 | VG-10 | Boolean operations | P2 | v0.3 | M5.4 | |

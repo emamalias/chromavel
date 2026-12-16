@@ -148,7 +148,8 @@ test-e2e: build-web build-web-test-hooks
 # Golden-image tests and the renderer's GPU tests on the software adapter (Lavapipe); on failure the images are in target/golden/<name>/.
 test-golden:
     cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
-    cargo test -p chromavel-render --lib -- --ignored --test-threads 1 gpu_tests image_tests
+    cargo test -p chromavel-render --lib -- --ignored --test-threads 1 gpu_tests image_tests vector_tests
+    cargo test -p chromavel-render --lib --release -- --ignored --test-threads 1 vector_tests::perf_
     cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
     cargo test -p chromavel-engine --lib rendering_tests -- --ignored --test-threads 1
 

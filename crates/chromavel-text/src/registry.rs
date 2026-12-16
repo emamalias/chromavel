@@ -142,9 +142,11 @@ impl FontRegistry {
                         || (font.weight().value(), font.weight().value()),
                         |axis| (axis.min, axis.max),
                     );
+                // A damaged axis may declare its minimum above its maximum (TR-4).
+                let (low, high) = (weight(range.0), weight(range.1));
                 faces.push(FontFaceInfo {
                     family: name.clone(),
-                    weight: (weight(range.0), weight(range.1)),
+                    weight: (low.min(high), low.max(high)),
                     italic: font.style() != FontStyle::Normal,
                     stretch: font.width().ratio(),
                     source,

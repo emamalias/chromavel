@@ -91,6 +91,15 @@ impl std::error::Error for ScriptError {}
 /// [`ScriptError::Format`] for malformed scripts and unknown bindings;
 /// [`ScriptError::Command`] when a command fails.
 pub fn run(json: &str) -> Result<Scripted, ScriptError> {
+    run_with(json, LocalHost::default())
+}
+
+/// [`run`], with the jobs and font loads performed by `host`.
+///
+/// # Errors
+///
+/// As [`run`].
+pub fn run_with(json: &str, mut host: LocalHost) -> Result<Scripted, ScriptError> {
     let script: Value =
         serde_json::from_str(json).map_err(|error| ScriptError::Format(error.to_string()))?;
     let steps = script
@@ -100,7 +109,6 @@ pub fn run(json: &str) -> Result<Scripted, ScriptError> {
     let view = script.get("view").map(parse_view).transpose()?;
     let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
     let mut bindings = HashMap::new();
-    let mut host = LocalHost::default();
     for (index, step) in steps.iter().enumerate() {
         if let Some(page) = session
             .document()

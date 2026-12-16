@@ -1,0 +1,79 @@
+{
+  "description": "SPEC-TYP-001 T-8: a family that is neither registered nor bundled falls back to Inter (the request is kept and reported); a character no bundled font covers (U+1F700, an alchemical symbol) draws as a hollow box of its advance and Inter's cap height; nothing disappears.",
+  "view": {
+    "origin": [-10, -10],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [236, 100],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "missing family",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 12],
+          "content": "Comic Neue → Inter",
+          "style": {
+            "family": "Comic Neue",
+            "weight": 400,
+            "italic": false,
+            "size": 18,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "missing glyph",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 52],
+          "content": "A🜀B",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 28,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

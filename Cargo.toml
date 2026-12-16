@@ -25,6 +25,15 @@ opt-level = 3
 [profile.wasm-release.package.kurbo]
 opt-level = 3
 
+# Parley 0.14 has two checks that only debug builds make, and that fail on input SPEC-TYP-001
+# T-12 found: an assertion that a line ending in a hard break ends in a newline cluster
+# (shaping merges a combining mark after the newline into it), and a word-separator count
+# that underflows on damaged font metrics. Release builds, which ship, take the same paths
+# without the checks. TODO(TD-41): remove with a Parley that fixes them.
+[profile.dev.package.parley]
+debug-assertions = false
+overflow-checks = false
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

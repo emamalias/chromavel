@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 12 |
+| v0.1 (MVP) | 29 | 13 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.7 (text foundation), in progress: the text-stack spike is done (T-0050, ADR-010 accepted); SPEC-TYP-001 next (T-0051).
+**Next milestone:** M2.8 (project file format): SPEC-ENG-004 to review, complete and approve, then implement (T-0052).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -51,7 +51,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Done |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Done |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
-| M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | In progress |
+| M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Done |
 | M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Not started |
 | M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | SPEC-ENG-005 (planned) | Not started |
 
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.7 | Done: SPEC-TYP-001 steps 1 – 13 in #83 – #88 (T-0050, T-0160 – T-0164). Verified against running code: the five text goldens (Latin paragraphs, scripts, missing family and glyph, 25% and 800%) on Lavapipe and, pixel-identical to the references, in Chromium and Firefox through `/dev/compositor` (WebKit in CI); glyph positions of the corpus equal natively and in WebAssembly (T-10); wrapping, re-wrapping on width change, fallback, missing-glyph boxes, substitutions and geometry by the unit tests; 20,000 fuzz cases of random text, widths and damaged fonts without a panic in release; the engine at 1,520.9 kB Brotli of its 3,000 kB budget. |
 | 2026-12-16 | M2.6 | Done: SPEC-VEC-001 steps 1 – 10 in #79 – #82 (T-0048, T-0157 – T-0159). Verified against running code: the four shape goldens on Lavapipe and in browsers, settled rasters equal to direct rasterization at 10%, 100%, 800% and 6,400% (T-8), no rasterization while the scale changes (T-9), visible regions for oversized shapes (T-10), 500 shapes refined in 20.8 ms natively, shape changes with undo through the session. Open: the 30 fps criterion on the reference document, which needs text (M2.7) and is measured with T-0091. |
 | 2026-12-16 | M2.6 | Spec ready: SPEC-VEC-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0049): straight-alpha colors to the rasterizer, settling from the screen scale between frames, a per-frame texel budget, visible regions on a 256-texel grid, `ProduceRequest` for producers; checklist mapped to T-0157 – T-0159. |
 | 2026-12-16 | M2.6 | In progress: the OQ-02 spike (T-0048) measured `tiny-skia` and `vello_cpu` behind the `Rasterizer` trait natively and in WebAssembly; `vello_cpu` chosen under the maintainer's standing instruction of 2026-12-16 (ADR-024), ADR-004 accepted. Only `vello_cpu` meets SPEC-VEC-001 TR-2 in the production WebAssembly profile (186 ms against 429 ms for 500 shapes; 83 ms with `simd128`). |

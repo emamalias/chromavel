@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9bfe6ddca839e2b41067faa7f1776b32f67873632c88ec408bbfb7296639a1b6 # shrinks to texts = [TextData { content: "\u{2fd6}مرحبا\n\u{64b}", style: TextStyle { family: "Noto Sans Arabic", weight: 100, italic: false, size: 1.0, fill: Solid(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }) }, box_mode: AutoWidth, align: Start }], points = [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
+cc 9e54373e091d977237378f91e6ee9f5f53fe6fbc66fb8d48e764e3e554b7ab4f # shrinks to file = "Inter-Variable.ttf", flips = [(Index(84176359260165), 0)], with_fallbacks = false, text = TextData { content: "مرحباaa\n\u{64b}", style: TextStyle { family: "Inter", weight: 100, italic: false, size: 1.0, fill: Solid(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }) }, box_mode: AutoWidth, align: Start }
+cc bb1388ce0682abf0d17211ae8b925e796ba2bae261d29fb89703aaf3256f2fa6 # shrinks to file = "Inter-Variable.ttf", flips = [(Index(105220449075206), 19)], with_fallbacks = false, text = TextData { content: "\u{5b4}\t\u{64b}a", style: TextStyle { family: "Inter", weight: 100, italic: false, size: 1.0, fill: Solid(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }) }, box_mode: FixedWidth { width: 1e-6 }, align: Start }
+cc 7e3f8ba796427ac454307efaa31d7768818787fd689f6242712503e0f2f84b49 # shrinks to file = "NotoSansHebrew-Variable.ttf", flips = [(Index(10006834604758065004), 4)], with_fallbacks = false, text = TextData { content: "", style: TextStyle { family: "Inter", weight: 100, italic: false, size: 1.0, fill: Solid(Color { r: 0.0, g: 0.0, b: 0.0, a: 1.0 }) }, box_mode: AutoWidth, align: Start }

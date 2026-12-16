@@ -39,7 +39,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
 | LY-01 | Image layers | P0 | v0.1 | M2.5 | Image nodes import, store and render since M2.5 (engine and development routes); placed from the editor in M3.5 |
-| LY-02 | Text layers | P0 | v0.1 | M2.7 | Text nodes exist as data since M2.1; bounds take the laid-out size from the engine |
+| LY-02 | Text layers | P0 | v0.1 | M2.7 | Text nodes lay out and render with the bundled fonts since M2.7 (engine and development routes); placed from the editor in M3.5, edited in M3.6 |
 | LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star; data and bounds since M2.1, rendered since M2.6 (engine and development routes); created from the editor in M3.5 |
 | LY-04 | Vector (path) layers | P1 | v0.3 | M5.2 | |
 | LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind (in the model since M2.1) |
@@ -99,13 +99,13 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | TY-02 | Font management | P1 | v0.3 | M5.6 | MVP ships a bundled font set (M2.7) |
 | TY-03 | Font uploads | P1 | v0.3 | M5.6 | |
 | TY-04 | Google Fonts integration | P1 | v0.3 | M5.6 | Self-hosted catalog, see [OQ-16](../architecture/open-questions.md#oq-16-font-catalog-hosting) |
-| TY-05 | Text alignment | P0 | v0.1 | M2.7, M3.8 | |
+| TY-05 | Text alignment | P0 | v0.1 | M2.7, M3.8 | Start, center, end and justify in the engine since M2.7; controls in M3.8 |
 | TY-06 | Letter spacing | P1 | v0.3 | M5.5 | |
 | TY-07 | Line height | P1 | v0.3 | M5.5 | MVP uses the font default |
 | TY-08 | Text effects | P1 | v0.3 | M5.7 | |
 | TY-09 | Text outlines | P1 | v0.3 | M5.7 | |
 | TY-10 | Curved text | P2 | v0.3 | M5.8 | |
-| TY-11 | Text wrapping | P0 | v0.1 | M2.7 | Fixed-width boxes and auto-width |
+| TY-11 | Text wrapping | P0 | v0.1 | M2.7 | Fixed-width boxes and auto-width, in the engine since M2.7 |
 | TY-12 | Text on paths | P2 | v0.3 | M5.8 | |
 | TY-13 | Rich text (mixed styles in one box) *(added)* | P1 | v0.3 | M5.5 | |
 

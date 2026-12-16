@@ -1,7 +1,9 @@
 //! Hosts that perform the session's requests in-process (ADR-023): the CLI,
 //! tests and command scripts.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use chromavel_imaging::Limits;
 use chromavel_render::chromavel_text::bundled;
@@ -24,6 +26,9 @@ pub struct LocalHost {
     /// Where `LoadFont` reads the bundled font files; `None` answers every
     /// request `font.unavailable`, so text shows its fallbacks.
     pub fonts: Option<PathBuf>,
+    /// Bundled font files given as bytes, by file name, read before [`Self::fonts`]:
+    /// where there is no directory, as in a browser (`CompositorHarness`).
+    pub font_bytes: BTreeMap<String, Arc<Vec<u8>>>,
     /// Requests left unanswered, for tests of pending states (SPEC-AST-001 T-8).
     held: Vec<(HostRequestId, HostRequest)>,
     hold_decodes: bool,
@@ -44,6 +49,7 @@ impl LocalHost {
             store,
             limits: Limits::default(),
             fonts: Some(Self::repository_fonts()),
+            font_bytes: BTreeMap::new(),
             held: Vec::new(),
             hold_decodes: false,
         }
@@ -55,12 +61,17 @@ impl LocalHost {
         PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"))
     }
 
-    /// Answers a `LoadFont` request from [`Self::fonts`]: only names of the
-    /// bundled set are read.
+    /// Answers a `LoadFont` request from [`Self::font_bytes`] or [`Self::fonts`]:
+    /// only names of the bundled set are read.
     pub(crate) fn load_font(&self, file: &str) -> HostReply {
         let unavailable = |debug: String| HostReply::Failed {
             error: EngineError::new(codes::FONT_UNAVAILABLE, Severity::Warning).with_debug(debug),
         };
+        if let Some(bytes) = bundled(file).and_then(|font| self.font_bytes.get(font.file)) {
+            return HostReply::Font {
+                bytes: bytes.to_vec(),
+            };
+        }
         let (Some(font), Some(dir)) = (bundled(file), &self.fonts) else {
             return unavailable(format!(
                 "{file} is not a bundled font, or no font directory"

@@ -6,7 +6,11 @@
 //! through the session from M3.1, which replaces this harness.
 //! TODO(TD-37): remove with the spike in M3.1.
 
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use chromavel_engine::core::NodeId;
+use chromavel_engine::host::LocalHost;
 use chromavel_engine::render::{
     self, BackendPreference, ExportArea, NodeKindTag, PendingReadback, RenderError, RenderMode,
     RenderRequest, RenderTarget, Renderer, RendererConfig, wgpu,
@@ -52,6 +56,8 @@ impl From<ScriptError> for SpikeError {
 #[wasm_bindgen]
 pub struct CompositorHarness {
     renderer: Renderer,
+    /// The bundled fonts given by `addFont`, by file name.
+    fonts: BTreeMap<String, Arc<Vec<u8>>>,
 }
 
 #[wasm_bindgen]
@@ -87,7 +93,17 @@ impl CompositorHarness {
         )
         .await
         .map_err(js_error)?;
-        Ok(Self { renderer })
+        Ok(Self {
+            renderer,
+            fonts: BTreeMap::new(),
+        })
+    }
+
+    /// Gives the bundled font `file` (SPEC-TYP-001): scripts load it from these bytes,
+    /// as the browser has no font directory.
+    #[wasm_bindgen(js_name = addFont)]
+    pub fn add_font(&mut self, file: String, bytes: Vec<u8>) {
+        self.fonts.insert(file, Arc::new(bytes));
     }
 
     /// What the renderer runs on.
@@ -119,7 +135,7 @@ impl CompositorHarness {
         height_px: u32,
         device_pixel_ratio: f64,
     ) -> Result<CompositorReadback, JsValue> {
-        let mut scripted = script::run(script).map_err(js_error)?;
+        let mut scripted = script::run_with(script, self.host()).map_err(js_error)?;
         let viewport = scripted.view.ok_or_else(|| {
             js_error(ScriptError::Format("the script names no `view`".to_owned()))
         })?;
@@ -136,7 +152,7 @@ impl CompositorHarness {
     /// Throws a `RenderSpikeError`: `script.invalid` for a script that fails or has no
     /// artboard, a renderer error otherwise.
     pub fn export(&mut self, script: &str, scale: f64) -> Result<CompositorReadback, JsValue> {
-        let mut scripted = script::run(script).map_err(js_error)?;
+        let mut scripted = script::run_with(script, self.host()).map_err(js_error)?;
         self.read(&mut scripted, |artboard| {
             Some(RenderMode::Export {
                 area: ExportArea::Artboard(artboard?),
@@ -144,6 +160,14 @@ impl CompositorHarness {
                 background: None,
             })
         })
+    }
+
+    /// A host with an in-memory store and the fonts given by `addFont`.
+    fn host(&self) -> LocalHost {
+        let mut host = LocalHost::default();
+        host.fonts = None;
+        host.font_bytes.clone_from(&self.fonts);
+        host
     }
 
     fn read(

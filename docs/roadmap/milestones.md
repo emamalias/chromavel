@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.6 (vector shape rendering): the rasterizer spike (T-0048), then SPEC-VEC-001 (Draft) to review, approve and implement (T-0049).
+**Next milestone:** M2.6 (vector shape rendering), in progress: the rasterizer spike is done (T-0048, ADR-024); SPEC-VEC-001 (Draft) to review, approve and implement next (T-0049).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -50,7 +50,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.3 | Session and bridge protocol | v0.1 | L | M1.3, M2.2 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) | Done |
 | M2.4 | Compositor | v0.1 | L | M1.4, M1.6, M2.1 | [SPEC-RND-001](../specifications/rendering/compositor.md) | Done |
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Done |
-| M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
+| M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | In progress |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Not started |
 | M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Not started |
 | M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | SPEC-ENG-005 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M2.6 | In progress: the OQ-02 spike (T-0048) measured `tiny-skia` and `vello_cpu` behind the `Rasterizer` trait natively and in WebAssembly; `vello_cpu` chosen under the maintainer's standing instruction of 2026-12-16 (ADR-024), ADR-004 accepted. Only `vello_cpu` meets SPEC-VEC-001 TR-2 in the production WebAssembly profile (186 ms against 429 ms for 500 shapes; 83 ms with `simd128`). |
 | 2026-12-16 | M2.5 | In progress: SPEC-AST-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0047): host requests as a session outbox with `ImportAsset` and `DecodeImage` jobs (ADR-023), the `image` crate for decoders, the mip chain built in the decode job, Rust decoding only, live assets computed; checklist mapped to T-0151 – T-0155. |
 | 2026-12-16 | M2.5 | Done: SPEC-AST-001 steps 1 – 11 in #74 – #78 (T-0151 – T-0155). Every acceptance criterion verified against running code: deduplication natively and through the job worker in Chromium and Firefox; the EXIF corpus; the fuzz test at 20,000 cases and corrupt files in browsers; the image goldens at 25%, 100% and 400% on Lavapipe and in browsers; a 24 MP JPEG imported in 0.25 s natively with at most 6.4 ms on the engine thread, and ten 24 MP imports at a 197 MiB peak with no pixels retained. The browser timing on the reference laptop is part of T-0091. |
 | 2026-12-16 | M2.4 | Done: SPEC-RND-001 steps 1 – 14 in #69 – #73 (T-0147 – T-0150, T-0046). Every acceptance criterion of SPEC-RND-001 and the phase file verified against running code: golden scenes on Lavapipe, on WebGL2 in Chromium and Firefox and on WebGPU in Chromium; the CLI's export equal to the browsers'; invalidation, idle frames, the cache budget and device-loss recovery in GPU tests; T-12 at 0.23 ms per frame on a desktop GPU (the reference laptop was not available). The editor canvas attaches the renderer in M3.1. |

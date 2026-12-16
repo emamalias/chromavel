@@ -155,7 +155,7 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 - [ ] Shapes are sharp at 10% and 6,400% zoom after settling.
 - [ ] Changing shape parameters updates the canvas and is undoable.
 - [ ] Re-rasterization after zoom never drops the frame rate below 30 fps on the reference document.
-- [ ] The benchmark results are recorded and OQ-02 is resolved by an ADR.
+- [x] The benchmark results are recorded and OQ-02 is resolved by an ADR.
 - [ ] Replacing the rasterizer implementation requires changes in one module only.
 
 ## 12. Dependencies
@@ -172,8 +172,8 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 - [ ] 1. `ShapeGeometry::outline` for rectangle and ellipse with tests T-1, T-2.
 - [ ] 2. Line, polygon and star outlines.
 - [ ] 3. Visual bounds with stroke; integrate with document bounds (T-3).
-- [ ] 4. `Rasterizer` trait and `PixelBuffer`; adapter for the first candidate.
-- [ ] 5. Benchmark harness; adapter for the second candidate; run T-11; write the ADR.
+- [x] 4. `Rasterizer` trait and `PixelBuffer`; adapter for the first candidate.
+- [x] 5. Benchmark harness; adapter for the second candidate; run T-11; write the ADR.
 - [ ] 6. `VectorProducer`: cache key, padding, upload.
 - [ ] 7. Scale buckets and settle-then-refine scheduling with a per-frame budget (T-8, T-9).
 - [ ] 8. Visible-region rasterization for oversized content (T-10).
@@ -192,3 +192,4 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-16 | Steps 4 and 5 done by the T-0048 spike: the `Rasterizer` trait in `chromavel-render::raster`, `vello_cpu` and `tiny-skia` adapters, `just raster-bench` (T-11); `vello_cpu` chosen ([ADR-024](../../architecture/technical-decisions.md#adr-024-vello_cpu-as-the-vector-rasterizer)) |

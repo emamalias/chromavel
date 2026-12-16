@@ -117,6 +117,20 @@ test-wasm-browsers:
     env -u CHROMEDRIVER WASM_BINDGEN_USE_BROWSER=1 GECKODRIVER="${GECKODRIVER:-geckodriver}" \
         cargo test -p chromavel-wasm --target wasm32-unknown-unknown --features test-hooks
 
+# The OQ-02 rasterizer benchmark (T-0048, ADR-024): speed and quality natively and in WebAssembly
+# (production profile, then with SIMD), and each candidate's Brotli size over a baseline probe.
+raster-bench:
+    cargo run --release -p chromavel-render --features raster-spike --example raster_bench
+    cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_bench_wasm
+    node crates/chromavel-render/examples/raster_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/raster_bench_wasm.wasm
+    RUSTFLAGS="-C target-feature=+simd128" cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_bench_wasm
+    node crates/chromavel-render/examples/raster_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/raster_bench_wasm.wasm
+    cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-render --features raster-spike --example raster_size_none --example raster_size_tiny_skia --example raster_size_vello_cpu
+    for probe in none tiny_skia vello_cpu; do \
+        pnpm exec wasm-opt -Oz --all-features target/wasm32-unknown-unknown/wasm-release/examples/raster_size_$probe.wasm -o target/raster_size_$probe.wasm; \
+        node -e "const b = require('fs').readFileSync('target/raster_size_$probe.wasm'); console.log('$probe', b.length, 'bytes,', require('zlib').brotliCompressSync(b).length, 'Brotli')"; \
+    done
+
 # SIZE_BASELINE may name the report of main, for the change column; the report goes to target/size-report/.
 # Brotli sizes of the production build against the NFR-10 and NFR-11 budgets; fails when over (SPEC-ENG-003 T-13).
 size-check: build-web

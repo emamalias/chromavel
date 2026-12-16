@@ -32,7 +32,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
 | T-0156 | Firefox "Page crashed" in the axe check of `/dev/engine` (`a11y.spec.ts`, t11 engine development panel): about one run in six, on main as well, locally and in CI; find the cause (axe on the inspector, or the engine worker) and fix it | test | — | `apps/web/e2e/a11y.spec.ts` | S | — | Not started |
-| T-0048 | **Spike:** vector rasterizer candidates behind the `Rasterizer` trait; quality, speed, size; record ADR | spike | M2.6 | [OQ-02](../architecture/open-questions.md#oq-02-vector-rasterizer) | M | T-0046 | Not started |
 | T-0049 | Approve SPEC-VEC-001; implement shape rendering | build | M2.6 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) §13 | L (split) | T-0048 | Not started |
 | T-0050 | **Spike:** text stack (shaping, layout, rasterization, WebAssembly size, bidirectional text); record ADR | spike | M2.7 | [OQ-03](../architecture/open-questions.md#oq-03-text-stack) | M | T-0048 | Not started |
 | T-0051 | Approve SPEC-TYP-001; implement text layout and rendering; confirm bundled fonts and licenses | build | M2.7 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) §13 | L (split) | T-0050 | Not started |
@@ -115,6 +114,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0048 | **Spike:** vector rasterizer: the `Rasterizer` trait with `vello_cpu` and `tiny-skia` adapters in `chromavel-render::raster`, their shared tests, and `just raster-bench` (speed natively and in WebAssembly, quality against exact coverage, Brotli size); `vello_cpu` chosen (ADR-024), ADR-004 accepted, OQ-02 resolved; SPEC-VEC-001 steps 4 and 5 | 2026-12-16 |
 | T-0155 | SPEC-AST-001 step 11: T-10 (24 MP import timings) and T-11 (ten 24 MP imports: peak and retained memory) in `chromavel-engine/tests/imports.rs`, run in release by `just test-rust`; acceptance criteria verified; M2.5 closed | 2026-12-16 |
 | T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes (split into T-0151 – T-0155); M2.5 closed | 2026-12-16 |
 | T-0154 | SPEC-AST-001 in browsers: `host_request` handled by `EngineClient` through `JobHost`, the job worker (a second module instance with `importJob` and `decodeJob`) and its OPFS store with the conformance cases (T-12) in Chromium and Firefox; bytes as transferred `Uint8Array`s; the image scenes in `/dev/compositor` (T-5 in browsers); `LocalHost::upload_images` | 2026-12-16 |

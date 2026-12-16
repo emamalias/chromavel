@@ -5,4 +5,4 @@
 //! X points right and Y down. An [`Affine`]'s coefficients `[a, b, c, d, e, f]`
 //! are the column-major order used by the project file format.
 
-pub use kurbo::{Affine, Point, Rect, Size, Vec2};
+pub use kurbo::{Affine, BezPath, PathEl, Point, Rect, Size, Vec2};

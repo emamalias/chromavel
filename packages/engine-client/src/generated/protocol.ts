@@ -11,6 +11,9 @@ export const HISTORY_LABELS = [
   "command.delete_nodes",
   "command.set_props",
   "command.reorder",
+  "command.group",
+  "command.ungroup",
+  "command.duplicate",
 ] as const;
 
 /**
@@ -137,6 +140,31 @@ export type Command =
        * Where to.
        */
       to: ReorderTarget;
+    }
+  | {
+      type: "Group";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * Base name of the group, numbered by the engine (FR-13).
+       */
+      name: string;
+    }
+  | {
+      type: "Ungroup";
+      /**
+       * The groups; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+    }
+  | {
+      type: "Duplicate";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
     }
   | { type: "Undo" }
   | { type: "Redo" };

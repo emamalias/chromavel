@@ -30,7 +30,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0136 | Resolvers `Group`, `Ungroup` (known limitation: group opacity dropped) and `Duplicate`; T-14 (SPEC-ENG-003 step 8, second part) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0135, T-0130 | Not started |
 | T-0137 | `Select` with its modes; selection filtered after remote changes (filtering after undo and redo came with T-0135) (SPEC-ENG-003 step 9) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | S | T-0135 | Not started |
 | T-0138 | View-model builder: `LayerTree`, `Selection`, `History`, `DocumentInfo` with incremental patches and revisions; `GetViewModel`; `GetNodeProps`; T-4 natively (SPEC-ENG-003 step 10) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | L | T-0137 | Not started |
 | T-0139 | Zustand view-model stores and patch application in `engine-client`, snapshot on a revision gap; T-7 (SPEC-ENG-003 step 11) | build | M2.3 | [SPEC-ENG-003](../specifications/engine/engine-bridge.md) §13 | M | T-0138 | Not started |
@@ -126,6 +125,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0136 | Resolvers `Group` (`command.mixed_pages`; world transforms kept), `Ungroup` (`command.not_a_group`; children take the group's place with composed transforms; KL-20 for the group's dropped opacity, blend mode and visibility) and `Duplicate` (deep copies with new IDs in front of their originals); labels in the catalog; T-14 (SPEC-ENG-003 step 8, second part) | 2026-12-16 |
 | T-0135 | Command registry; resolvers `InsertNode`, `DeleteNodes`, `SetProps`, `Reorder` with base-name numbering (FR-13); `Undo` and `Redo` with the selection restored and filtered; the session's history and selection; history labels in the message catalog and `HISTORY_LABELS` in the generated types; document-data TypeScript types; T-14 for these commands (SPEC-ENG-003 step 8, first part) | 2026-12-16 |
 | T-0134 | `Session` with `Host` (random source; `SequentialHost` for tests, `crypto.getRandomValues` in the browser), op errors as `EngineError`, `NewDocument` with FR-13 numbering, `CommandOutcome` and `EngineClient.dispatch`; `Bridge` holds the session; `typescript` feature of `chromavel-core` (`NodeId`, `Paint`); T-1, T-8, T-14 for `NewDocument` (SPEC-ENG-003 step 7) | 2026-12-16 |
 | T-0044 | Approve SPEC-ENG-003 for the M2.3 scope: reviewed against SPEC-ENG-001, SPEC-ENG-002, SPEC-COL-001 and the spike results; approved by the maintainer with the proposals of open questions 4 – 7; implementation split into T-0134 – T-0144 with T-0130 | 2026-12-16 |

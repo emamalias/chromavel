@@ -211,6 +211,21 @@ fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
         },
         json!({ "type": "Reorder", "ids": [a.to_string()], "to": { "type": "Front" } }),
     );
+    round_trip(
+        &Command::Group {
+            ids: Some(vec![a]),
+            name: "Group".to_owned(),
+        },
+        json!({ "type": "Group", "ids": [a.to_string()], "name": "Group" }),
+    );
+    round_trip(
+        &Command::Ungroup { ids: None },
+        json!({ "type": "Ungroup" }),
+    );
+    round_trip(
+        &Command::Duplicate { ids: Some(vec![a]) },
+        json!({ "type": "Duplicate", "ids": [a.to_string()] }),
+    );
     round_trip(&Command::Undo, json!({ "type": "Undo" }));
     round_trip(&Command::Redo, json!({ "type": "Redo" }));
 }

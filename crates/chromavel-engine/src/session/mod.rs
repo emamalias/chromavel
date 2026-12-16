@@ -10,6 +10,7 @@ mod host;
 mod naming;
 mod registry;
 mod resolvers;
+mod structure;
 
 use chromavel_core::{
     ActorId, ApplyMode, ArtboardData, Document, History, HistoryError, Label, Node, NodeId,
@@ -286,3 +287,6 @@ mod tests;
 
 #[cfg(test)]
 mod command_tests;
+
+#[cfg(test)]
+mod structure_tests;

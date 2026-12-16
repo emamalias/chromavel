@@ -574,7 +574,10 @@ fn t14_labels_are_the_documented_codes() {
             "command.insert_node",
             "command.delete_nodes",
             "command.set_props",
-            "command.reorder"
+            "command.reorder",
+            "command.group",
+            "command.ungroup",
+            "command.duplicate"
         ]
     );
 }

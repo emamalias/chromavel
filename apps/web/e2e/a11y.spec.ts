@@ -79,6 +79,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto("/dev/engine");
       await expect(page.getByRole("heading", { level: 1, name: "Engine" })).toBeVisible();
       await page.getByRole("button", { name: "New document" }).click();
+      // The command needs the new document's page: wait for its view model first.
+      await expect(
+        page
+          .getByRole("list", { name: "Layers" })
+          .getByRole("button", { name: "Artboard 1 (artboard)" }),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Insert ellipse" }).click();
       await expect(page.getByText("1 layer selected")).toBeVisible();
       await expectNoAxeViolations(page, "engine panel");

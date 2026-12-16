@@ -1,0 +1,83 @@
+{
+  "description": "SPEC-RND-001 T-6: an opaque and a transparent artboard (checkerboard), outlines and a rotated rectangle, for device-pixel ratios 1, 1.5 and 2.",
+  "view": {
+    "origin": [-10, -10],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [50, 108],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Rotated",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [30, 30],
+          "fill": {
+            "type": "solid",
+            "color": [0.15, 0.3, 0.9, 1]
+          },
+          "transform": [0.825336, 0.564642, -0.564642, 0.825336, 21.089603, 19.150329]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Transparent",
+          "kind": "artboard",
+          "size": [50, 108],
+          "clip_content": true,
+          "transform": [1, 0, 0, 1, 58, 0]
+        },
+        "parent": {
+          "page": "@page"
+        }
+      },
+      "bind": ["clear"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Green",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [30, 50],
+          "fill": {
+            "type": "solid",
+            "color": [0.1, 0.7, 0.25, 0.6]
+          },
+          "transform": [1, 0, 0, 1, 10, 10]
+        },
+        "parent": {
+          "node": "@clear"
+        }
+      }
+    }
+  ]
+}

@@ -5,12 +5,19 @@
 //! them; `just test-golden` runs them, and `just golden-update <name>` rewrites the
 //! named references. On failure, the images are in `target/golden/<name>/`.
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test helpers: a failure fails the test"
+)]
+
 use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
-use chromavel_cli::image_file;
-use chromavel_engine::render::spike::{
-    AdapterPreference, HeadlessRenderer, IntermediatePreference,
+use chromavel_cli::{image_file, script};
+use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
+use chromavel_engine::render::{
+    AdapterPreference, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
 
 /// Scene time of the spike scene's reference frame; the browser test reads the same.
@@ -22,23 +29,169 @@ const LARGE_SIZE_PX: u32 = 1024;
 /// Budget for rendering and comparing the large image once the adapter is ready.
 const LARGE_BUDGET: Duration = Duration::from_secs(1);
 
-#[expect(clippy::panic, reason = "a test helper: no adapter fails the test")]
 fn software_renderer() -> HeadlessRenderer {
     let renderer = HeadlessRenderer::new(AdapterPreference::Software, IntermediatePreference::Auto)
         .unwrap_or_else(|error| {
             panic!("no software adapter; install Lavapipe (mesa-vulkan-drivers or vulkan-swrast): {error}")
         });
     let info = renderer.info();
-    eprintln!("golden adapter: {} ({})", info.adapter, info.driver);
+    check_driver(&info.adapter, &info.driver);
+    renderer
+}
+
+fn check_driver(adapter: &str, driver: &str) {
+    eprintln!("golden adapter: {adapter} ({driver})");
     // CI names the pinned adapter, so that an unnoticed upgrade cannot change the references.
     if let Ok(expected) = std::env::var("CHROMAVEL_GOLDEN_DRIVER") {
         assert!(
-            info.driver.contains(&expected),
-            "golden adapter is {}, not the pinned {expected}",
-            info.driver
+            driver.contains(&expected),
+            "golden adapter is {driver}, not the pinned {expected}"
         );
     }
+}
+
+/// Renders the scene script `tests/golden/scenes/<scene>.json` in screen mode on the
+/// software adapter, `size_css_px` square at `device_pixel_ratio`.
+fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
+    let path = format!(
+        "{}/../../tests/golden/scenes/{scene}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let json = std::fs::read_to_string(&path).unwrap();
+    let scripted = script::run(&json).unwrap();
+    let document = scripted.session.document().unwrap();
+    let mut renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    let size_px = (f64::from(size_css_px) * device_pixel_ratio).round();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "small sizes"
+    )]
+    let size_px = size_px as u32;
+    renderer.resize(size_px, size_px, device_pixel_ratio);
     renderer
+        .render_to_image(&RenderRequest {
+            document,
+            page: document.pages()[0],
+            mode: RenderMode::Screen {
+                viewport: scripted.view.unwrap(),
+            },
+        })
+        .unwrap()
+        .wait()
+        .unwrap()
+}
+
+/// Renders `scene` and checks it against the reference `name`.
+fn check_scene(name: &str, scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
+    let image = render_scene(scene, size_css_px, device_pixel_ratio);
+    if let Err(failure) = Harness::for_repository().check(name, &image, Tolerance::SAME_BACKEND) {
+        panic!("{name}: {failure}");
+    }
+    image
+}
+
+fn pixel(image: &Image, x: u32, y: u32) -> [u8; 4] {
+    let offset = ((y * image.width + x) * 4) as usize;
+    image.rgba[offset..offset + 4].try_into().unwrap()
+}
+
+/// Asserts that `actual` is within `tolerance` code values of `expected` per channel.
+fn assert_near(actual: [u8; 4], expected: [u8; 4], tolerance: u8, what: &str) {
+    assert!(
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(a, e)| a.abs_diff(e) <= tolerance),
+        "{what}: {actual:?}, expected {expected:?} ± {tolerance}"
+    );
+}
+
+/// Edge of the compositor scenes' targets; the scenes' views put the page origin at 28.
+const SCENE_SIZE_PX: u32 = 256;
+/// The page-to-pixel offset of the scenes' views.
+const SCENE_OFFSET_PX: u32 = 28;
+/// The default pasteboard, `#E5E5E5`.
+const PASTEBOARD: [u8; 4] = [0xE5, 0xE5, 0xE5, 0xFF];
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_order() {
+    // SPEC-RND-001 T-1.
+    check_scene("order", "order", SCENE_SIZE_PX, 1.0);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_nested_transforms() {
+    // SPEC-RND-001 T-2.
+    check_scene("nested-transforms", "nested-transforms", SCENE_SIZE_PX, 1.0);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_clipping() {
+    // SPEC-RND-001 T-3: the child reaches past both artboards' right edges.
+    let image = check_scene("clipping", "clipping", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    assert_eq!(at(100, 100), PASTEBOARD, "clip on: cut at the artboard");
+    assert_eq!(at(70, 100)[..3], [0xE6, 0x26, 0x1A], "clip on: inside");
+    assert_eq!(
+        at(210, 100)[..3],
+        [0xE6, 0x26, 0x1A],
+        "clip off: beyond the edge"
+    );
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_group_opacity() {
+    // SPEC-RND-001 T-4: in the group the green covers the red and then the whole fades;
+    // separately, the red shows through the green.
+    let image = check_scene("group-opacity", "group-opacity", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    // Green (26, 179, 64) at 50% over white.
+    let flattened = at(55, 85);
+    assert_near(flattened, [140, 217, 160, 255], 2, "group at 50%");
+    // Red (230, 38, 26) at 50% over white, then green at 50% over that.
+    let separate = at(155, 85);
+    assert_near(separate, [134, 163, 103, 255], 2, "children at 50%");
+    assert!(
+        flattened[1].abs_diff(separate[1]) > 40,
+        "{flattened:?} vs {separate:?}"
+    );
+    // Where only the red lies, both are red at 50% over white.
+    assert_eq!(at(20, 50), at(120, 50));
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_premultiplied_gamma_space() {
+    // SPEC-RND-001 T-5: red (1, 0, 0) at 50% over blue (0, 0, 1) is (0.5, 0, 0.5) in
+    // gamma-encoded values: 127.5 rounds to 127 or 128 per channel.
+    let image = check_scene("premultiplied", "premultiplied", SCENE_SIZE_PX, 1.0);
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    assert_eq!(at(30, 100), [0, 0, 255, 255], "blue");
+    assert_near(at(65, 100), [128, 0, 128, 255], 1, "50% opacity");
+    assert_near(at(135, 100), [128, 0, 128, 255], 1, "50% alpha");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn compositor_device_pixel_ratios() {
+    // SPEC-RND-001 T-6: the same 128 CSS px view at ratios 1, 1.5 and 2.
+    for (name, ratio) in [("hidpi-1x", 1.0), ("hidpi-1.5x", 1.5), ("hidpi-2x", 2.0)] {
+        let image = check_scene(name, "hidpi", 128, ratio);
+        let expected = render_scene("hidpi", 128, ratio);
+        assert_eq!(
+            (image.width, image.height),
+            (expected.width, expected.height)
+        );
+        assert_eq!(f64::from(image.width), 128.0 * ratio);
+    }
 }
 
 #[test]

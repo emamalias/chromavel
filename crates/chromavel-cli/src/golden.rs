@@ -9,7 +9,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use chromavel_engine::render::spike::Image;
+use chromavel_engine::render::Image;
 
 use crate::image_file::{self, ImageFileError};
 

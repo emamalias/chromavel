@@ -9,7 +9,7 @@ use std::fs::File;
 use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 
-use chromavel_engine::render::spike::Image;
+use chromavel_engine::render::Image;
 
 /// Why an image file could not be read or written. [`Self::code`] is stable.
 #[derive(Debug)]

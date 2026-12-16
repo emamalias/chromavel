@@ -7,26 +7,12 @@
 //! backends. It has no document concept; the compositor of M2.4 (SPEC-RND-001)
 //! replaces it and reuses only what meets that specification.
 
-mod readback;
 mod scene;
-#[cfg(test)]
-mod shader_tests;
 
-use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
-pub use readback::{Image, PendingReadback};
-
-/// Which browser graphics API to use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BackendPreference {
-    /// WebGPU when the browser provides an adapter, otherwise WebGL2.
-    Auto,
-    /// WebGPU only.
-    WebGpu,
-    /// WebGL2 only.
-    WebGl2,
-}
+pub use crate::readback::{Image, PendingReadback};
+pub use crate::{AdapterPreference, BackendPreference, RenderError, create_instance};
 
 /// Which format the intermediate target uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,57 +40,6 @@ pub struct RendererInfo {
     pub float16_renderable: bool,
     /// Largest 2D texture edge the device allows.
     pub max_texture_dimension_2d: u32,
-}
-
-/// Why rendering failed. [`RenderError::code`] gives the bridge error code.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RenderError {
-    /// No adapter for the requested backends, or the surface could not be created.
-    Unavailable(String),
-    /// The device was lost; drop the renderer and create a new one.
-    DeviceLost(String),
-    /// A GPU validation or out-of-memory error, or a failed surface.
-    Gpu(String),
-}
-
-impl RenderError {
-    /// The bridge error code (SPEC-ENG-003, "Errors").
-    #[must_use]
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Unavailable(_) => "gpu.unavailable",
-            Self::DeviceLost(_) => "gpu.device_lost",
-            Self::Gpu(_) => "gpu.error",
-        }
-    }
-
-    /// Developer detail.
-    #[must_use]
-    pub fn detail(&self) -> &str {
-        match self {
-            Self::Unavailable(detail) | Self::DeviceLost(detail) | Self::Gpu(detail) => detail,
-        }
-    }
-}
-
-impl fmt::Display for RenderError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.code(), self.detail())
-    }
-}
-
-impl std::error::Error for RenderError {}
-
-/// Creates the instance for `preference`. `Auto` asks the browser for a WebGPU
-/// adapter first, because a browser may expose `navigator.gpu` without one.
-pub async fn create_instance(preference: BackendPreference) -> wgpu::Instance {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = match preference {
-        BackendPreference::Auto => wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL,
-        BackendPreference::WebGpu => wgpu::Backends::BROWSER_WEBGPU,
-        BackendPreference::WebGl2 => wgpu::Backends::GL,
-    };
-    wgpu::util::new_instance_with_webgpu_detection(descriptor).await
 }
 
 /// Darkening of the corners by the post pass.
@@ -178,15 +113,6 @@ impl DeviceErrors {
             None => Ok(()),
         }
     }
-}
-
-/// Which native adapter a [`HeadlessRenderer`] uses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AdapterPreference {
-    /// The most capable adapter available, hardware when there is one.
-    Any,
-    /// A software (CPU) adapter only, such as Lavapipe: the adapter of golden images (M1.6).
-    Software,
 }
 
 /// The device, pipelines and buffers that draw the scene, shared by the surface and the

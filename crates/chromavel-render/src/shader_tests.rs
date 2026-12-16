@@ -1,12 +1,13 @@
-//! Every spike shader parses, validates under the WebGL2 baseline capabilities and
+//! Every shader (the compositor's and the spike's) parses, validates under the WebGL2 baseline capabilities and
 //! translates to GLSL ES 3.0 (coding standards, "Shaders").
 
 use naga::back::glsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 
-const SHADERS: [(&str, &str); 2] = [
-    ("scene.wgsl", include_str!("shaders/scene.wgsl")),
-    ("post.wgsl", include_str!("shaders/post.wgsl")),
+const SHADERS: [(&str, &str); 3] = [
+    ("quad.wgsl", include_str!("shaders/quad.wgsl")),
+    ("spike/scene.wgsl", include_str!("spike/shaders/scene.wgsl")),
+    ("spike/post.wgsl", include_str!("spike/shaders/post.wgsl")),
 ];
 
 #[test]

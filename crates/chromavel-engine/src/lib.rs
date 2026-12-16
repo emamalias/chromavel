@@ -2,8 +2,8 @@
 //!
 //! This crate holds the bridge protocol ([`protocol`]): the message envelope
 //! exchanged with hosts and the dispatcher that answers it; the [`session`]
-//! that owns the document and executes commands; and, for the M1.4 spike, a
-//! re-export of the renderer ([`render`]). Tools and view models arrive later
+//! that owns the document and executes commands; and re-exports of the document
+//! model ([`core`]) and the renderer ([`render`]). Tools and view models arrive later
 //! in M2.3 and in M3.2. Specification:
 //! `docs/specifications/engine/engine-bridge.md` (SPEC-ENG-003).
 
@@ -13,6 +13,8 @@
 pub mod protocol;
 pub mod session;
 
-/// The renderer, re-exported for the WebAssembly adapter's rendering spike (M1.4)
-/// until the session owns the renderer (M2.4).
+/// The document model, re-exported so that hosts (the CLI, the WebAssembly adapter) name
+/// its types without depending on it directly.
+pub use chromavel_core as core;
+/// The renderer, re-exported for hosts that create surfaces or render offscreen.
 pub use chromavel_render as render;

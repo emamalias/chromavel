@@ -9,6 +9,7 @@
 
 pub mod golden;
 pub mod image_file;
+pub mod script;
 
 use std::fmt;
 use std::path::PathBuf;

@@ -26,6 +26,7 @@ pub mod id;
 pub mod interaction;
 pub mod node;
 pub mod op;
+mod outline;
 pub mod paint;
 pub mod patch;
 #[cfg(test)]
@@ -54,6 +55,7 @@ pub use node::{
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
 };
 pub use op::{Op, OpError, OpErrorCode};
+pub use outline::clamp_corner_radii;
 pub use paint::{Color, LineCap, LineJoin, Paint, Stroke};
 pub use patch::{
     ArtboardPatch, CommonPatch, DocumentPatch, ExtensionsPatch, ImagePatch, KindPatch, PagePatch,

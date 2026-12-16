@@ -86,6 +86,12 @@ fn shape_geometry_bounds(shape: &ShapeData) -> Rect {
     }
 }
 
+/// Local visual bounds of a shape: geometry bounds expanded by the stroke.
+pub(crate) fn shape_visual_bounds(shape: &ShapeData) -> Rect {
+    let extent = stroke_extent(shape);
+    shape_geometry_bounds(shape).inflate(extent, extent)
+}
+
 /// How far the stroke of a shape reaches beyond its geometry, in local units.
 fn stroke_extent(shape: &ShapeData) -> f64 {
     let Some(stroke) = shape.stroke() else {
@@ -180,11 +186,7 @@ impl Document {
             })
         };
         match node.kind() {
-            NodeKind::Shape(shape) => {
-                let extent = stroke_extent(shape);
-                let local = shape_geometry_bounds(shape).inflate(extent, extent);
-                Some(to_page.transform_rect_bbox(local))
-            }
+            NodeKind::Shape(shape) => Some(to_page.transform_rect_bbox(shape_visual_bounds(shape))),
             NodeKind::Image(image) => Some(to_page.transform_rect_bbox(image.size().to_rect())),
             NodeKind::Text(_) => text
                 .text_size(id)

@@ -9,7 +9,11 @@
 use std::fmt;
 
 use chromavel_core::{ChangeSet, Point};
-use chromavel_render::{FrameOutcome, RenderError, RenderMode, RenderRequest, Renderer, Viewport};
+use chromavel_render::{
+    AssetImage, FrameOutcome, RenderError, RenderMode, RenderRequest, Renderer, Viewport,
+};
+
+use crate::protocol::{EngineError, EngineEvent, Severity, codes};
 
 use super::Session;
 
@@ -43,6 +47,8 @@ impl Session {
     pub fn attach_renderer(&mut self, mut renderer: Renderer) {
         renderer.invalidate();
         self.renderer.renderer = Some(renderer);
+        self.reset_decodes();
+        self.publish(false);
         self.ids.0.request_frame();
     }
 
@@ -57,7 +63,8 @@ impl Session {
 
     /// Draws the document's first page with the attached renderer, on the
     /// host's frame callback. Asks for another frame while content is
-    /// pending. `None` without a renderer or a document.
+    /// pending, and for a decode job of each image asset without a texture
+    /// (SPEC-AST-001 section 5). `None` without a renderer or a document.
     ///
     /// After [`RenderError::DeviceLost`], call [`Self::recover_renderer`].
     pub fn render_frame(&mut self) -> Option<Result<FrameOutcome, RenderError>> {
@@ -71,9 +78,11 @@ impl Session {
                 viewport: self.renderer.viewport,
             },
         });
+        let wanted = renderer.take_wanted_assets();
         if matches!(result, Ok(FrameOutcome::Refining)) {
             self.ids.0.request_frame();
         }
+        self.request_decodes(wanted);
         Some(result)
     }
 
@@ -87,14 +96,42 @@ impl Session {
         Some(result)
     }
 
-    /// Pixels of an asset decoded by a job. Until the image producer
-    /// (SPEC-AST-001 step 7, T-0153) they are released at once (TR-4).
-    #[expect(clippy::unused_self, reason = "the renderer takes them with T-0153")]
+    /// Pixels of an asset decoded by a job: uploaded to the attached renderer
+    /// and released (TR-4); a frame is requested to show them.
     pub(super) fn image_decoded(
         &mut self,
-        _hash: chromavel_core::AssetHash,
-        _image: crate::protocol::DecodedPixels,
+        hash: chromavel_core::AssetHash,
+        image: crate::protocol::DecodedPixels,
     ) {
+        if self.imports.missing.remove(&hash) {
+            self.publish(false);
+        }
+        let Some(renderer) = &mut self.renderer.renderer else {
+            return;
+        };
+        let uploaded = renderer.upload_image(
+            hash,
+            &AssetImage {
+                width: image.width,
+                height: image.height,
+                levels: image.levels,
+                pixels: &image.pixels,
+            },
+        );
+        drop(image);
+        match uploaded {
+            Ok(()) => self.ids.0.request_frame(),
+            Err(error) => self.events.push(EngineEvent::Notice {
+                notice: EngineError::new(codes::ASSET_DECODE_FAILED, Severity::Warning)
+                    .with_debug(error.to_string()),
+            }),
+        }
+    }
+
+    /// The attached renderer, for tests that read its pixels back.
+    #[cfg(test)]
+    pub(super) fn renderer_mut(&mut self) -> Option<&mut Renderer> {
+        self.renderer.renderer.as_mut()
     }
 
     /// What the attached renderer runs on.
@@ -117,6 +154,7 @@ impl Session {
 
     /// Follows another document.
     pub(super) fn render_document(&mut self) {
+        self.reset_decodes();
         if let Some(renderer) = &mut self.renderer.renderer {
             renderer.invalidate();
             self.ids.0.request_frame();

@@ -3,9 +3,10 @@
 
 use std::hash::{Hash, Hasher};
 
-use chromavel_core::{Color, Node, NodeKind, Paint, Rect, ShapeGeometry, Size};
+use chromavel_core::{AssetHash, Color, Node, NodeKind, Paint, Rect, ShapeGeometry, Size};
 
 use crate::RenderError;
+use crate::assets::{AssetTexture, AssetTextures};
 use crate::swatch::SwatchAtlas;
 use crate::texture::{Binding, Sampling, TextureHandle, TextureStore, Usage, texture_bytes};
 
@@ -136,9 +137,14 @@ pub struct ProduceContext<'a> {
     pub(crate) binding: &'a Binding,
     pub(crate) textures: &'a mut TextureStore,
     pub(crate) swatches: &'a mut SwatchAtlas,
+    pub(crate) assets: &'a mut AssetTextures,
+    pub(crate) frame: u64,
     pub(crate) max_dimension: u32,
     /// Textures created during this production, for the cache's accounting.
     pub(crate) created: Vec<TextureHandle>,
+    /// An asset was missing: a pending result waits for an upload, not for later
+    /// frames.
+    pub(crate) awaiting_asset: bool,
 }
 
 impl ProduceContext<'_> {
@@ -192,6 +198,17 @@ impl ProduceContext<'_> {
         }
         self.created.push(handle);
         Ok(handle)
+    }
+
+    /// The texture of asset `hash`, or `None` while it has none: the asset is then
+    /// reported as wanted, and the frame waits for its upload instead of refining
+    /// (SPEC-AST-001 FR-10). The texture belongs to the renderer, not to the content.
+    pub fn asset(&mut self, hash: AssetHash) -> Option<AssetTexture> {
+        let texture = self.assets.get(hash, self.frame);
+        if texture.is_none() {
+            self.awaiting_asset = true;
+        }
+        texture
     }
 
     /// Content of one color over the unit square, from the swatch atlas.
@@ -263,6 +280,65 @@ impl ContentProducer for SolidRectangleProducer {
             local_rect: size.to_rect(),
             ..swatch
         })
+    }
+}
+
+/// Fill of the placeholder of an image whose texture is pending or missing
+/// (SPEC-AST-001 FR-10; the missing-asset icon arrives with M3.5, KL-21).
+pub const IMAGE_PLACEHOLDER: Color = Color::new(196.0 / 255.0, 196.0 / 255.0, 196.0 / 255.0, 1.0);
+
+/// Image nodes: the asset's texture stretched over the node's size, sampled through
+/// its mip chain (SPEC-AST-001 FR-10, FR-11).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ImageProducer;
+
+impl ContentProducer for ImageProducer {
+    fn kind(&self) -> NodeKindTag {
+        NodeKindTag::Image
+    }
+
+    fn cache_key(&self, node: &Node, _scale_bucket: ScaleBucket) -> ContentKey {
+        // Mipmapped sampling serves every scale from one texture.
+        match node.kind() {
+            NodeKind::Image(image) => ContentKey::of(&(
+                image.asset(),
+                image.size().width.to_bits(),
+                image.size().height.to_bits(),
+            )),
+            _ => ContentKey(0),
+        }
+    }
+
+    fn produce(
+        &self,
+        ctx: &mut ProduceContext<'_>,
+        node: &Node,
+        _scale_bucket: ScaleBucket,
+    ) -> ProduceResult {
+        let NodeKind::Image(image) = node.kind() else {
+            return ProduceResult::Empty;
+        };
+        let size = image.size();
+        if !(size.width > 0.0 && size.height > 0.0) {
+            return ProduceResult::Empty;
+        }
+        match ctx.asset(image.asset()) {
+            Some(texture) => ProduceResult::Ready(Content {
+                texture: texture.texture,
+                local_rect: size.to_rect(),
+                uv: Rect::new(0.0, 0.0, 1.0, 1.0),
+                scale: f64::from(texture.width) / size.width,
+            }),
+            None => {
+                let swatch = ctx.swatch(IMAGE_PLACEHOLDER);
+                ProduceResult::Pending {
+                    placeholder: Some(Content {
+                        local_rect: size.to_rect(),
+                        ..swatch
+                    }),
+                }
+            }
+        }
     }
 }
 

@@ -363,3 +363,108 @@ fn a_reply_after_the_document_was_replaced_creates_nothing() {
     assert!(session.take_completed().is_empty());
     let _ = AssetHash::from_bytes([0; 32]);
 }
+
+/// The `missingAssets` of the last `DocumentInfo` patch among `events`.
+fn missing_assets(events: &[EngineEvent]) -> Option<Vec<AssetHash>> {
+    events.iter().rev().find_map(|event| match event {
+        EngineEvent::ViewModel {
+            patch:
+                crate::protocol::ViewModelPatch::DocumentInfo {
+                    state: Some(info), ..
+                },
+        } => Some(info.missing_assets.clone()),
+        _ => None,
+    })
+}
+
+/// A session with one imported image, its asset hash, and the session's
+/// requests and events cleared.
+fn with_image() -> (Session, AssetHash) {
+    let (mut session, _) = session();
+    let mut host = LocalHost::default();
+    let created = run(&mut session, &mut host, import(png(8, 8), "a.png")).unwrap();
+    let (image, _) = image_node(&session, created.created[0]);
+    session.drain_events();
+    (session, image.asset())
+}
+
+#[test]
+fn decodes_are_requested_once_while_in_flight() {
+    let (mut session, hash) = with_image();
+    session.request_decodes(vec![hash]);
+    session.request_decodes(vec![hash]);
+    let requests = session.take_host_requests();
+    assert_eq!(requests.len(), 1);
+    assert!(matches!(
+        &requests[0].1,
+        HostRequest::Job {
+            job: Job::DecodeImage { hash: requested, max_dimension: 8192 }
+        } if *requested == hash
+    ));
+    // Answered, it may be asked for again (after an eviction).
+    session.host_reply(
+        requests[0].0,
+        HostReply::Decoded {
+            image: crate::protocol::DecodedPixels {
+                width: 1,
+                height: 1,
+                levels: 1,
+                pixels: vec![0; 4],
+                downscaled_from: None,
+            },
+        },
+    );
+    session.request_decodes(vec![hash]);
+    assert_eq!(session.take_host_requests().len(), 1);
+}
+
+#[test]
+fn missing_assets_are_listed_in_document_info() {
+    // Edge case "decode fails after the node exists": a store without the
+    // bytes answers `asset.missing`.
+    let (mut session, hash) = with_image();
+    let mut empty = LocalHost::default();
+    session.request_decodes(vec![hash]);
+    empty.run(&mut session);
+    let events = session.drain_events();
+    assert_eq!(missing_assets(&events), Some(vec![hash]));
+    // Not asked for again while missing.
+    session.request_decodes(vec![hash]);
+    assert!(session.take_host_requests().is_empty());
+    // Undoing the import removes the asset from the table, and from the list.
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(missing_assets(&session.drain_events()), Some(vec![]));
+    // A new document forgets it.
+    session
+        .dispatch(Command::NewDocument {
+            name: "Other".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [10.0, 10.0],
+            background: None,
+        })
+        .unwrap();
+    session.request_decodes(vec![hash]);
+    assert_eq!(session.take_host_requests().len(), 1);
+}
+
+#[test]
+fn other_decode_failures_are_sent_as_notices() {
+    let (mut session, hash) = with_image();
+    session.request_decodes(vec![hash]);
+    let (id, _) = session.take_host_requests().remove(0);
+    session.host_reply(
+        id,
+        HostReply::Failed {
+            error: EngineError::new(codes::ASSET_DECODE_FAILED, Severity::Warning),
+        },
+    );
+    let events = session.drain_events();
+    assert!(events.iter().any(|event| matches!(
+        event,
+        EngineEvent::Notice { notice } if notice.code == codes::ASSET_DECODE_FAILED
+    )));
+    assert_eq!(missing_assets(&events), None);
+    session.request_decodes(vec![hash]);
+    assert!(session.take_host_requests().is_empty());
+}

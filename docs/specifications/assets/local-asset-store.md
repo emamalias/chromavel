@@ -59,7 +59,7 @@ Out of scope: the cloud asset library (M6.4), adjustments (SPEC-IMG-001), fonts 
 - **Store implementations:** browser — a directory `assets/` in the Origin Private File System, one file per hash (shared across local projects), used from the job worker; native — a directory (`chromavel-cli`); tests and command scripts — in memory (`chromavel-engine`).
 - **Working copy** for oversized images is derived data: produced by the decode job on every decode and never stored (not an asset, not saved in project files). Persisting it is open question 2.
 - **Mipmaps on the CPU.** The decode job produces the full mip chain (2 × 2 box filter in premultiplied space) and the renderer uploads every level. This keeps the result identical on WebGPU, WebGL2 and Vulkan for golden tests and keeps the work off the engine thread; GPU generation can replace it later without a format change.
-- **Asset textures** are a cache of the renderer, separate from the content cache: keyed by hash, least recently used under their own byte budget, never evicting textures used in the current frame. The session asks for decodes when an image node's asset has no texture: on attach, on changes of the asset table or of image nodes, and for assets the image producer reports as wanted after an eviction.
+- **Asset textures** are a cache of the renderer, separate from the content cache: keyed by hash, least recently used under their own byte budget (`RendererConfig::asset_budget_bytes`, 512 MiB by default), never evicting textures used in the current frame; content showing an evicted texture is dropped with it. The image producer looks textures up through `ProduceContext::asset`; a miss draws the placeholder and marks the asset *wanted*. After each frame the session takes the wanted assets (`Renderer::take_wanted_assets`) and queues a `DecodeImage` job for each that is neither being decoded nor known to fail, so decodes follow what is drawn: after attach, after changes of the asset table or of image nodes, and after an eviction. A frame that waits only for an upload is complete, not refining: it asks for no further frames, and the upload (`Renderer::upload_image`) marks the renderer dirty and requests one. `ImportImage` uploads the pixels of its import job directly. Natively, `chromavel render` decodes every image asset of the document before exporting.
 - **Live assets** (FR-12) are computed, not stored: from the document's image nodes and the image nodes and image patches in the inverse transactions of the undo stack.
 - **Rust decoding only** in M2.5 (open question 1). A browser-native decode path (`createImageBitmap`) may be added if T-0091 shows TR-1 failing in browsers; its results would have to match the Rust decoders within tolerance or it is not used for export.
 
@@ -120,7 +120,7 @@ pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, De
 | `ImportAsset { bytes, max_dimension }` | Host job | Hash, probe, decode and put; returns the probe and the pixels |
 | `DecodeImage { hash, max_dimension }` | Host job | Returns `DecodedImage` |
 | `host_request` / `host_reply` | Bridge | The job requests and their replies ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)) |
-| `DocumentInfo.missingAssets` | View model (T-0153) | Hashes referenced by nodes whose bytes the store does not have (a decode failed with `asset.missing`) |
+| `DocumentInfo.missingAssets` | View model | Hashes in the asset table whose decode failed with `asset.missing`, in hash order; cleared for a new document or renderer, and for a hash whose pixels arrive later (an import of the same file) |
 | `Session::live_assets()` | Engine API | The live assets of FR-12, for saving |
 | Notice `asset.downscaled` | Event | `{ width, height, workingWidth, workingHeight }` |
 | Notice `asset.animation_unsupported` | Event | Animated GIF or WebP; the first frame is used |
@@ -203,8 +203,8 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 - [x] 4. Fuzz tests for probe and decode. (T-0151)
 - [x] 5. Host requests and jobs: the session outbox, `host_reply`, `LocalHost`, `jobs::run`. ([T-0152](../../tasks/backlog.md))
 - [ ] 6. Directory store (native) and OPFS store (browser); conformance tests. (T-0152 directory, [T-0154](../../tasks/backlog.md) OPFS)
-- [ ] 7. Asset texture cache with mip upload and budget. ([T-0153](../../tasks/backlog.md))
-- [ ] 8. Image content producer with placeholder and pending states. (T-0153)
+- [x] 7. Asset texture cache with mip upload and budget. ([T-0153](../../tasks/backlog.md))
+- [x] 8. Image content producer with placeholder and pending states. (T-0153)
 - [x] 9. `ImportImage` command with fit-to-artboard sizing; error mapping; notices. (T-0152)
 - [x] 10. Live-asset computation. (T-0152)
 - [ ] 11. Golden (native T-0153, browsers T-0154), memory and performance tests ([T-0155](../../tasks/backlog.md)); update statuses.
@@ -223,3 +223,4 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against the architecture and SPEC-RND-001, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0047). Decisions: host requests as a session outbox and two jobs, `ImportAsset` (hash, probe, put) and `DecodeImage` (reads the store), so the engine never asks for bytes ([ADR-023](../../architecture/technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)); `chromavel-engine` may depend on `chromavel-imaging`; `ImportImage` answers when the import finishes; the `image` crate for decoding, orientation and resizing; the mip chain built on the CPU in the decode job; Rust decoding only (open question 1); FR-12 restated as the computed live-asset set; notices for animation and CMYK; the 1 GiB decoder allocation limit; the store trait synchronous natively; T-9 as property-based mutation tests; checklist mapped to T-0151 – T-0155 |
+| 2026-12-16 | T-0153: decode scheduling stated as driven by the image producer's wanted assets after each frame, which covers attach, asset and node changes, and eviction; a frame waiting only for an upload completes instead of refining; the asset-texture budget and `missingAssets` made precise. Maintainer's standing instruction, 2026-12-16 |

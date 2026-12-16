@@ -231,3 +231,81 @@ fn device_loss_is_reported_and_recovered() {
     assert_eq!(frames.get(), requested + 1);
     assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
 }
+
+/// The pixel at (`x`, `y`) of the session's first page at zoom 1.
+fn pixel_at(session: &mut Session, x: u32, y: u32) -> [u8; 4] {
+    let document = session.document().unwrap().clone();
+    let page = document.pages()[0];
+    let image = session
+        .renderer_mut()
+        .unwrap()
+        .render_to_image(&chromavel_render::RenderRequest {
+            document: &document,
+            page,
+            mode: chromavel_render::RenderMode::Screen {
+                viewport: Viewport::new(chromavel_core::Point::ORIGIN, 1.0),
+            },
+        })
+        .unwrap()
+        .wait()
+        .unwrap();
+    let at = ((y * image.width + x) * 4) as usize;
+    let mut rgba = [0; 4];
+    rgba.copy_from_slice(&image.rgba[at..at + 4]);
+    rgba
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn t8_image_shows_a_placeholder_while_its_decode_is_withheld() {
+    // SPEC-AST-001 T-8 (FR-10): an image imported before the renderer was
+    // attached has no texture; its decode is held, the placeholder fills its
+    // bounds, and releasing the decode shows the image.
+    use std::io::Cursor;
+
+    use image::{ImageFormat, Rgba, RgbaImage};
+
+    let (mut session, frames, _) = session();
+    let mut host = crate::host::LocalHost::default();
+    let mut png = Cursor::new(Vec::new());
+    RgbaImage::from_pixel(32, 32, Rgba([200, 30, 30, 255]))
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    assert!(
+        session
+            .submit(
+                1,
+                Command::ImportImage {
+                    bytes: png.into_inner(),
+                    name: "red.png".to_owned(),
+                    target: None,
+                    at: None,
+                },
+            )
+            .is_none()
+    );
+    host.run(&mut session);
+    assert!(session.take_completed()[0].1.is_ok());
+
+    session.attach_renderer(renderer());
+    host.hold_decodes(true);
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    host.run(&mut session);
+    // Waiting for the decode asks for no further frames.
+    let requested = frames.get();
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Skipped)));
+    assert_eq!(frames.get(), requested);
+    let placeholder = chromavel_render::premultiplied_rgba8(chromavel_render::IMAGE_PLACEHOLDER);
+    assert_eq!(pixel_at(&mut session, 32, 32), placeholder);
+    assert_eq!(pixel_at(&mut session, 20, 20), placeholder);
+    assert_ne!(pixel_at(&mut session, 8, 8), placeholder);
+
+    host.release(&mut session);
+    assert_eq!(frames.get(), requested + 1);
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert_eq!(pixel_at(&mut session, 32, 32), [200, 30, 30, 255]);
+    assert_eq!(pixel_at(&mut session, 20, 20), [200, 30, 30, 255]);
+    // TR-4: the session keeps no pixels; the renderer holds the texture.
+    let memory = session.renderer_mut().unwrap().memory_stats();
+    assert_eq!(memory.assets, 1);
+}

@@ -6,7 +6,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chromavel_core::{Document, HistoryState, NoTextExtents, NodeId, NodeKind, ParentRef, Rect};
+use chromavel_core::{
+    AssetHash, Document, HistoryState, NoTextExtents, NodeId, NodeKind, ParentRef, Rect,
+};
 
 use crate::protocol::{
     ArtboardInfo, DocumentInfo, EngineEvent, HistoryView, LayerRow, NodeKindTag, PageInfo,
@@ -33,6 +35,7 @@ pub(crate) struct Sources<'a> {
     pub(crate) selection: &'a [NodeId],
     pub(crate) history: HistoryState,
     pub(crate) read_only: bool,
+    pub(crate) missing_assets: &'a BTreeSet<AssetHash>,
 }
 
 impl ViewModels {
@@ -44,7 +47,7 @@ impl ViewModels {
 
         let info = sources
             .document
-            .map(|doc| document_info(doc, sources.read_only));
+            .map(|doc| document_info(doc, sources.read_only, sources.missing_assets));
         if reset || info != self.info {
             self.info = info;
             self.info_revision += 1;
@@ -229,7 +232,7 @@ fn view_rect(rect: Rect) -> ViewRect {
     }
 }
 
-fn document_info(doc: &Document, read_only: bool) -> DocumentInfo {
+fn document_info(doc: &Document, read_only: bool, missing: &BTreeSet<AssetHash>) -> DocumentInfo {
     let mut artboards = Vec::new();
     for &page in doc.pages() {
         for &id in doc.children(ParentRef::Page(page)) {
@@ -261,5 +264,10 @@ fn document_info(doc: &Document, read_only: bool) -> DocumentInfo {
             })
             .collect(),
         artboards,
+        missing_assets: missing
+            .iter()
+            .copied()
+            .filter(|&hash| doc.asset(hash).is_some())
+            .collect(),
     }
 }

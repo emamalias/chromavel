@@ -33,6 +33,9 @@ pub(crate) enum Sampling {
     Linear,
     /// Nearest texel, repeating: the screen-mode checkerboard.
     NearestRepeat,
+    /// Trilinear, clamped to the edge: asset textures with their mip chains
+    /// (SPEC-AST-001 FR-11).
+    Mipmapped,
 }
 
 /// What a texture is for, which decides its usages.
@@ -53,8 +56,6 @@ pub(crate) struct Entry {
     pub(crate) texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
     pub(crate) bind_group: wgpu::BindGroup,
-    pub(crate) width: u32,
-    pub(crate) height: u32,
     bytes: u64,
 }
 
@@ -63,6 +64,7 @@ pub(crate) struct Binding {
     pub(crate) layout: wgpu::BindGroupLayout,
     linear: wgpu::Sampler,
     nearest_repeat: wgpu::Sampler,
+    mipmapped: wgpu::Sampler,
 }
 
 impl Binding {
@@ -100,10 +102,18 @@ impl Binding {
             address_mode_v: wgpu::AddressMode::Repeat,
             ..wgpu::SamplerDescriptor::default()
         });
+        let mipmapped = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("compositor mipmapped"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            ..wgpu::SamplerDescriptor::default()
+        });
         Self {
             layout,
             linear,
             nearest_repeat,
+            mipmapped,
         }
     }
 }
@@ -127,6 +137,19 @@ impl TextureStore {
         usage: Usage,
         sampling: Sampling,
     ) -> TextureHandle {
+        self.create_levels(device, binding, [width, height], 1, usage, sampling)
+    }
+
+    /// Creates a texture of `size` with `levels` mip levels (a full chain at most).
+    pub(crate) fn create_levels(
+        &mut self,
+        device: &wgpu::Device,
+        binding: &Binding,
+        [width, height]: [u32; 2],
+        levels: u32,
+        usage: Usage,
+        sampling: Sampling,
+    ) -> TextureHandle {
         let usages = match usage {
             Usage::Content => wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             Usage::Target => {
@@ -145,7 +168,7 @@ impl TextureStore {
                 height,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: levels,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: FORMAT,
@@ -167,18 +190,22 @@ impl TextureStore {
                     resource: wgpu::BindingResource::Sampler(match sampling {
                         Sampling::Linear => &binding.linear,
                         Sampling::NearestRepeat => &binding.nearest_repeat,
+                        Sampling::Mipmapped => &binding.mipmapped,
                     }),
                 },
             ],
         });
-        let bytes = texture_bytes(width, height);
+        let bytes = (0..levels)
+            .map(|level| {
+                let [w, h] = level_size([width, height], level);
+                texture_bytes(w, h)
+            })
+            .sum();
         self.bytes += bytes;
         let entry = Entry {
             texture,
             view,
             bind_group,
-            width,
-            height,
             bytes,
         };
         if let Some(index) = self.free.pop() {
@@ -232,6 +259,11 @@ impl TextureStore {
         self.bytes
     }
 
+    /// Bytes held by the texture named by `handle`, with all its levels.
+    pub(crate) fn bytes_of(&self, handle: TextureHandle) -> u64 {
+        self.get(handle).map_or(0, |entry| entry.bytes)
+    }
+
     /// Number of live textures.
     pub(crate) fn len(&self) -> usize {
         self.slots.len() - self.free.len()
@@ -241,4 +273,15 @@ impl TextureStore {
 /// Bytes of a `width` × `height` texture of [`FORMAT`].
 pub(crate) fn texture_bytes(width: u32, height: u32) -> u64 {
     u64::from(width) * u64::from(height) * BYTES_PER_TEXEL
+}
+
+/// Size of mip `level` of a texture of `size`: halved per level, at least 1.
+pub(crate) fn level_size([width, height]: [u32; 2], level: u32) -> [u32; 2] {
+    let shift = level.min(31);
+    [(width >> shift).max(1), (height >> shift).max(1)]
+}
+
+/// Levels of a full mip chain of a texture of `size`, down to 1 × 1.
+pub(crate) fn level_count([width, height]: [u32; 2]) -> u32 {
+    32 - width.max(height).max(1).leading_zeros()
 }

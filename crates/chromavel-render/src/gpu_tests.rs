@@ -67,7 +67,7 @@ impl Builder {
         self.apply(Op::SetProps { id, patch })
     }
 
-    fn insert(
+    pub(crate) fn insert(
         &mut self,
         parent: ParentRef,
         build: impl FnOnce(NodeId, ParentRef) -> Node,
@@ -344,7 +344,7 @@ fn counting(renderer: &mut Renderer) -> Arc<AtomicU32> {
     productions
 }
 
-fn screen(builder: &Builder, origin: Point) -> RenderRequest<'_> {
+pub(crate) fn screen(builder: &Builder, origin: Point) -> RenderRequest<'_> {
     RenderRequest {
         document: &builder.document,
         page: builder.page,
@@ -575,7 +575,7 @@ fn recovers_from_device_loss() {
     assert_eq!(pixel(&image, 40, 40), [255, 255, 255, 255]);
 }
 
-fn pixel(image: &crate::Image, x: u32, y: u32) -> [u8; 4] {
+pub(crate) fn pixel(image: &crate::Image, x: u32, y: u32) -> [u8; 4] {
     let at = ((y * image.width + x) * 4) as usize;
     let mut rgba = [0; 4];
     rgba.copy_from_slice(&image.rgba[at..at + 4]);

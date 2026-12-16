@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod assets;
 mod cache;
 mod content;
 mod error;
@@ -15,6 +16,8 @@ mod frame;
 mod gpu;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod gpu_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod image_tests;
 mod invalidation;
 mod pipeline;
 mod readback;
@@ -27,9 +30,10 @@ mod swatch;
 mod targets;
 mod texture;
 
+pub use assets::{AssetImage, AssetTexture};
 pub use content::{
-    Content, ContentKey, ContentProducer, NodeKindTag, ProduceContext, ProduceResult, ScaleBucket,
-    SolidRectangleProducer,
+    Content, ContentKey, ContentProducer, IMAGE_PLACEHOLDER, ImageProducer, NodeKindTag,
+    ProduceContext, ProduceResult, ScaleBucket, SolidRectangleProducer,
 };
 pub use error::RenderError;
 pub use gpu::{AdapterPreference, BackendPreference, GpuInfo, create_instance};

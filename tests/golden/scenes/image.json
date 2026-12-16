@@ -1,0 +1,30 @@
+{
+  "description": "SPEC-AST-001 T-5: a 64 \u00d7 64 image node, imported, centered on a white artboard: a one-texel black and white checkerboard on the left, opaque red, green and blue bands and a half-transparent yellow band on the right. The tests draw it at 100%, 25% and 400%.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "ImportImage",
+        "bytes": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAm0lEQVR42u3SsQ2AMBADwB+COnWGYAhGYigmYYgMQQPKEnHBvWS5fuuqqt55qR69RVPJ52fHByCAAAIIIIAAAggggAACCCCAgPXdrj2auID4AAQQQAABBBBAAAEEEEAAAQQQsL77MaKJC4gPQAABBBBAAAEEEEAAAQQQQAAB6/u5tzOZuID4AAQQQAABBBBAAAEEEEAAAQT8UMAHnZfYLCyS3y8AAAAASUVORK5CYII=",
+        "name": "pattern.png"
+      }
+    }
+  ]
+}

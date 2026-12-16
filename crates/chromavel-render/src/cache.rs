@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use chromavel_core::NodeId;
 
 use crate::content::{Content, ContentKey};
-use crate::texture::{TextureHandle, TextureStore, texture_bytes};
+use crate::texture::{TextureHandle, TextureStore};
 
 /// One cached production.
 struct Entry {
@@ -49,11 +49,7 @@ impl ContentCache {
         textures: Vec<TextureHandle>,
         frame: u64,
     ) {
-        let bytes = textures
-            .iter()
-            .filter_map(|handle| store.get(*handle))
-            .map(|entry| texture_bytes(entry.width, entry.height))
-            .sum();
+        let bytes = textures.iter().map(|handle| store.bytes_of(*handle)).sum();
         self.bytes += bytes;
         if let Some(old) = self.entries.insert(
             (node, key),
@@ -86,6 +82,22 @@ impl ContentCache {
             .keys()
             .filter(|(node, _)| nodes.contains(node))
             .copied()
+            .collect();
+        self.remove(store, &keys);
+    }
+
+    /// Drops the entries whose content shows `texture`, which they do not own: an
+    /// asset texture that was evicted or replaced.
+    pub(crate) fn remove_showing(&mut self, store: &mut TextureStore, texture: TextureHandle) {
+        let keys: Vec<(NodeId, ContentKey)> = self
+            .entries
+            .iter()
+            .filter(|(_, entry)| {
+                entry
+                    .content
+                    .is_some_and(|content| content.texture == texture)
+            })
+            .map(|(key, _)| *key)
             .collect();
         self.remove(store, &keys);
     }

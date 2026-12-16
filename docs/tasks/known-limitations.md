@@ -37,6 +37,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-20 | Ungrouping drops the group's own opacity, blend mode and visibility | v0.1 | Undecided |
 | KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.5 |
 | KL-22 | Images cannot be imported in Safari's private windows | v0.1 | Undecided |
+| KL-23 | Emoji are drawn in one color, the text's fill, not in their own colors | v0.1 | Undecided |
 
 ## Details
 
@@ -219,6 +220,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Use a regular Safari window, or another browser.
 
 **Planned.** Undecided; an in-memory store for the session is the likely answer if private windows matter.
+
+### KL-23 — Emoji are drawn in one color
+
+**What you experience.** Emoji in text appear as outlines in the text's color, like other characters, rather than in their usual colors.
+
+**Why.** Color emoji fonts describe glyphs with gradients, layers or embedded bitmaps, which the vector rasterizer does not draw yet. The bundled emoji fallback is Noto Emoji, an outline font ([ADR-010](../architecture/technical-decisions.md#adr-010-text-stack)).
+
+**What to do.** Nothing; emoji are readable and export the same way.
+
+**Planned.** Undecided; with gradient paints in the rasterizer (M5.2) at the earliest.
 
 ## Limitations for self-hosters and integrators
 

@@ -1,0 +1,46 @@
+[package]
+name = "chromavel-text"
+description = "Chromavel text: fonts, shaping and layout (SPEC-TYP-001)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The OQ-03 candidates, for the text-stack spike only (`text-spike`, T-0050).
+parley = { version = "0.14.0", default-features = false, features = ["std"], optional = true }
+skrifa = { version = "0.50.0", default-features = false, features = ["std"], optional = true }
+cosmic-text = { version = "0.19.0", default-features = false, features = ["std"], optional = true }
+unicode-script = { version = "0.5.9", optional = true }
+
+[features]
+# The OQ-03 spike's candidates and benchmark (T-0050); never in a build.
+text-spike = ["dep:parley", "dep:skrifa", "dep:cosmic-text", "dep:unicode-script"]
+
+[lints]
+workspace = true
+
+# The OQ-03 text-stack benchmark (T-0050): `just text-bench`.
+[[example]]
+name = "text_bench"
+required-features = ["text-spike"]
+
+[[example]]
+name = "text_bench_wasm"
+crate-type = ["cdylib"]
+required-features = ["text-spike"]
+
+[[example]]
+name = "text_size_none"
+crate-type = ["cdylib"]
+required-features = ["text-spike"]
+
+[[example]]
+name = "text_size_parley"
+crate-type = ["cdylib"]
+required-features = ["text-spike"]
+
+[[example]]
+name = "text_size_cosmic_text"
+crate-type = ["cdylib"]
+required-features = ["text-spike"]

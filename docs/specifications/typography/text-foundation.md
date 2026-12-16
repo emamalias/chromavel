@@ -53,7 +53,7 @@ Out of scope: editing (SPEC-TYP-002, M3.6); mixed styles, letter spacing, line h
 
 ## 5. Architecture considerations
 
-- Decision: [ADR-010](../../architecture/technical-decisions.md#adr-010-text-stack); library evaluation: [OQ-03](../../architecture/open-questions.md#oq-03-text-stack), resolved by the spike in this milestone.
+- Decision: [ADR-010](../../architecture/technical-decisions.md#adr-010-text-stack), accepted on the T-0050 spike: Parley 0.14 and Skrifa 0.50, system fonts off ([OQ-03](../../architecture/open-questions.md#oq-03-text-stack), resolved).
 - Rendering path: [rendering-engine.md](../../architecture/rendering-engine.md#text). Glyph outlines become `PathDraw` items for the `Rasterizer` of [SPEC-VEC-001](../vector/basic-shapes.md).
 - `chromavel-text` exposes its own types; the layout library's types do not appear in its public API, so the library can be replaced.
 - The font registry belongs to the session. Font bytes arrive through the host like assets; from M5.6 uploaded fonts are assets referenced by the document.
@@ -183,7 +183,7 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 
 ## 13. Implementation checklist
 
-- [ ] 1. Spike: evaluate candidates against the corpus and the geometry API needs; write the ADR.
+- [x] 1. Spike: evaluate candidates against the corpus and the geometry API needs; write the ADR.
 - [ ] 2. `chromavel-text` crate with `FontRegistry` and font registration (T-1).
 - [ ] 3. Select and package the bundled fonts with licenses; loading through the host.
 - [ ] 4. Layout function for auto-width, single style (T-6 subset).
@@ -201,7 +201,7 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Color emoji format support in the chosen glyph renderer | M2.7 spike | Open |
+| 1 | Color emoji format support in the chosen glyph renderer | M2.7 spike | Resolved by the T-0050 spike: none in the MVP; emoji come from Noto Emoji, an outline font, in the text's fill ([ADR-010](../../architecture/technical-decisions.md#adr-010-text-stack), KL-23) |
 | 2 | Should the stored `size` on text nodes be omitted from files and recomputed on load? | M2.8 | Leaning: store it, so files render sensibly in tools without the font |
 | 3 | Hyphenation | M5.5 | Not in the MVP |
 | 4 | Section 5 and open question 2 store the laid-out size in the model, and section 7 sets content through `TextPatch`. The T-0040 review proposes instead that bounds queries take a layout-size provider ([SPEC-ENG-001](../engine/document-model.md#open-questions) open question 3) and that content changes through the ranged `EditText` op ([SPEC-ENG-002](../engine/operations-and-history.md#open-questions) open question 1), both following SPEC-COL-001 | Approval of this specification (T-0051) | The maintainer chose the provider and `EditText` in T-0040 (2026-12-16); sections 5 and 7 and open question 2 change accordingly when this specification is approved |
@@ -212,3 +212,4 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Open question 4: conflicts found in the T-0040 review |
+| 2026-12-16 | Step 1 done (T-0050): ADR-010 accepted; open question 1 resolved |

@@ -131,6 +131,19 @@ raster-bench:
         node -e "const b = require('fs').readFileSync('target/raster_size_$probe.wasm'); console.log('$probe', b.length, 'bytes,', require('zlib').brotliCompressSync(b).length, 'Brotli')"; \
     done
 
+# The OQ-03 text-stack benchmark (T-0050, ADR-010): layout time natively and in WebAssembly, corpus
+# correctness, glyph-position hashes to compare between the builds, and each candidate's Brotli size.
+# CHROMAVEL_SPIKE_FONTS names a directory with the fonts listed in `chromavel_text::spike::FONT_FILES`.
+text-bench:
+    cargo run --release -p chromavel-text --features text-spike --example text_bench
+    cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-text --features text-spike --example text_bench_wasm
+    node crates/chromavel-text/examples/text_bench_wasm.mjs target/wasm32-unknown-unknown/wasm-release/examples/text_bench_wasm.wasm "$CHROMAVEL_SPIKE_FONTS"
+    cargo build --target wasm32-unknown-unknown --profile wasm-release -p chromavel-text --features text-spike --example text_size_none --example text_size_parley --example text_size_cosmic_text
+    for probe in none parley cosmic_text; do \
+        pnpm exec wasm-opt -Oz --all-features target/wasm32-unknown-unknown/wasm-release/examples/text_size_$probe.wasm -o target/text_size_$probe.wasm; \
+        node -e "const b = require('fs').readFileSync('target/text_size_$probe.wasm'); console.log('$probe', b.length, 'bytes,', require('zlib').brotliCompressSync(b).length, 'Brotli')"; \
+    done
+
 # SIZE_BASELINE may name the report of main, for the change column; the report goes to target/size-report/.
 # Brotli sizes of the production build against the NFR-10 and NFR-11 budgets; fails when over (SPEC-ENG-003 T-13).
 size-check: build-web

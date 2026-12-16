@@ -24,7 +24,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [007](#adr-007-node-tree-with-stable-ids-mutated-only-by-reversible-ops) | Node tree, stable IDs, reversible ops | Accepted | — |
 | [008](#adr-008-project-file-is-a-zip-container-with-json-and-content-addressed-assets) | ZIP container with JSON document and content-addressed assets | Accepted | — |
 | [009](#adr-009-color-pipeline) | sRGB working space, gamma-space compositing, linear-light filters | Proposed | M2.4, M4.1 |
-| [010](#adr-010-text-stack) | Parley and Skrifa for text | Proposed | M2.7 |
+| [010](#adr-010-text-stack) | Parley and Skrifa for text, system fonts off; monochrome emoji in the MVP | Accepted | M2.7 spike (T-0050) |
 | [011](#adr-011-frontend-stack) | React, TypeScript, Vite, Zustand, React Aria Components, CSS Modules | Accepted | — |
 | [012](#adr-012-the-mvp-is-local-first-with-no-backend) | MVP is local-first without a backend | Accepted | — |
 | [013](#adr-013-backend-stack) | Axum, SQLx and PostgreSQL, object storage abstraction, REST | Accepted | — |
@@ -207,13 +207,59 @@ Every configuration started, rendered, recovered from two device losses without 
 
 ## ADR-010: Text stack
 
-**Status:** Proposed — confirm in [M2.7](../roadmap/phase-02-core-engine.md#m27--text-foundation) · **Date:** 2026-12-15
+**Status:** Accepted 2026-12-16 on the M2.7 text-stack spike (T-0050), under the maintainer's standing instruction of 2026-12-16 ([OQ-03](open-questions.md#oq-03-text-stack)) · **Date:** 2026-12-15
 
-**Decision:** Use the Linebender text stack: Parley for layout (shaping, bidirectional text, line breaking, font fallback) and Skrifa for font data and glyph outlines. Glyphs are drawn as vector outlines through the rasterizer of ADR-004. All of it sits behind `chromavel-text`'s own API. Fonts are supplied to the engine as bytes; the engine never queries system fonts in the browser.
+**Decision:** Use the Linebender text stack: **Parley 0.14** for layout (shaping through HarfRust, bidirectional text, line breaking, alignment, font selection and fallback through Fontique, caret and selection geometry) and **Skrifa 0.50** for font data and glyph outlines. Glyphs are drawn as vector outlines through the rasterizer of ADR-004. All of it sits behind `chromavel-text`'s own API. Fonts are supplied to the engine as bytes; Fontique's system-font access is off (`default-features = false`, `CollectionOptions::system_fonts = false`), so the engine never queries system fonts on any platform. Parley's dictionary-based breaking of Thai, Khmer, Lao and Myanmar (`complex-scripts`) is not enabled in the MVP. Emoji render from a monochrome outline font (Noto Emoji); color glyph formats are not drawn ([KL-23](../tasks/known-limitations.md#kl-23--emoji-are-drawn-in-one-color)).
 
-**Alternatives:** `cosmic-text` (includes editing primitives; evaluate in the same spike). Browser text rendering through Canvas 2D (not portable, cannot match native output, no outlines for effects).
+**Alternatives:** `cosmic-text` 0.19 (measured in the same spike, below: correct on the corpus, 37% smaller, but half as fast, no line height from the font, fallback lists of static family names, and no per-run variation coordinates for drawing variable-font outlines). Browser text rendering through Canvas 2D (not portable, cannot match native output, no outlines for effects).
 
-**Consequences:** Identical text on every platform and in exports; text-on-path and outline effects become possible. Costs: all editing behavior (caret, selection, IME) is Chromavel's responsibility, and the libraries are still evolving ([OQ-03](open-questions.md#oq-03-text-stack)).
+**Consequences:** Identical text on every platform and in exports: the spike's glyph positions were bit-identical between the native and WebAssembly builds. Text-on-path and outline effects become possible. Costs: all editing behavior (caret movement, selection, IME) is Chromavel's responsibility on top of Parley's geometry; Parley and Skrifa are 0.x and break their APIs between releases, so only `chromavel-text` may name them; the stack adds about 430 KB Brotli to the engine (NFR-10 allows 3 MB; the engine was about 1,075 KB); color emoji need a color-glyph renderer later.
+
+### Spike report (M2.7, 2026-12-16)
+
+**What ran.** Both candidates behind one trait in `crates/chromavel-text/src/spike/` (`text-spike` feature), over the same fonts with system fonts off: Inter (variable) as the requested family, and Noto Sans Arabic, Hebrew, Devanagari, SC and Noto Emoji as script and emoji fallbacks. `just text-bench` lays out the corpus and two 5,000-character paragraphs natively and in WebAssembly in Node, and measures each candidate's Brotli size over a baseline probe. Native: release build on an AMD Ryzen 7 7700 desktop (x86-64), Linux. WebAssembly: Node 26 (V8), the engine's `wasm-release` profile (`opt-level = "z"`, LTO, `simd128`). The median of 20 runs after 3 warm-up runs, each building the layout from the text (shaping included).
+
+| Scenario (median ms) | Parley native | cosmic-text native | Parley Wasm | cosmic-text Wasm |
+| --- | ---: | ---: | ---: | ---: |
+| 5,000 Latin characters, wrapped at 600 units | 0.84 | 1.87 | **2.34** | 3.92 |
+| 5,000 mixed-script characters (Latin, Arabic, Hebrew, Devanagari, CJK), wrapped | 1.01 | 2.69 | 2.94 | 5.77 |
+| 5,000 Latin characters, auto-width | 0.81 | 1.87 | 2.27 | 3.76 |
+| The nine corpus samples | 0.17 | 0.27 | 0.54 | 0.62 |
+
+SPEC-TYP-001 TR-1 allows 20 ms for 5,000 characters in WebAssembly; Parley needs about an eighth of it.
+
+**Correctness on the corpus** (32 units; both candidates):
+
+| Sample | Result |
+| --- | --- |
+| Latin, wrapped at 400 | 3 lines; ligatures and kerning applied; no `.notdef` glyph |
+| Arabic, Hebrew | Shaped, joined (Arabic), right-to-left runs in visual order; no `.notdef` |
+| Devanagari | Conjuncts and reordered vowel signs shaped; no `.notdef` |
+| CJK, wrapped at 170 | Breaks between ideographs (5 lines, none wider than the box); no `.notdef` |
+| Emoji with a skin tone, a ZWJ family and a flag | Fall back to the emoji font; no `.notdef` |
+| Mixed direction ("Version 2 of שלום עולם ships with مرحبا today.") | Each right-to-left run reordered inside the left-to-right paragraph |
+| One 34-letter word in a 120-unit box | Broken inside the word (5 lines, widest 118.2) |
+| Explicit and trailing line breaks | 5 lines, the last one empty |
+| "Weight" at 400 and 700 in variable Inter | 105.33 and 111.20 units: the weight axis is applied, without synthesis |
+
+Line heights differ: Parley takes them from the font's metrics (an Arabic line is 67.6 units at size 32, as Noto Sans Arabic asks), as SPEC-TYP-001 FR-8 requires; `cosmic-text` uses one line height that the caller supplies (38.4 here). Caret positions at every cluster boundary of "office café AV" (a ligature, a combining mark, kerning), the hit test just right of each caret, and the selection rectangle were identical in both; both treat "é" with its combining accent as one cluster.
+
+**Identical output across builds (TR-3).** A hash of every glyph's ID, line and position bits per corpus sample was the same natively and in WebAssembly for all nine samples, for both candidates.
+
+**Size.** Each candidate alone in a WebAssembly probe that lays out a wrapped, centered line, places a caret and reads every glyph's outline with Skrifa (`examples/text_size_*`), after `wasm-opt -Oz`, Brotli, minus a probe that only takes font bytes (4.9 KB):
+
+| Candidate | Raw | Brotli over the baseline |
+| --- | ---: | ---: |
+| Parley 0.14 + Skrifa 0.50 | 1,250 KB | +428 KB |
+| `cosmic-text` 0.19 (its Skrifa 0.40) | 858 KB | +269 KB |
+
+Most of Parley's extra size is ICU4X's segmentation and normalization data.
+
+**APIs the specification needs (FR-12).** Parley: `Layout::lines` with per-line metrics, `Cursor::from_byte_index(..).geometry`, `Cursor::from_point`, `Selection::geometry`, alignment `Start`, `End`, `Center` and `Justify` with direction-aware start and end, `OverflowWrap::Anywhere` for long words, per-script fallback (`FallbackKey`) and an emoji family, and each glyph run's font, size and normalized variation coordinates, which Skrifa needs to draw a variable font's outline at the chosen weight. Parley reports synthetic bold and oblique as a suggestion only; `chromavel-text` ignores it (FR-9). `cosmic-text`: `Buffer::hit`, `cursor_position`, `LayoutRun::highlight` and `Align`; fallback through a trait returning `&'static str` family names, and glyphs carry a font ID and weight but no variation coordinates.
+
+**Color emoji (OQ-03's related unknown).** Skrifa reads COLRv0 and COLRv1 paint graphs and bitmap strikes (CBDT, sbix), but drawing them needs gradients, clips and images in the rasterizer, which SPEC-VEC-001's `Rasterizer` does not have. The MVP uses Noto Emoji, an outline font, and draws emoji in the text's fill color (KL-23).
+
+**License and maintenance.** Parley, Fontique, Skrifa, Read-fonts, HarfRust, ICU4X and `cosmic-text`: Apache-2.0, MIT, or Unicode-3.0 (ICU4X data); `cargo deny check licenses bans` passes. Parley and Skrifa are developed by the Linebender organization (as `vello_cpu`, ADR-024) and used by Chromium (Skrifa) and Xilem; both are 0.x.
 
 ## ADR-011: Frontend stack
 

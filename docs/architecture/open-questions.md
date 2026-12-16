@@ -10,7 +10,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | --- | --- | --- | --- |
 | [OQ-01](#oq-01-project-license) | Project license | **Resolved: MIT** | — |
 | [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | **Resolved: `vello_cpu`** | — |
-| [OQ-03](#oq-03-text-stack) | Text stack | M2.7 | Text |
+| [OQ-03](#oq-03-text-stack) | Text stack | **Resolved: Parley and Skrifa** | — |
 | [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
 | [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | Measured in M1.4; tracked on every pull request | Load time |
 | [OQ-06](#oq-06-float-render-targets-on-webgl2) | Float render targets on WebGL2 | **Resolved: float where renderable, 8-bit with dithering otherwise** | — |
@@ -65,6 +65,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 **Default if the spike is inconclusive:** `tiny-skia`, because stability matters more than speed for the MVP and the trait boundary allows replacement.
 
 ## OQ-03: Text stack
+
+**Resolved 2026-12-16:** Parley 0.14 with Skrifa 0.50, system fonts off, monochrome emoji, after the T-0050 spike, under the maintainer's standing instruction of 2026-12-16. ADR-010 is accepted with the measurements ([spike report](technical-decisions.md#spike-report-m27-2026-12-16)); color emoji are [KL-23](../tasks/known-limitations.md#kl-23--emoji-are-drawn-in-one-color). The question as planned is kept below for the record.
 
 **Why it matters:** see [ADR-010](technical-decisions.md#adr-010-text-stack).
 

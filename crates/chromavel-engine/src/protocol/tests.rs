@@ -226,6 +226,17 @@ fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
         &Command::Duplicate { ids: Some(vec![a]) },
         json!({ "type": "Duplicate", "ids": [a.to_string()] }),
     );
+    for (mode, wire) in [
+        (SelectMode::Replace, "Replace"),
+        (SelectMode::Add, "Add"),
+        (SelectMode::Toggle, "Toggle"),
+        (SelectMode::Remove, "Remove"),
+    ] {
+        round_trip(
+            &Command::Select { ids: vec![a], mode },
+            json!({ "type": "Select", "ids": [a.to_string()], "mode": wire }),
+        );
+    }
     round_trip(&Command::Undo, json!({ "type": "Undo" }));
     round_trip(&Command::Redo, json!({ "type": "Redo" }));
 }

@@ -7,7 +7,7 @@ use chromavel_core::{
 };
 
 use super::*;
-use crate::protocol::{NewNode, ReorderTarget, codes};
+use crate::protocol::{NewNode, ReorderTarget, SelectMode, codes};
 
 fn session_with_document() -> (Session, NodeId) {
     let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
@@ -580,4 +580,106 @@ fn t14_labels_are_the_documented_codes() {
             "command.duplicate"
         ]
     );
+}
+
+fn select(session: &mut Session, ids: &[NodeId], mode: SelectMode) {
+    session
+        .dispatch(Command::Select {
+            ids: ids.to_vec(),
+            mode,
+        })
+        .unwrap();
+}
+
+#[test]
+fn select_modes_combine_with_the_selection_in_document_order() {
+    let (mut session, _artboard, [a, b, c, d]) = four();
+    select(&mut session, &[c, a], SelectMode::Replace);
+    assert_eq!(session.selection(), [a, c]);
+    select(&mut session, &[d, a], SelectMode::Add);
+    assert_eq!(session.selection(), [a, c, d]);
+    select(&mut session, &[a, b, b], SelectMode::Toggle);
+    assert_eq!(session.selection(), [b, c, d]);
+    select(&mut session, &[c, a], SelectMode::Remove);
+    assert_eq!(session.selection(), [b, d]);
+    select(&mut session, &[], SelectMode::Replace);
+    assert!(session.selection().is_empty());
+}
+
+#[test]
+fn select_is_not_a_document_change_and_not_undoable() {
+    let (mut session, _artboard, [a, _, c, _]) = four();
+    let revision = doc(&session).revision();
+    let history = session.history().state();
+    select(&mut session, &[a], SelectMode::Replace);
+    assert_eq!(doc(&session).revision(), revision);
+    assert_eq!(session.history().state(), history);
+    // Undo reverts the last insert, not the selection change, and restores
+    // the selection before that step: the node inserted before it.
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(session.selection(), [c]);
+}
+
+#[test]
+fn select_of_an_unknown_node_fails_and_changes_nothing() {
+    let (mut session, _artboard, [a, ..]) = four();
+    select(&mut session, &[a], SelectMode::Replace);
+    let before = snapshot(&session);
+    let error = session
+        .dispatch(Command::Select {
+            ids: vec![NodeId::from_raw(0xdead)],
+            mode: SelectMode::Add,
+        })
+        .unwrap_err();
+    assert_eq!(error.code, "op.node_not_found");
+    assert_eq!(snapshot(&session), before);
+}
+
+#[test]
+fn select_without_a_document() {
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    session
+        .dispatch(Command::Select {
+            ids: vec![],
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    let error = session
+        .dispatch(Command::Select {
+            ids: vec![NodeId::from_raw(1)],
+            mode: SelectMode::Replace,
+        })
+        .unwrap_err();
+    assert_eq!(error.code, codes::NO_DOCUMENT);
+}
+
+#[test]
+fn undo_drops_restored_selection_entries_that_no_longer_exist() {
+    let (mut session, _artboard, [a, b, ..]) = four();
+    select(&mut session, &[a, b], SelectMode::Replace);
+    session
+        .dispatch(Command::SetProps {
+            ids: None,
+            patch: opacity(0.5),
+        })
+        .unwrap();
+    // `b` removed outside history, as a remote change would.
+    let doc = session.document.as_mut().unwrap();
+    let tx = Transaction {
+        id: TransactionId::generate(&mut session.ids),
+        origin: Origin {
+            actor: session.actor,
+            session: session.id,
+            kind: OriginKind::Remote,
+        },
+        base_revision: doc.revision(),
+        ops: vec![Op::RemoveNode { id: b }],
+        label: Label::new("test"),
+        undoable: true,
+    };
+    doc.apply_transaction(&tx, ApplyMode::Strict, &mut session.ids)
+        .unwrap();
+
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(session.selection(), [a]);
 }

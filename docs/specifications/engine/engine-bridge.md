@@ -454,7 +454,7 @@ M2.3:
 
 - [x] 7. `Session` skeleton in `chromavel-engine` with `Host` and its random source, the ID generator and the error model (op errors with `opIndex` and subject); `Bridge` holds the session; `NewDocument` with FR-13 numbering; `CommandOutcome` on the wire and `EngineClient.dispatch`; the `typescript` feature of `chromavel-core` and the generated document-data types, `NodeId` and `Paint` so far (T-1, T-8). The command registry moves to step 8 with its first resolver, `SessionConfig.readOnly` to step 13 and `ApplyOutcome::Rejected` to step 14, where each is first used.
 - [x] 8. The command registry; command resolvers for the initial set, one at a time with tests: `InsertNode`, `DeleteNodes`, `SetProps`, `Reorder`, `Group`, `Ungroup`, `Duplicate` with public construction of containers with children ([T-0130](../../tasks/backlog.md)); `Undo` and `Redo`; history labels in the message catalog (T-14, T-2 natively). Done in [T-0135](../../tasks/backlog.md) and [T-0136](../../tasks/backlog.md); T-2 runs with the shared script (step 15).
-- [ ] 9. Selection state and `Select`; selection filtered after undo, redo and remote changes.
+- [ ] 9. Selection state and `Select`; selection filtered after undo, redo and remote changes. Done so far: the selection, `Select` and filtering after undo and redo ([T-0135](../../tasks/backlog.md), [T-0137](../../tasks/backlog.md)); filtering after remote changes comes with `apply_remote` in step 14.
 - [ ] 10. View-model builder with incremental patches and revisions; `GetViewModel`; `GetNodeProps` (T-4 natively).
 - [ ] 11. Zustand stores and patch application in `engine-client`, with snapshot recovery on a revision gap (T-7).
 - [ ] 12. UI-driven interaction commands (T-16).

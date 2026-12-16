@@ -19,7 +19,7 @@ use chromavel_core::{
 use super::{
     Capabilities, Command, CommandOutcome, EngineError, EngineEvent, EngineInfo, ErrorParam,
     FromEngine, GraphicsBackend, NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult,
-    ReorderTarget, RequestId, ResultValue, SessionConfig, Severity, ToEngine,
+    ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity, ToEngine,
 };
 
 #[cfg(feature = "test-hooks")]
@@ -77,6 +77,7 @@ fn generate() -> String {
     declare::<RequestId>(&mut out, &cfg);
     declare::<NewNode>(&mut out, &cfg);
     declare::<ReorderTarget>(&mut out, &cfg);
+    declare::<SelectMode>(&mut out, &cfg);
     // Document data, in op format (section 5, "Document data on the wire").
     declare::<NodeId>(&mut out, &cfg);
     declare::<PageId>(&mut out, &cfg);

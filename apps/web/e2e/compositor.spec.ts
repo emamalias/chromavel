@@ -19,7 +19,16 @@ const GOLDEN = new URL("../../../tests/golden/", import.meta.url);
 
 /** Golden references, their scene scripts and how `crates/chromavel-cli/tests/golden.rs` draws them. */
 const CASES: { name: string; scene: string; job: (script: string) => CompositorJob }[] = [
-  ...["order", "nested-transforms", "clipping", "group-opacity", "premultiplied"].map((name) => ({
+  ...[
+    "order",
+    "nested-transforms",
+    "clipping",
+    "group-opacity",
+    "premultiplied",
+    "image-100",
+    "image-25",
+    "image-400",
+  ].map((name) => ({
     name,
     scene: name,
     job: (script: string): CompositorJob => ({

@@ -56,6 +56,7 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | TD-35 | The M1.4 rendering spike (`chromavel_render::spike`, `RenderSpike` in `chromavel-wasm`, its worker, `/dev/render-spike`, `chromavel render --scene spike` and the `spike-scene` golden reference) stays beside the compositor | Rendering | M2.4 | M3.1: the editor canvas renders documents through the compositor; remove the spike and its tests | Open |
 | TD-36 | Targets larger than the device's maximum texture dimension fail with `render.target_too_large` instead of being rendered in tiles (SPEC-RND-001 TR-7); screen targets are clamped to the limit (`crates/chromavel-render/src/renderer.rs`) | Rendering | M2.4 | M3.12: export of large artboards needs tiling | Open |
 | TD-37 | The compositor's browser golden run (`CompositorHarness` and `CompositorReadback` in `chromavel-wasm`, with `chromavel_engine::script` and `serde_json`) is compiled into every engine build, about 56 KiB Brotli, because the generated TypeScript types of both builds must agree | Rendering | M2.4 | M3.1: the editor canvas renders through the session; run the golden scenes through it and remove the harness with the spike (TD-35) | Open |
+| TD-38 | One job worker performs every host request in arrival order, so a decode waits behind a long import (`packages/engine-client/src/jobs/serve.ts`) | Assets | M2.5 | T-0091 or M3.5: a measured import or decode delay; run jobs in a small pool of workers | Open |
 
 ## Notes on selected entries
 

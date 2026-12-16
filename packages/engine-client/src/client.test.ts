@@ -18,6 +18,7 @@ import {
   type EngineEvent,
   type EngineInfo,
   type FromEngine,
+  type HostRequest,
   type LayerRow,
   PROTOCOL_VERSION,
   type ToEngine,
@@ -35,12 +36,14 @@ const options: EngineClientOptions = { config: { locale: "en", debug: false, rea
 
 class FakeTransport implements EngineTransport {
   readonly sent: ToEngine[] = [];
+  readonly transfers: Transferable[][] = [];
   terminated = false;
   #onMessage: (message: FromEngine) => void = () => undefined;
   #onError: (detail: string) => void = () => undefined;
 
-  send(message: ToEngine): void {
+  send(message: ToEngine, transfer: Transferable[] = []): void {
     this.sent.push(message);
+    this.transfers.push(transfer);
   }
 
   listen(onMessage: (message: FromEngine) => void, onError: (detail: string) => void): void {
@@ -463,5 +466,72 @@ describe("t7 view models", () => {
     transport.reply(event({ model: "Selection", revision: 3, state: { ids: [], bounds: null } }));
     expect(transport.queryIds()).toEqual([1, 2]);
     expect(client.viewModels.selection.getState().revision).toBe(0);
+  });
+});
+
+describe("host requests (SPEC-AST-001, ADR-023)", () => {
+  const request: HostRequest = {
+    type: "Job",
+    job: { type: "DecodeImage", hash: "ab".repeat(32), maxDimension: 8192 },
+  };
+  const decode: FromEngine = {
+    kind: "host_request",
+    id: 4,
+    request,
+  };
+
+  test("are performed by the host and answered with host_reply, moving the pixels", async () => {
+    const pixels = new Uint8Array(4);
+    const requests: HostRequest[] = [];
+    const transport = new FakeTransport();
+    EngineClient.start(transport, {
+      ...options,
+      host: (request) => {
+        requests.push(request);
+        return Promise.resolve({
+          type: "Decoded",
+          image: { width: 1, height: 1, levels: 1, pixels },
+        });
+      },
+    });
+    transport.ready();
+    transport.reply(decode);
+    await vi.runAllTimersAsync();
+    expect(requests).toEqual([request]);
+    const reply = transport.sent.at(-1);
+    expect(reply?.kind).toBe("host_reply");
+    expect(reply?.kind === "host_reply" && reply.id).toBe(4);
+    expect(transport.transfers.at(-1)).toEqual([pixels.buffer]);
+  });
+
+  test("without a host are answered asset.storage_failed", async () => {
+    const transport = new FakeTransport();
+    EngineClient.start(transport, options);
+    transport.ready();
+    transport.reply(decode);
+    await vi.runAllTimersAsync();
+    const reply = transport.sent.at(-1);
+    expect(
+      reply?.kind === "host_reply" && reply.reply.type === "Failed" && reply.reply.error.code,
+    ).toBe("asset.storage_failed");
+  });
+
+  test("a host that rejects is answered with a failure, and a disposed client sends nothing", async () => {
+    const transport = new FakeTransport();
+    const client = EngineClient.start(transport, {
+      ...options,
+      host: () => Promise.reject(new Error("boom")),
+    });
+    transport.ready();
+    transport.reply(decode);
+    await vi.runAllTimersAsync();
+    const reply = transport.sent.at(-1);
+    expect(reply?.kind === "host_reply" && reply.reply.type).toBe("Failed");
+    const sent = transport.sent.length;
+    client.dispose();
+    transport.reply(decode);
+    await vi.runAllTimersAsync();
+    expect(transport.sent.filter((message) => message.kind === "host_reply")).toHaveLength(1);
+    expect(transport.sent.length).toBe(sent + 1);
   });
 });

@@ -15,7 +15,7 @@ export interface EngineModule {
 
 /** The part of the worker's global scope the worker uses. */
 export interface WorkerScope {
-  postMessage(message: FromEngine): void;
+  postMessage(message: FromEngine, transfer?: Transferable[]): void;
   addEventListener(type: "message", listener: (event: MessageEvent) => void): void;
 }
 
@@ -63,7 +63,14 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
       fatal({ code: "engine.panic", severity: "fatal", debug: panicMessage ?? describe(reason) });
       return;
     }
-    for (const reply of replies) scope.postMessage(reply);
+    for (const reply of replies) {
+      // Imported bytes move to the main thread rather than being copied (SPEC-AST-001).
+      const transfer =
+        reply.kind === "host_request" && reply.request.job.type === "ImportAsset"
+          ? [reply.request.job.bytes.buffer]
+          : [];
+      scope.postMessage(reply, transfer);
+    }
   }
 
   scope.addEventListener("message", (event) => {

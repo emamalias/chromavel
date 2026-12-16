@@ -1,8 +1,8 @@
 {
-  "description": "SPEC-AST-001 T-5: a 64 \u00d7 64 image node, imported, centered on a white artboard: a one-texel black and white checkerboard on the left, opaque red, green and blue bands and a half-transparent yellow band on the right. The tests draw it at 100%, 25% and 400%.",
+  "description": "SPEC-AST-001 T-5: a 64 \u00d7 64 image node, imported, centered on a white artboard: a one-texel black and white checkerboard on the left, opaque red, green and blue bands and a half-transparent yellow band on the right; drawn at 25%, sampled through its mip chain.",
   "view": {
-    "origin": [-28, -28],
-    "zoom": 1
+    "origin": [-412, -412],
+    "zoom": 0.25
   },
   "steps": [
     {

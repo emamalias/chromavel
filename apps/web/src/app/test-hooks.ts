@@ -8,6 +8,8 @@ import {
   type DocumentInfo,
   type EngineClient,
   type HistoryState,
+  type HostReply,
+  type JobHost,
   type LayerRow,
   type Query,
   type QueryResult,
@@ -40,6 +42,36 @@ export interface TestHooks {
   /** The `ViewModel` patches received since the last call. */
   takePatches(): ViewModelPatch[];
   timeLayerSnapshot(): Promise<SnapshotTiming>;
+  /** The job worker and its OPFS asset store (SPEC-AST-001). */
+  assets: {
+    /** Stored hashes. */
+    list(): Promise<string[]>;
+    /** The store conformance cases on a scratch OPFS store; `null` when all pass. */
+    conformance(): Promise<string | null>;
+    /** A `DecodeImage` job, without its pixels. */
+    decode(hash: string, maxDimension: number): Promise<DecodeSummary>;
+  };
+}
+
+/** A `DecodeImage` reply, with the pixels' length instead of the pixels. */
+export type DecodeSummary =
+  | { type: "Decoded"; width: number; height: number; levels: number; bytes: number }
+  | { type: "Failed"; code: string };
+
+function summary(reply: HostReply): DecodeSummary {
+  switch (reply.type) {
+    case "Decoded":
+    case "Imported":
+      return {
+        type: "Decoded",
+        width: reply.image.width,
+        height: reply.image.height,
+        levels: reply.image.levels,
+        bytes: reply.image.pixels.length,
+      };
+    case "Failed":
+      return { type: "Failed", code: reply.error.code };
+  }
 }
 
 declare global {
@@ -48,7 +80,7 @@ declare global {
   }
 }
 
-export function installTestHooks(client: EngineClient): void {
+export function installTestHooks(client: EngineClient, jobs: JobHost | null): void {
   client.ready.then(
     () => {
       if (client.capabilities?.testHooks !== true) return;
@@ -70,6 +102,20 @@ export function installTestHooks(client: EngineClient): void {
           const taken = patches;
           patches = [];
           return taken;
+        },
+        assets: {
+          list: () => jobs?.list() ?? Promise.resolve([]),
+          conformance: () => jobs?.conformance() ?? Promise.resolve("no job worker"),
+          decode: async (hash, maxDimension) =>
+            summary(
+              (await jobs?.run({
+                type: "Job",
+                job: { type: "DecodeImage", hash, maxDimension },
+              })) ?? {
+                type: "Failed",
+                error: { code: "no job worker", severity: "error" },
+              },
+            ),
         },
         timeLayerSnapshot: async () => {
           const start = performance.now();

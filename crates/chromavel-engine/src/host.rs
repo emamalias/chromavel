@@ -5,7 +5,10 @@ use chromavel_imaging::Limits;
 
 use crate::assets::{AssetStore, MemoryStore};
 use crate::jobs;
-use crate::protocol::{HostRequest, HostRequestId, Job};
+use chromavel_core::Document;
+use chromavel_render::{AssetImage, Renderer};
+
+use crate::protocol::{EngineError, HostReply, HostRequest, HostRequestId, Job, Severity, codes};
 use crate::session::Session;
 
 /// Performs host requests synchronously against an asset store.
@@ -79,5 +82,48 @@ impl LocalHost {
             session.host_reply(id, reply);
         }
         self.run(session);
+    }
+
+    /// Decodes every image asset of `document` from the store and uploads it
+    /// to `renderer`, for renderers that draw outside a session (exports, the
+    /// golden scenes): without it, image nodes draw their placeholders.
+    ///
+    /// # Errors
+    ///
+    /// The first asset whose decode fails (`asset.missing` for bytes the store
+    /// lacks), or `asset.decode_failed` for an upload the renderer refuses.
+    pub fn upload_images(
+        &mut self,
+        renderer: &mut Renderer,
+        document: &Document,
+    ) -> Result<(), EngineError> {
+        let max_dimension = Limits::WORKING_DIMENSION.min(renderer.info().max_texture_dimension_2d);
+        for asset in document.assets().filter(|asset| asset.image().is_some()) {
+            let request = HostRequest::Job {
+                job: Job::DecodeImage {
+                    hash: asset.hash(),
+                    max_dimension,
+                },
+            };
+            match jobs::run(request, &mut *self.store, &self.limits) {
+                HostReply::Decoded { image } => renderer
+                    .upload_image(
+                        asset.hash(),
+                        &AssetImage {
+                            width: image.width,
+                            height: image.height,
+                            levels: image.levels,
+                            pixels: &image.pixels,
+                        },
+                    )
+                    .map_err(|error| {
+                        EngineError::new(codes::ASSET_DECODE_FAILED, Severity::Error)
+                            .with_debug(error.to_string())
+                    })?,
+                HostReply::Failed { error } => return Err(error),
+                HostReply::Imported { .. } => {}
+            }
+        }
+        Ok(())
     }
 }

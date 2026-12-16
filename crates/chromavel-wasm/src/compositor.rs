@@ -119,13 +119,13 @@ impl CompositorHarness {
         height_px: u32,
         device_pixel_ratio: f64,
     ) -> Result<CompositorReadback, JsValue> {
-        let scripted = script::run(script).map_err(js_error)?;
+        let mut scripted = script::run(script).map_err(js_error)?;
         let viewport = scripted.view.ok_or_else(|| {
             js_error(ScriptError::Format("the script names no `view`".to_owned()))
         })?;
         self.renderer
             .resize(width_px, height_px, device_pixel_ratio);
-        self.read(&scripted, |_| Some(RenderMode::Screen { viewport }))
+        self.read(&mut scripted, |_| Some(RenderMode::Screen { viewport }))
     }
 
     /// Exports the first artboard of the first page of the document `script` builds at
@@ -136,8 +136,8 @@ impl CompositorHarness {
     /// Throws a `RenderSpikeError`: `script.invalid` for a script that fails or has no
     /// artboard, a renderer error otherwise.
     pub fn export(&mut self, script: &str, scale: f64) -> Result<CompositorReadback, JsValue> {
-        let scripted = script::run(script).map_err(js_error)?;
-        self.read(&scripted, |artboard| {
+        let mut scripted = script::run(script).map_err(js_error)?;
+        self.read(&mut scripted, |artboard| {
             Some(RenderMode::Export {
                 area: ExportArea::Artboard(artboard?),
                 scale,
@@ -148,12 +148,22 @@ impl CompositorHarness {
 
     fn read(
         &mut self,
-        scripted: &Scripted,
+        scripted: &mut Scripted,
         mode: impl FnOnce(Option<NodeId>) -> Option<RenderMode>,
     ) -> Result<CompositorReadback, JsValue> {
         let missing =
             |what: &str| js_error(ScriptError::Format(format!("the script has no {what}")));
         let document = scripted.session.document().ok_or_else(|| missing("page"))?;
+        // The script's imports are in its in-memory store; decode them as a job would.
+        scripted
+            .host
+            .upload_images(&mut self.renderer, document)
+            .map_err(|error| {
+                js_error(SpikeError {
+                    code: "asset.decode_failed",
+                    debug: format!("{}: {}", error.code, error.debug.unwrap_or_default()),
+                })
+            })?;
         let page = *document.pages().first().ok_or_else(|| missing("page"))?;
         let artboard = document.page(page).and_then(|page| {
             page.children().iter().copied().find(|&id| {

@@ -11,6 +11,8 @@ import {
   type EngineEvent,
   type EngineInfo,
   type FromEngine,
+  type HostReply,
+  type HostRequest,
   PROTOCOL_VERSION,
   type Query,
   type QueryResult,
@@ -25,7 +27,8 @@ import { createViewModelStores, type ViewModelStores, ViewModelSync } from "./vi
  * `listen` is called once, before the first `send`.
  */
 export interface EngineTransport {
-  send(message: ToEngine): void;
+  /** `transfer` lists buffers of `message` that may be moved rather than copied. */
+  send(message: ToEngine, transfer?: Transferable[]): void;
   /** `onError` reports a transport failure, such as a worker script that did not load. */
   listen(onMessage: (message: FromEngine) => void, onError: (detail: string) => void): void;
   terminate(): void;
@@ -51,6 +54,11 @@ export interface EngineClientOptions {
   requestTimeoutMs?: number;
   /** Without `ready` this long after `init`, the client fails with `bridge.load_failed`. */
   readyTimeoutMs?: number;
+  /**
+   * Performs the engine's host requests (ADR-023), in the browser the job worker's
+   * `JobHost.run`. Without it, every request is answered `asset.storage_failed`.
+   */
+  host?: (request: HostRequest) => Promise<HostReply>;
 }
 
 /** SPEC-ENG-003, "Errors". */
@@ -74,6 +82,7 @@ export class EngineClient {
 
   readonly #transport: EngineTransport;
   readonly #requestTimeoutMs: number;
+  readonly #host: (request: HostRequest) => Promise<HostReply>;
   readonly #sync: ViewModelSync;
   #status: EngineStatus = "starting";
   #info: EngineInfo | null = null;
@@ -120,6 +129,7 @@ export class EngineClient {
       );
     });
     this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.#host = options.host ?? noHost;
     this.ready = new Promise<void>((resolve, reject) => {
       this.#resolveReady = resolve;
       this.#rejectReady = reject;
@@ -252,7 +262,27 @@ export class EngineClient {
       case "fatal":
         this.#fail(message.error);
         return;
+      case "host_request":
+        this.#perform(message.id, message.request);
+        return;
     }
+  }
+
+  /** Performs a host request and sends its reply, moving the pixels rather than copying them. */
+  #perform(id: number, request: HostRequest): void {
+    this.#host(request)
+      .catch((reason: unknown) => noHost(request, String(reason)))
+      .then(
+        (reply) => {
+          if (this.#status !== "ready") return;
+          const transfer =
+            reply.type === "Imported" || reply.type === "Decoded"
+              ? [reply.image.pixels.buffer]
+              : [];
+          this.#transport.send({ kind: "host_reply", id, reply }, transfer);
+        },
+        () => undefined,
+      );
   }
 
   #onReady(protocol: number, info: EngineInfo, capabilities: Capabilities): void {
@@ -305,6 +335,14 @@ export class EngineClient {
     const handlers = this.#eventHandlers[event.type] as Set<(event: EngineEvent) => void>;
     for (const handler of handlers) handler(event);
   }
+}
+
+/** The answer to host requests when no host performs them. */
+function noHost(_request: HostRequest, debug = "no host performs requests"): Promise<HostReply> {
+  return Promise.resolve({
+    type: "Failed",
+    error: { code: "asset.storage_failed", severity: "error", debug },
+  });
 }
 
 function loadFailed(detail: string): EngineError {

@@ -37,6 +37,7 @@ fn view(builder: &Builder, origin: Point, zoom: f64) -> RenderRequest<'_> {
     RenderRequest {
         document: &builder.document,
         page: builder.page,
+        text: &builder.text,
         mode: RenderMode::Screen {
             viewport: Viewport::new(origin, zoom),
         },

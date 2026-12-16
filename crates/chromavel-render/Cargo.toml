@@ -8,6 +8,10 @@ license.workspace = true
 
 [dependencies]
 chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
+# Text layouts and glyph outlines (SPEC-TYP-001).
+chromavel-text = { path = "../chromavel-text", version = "0.1.0" }
+# Bounds of glyph outlines; the same version as `chromavel-core`'s.
+kurbo = { version = "0.13.1", default-features = false, features = ["std"] }
 # Browser backends (WebGPU, WebGL2 fallback); native targets add Vulkan below.
 wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
 # Packing of small content into shared atlas pages (SPEC-VEC-001, SPEC-RND-001 TR-2).
@@ -28,7 +32,6 @@ wgpu = { version = "31.0.1", default-features = false, features = ["vulkan"] }
 pollster = "0.4.0"
 
 [dev-dependencies]
-kurbo = { version = "0.13.1", default-features = false, features = ["std"] }
 # Validates the shaders and translates them to GLSL ES 3.0, the WebGL2 baseline (coding standards, "Shaders").
 naga = { version = "31.0.0", features = ["wgsl-in", "glsl-out"] }
 

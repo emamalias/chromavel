@@ -218,8 +218,8 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 - [x] 7. Face matching, fallback chain, substitutions reporting (T-4, T-8).
 - [ ] 8. On-demand fallback font requests and relayout on registry change.
 - [x] 9. Geometry queries (T-5).
-- [ ] 10. Glyph outline extraction and text producer through the vector path; layout cache (T-9, T-11).
-- [ ] 11. Text sizes for bounds through `TextExtents` from the typesetter, in the session's view models and the renderer's scene build.
+- [x] 10. Glyph outline extraction and text producer through the vector path; layout cache (T-9, T-11).
+- [x] 11. Text sizes for bounds through `TextExtents` from the typesetter, in the session's view models and the renderer's scene build.
 - [ ] 12. Script corpus goldens, cross-build comparison, fuzzing (T-7, T-10, T-12).
 - [ ] 13. Update specification status, limitations and milestone.
 
@@ -240,4 +240,5 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | 2026-12-16 | Open question 4: conflicts found in the T-0040 review |
 | 2026-12-16 | Step 1 done (T-0050): ADR-010 accepted; open question 1 resolved |
 | 2026-12-16 | Steps 4 – 7 and 9 (T-0161): tabs laid out as spaces (KL-24); Thai, Khmer, Lao and Myanmar break without dictionaries (KL-25) |
+| 2026-12-16 | Steps 10 – 11 (T-0162): the renderer reaches the typesetter through `chromavel-render`, which re-exports `chromavel-text`, so the crate dependency rules stay as they are; text is culled by its laid-out box with a margin of the font size |
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0160): size through `TextExtents` and content through `EditText` (open questions 2 and 4); the typesetter, `RenderRequest::text`, fonts loaded from the host at first use (`LoadFont`), the `EditText` command, missing-glyph boxes and ignored synthesis; the bundled fonts confirmed with sizes; step 11 changed accordingly |

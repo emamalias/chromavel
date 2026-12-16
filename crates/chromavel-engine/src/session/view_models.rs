@@ -6,9 +6,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chromavel_core::{
-    AssetHash, Document, HistoryState, NoTextExtents, NodeId, NodeKind, ParentRef, Rect,
-};
+use chromavel_core::{AssetHash, Document, HistoryState, NodeId, NodeKind, ParentRef, Rect};
+
+use chromavel_render::chromavel_text::Typesetter;
 
 use crate::protocol::{
     ArtboardInfo, DocumentInfo, EngineEvent, HistoryView, LayerRow, NodeKindTag, PageInfo,
@@ -36,6 +36,8 @@ pub(crate) struct Sources<'a> {
     pub(crate) history: HistoryState,
     pub(crate) read_only: bool,
     pub(crate) missing_assets: &'a BTreeSet<AssetHash>,
+    /// Text sizes for bounds.
+    pub(crate) text: &'a Typesetter,
 }
 
 impl ViewModels {
@@ -65,7 +67,7 @@ impl ViewModels {
             patches.push(patch);
         }
 
-        let selection = selection_state(sources.document, sources.selection);
+        let selection = selection_state(sources.document, sources.selection, sources.text);
         if reset || selection != self.selection {
             self.selection = selection;
             self.selection_revision += 1;
@@ -204,8 +206,12 @@ fn kind_tag(kind: &NodeKind) -> NodeKindTag {
 }
 
 /// The selection with its page-space bounds: the union of the selected
-/// nodes' visual bounds. Text has no extent until text layout (M2.7).
-fn selection_state(doc: Option<&Document>, selection: &[NodeId]) -> SelectionState {
+/// nodes' visual bounds, text with its laid-out size.
+fn selection_state(
+    doc: Option<&Document>,
+    selection: &[NodeId],
+    text: &Typesetter,
+) -> SelectionState {
     let bounds = doc.and_then(|doc| {
         let first = doc.page_of(*selection.first()?);
         if selection.iter().any(|&id| doc.page_of(id) != first) {
@@ -213,7 +219,7 @@ fn selection_state(doc: Option<&Document>, selection: &[NodeId]) -> SelectionSta
         }
         selection
             .iter()
-            .filter_map(|&id| doc.visual_bounds(id, &NoTextExtents))
+            .filter_map(|&id| doc.visual_bounds(id, &text.extents(doc)))
             .reduce(|a, b| a.union(b))
             .map(view_rect)
     });

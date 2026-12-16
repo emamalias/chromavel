@@ -77,6 +77,7 @@ impl Session {
             mode: RenderMode::Screen {
                 viewport: self.renderer.viewport,
             },
+            text: &self.typesetter,
         });
         let wanted = renderer.take_wanted_assets();
         if matches!(result, Ok(FrameOutcome::Refining)) {

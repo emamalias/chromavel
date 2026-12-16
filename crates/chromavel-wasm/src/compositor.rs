@@ -181,6 +181,7 @@ impl CompositorHarness {
                 document,
                 page,
                 mode,
+                text: scripted.session.typesetter(),
             })
             .map(|pending| CompositorReadback { pending })
             .map_err(js_error)

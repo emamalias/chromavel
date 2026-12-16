@@ -17,6 +17,8 @@ use chromavel_core::{
     ShapePatch, Size, Transaction, TransactionId,
 };
 
+use chromavel_text::Typesetter;
+
 use crate::{
     AdapterPreference, Content, ContentKey, ContentProducer, FrameOutcome, NodeKindTag,
     ProduceContext, ProduceRequest, ProduceResult, RenderMode, RenderRequest, Renderer,
@@ -28,6 +30,7 @@ pub(crate) struct Builder {
     pub(crate) document: Document,
     ids: SequentialIds,
     pub(crate) page: PageId,
+    pub(crate) text: Typesetter,
 }
 
 impl Builder {
@@ -39,6 +42,7 @@ impl Builder {
             document,
             ids,
             page,
+            text: Typesetter::default(),
         }
     }
 
@@ -157,6 +161,7 @@ pub(crate) fn render(renderer: &mut Renderer, builder: &Builder) -> crate::Image
         .render_to_image(&RenderRequest {
             document: &builder.document,
             page: builder.page,
+            text: &builder.text,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(Point::ORIGIN, 1.0),
             },
@@ -282,6 +287,7 @@ fn hidden_and_culled_nodes_are_not_produced() {
     let request = RenderRequest {
         document: &builder.document,
         page: builder.page,
+        text: &builder.text,
         mode: RenderMode::Screen {
             viewport: Viewport::new(Point::ORIGIN, 1.0),
         },
@@ -312,7 +318,7 @@ impl ContentProducer for CountingProducer {
         NodeKindTag::Shape
     }
 
-    fn cache_key(&self, _node: &Node, _request: &ProduceRequest) -> ContentKey {
+    fn cache_key(&self, _node: &Node, _request: &ProduceRequest<'_>) -> ContentKey {
         ContentKey(0)
     }
 
@@ -320,7 +326,7 @@ impl ContentProducer for CountingProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        _request: &ProduceRequest,
+        _request: &ProduceRequest<'_>,
     ) -> ProduceResult {
         self.productions.fetch_add(1, Ordering::Relaxed);
         let NodeKind::Shape(shape) = node.kind() else {
@@ -348,6 +354,7 @@ pub(crate) fn screen(builder: &Builder, origin: Point) -> RenderRequest<'_> {
     RenderRequest {
         document: &builder.document,
         page: builder.page,
+        text: &builder.text,
         mode: RenderMode::Screen {
             viewport: Viewport::new(origin, 1.0),
         },

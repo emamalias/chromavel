@@ -294,6 +294,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
                 scale: args.scale,
                 background: args.background,
             },
+            text: scripted.session.typesetter(),
         })?
         .wait()?;
     image_file::write_png(&args.output, &image)?;

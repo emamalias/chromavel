@@ -102,6 +102,7 @@ test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
     CHROMAVEL_PROPTEST_CASES=10000 cargo test -p chromavel-core --release -- --include-ignored
+    cargo test -p chromavel-text --release --lib -- --include-ignored typesetter::
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-imaging --release --test fuzz
     cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
 

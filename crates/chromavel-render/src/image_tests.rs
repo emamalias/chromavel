@@ -104,6 +104,7 @@ fn image_at(renderer: &mut Renderer, builder: &Builder, zoom: f64) -> crate::Ima
         .render_to_image(&RenderRequest {
             document: &builder.document,
             page: builder.page,
+            text: &builder.text,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(Point::ORIGIN, zoom),
             },

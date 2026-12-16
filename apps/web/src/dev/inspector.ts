@@ -58,7 +58,10 @@ function receivedDetail(message: FromEngine): [number | null, string | null] {
     case "fatal":
       return [null, message.error.code];
     case "host_request":
-      return [null, message.request.job.type];
+      return [
+        null,
+        message.request.type === "Job" ? message.request.job.type : message.request.type,
+      ];
     case "ready":
       return [null, null];
   }

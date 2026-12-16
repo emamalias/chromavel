@@ -1,7 +1,10 @@
 //! Hosts that perform the session's requests in-process (ADR-023): the CLI,
 //! tests and command scripts.
 
+use std::path::PathBuf;
+
 use chromavel_imaging::Limits;
+use chromavel_render::chromavel_text::bundled;
 
 use crate::assets::{AssetStore, MemoryStore};
 use crate::jobs;
@@ -18,6 +21,9 @@ pub struct LocalHost {
     pub store: Box<dyn AssetStore>,
     /// Limits on imported images.
     pub limits: Limits,
+    /// Where `LoadFont` reads the bundled font files; `None` answers every
+    /// request `font.unavailable`, so text shows its fallbacks.
+    pub fonts: Option<PathBuf>,
     /// Requests left unanswered, for tests of pending states (SPEC-AST-001 T-8).
     held: Vec<(HostRequestId, HostRequest)>,
     hold_decodes: bool,
@@ -37,8 +43,40 @@ impl LocalHost {
         Self {
             store,
             limits: Limits::default(),
+            fonts: Some(Self::repository_fonts()),
             held: Vec::new(),
             hold_decodes: false,
+        }
+    }
+
+    /// The repository's `assets/fonts/`, where the bundled fonts are kept.
+    #[must_use]
+    pub fn repository_fonts() -> PathBuf {
+        PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"))
+    }
+
+    /// Answers a `LoadFont` request from [`Self::fonts`]: only names of the
+    /// bundled set are read.
+    pub(crate) fn load_font(&self, file: &str) -> HostReply {
+        let unavailable = |debug: String| HostReply::Failed {
+            error: EngineError::new(codes::FONT_UNAVAILABLE, Severity::Warning).with_debug(debug),
+        };
+        let (Some(font), Some(dir)) = (bundled(file), &self.fonts) else {
+            return unavailable(format!(
+                "{file} is not a bundled font, or no font directory"
+            ));
+        };
+        match std::fs::read(dir.join(font.file)) {
+            Ok(bytes) => HostReply::Font { bytes },
+            Err(error) => unavailable(format!("{file}: {error}")),
+        }
+    }
+
+    /// Performs one request.
+    fn perform(&mut self, request: HostRequest) -> HostReply {
+        match request {
+            HostRequest::LoadFont { file } => self.load_font(&file),
+            request => jobs::run(request, &mut *self.store, &self.limits),
         }
     }
 
@@ -68,7 +106,7 @@ impl LocalHost {
                     self.held.push((id, request));
                     continue;
                 }
-                let reply = jobs::run(request, &mut *self.store, &self.limits);
+                let reply = self.perform(request);
                 session.host_reply(id, reply);
             }
         }
@@ -78,7 +116,7 @@ impl LocalHost {
     pub fn release(&mut self, session: &mut Session) {
         self.hold_decodes = false;
         for (id, request) in std::mem::take(&mut self.held) {
-            let reply = jobs::run(request, &mut *self.store, &self.limits);
+            let reply = self.perform(request);
             session.host_reply(id, reply);
         }
         self.run(session);
@@ -121,7 +159,7 @@ impl LocalHost {
                             .with_debug(error.to_string())
                     })?,
                 HostReply::Failed { error } => return Err(error),
-                HostReply::Imported { .. } => {}
+                HostReply::Imported { .. } | HostReply::Font { .. } => {}
             }
         }
         Ok(())

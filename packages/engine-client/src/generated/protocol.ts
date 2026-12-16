@@ -15,6 +15,7 @@ export const HISTORY_LABELS = [
   "command.ungroup",
   "command.duplicate",
   "command.import_image",
+  "command.edit_text",
 ] as const;
 
 /**
@@ -250,7 +251,29 @@ export type Command =
        */
       at?: [number, number];
     }
-  | { type: "Redo" };
+  | { type: "Redo" }
+  | {
+      type: "EditText";
+      /**
+       * The text node.
+       */
+      id: NodeId;
+      /**
+       * The UTF-8 byte range `[start, end)` to replace.
+       */
+      range: [number, number];
+      /**
+       * The text to put in its place.
+       */
+      insert: string;
+    }
+  | {
+      type: "RegisterFont";
+      /**
+       * The font file's bytes (TrueType, OpenType or a collection).
+       */
+      bytes: Uint8Array;
+    };
 
 /**
  * Queries.
@@ -272,6 +295,7 @@ export type Query =
       id: NodeId;
     }
   | { type: "GetMemoryStats" }
+  | { type: "ListFonts" }
   | { type: "DebugPanic" };
 
 /**
@@ -387,6 +411,10 @@ export type CommandOutcome = {
    * Nodes the command created, in back-to-front document order; usually empty.
    */
   created: Array<NodeId>;
+  /**
+   * Faces `RegisterFont` registered; absent for other commands.
+   */
+  fonts?: Array<FontFace>;
 };
 
 /**
@@ -426,7 +454,50 @@ export type QueryResult =
        * Size of WebAssembly linear memory; `null` natively.
        */
       heapBytes: number | null;
+    }
+  | {
+      type: "Fonts";
+      /**
+       * The families.
+       */
+      families: Array<FontFamily>;
     };
+
+/**
+ * A registered font face (SPEC-TYP-001 section 7).
+ */
+export type FontFace = {
+  /**
+   * Family name, as the font declares it.
+   */
+  family: string;
+  /**
+   * Weights the face covers: one value, or a range for a variable font.
+   */
+  weight: [number, number];
+  /**
+   * Whether the face is italic.
+   */
+  italic: boolean;
+};
+
+/**
+ * A family the font picker offers (SPEC-TYP-001 section 8).
+ */
+export type FontFamily = {
+  /**
+   * Family name.
+   */
+  name: string;
+  /**
+   * Its registered faces; empty for a bundled family that loads at first use.
+   */
+  faces: Array<FontFace>;
+  /**
+   * Whether the family is one of the bundled set.
+   */
+  bundled: boolean;
+};
 
 /**
  * Version and build information.
@@ -598,13 +669,21 @@ export type HostRequestId = number;
 /**
  * Work the engine asks of the host, answered by one [`HostReply`].
  */
-export type HostRequest = {
-  type: "Job";
-  /**
-   * The job.
-   */
-  job: Job;
-};
+export type HostRequest =
+  | {
+      type: "Job";
+      /**
+       * The job.
+       */
+      job: Job;
+    }
+  | {
+      type: "LoadFont";
+      /**
+       * The file name, one of the bundled set's, such as `Inter-Variable.ttf`.
+       */
+      file: string;
+    };
 
 /**
  * A job (SPEC-AST-001 section 5, "Jobs").
@@ -654,6 +733,13 @@ export type HostReply =
        * The pixels.
        */
       image: DecodedPixels;
+    }
+  | {
+      type: "Font";
+      /**
+       * The font file's bytes.
+       */
+      bytes: Uint8Array;
     }
   | {
       type: "Failed";
@@ -957,6 +1043,11 @@ export type DocumentInfo = {
    * store does not have, in hash order (SPEC-AST-001 section 7).
    */
   missingAssets: Array<AssetHash>;
+  /**
+   * Families text nodes ask for that are neither registered nor bundled, in
+   * name order (SPEC-TYP-001 section 7); the text uses the default family.
+   */
+  missingFonts: Array<string>;
 };
 
 /**

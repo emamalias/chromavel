@@ -24,7 +24,7 @@
 //! In an `ImportImage` command, `bytes` may be a base64 string (RFC 4648, with
 //! padding); the import runs to completion through an in-memory
 //! [`LocalHost`], which [`Scripted::host`] keeps for the decodes rendering asks
-//! for.
+//! for. The fonts text needs load through the same host at the end of the script.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -145,6 +145,9 @@ pub fn run(json: &str) -> Result<Scripted, ScriptError> {
             }
         }
     }
+    // The fonts the text wants (SPEC-TYP-001 section 5), from the host's font
+    // directory; where it has none, text shows its substitutes.
+    host.run(&mut session);
     session.drain_events();
     Ok(Scripted {
         session,

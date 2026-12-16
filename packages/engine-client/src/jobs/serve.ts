@@ -41,6 +41,7 @@ export async function performRequest(
   module: JobModule,
   store: AssetStore,
 ): Promise<HostReply> {
+  if (request.type !== "Job") return failed("bridge.malformed_message", "not a job");
   const { job } = request;
   switch (job.type) {
     case "ImportAsset": {

@@ -6,6 +6,7 @@
 //! `init`, or call it directly in-process (TR-5).
 
 mod errors;
+mod fonts;
 mod host;
 mod imports;
 mod interactions;
@@ -173,6 +174,7 @@ impl Session {
         if let Some(document) = &self.document {
             self.typesetter.retain(document);
         }
+        self.request_fonts();
         let sources = view_models::Sources {
             document: self.document.as_ref(),
             selection: &self.selection,
@@ -209,6 +211,7 @@ impl Session {
             } => self.update_interaction(interaction, ids, patch),
             Command::CommitInteraction { interaction } => self.commit_interaction(interaction),
             Command::CancelInteraction { interaction } => self.cancel_interaction(interaction),
+            Command::RegisterFont { bytes } => self.register_font(bytes),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
@@ -378,6 +381,7 @@ impl Session {
                 })
             }
             Query::GetMemoryStats => Ok(self.memory_stats()),
+            Query::ListFonts => Ok(self.list_fonts()),
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),
@@ -456,6 +460,7 @@ impl Session {
         self.selection.clear();
         Ok(CommandOutcome {
             created: vec![artboard],
+            fonts: Vec::new(),
         })
     }
 }
@@ -517,3 +522,6 @@ mod rendering_tests;
 
 #[cfg(test)]
 mod import_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod font_tests;

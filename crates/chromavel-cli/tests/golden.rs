@@ -11,13 +11,11 @@
     reason = "test helpers: a failure fails the test"
 )]
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
 use chromavel_cli::{image_file, script};
 use chromavel_engine::core::Color;
-use chromavel_engine::render::chromavel_text::{BUNDLED_FONTS, FontSource};
 use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
@@ -53,24 +51,6 @@ fn check_driver(adapter: &str, driver: &str) {
     }
 }
 
-/// Registers every bundled font with the script's session.
-// TODO(T-0163): the session asks the host for the fonts its text needs.
-fn register_fonts(scripted: &script::Scripted) {
-    for font in &BUNDLED_FONTS {
-        let path = format!(
-            "{}/../../assets/fonts/{}",
-            env!("CARGO_MANIFEST_DIR"),
-            font.file
-        );
-        let bytes = Arc::new(std::fs::read(&path).unwrap());
-        scripted
-            .session
-            .typesetter()
-            .register(bytes, FontSource::Bundled(font))
-            .unwrap();
-    }
-}
-
 /// Renders the scene script `tests/golden/scenes/<scene>.json` in screen mode on the
 /// software adapter, `size_css_px` square at `device_pixel_ratio`.
 fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
@@ -80,7 +60,6 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
     );
     let json = std::fs::read_to_string(&path).unwrap();
     let mut scripted = script::run(&json).unwrap();
-    register_fonts(&scripted);
     let document = scripted.session.document().unwrap();
     let mut renderer =
         Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
@@ -485,7 +464,6 @@ fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
         env!("CARGO_MANIFEST_DIR")
     );
     let scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    register_fonts(&scripted);
     let document = scripted.session.document().unwrap();
     let page = document.pages()[0];
     let artboard = document.page(page).unwrap().children()[0];

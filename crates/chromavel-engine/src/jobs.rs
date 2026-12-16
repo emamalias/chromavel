@@ -75,7 +75,15 @@ pub fn decode_asset(
 
 /// Performs `request` against `store`.
 pub fn run(request: HostRequest, store: &mut dyn AssetStore, limits: &Limits) -> HostReply {
-    let HostRequest::Job { job } = request;
+    let job = match request {
+        HostRequest::Job { job } => job,
+        HostRequest::LoadFont { .. } => {
+            return HostReply::Failed {
+                error: EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error)
+                    .with_debug("a font load is not a job"),
+            };
+        }
+    };
     let result = match job {
         Job::ImportAsset {
             bytes,

@@ -278,6 +278,8 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | `UpdateInteraction` | `interaction`, `ids?`, `patch: PropPatch` | Replace the preview with `SetProps` of the patch, resolved against the state at begin | Unchanged | — | — |
 | `CommitInteraction` | `interaction` | One history step with the last preview | Unchanged | `command.set_props` `{count}` | One step on commit |
 | `CancelInteraction` | `interaction` | Revert the preview | Unchanged | — | — |
+| `EditText` | `id`, `range: [start, end]` (UTF-8 bytes), `insert` | Replace that range of a text node's content (SPEC-TYP-001); both ends must be grapheme boundaries (`text.invalid_offset`); another kind fails with `op.kind_mismatch` | Unchanged | `command.edit_text` | Yes |
+| `RegisterFont` | `bytes` | Register the faces in a font file (SPEC-TYP-001 FR-1); answered with `CommandOutcome.fonts: FontFace[]`; `font.invalid`, `font.too_large`. Allowed in read-only sessions | Unchanged | — | No (editor state) |
 
 `UpdateInteraction` carries a property patch only, which covers the UI-driven interactions of M2.3 (slider scrubbing, number-field dragging); tools that drive other changes run inside the engine (M3.2) and do not need the bridge. An interaction command naming an interaction that is not the active one fails with `session.no_interaction`.
 
@@ -303,6 +305,7 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | `GetViewModel { model: "LayerTree" \| "Selection" \| "History" \| "DocumentInfo" }` | `{ type: "ViewModel", patch }`: a full snapshot of one view model (section 6) |
 | `GetNodeProps { id }` | `{ type: "NodeProps", node: Node }`: every property of the node in op format; `op.node_not_found` for an unknown ID; `session.no_document` without a document |
 | `SerializeDocument` | Document JSON bytes (M2.8) |
+| `ListFonts` | `{ type: "Fonts", families: FontFamily[] }`: registered families with their faces, and the bundled families that load at first use (no faces yet), in name order (SPEC-TYP-001) |
 | `GetMemoryStats` | `{ type: "MemoryStats", historyBytes, historyBudget, nodeCount, heapBytes: number \| null }`: history memory and budget, the document's node count, and the size of WebAssembly linear memory (`null` natively). Cache bytes are added with the caches (M2.4) |
 
 ### Rust API (M2.3)
@@ -498,4 +501,5 @@ M2.3:
 | 2026-12-16 | Step 15 done (T-0145): the shared script in browsers through `EngineClient` and the worker; T-4 and T-9 in browsers, whose round trip is the mean of 200 because browsers coarsen `performance.now()` |
 | 2026-12-16 | Step 16 done (T-0144): `/dev/engine` with the bridge inspector, which wraps the worker transport in development and test-hooks builds only; the M2.3 acceptance criteria verified. M2.3 scope implemented; the status stays Approved until the Safari check (T-0096) |
 | 2026-12-16 | M2.5 (SPEC-AST-001, ADR-023): `host_request` and `host_reply` added with `Job` requests; `ImportImage` added, answered when its import job finishes (`Session::submit`; `Session::dispatch` refuses it with `session.deferred_command`); `command.import_image` joins the history labels; codes `command.not_a_container` and `asset.*` |
+| 2026-12-16 | M2.7 (SPEC-TYP-001, T-0163): `LoadFont` host requests answered with `Font { bytes }`; `EditText` and `RegisterFont` commands, `CommandOutcome.fonts`, the `ListFonts` query; `DocumentInfo.missingFonts`; `command.edit_text` joins the history labels; codes `font.*` and `text.invalid_offset` |
 | 2026-12-16 | `FrameStats` deferred from M2.4 to M3.1: in M2.4 the compositor renders through the CLI, tests and `/dev/compositor`, not through the bridge (SPEC-RND-001 section 5); `Host::request_frame` added by SPEC-RND-001 |

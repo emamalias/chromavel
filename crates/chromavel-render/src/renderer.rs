@@ -425,6 +425,12 @@ impl Renderer {
         self.dirty = true;
     }
 
+    /// Marks the next frame dirty and keeps cached content: for changes outside the
+    /// document whose content keys change, such as fonts the typesetter registered.
+    pub fn redraw(&mut self) {
+        self.dirty = true;
+    }
+
     /// Follows a transaction's changes (FR-10): drops the content they invalidate and
     /// marks the next frame dirty, by the table of SPEC-RND-001 section 6.
     pub fn apply_changes(&mut self, changes: &ChangeSet) {

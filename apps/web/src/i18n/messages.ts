@@ -48,6 +48,7 @@ const en = {
   "command.ungroup": "{count, plural, one {Ungroup} other {Ungroup # groups}}",
   "command.duplicate": "{count, plural, one {Duplicate layer} other {Duplicate # layers}}",
   "command.import_image": "Import image",
+  "command.edit_text": "Edit text",
   "shortcut.ctrl": "Ctrl",
   "shortcut.alt": "Alt",
   "shortcut.shift": "Shift",

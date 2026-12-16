@@ -129,6 +129,15 @@ impl Session {
         }
     }
 
+    /// Fonts were registered: text content keys changed, so the attached
+    /// renderer draws a new frame.
+    pub(super) fn fonts_changed(&mut self) {
+        if let Some(renderer) = &mut self.renderer.renderer {
+            renderer.redraw();
+            self.ids.0.request_frame();
+        }
+    }
+
     /// The attached renderer, for tests that read its pixels back.
     #[cfg(test)]
     pub(super) fn renderer_mut(&mut self) -> Option<&mut Renderer> {

@@ -149,6 +149,7 @@ No display family is bundled in the MVP, and Source Serif 4 and JetBrains Mono h
 | `font.invalid` | Bytes are not a parseable font |
 | `font.too_large` | Exceeds the size limit |
 | `text.invalid_offset` | Offset not on a grapheme boundary or out of range |
+| `font.unavailable` | The host could not load a bundled font file (notice; the text keeps its substitutes) |
 
 ## 8. UI requirements
 
@@ -211,12 +212,12 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 
 - [x] 1. Spike: evaluate candidates against the corpus and the geometry API needs; write the ADR.
 - [x] 2. `chromavel-text` crate with `FontRegistry` and font registration (T-1).
-- [ ] 3. Select and package the bundled fonts with licenses; loading through the host. (Fonts, licenses and notice in `assets/fonts/` done in T-0160; loading through the host in T-0163.)
+- [x] 3. Select and package the bundled fonts with licenses; loading through the host. (Fonts, licenses and notice in `assets/fonts/` in T-0160; loading through the host in T-0163.)
 - [x] 4. Layout function for auto-width, single style (T-6 subset).
 - [x] 5. Fixed-width wrapping and long-word breaking (T-2).
 - [x] 6. Alignment and justification (T-3).
 - [x] 7. Face matching, fallback chain, substitutions reporting (T-4, T-8).
-- [ ] 8. On-demand fallback font requests and relayout on registry change.
+- [x] 8. On-demand fallback font requests and relayout on registry change.
 - [x] 9. Geometry queries (T-5).
 - [x] 10. Glyph outline extraction and text producer through the vector path; layout cache (T-9, T-11).
 - [x] 11. Text sizes for bounds through `TextExtents` from the typesetter, in the session's view models and the renderer's scene build.
@@ -240,5 +241,6 @@ Text controls are specified with the properties panel (SPEC-EDT-006) and editing
 | 2026-12-16 | Open question 4: conflicts found in the T-0040 review |
 | 2026-12-16 | Step 1 done (T-0050): ADR-010 accepted; open question 1 resolved |
 | 2026-12-16 | Steps 4 – 7 and 9 (T-0161): tabs laid out as spaces (KL-24); Thai, Khmer, Lao and Myanmar break without dictionaries (KL-25) |
+| 2026-12-16 | Steps 3 and 8 (T-0163): code `font.unavailable` for a bundled file the host cannot load; `RegisterFont` answers its faces in `CommandOutcome.fonts`; `ListFonts` also offers bundled families not loaded yet, without faces; `EditText` takes `range: [start, end]` |
 | 2026-12-16 | Steps 10 – 11 (T-0162): the renderer reaches the typesetter through `chromavel-render`, which re-exports `chromavel-text`, so the crate dependency rules stay as they are; text is culled by its laid-out box with a margin of the font size |
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0160): size through `TextExtents` and content through `EditText` (open questions 2 and 4); the typesetter, `RenderRequest::text`, fonts loaded from the host at first use (`LoadFont`), the `EditText` command, missing-glyph boxes and ignored synthesis; the bundled fonts confirmed with sizes; step 11 changed accordingly |

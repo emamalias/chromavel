@@ -28,6 +28,8 @@ pub enum CommandKind {
     Ungroup,
     /// `Duplicate`.
     Duplicate,
+    /// `EditText`.
+    EditText,
 }
 
 impl CommandKind {
@@ -42,6 +44,7 @@ impl CommandKind {
             Command::Group { .. } => Some(Self::Group),
             Command::Ungroup { .. } => Some(Self::Ungroup),
             Command::Duplicate { .. } => Some(Self::Duplicate),
+            Command::EditText { .. } => Some(Self::EditText),
             _ => None,
         }
     }

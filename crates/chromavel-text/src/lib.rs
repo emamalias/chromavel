@@ -16,7 +16,8 @@ pub use bundled::{
 };
 pub use error::TextError;
 pub use layout::{
-    Affinity, FontHandle, GlyphRun, LineMetrics, PositionedGlyph, Substitution, TextLayout, layout,
+    Affinity, FontHandle, GlyphRun, LineMetrics, PositionedGlyph, Substitution, TextLayout,
+    check_offset, layout,
 };
 pub use registry::{FontFaceInfo, FontLimits, FontRegistry, FontSource};
 pub use typesetter::{DocumentText, Typesetter};

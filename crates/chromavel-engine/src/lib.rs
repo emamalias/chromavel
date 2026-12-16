@@ -3,13 +3,14 @@
 //! This crate holds the bridge protocol ([`protocol`]): the message envelope
 //! exchanged with hosts and the dispatcher that answers it; the [`session`]
 //! that owns the document and executes commands; and re-exports of the document
-//! model ([`core`]) and the renderer ([`render`]); with the `script` feature, command
-//! scripts. Tools arrive in M3.2. Specification:
+//! model ([`core`]) and the renderer ([`render`]); the [`assets`] stores of
+//! SPEC-AST-001; with the `script` feature, command scripts. Tools arrive in M3.2. Specification:
 //! `docs/specifications/engine/engine-bridge.md` (SPEC-ENG-003).
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod assets;
 pub mod protocol;
 #[cfg(feature = "script")]
 pub mod script;

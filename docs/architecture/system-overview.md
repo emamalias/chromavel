@@ -140,6 +140,7 @@ flowchart TD
     server[chromavel-server] --> engine
     engine[chromavel-engine] --> render
     engine --> io
+    engine --> imaging
     engine --> core
     render[chromavel-render] --> core
     render --> text
@@ -153,6 +154,7 @@ flowchart TD
 
 - `chromavel-core` has no dependency on `wgpu`, on any codec, or on platform APIs.
 - Nothing below `chromavel-wasm` depends on `wasm-bindgen`, `web-sys` or `js-sys`. Platform services reach the engine through the `Host` trait ([rust-engine-architecture.md](rust-engine-architecture.md#host-interface)).
+- `chromavel-engine` uses `chromavel-imaging` to run host jobs such as image decoding ([ADR-023](technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)).
 - `chromavel-server` uses the engine only for rendering jobs; its HTTP layer does not depend on rendering.
 
 ## Runtime topologies

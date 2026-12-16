@@ -156,7 +156,7 @@ impl HeapSize for Page {
 
 impl HeapSize for AssetRef {
     fn heap_size(&self) -> usize {
-        self.media_type.heap_size()
+        self.media_type.heap_size() + self.name.heap_size()
     }
 }
 

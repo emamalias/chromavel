@@ -23,6 +23,7 @@ pub mod format;
 pub mod geometry;
 pub mod heap;
 pub mod history;
+pub mod hit;
 pub mod id;
 pub mod interaction;
 pub mod node;
@@ -49,6 +50,7 @@ pub use format::{
 pub use geometry::{Affine, BezPath, PathEl, Point, Rect, Size, Vec2};
 pub use heap::HeapSize;
 pub use history::{History, HistoryError, HistoryState, Selections, Undone};
+pub use hit::{HitOptions, HitScope, tolerance_from_screen};
 pub use id::{
     ActorId, DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds, SessionId,
     TaskId, TransactionId,

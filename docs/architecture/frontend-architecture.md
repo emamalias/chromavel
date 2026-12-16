@@ -122,7 +122,7 @@ flowchart TB
 ## Input handling
 
 - The canvas host listens for pointer, wheel, gesture and keyboard events and forwards normalized events to the engine. It uses pointer capture during drags and coalesced events where available.
-- Coordinates are sent in canvas device pixels; the engine applies the viewport transform.
+- Coordinates are sent in CSS pixels from the canvas's top-left corner; the engine applies the viewport transform and the device-pixel ratio ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md) FR-1).
 - Browser default gestures on the canvas (page zoom, scroll, context menu, drag selection) are suppressed.
 - Keyboard events go first to the focused DOM control. Only when focus is on the canvas host, or the event is a global shortcut, is it mapped to a command.
 - The engine reports the cursor; the UI applies it as a CSS cursor.

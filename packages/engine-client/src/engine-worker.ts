@@ -24,18 +24,19 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
   let panicMessage: string | undefined;
   let poisoned = false;
   let queue = Promise.resolve();
-  const bridge = load().then(
-    (module) => {
+  // A module that does not load and a bridge that cannot be created (for example
+  // without a random source for IDs) both fail the load.
+  const bridge = load()
+    .then((module) => {
       module.setPanicReporter((message) => {
         panicMessage = message;
       });
       return module.createBridge();
-    },
-    (reason: unknown) => {
+    })
+    .catch((reason: unknown) => {
       fatal({ code: "bridge.load_failed", severity: "fatal", debug: describe(reason) });
       return null;
-    },
-  );
+    });
 
   function fatal(error: EngineError): void {
     poisoned = true;

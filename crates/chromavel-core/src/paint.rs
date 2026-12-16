@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// A color in sRGB with straight (non-premultiplied) alpha, each component
 /// in `0.0..=1.0`.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(as = "[f32; 4]"))]
 pub struct Color {
     r: f32,
     g: f32,
@@ -68,6 +69,7 @@ impl Color {
 /// How an area or a stroke is painted. Gradients arrive in M5.1, image and
 /// pattern paints in M5.9.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(as = "PaintRepr"))]
 pub enum Paint {
     /// A single color.
     Solid(Color),
@@ -229,6 +231,7 @@ impl<'de> Deserialize<'de> for Color {
 
 /// A paint as written: a tagged union.
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(rename = "Paint"))]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum PaintRepr {
     Solid { color: Color },

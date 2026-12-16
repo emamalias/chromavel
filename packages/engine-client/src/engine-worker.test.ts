@@ -97,6 +97,36 @@ test("a module that fails to load posts fatal bridge.load_failed and answers req
   ]);
 });
 
+test("a bridge that cannot be created fails the load like a module that does not load", async () => {
+  const scope = new FakeScope();
+  serveEngine(scope, () =>
+    Promise.resolve({
+      ...fakeModule([]),
+      createBridge: () => {
+        throw new Error("no crypto.getRandomValues");
+      },
+    }),
+  );
+  scope.deliver({ kind: "query", id: 4, query: { type: "GetEngineInfo" } });
+  await settle();
+  expect(scope.posted).toEqual([
+    {
+      kind: "fatal",
+      error: {
+        code: "bridge.load_failed",
+        severity: "fatal",
+        debug: "Error: no crypto.getRandomValues",
+      },
+    },
+    {
+      kind: "result",
+      id: 4,
+      ok: false,
+      error: { code: "bridge.session_poisoned", severity: "error" },
+    },
+  ]);
+});
+
 test("a trap posts fatal engine.panic with the panic message and poisons the session", async () => {
   const scope = new FakeScope();
   const calls: unknown[] = [];

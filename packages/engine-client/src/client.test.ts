@@ -1,5 +1,6 @@
-// T-7 (SPEC-ENG-003), M1.3 part: the client queues before ready, correlates results,
-// and handles protocol mismatch, load failure, timeouts, fatal errors and dispose.
+// T-7 (SPEC-ENG-003), M1.3 part: the client queues before ready, correlates results of
+// commands and queries, and handles protocol mismatch, load failure, timeouts, fatal
+// errors and dispose.
 // Revision-gap recovery is tested with view models in M2.3.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -148,6 +149,54 @@ describe("t7 queueing and correlation", () => {
     transport.reply({ kind: "result", id: 1, ok: true, value: { type: "EngineInfo", ...info } });
     expect(await first).toEqual({ type: "EngineInfo", ...info });
     expect((await failureOf(second)).code).toBe("x.second");
+  });
+
+  test("commands and queries share one sequence of ids and resolve with their own values", async () => {
+    const transport = new FakeTransport();
+    const client = EngineClient.start(transport, options);
+    transport.ready();
+    const command = client.dispatch({
+      type: "NewDocument",
+      name: "Poster",
+      pageName: "Page 1",
+      artboardName: "Artboard",
+      artboardSize: [1080, 1350],
+    });
+    const query = client.query({ type: "GetEngineInfo" });
+    expect(transport.sent.slice(1).map((message) => message.kind)).toEqual(["command", "query"]);
+    const created = ["0000000000000000000000000000001f"];
+    transport.reply({
+      kind: "result",
+      id: 1,
+      ok: true,
+      value: { type: "CommandOutcome", created },
+    });
+    transport.reply({ kind: "result", id: 2, ok: true, value: { type: "EngineInfo", ...info } });
+    expect(await command).toEqual({ type: "CommandOutcome", created });
+    expect((await query).type).toBe("EngineInfo");
+  });
+
+  test("a value that does not answer the request rejects with bridge.malformed_message", async () => {
+    const transport = new FakeTransport();
+    const client = EngineClient.start(transport, options);
+    transport.ready();
+    const query = client.query({ type: "GetEngineInfo" });
+    const command = client.dispatch({
+      type: "NewDocument",
+      name: "",
+      pageName: "",
+      artboardName: "",
+      artboardSize: [1, 1],
+    });
+    transport.reply({
+      kind: "result",
+      id: 1,
+      ok: true,
+      value: { type: "CommandOutcome", created: [] },
+    });
+    transport.reply({ kind: "result", id: 2, ok: true, value: { type: "EngineInfo", ...info } });
+    expect((await failureOf(query)).code).toBe("bridge.malformed_message");
+    expect((await failureOf(command)).code).toBe("bridge.malformed_message");
   });
 
   test("a result for an unknown id is ignored", async () => {

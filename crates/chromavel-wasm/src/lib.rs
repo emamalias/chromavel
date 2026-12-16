@@ -21,6 +21,8 @@ pub use render_spike::{RenderSpike, RenderSpikeReadback};
 use std::cell::RefCell;
 
 use chromavel_engine::protocol::{Bridge, FromEngine, RequestId, ToEngine};
+use chromavel_engine::session::Host;
+use js_sys::{Function, Reflect, Uint8Array};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -63,6 +65,52 @@ pub fn set_panic_reporter(
     });
 }
 
+/// The browser host (SPEC-ENG-003 section 5): IDs come from `crypto.getRandomValues`
+/// of the global scope, the worker's or Node's.
+#[derive(Debug)]
+struct BrowserHost {
+    crypto: JsValue,
+    get_random_values: Function,
+    buffer: Uint8Array,
+}
+
+impl BrowserHost {
+    /// Fails if the global scope has no `crypto.getRandomValues`.
+    fn new() -> Result<Self, JsError> {
+        let crypto = Reflect::get(&js_sys::global(), &JsValue::from_str("crypto"))
+            .map_err(|_| JsError::new("no crypto in the global scope"))?;
+        let get_random_values = Reflect::get(&crypto, &JsValue::from_str("getRandomValues"))
+            .ok()
+            .and_then(|value| value.dyn_into::<Function>().ok())
+            .ok_or_else(|| JsError::new("no crypto.getRandomValues"))?;
+        Ok(Self {
+            crypto,
+            get_random_values,
+            buffer: Uint8Array::new_with_length(16),
+        })
+    }
+}
+
+impl Host for BrowserHost {
+    /// # Panics
+    ///
+    /// If `crypto.getRandomValues` throws, which it does only for buffers over
+    /// 65,536 bytes. Without random values no ID can be made safely, so the
+    /// session stops with `engine.panic`.
+    #[allow(
+        clippy::panic,
+        reason = "no safe identifier can be made without the random source"
+    )]
+    fn random_u128(&mut self) -> u128 {
+        if let Err(error) = self.get_random_values.call1(&self.crypto, &self.buffer) {
+            panic!("crypto.getRandomValues failed: {error:?}");
+        }
+        let mut bytes = [0; 16];
+        self.buffer.copy_to(&mut bytes);
+        u128::from_le_bytes(bytes)
+    }
+}
+
 /// One engine session, driven by protocol messages.
 #[wasm_bindgen]
 pub struct EngineBridge {
@@ -72,12 +120,15 @@ pub struct EngineBridge {
 #[wasm_bindgen]
 impl EngineBridge {
     /// A session waiting for the `init` message.
+    ///
+    /// # Errors
+    ///
+    /// If the global scope has no `crypto.getRandomValues`, the random source for IDs.
     #[wasm_bindgen(constructor)]
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            bridge: Bridge::new(),
-        }
+    pub fn new() -> Result<Self, JsError> {
+        Ok(Self {
+            bridge: Bridge::new(Box::new(BrowserHost::new()?)),
+        })
     }
 
     /// Handles one message and returns the messages to post back, in order.
@@ -99,12 +150,6 @@ impl EngineBridge {
             Err(error) => vec![Bridge::malformed(request_id(message), error.to_string())],
         };
         encode(&replies)
-    }
-}
-
-impl Default for EngineBridge {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

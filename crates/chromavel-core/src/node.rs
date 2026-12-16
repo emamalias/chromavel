@@ -49,7 +49,11 @@ pub struct Node {
     )]
     #[cfg_attr(feature = "typescript", ts(as = "Option<[f64; 6]>", optional))]
     pub(crate) transform: Affine,
-    #[serde(default = "wire::one", skip_serializing_if = "wire::is_one")]
+    #[serde(
+        default = "wire::one",
+        skip_serializing_if = "wire::is_one",
+        serialize_with = "wire::shortest_f32"
+    )]
     #[cfg_attr(feature = "typescript", ts(as = "Option<f32>", optional))]
     pub(crate) opacity: f32,
     #[serde(default, skip_serializing_if = "wire::is_default")]

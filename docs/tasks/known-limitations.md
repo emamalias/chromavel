@@ -40,6 +40,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-23 | Emoji are drawn in one color, the text's fill, not in their own colors | v0.1 | Undecided |
 | KL-24 | A tab in text is as wide as a space | v0.1 | M5.5 |
 | KL-25 | Thai, Khmer, Lao and Myanmar text wraps between any two characters, not between words | v0.1 | Undecided |
+| KL-26 | Files added to a project archive by other tools are dropped when Chromavel saves it | v0.1 | Undecided |
 
 ## Details
 
@@ -252,6 +253,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Insert line breaks by hand, or use an auto-width text box.
 
 **Planned.** Undecided; with font upload (M5.6) at the earliest.
+
+### KL-26 — Extra files in a project archive are not kept
+
+**What you experience.** If you add your own files to a `.chromavel` archive with a ZIP tool (notes, a second thumbnail), Chromavel opens the project normally but does not write those files back when it saves.
+
+**Why.** A project file holds the manifest, the document, its assets and a thumbnail ([SPEC-ENG-004](../specifications/engine/project-file-format.md)). Assets live in the asset store between opening and saving, so entries the format does not know have nowhere to stay.
+
+**What to do.** Keep other files next to the project, not inside it. Unknown data inside `document.json` (members and node kinds from newer versions) is kept.
+
+**Planned.** Undecided.
 
 ## Limitations for self-hosters and integrators
 

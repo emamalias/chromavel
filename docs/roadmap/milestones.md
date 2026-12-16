@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M2.8 (project file format): SPEC-ENG-004 to review, complete and approve, then implement (T-0052).
+**Next milestone:** M2.8 (project file format), in progress: SPEC-ENG-004 approved and the `document.json` encoding done (T-0165); next the container, migrations and limits in `chromavel-io` (T-0166).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -52,7 +52,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M2.5 | Image nodes and asset store | v0.1 | L | M2.4 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) | Done |
 | M2.6 | Vector shape rendering | v0.1 | M | M2.4 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M2.7 | Text foundation | v0.1 | L | M2.6 | [SPEC-TYP-001](../specifications/typography/text-foundation.md) | Done |
-| M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | Not started |
+| M2.8 | Project file format | v0.1 | M | M2.2, M2.5 | [SPEC-ENG-004](../specifications/engine/project-file-format.md) | In progress |
 | M2.9 | Hit testing and spatial queries | v0.1 | M | M2.1, M2.6 | SPEC-ENG-005 (planned) | Not started |
 
 ## Phase 3 — [Editor](phase-03-editor.md)

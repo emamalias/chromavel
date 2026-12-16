@@ -19,6 +19,7 @@ pub mod bounds;
 pub mod change;
 pub mod document;
 pub mod extension;
+pub mod format;
 pub mod geometry;
 pub mod heap;
 pub mod history;
@@ -42,6 +43,9 @@ pub use bounds::{NoTextExtents, TextExtents};
 pub use change::{Change, ChangeKind, ChangeSet, PropMask};
 pub use document::{ColorSpace, Document, Page, Revision};
 pub use extension::{ExtensionMap, UnknownMembers, Value};
+pub use format::{
+    DecodeError, DecodeReport, Decoded, SchemaError, document_from_value, document_to_value,
+};
 pub use geometry::{Affine, BezPath, PathEl, Point, Rect, Size, Vec2};
 pub use heap::HeapSize;
 pub use history::{History, HistoryError, HistoryState, Selections, Undone};

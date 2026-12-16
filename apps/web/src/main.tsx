@@ -68,7 +68,7 @@ function startApplication(): Services {
   // inspector (SPEC-ENG-003 section 8).
   const inspector =
     import.meta.env.DEV || import.meta.env.MODE === "test-hooks" ? createInspector() : null;
-  const client = startEngine(
+  const { client, jobs } = startEngine(
     { config: { locale, debug: developmentBuild, readOnly: false } },
     inspector?.wrap,
   );
@@ -76,7 +76,7 @@ function startApplication(): Services {
     () => performance.measure("engine:ready", "engine:start"),
     () => undefined,
   );
-  installTestHooks(client);
+  installTestHooks(client, jobs);
 
   const commands = createCommandRegistry();
   registerAppCommands(commands);

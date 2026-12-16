@@ -14,12 +14,11 @@
 use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
-use chromavel_cli::{image_file, script, upload_images};
-use chromavel_engine::core::{Color, Point};
+use chromavel_cli::{image_file, script};
+use chromavel_engine::core::Color;
 use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
-    Viewport,
 };
 
 /// Scene time of the spike scene's reference frame; the browser test reads the same.
@@ -55,16 +54,6 @@ fn check_driver(adapter: &str, driver: &str) {
 /// Renders the scene script `tests/golden/scenes/<scene>.json` in screen mode on the
 /// software adapter, `size_css_px` square at `device_pixel_ratio`.
 fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
-    render_scene_in(scene, size_css_px, device_pixel_ratio, None)
-}
-
-/// As [`render_scene`], in `view` rather than the script's view if given.
-fn render_scene_in(
-    scene: &str,
-    size_css_px: u32,
-    device_pixel_ratio: f64,
-    view: Option<Viewport>,
-) -> Image {
     let path = format!(
         "{}/../../tests/golden/scenes/{scene}.json",
         env!("CARGO_MANIFEST_DIR")
@@ -76,7 +65,10 @@ fn render_scene_in(
         Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
     let info = renderer.info();
     check_driver(&info.adapter, &info.driver);
-    upload_images(&mut renderer, document, &mut scripted.host).unwrap();
+    scripted
+        .host
+        .upload_images(&mut renderer, document)
+        .unwrap();
     let size_px = (f64::from(size_css_px) * device_pixel_ratio).round();
     #[expect(
         clippy::cast_possible_truncation,
@@ -90,7 +82,7 @@ fn render_scene_in(
             document,
             page: document.pages()[0],
             mode: RenderMode::Screen {
-                viewport: view.or(scripted.view).unwrap(),
+                viewport: scripted.view.unwrap(),
             },
         })
         .unwrap()
@@ -207,9 +199,9 @@ fn compositor_device_pixel_ratios() {
     }
 }
 
-/// Renders the image scene in `view` and checks it against the reference `name`.
-fn check_image(name: &str, view: Viewport, tolerance: Tolerance) -> Image {
-    let image = render_scene_in("image", SCENE_SIZE_PX, 1.0, Some(view));
+/// Renders the image scene `name` and checks it against its reference.
+fn check_image(name: &str, tolerance: Tolerance) -> Image {
+    let image = render_scene(name, SCENE_SIZE_PX, 1.0);
     if let Err(failure) = Harness::for_repository().check(name, &image, tolerance) {
         panic!("{name}: {failure}");
     }
@@ -225,11 +217,7 @@ const IMAGE_BLUE: [u8; 4] = [40, 80, 230, 255];
 #[ignore = "needs Lavapipe; run with just test-golden"]
 fn image_at_100_percent() {
     // SPEC-AST-001 T-5: texel for pixel; the image spans 96 – 160.
-    let image = check_image(
-        "image-100",
-        Viewport::new(Point::new(-28.0, -28.0), 1.0),
-        Tolerance::SAME_BACKEND,
-    );
+    let image = check_image("image-100", Tolerance::SAME_BACKEND);
     assert_eq!(pixel(&image, 96, 96), BLACK);
     assert_eq!(pixel(&image, 97, 96), WHITE);
     assert_eq!(pixel(&image, 127, 127), BLACK);
@@ -245,11 +233,7 @@ fn image_at_100_percent() {
 fn image_at_25_percent_is_not_aliased() {
     // SPEC-AST-001 T-5, FR-11: at a quarter, the checkerboard samples its mip chain
     // and shows an even gray; the image spans 120 – 136.
-    let image = check_image(
-        "image-25",
-        Viewport::new(Point::new(-412.0, -412.0), 0.25),
-        Tolerance::SAME_BACKEND,
-    );
+    let image = check_image("image-25", Tolerance::SAME_BACKEND);
     for y in 120..136 {
         for x in 120..128 {
             assert_near(pixel(&image, x, y), [128, 128, 128, 255], 6, "checkerboard");
@@ -270,11 +254,7 @@ fn image_at_400_percent() {
         channel: 1,
         ..Tolerance::SAME_BACKEND
     };
-    let image = check_image(
-        "image-400",
-        Viewport::new(Point::new(68.0, 68.0), 4.0),
-        magnified,
-    );
+    let image = check_image("image-400", magnified);
     assert_eq!(pixel(&image, 1, 1), BLACK);
     assert_eq!(pixel(&image, 200, 30), IMAGE_RED);
     assert_eq!(pixel(&image, 200, 160), IMAGE_BLUE);

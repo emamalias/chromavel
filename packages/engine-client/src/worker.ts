@@ -5,8 +5,18 @@ import init, { EngineBridge, setPanicReporter } from "#engine-wasm";
 
 import { serveEngine } from "./engine-worker";
 
-serveEngine(self, async () => {
-  // Streaming instantiation of the module next to the glue code (TR-7).
-  await init();
-  return { createBridge: () => new EngineBridge(), setPanicReporter };
-});
+serveEngine(
+  {
+    postMessage: (message, transfer = []) => {
+      self.postMessage(message, { transfer });
+    },
+    addEventListener: (type, listener) => {
+      self.addEventListener(type, listener);
+    },
+  },
+  async () => {
+    // Streaming instantiation of the module next to the glue code (TR-7).
+    await init();
+    return { createBridge: () => new EngineBridge(), setPanicReporter };
+  },
+);

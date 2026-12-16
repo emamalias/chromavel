@@ -11,6 +11,16 @@ export { CompositorClient, CompositorError, type CompositorWorker } from "./comp
 export type * from "./compositor/messages";
 export type * from "./generated/protocol";
 export { HISTORY_LABELS, PROTOCOL_VERSION } from "./generated/protocol";
+export { JobHost, type JobWorker } from "./jobs/client";
+export type * from "./jobs/messages";
+export {
+  type JobModule,
+  type JobScope,
+  type JobServices,
+  performRequest,
+  serveJobs,
+} from "./jobs/serve";
+export { type AssetStore, isAssetHash, MemoryAssetStore, storeConformance } from "./jobs/store";
 export {
   RenderSpikeClient,
   RenderSpikeFrameError,

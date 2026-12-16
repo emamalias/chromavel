@@ -20,7 +20,7 @@ If a UI change seems to need document logic in TypeScript, the logic belongs in 
 | Package | Contents |
 | --- | --- |
 | `apps/web` | Application shell, routes, features, persistence orchestration |
-| `packages/engine-client` | Worker management, typed bridge client, generated message types |
+| `packages/engine-client` | Worker management, typed bridge client, generated message types, the job worker and the OPFS asset store |
 | `packages/ui` | Design tokens, base components, icons |
 
 ### Application structure

@@ -6,7 +6,8 @@
 // the development routes and the pseudo-locale: `test-hooks.spec.ts` (T-19),
 // `script.spec.ts` and `bridge-performance.spec.ts` (SPEC-ENG-003 T-3, T-4, T-9),
 // `dev-engine.spec.ts` (the development panel of SPEC-ENG-003 section 8),
-// `render-spike.spec.ts` (M1.4), `compositor.spec.ts` (SPEC-RND-001 T-13),
+// `render-spike.spec.ts` (M1.4), `compositor.spec.ts` (SPEC-RND-001 T-13, SPEC-AST-001 T-5),
+// `assets.spec.ts` (SPEC-AST-001 T-12 and imports through the job worker),
 // `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11),
 // `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17). Build both first:
 // `just test-e2e` does.
@@ -60,6 +61,7 @@ export default defineConfig({
         "dev-engine.spec.ts",
         "render-spike.spec.ts",
         "compositor.spec.ts",
+        "assets.spec.ts",
         "gallery.spec.ts",
         "a11y.spec.ts",
         "snapshots.spec.ts",

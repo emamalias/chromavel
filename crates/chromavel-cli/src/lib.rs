@@ -17,15 +17,10 @@ pub use chromavel_engine::script;
 use std::fmt;
 use std::path::PathBuf;
 
-use chromavel_engine::core::{Color, Document, NodeKind};
-use chromavel_engine::host::LocalHost;
-use chromavel_engine::imaging::Limits;
-use chromavel_engine::jobs;
-use chromavel_engine::protocol::{HostReply, HostRequest, Job};
+use chromavel_engine::core::{Color, NodeKind};
 use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
-    AdapterPreference, AssetImage, ExportArea, RenderError, RenderMode, RenderRequest, Renderer,
-    RendererConfig,
+    AdapterPreference, ExportArea, RenderError, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -283,7 +278,10 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
             CliError::NotFound(format!("artboard {} of page {}", args.artboard, args.page))
         })?;
     let mut renderer = Renderer::headless(adapter(args.adapter), RendererConfig::default())?;
-    upload_images(&mut renderer, document, &mut scripted.host)?;
+    scripted
+        .host
+        .upload_images(&mut renderer, document)
+        .map_err(|error| CliError::NotFound(format!("an image: {}", error.code)))?;
     let image = renderer
         .render_to_image(&RenderRequest {
             document,
@@ -306,49 +304,6 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
         info.backend,
         info.driver,
     ))
-}
-
-/// Decodes every image asset of `document` from `host`'s store and uploads it, so that
-/// exports show images rather than their placeholders (SPEC-AST-001).
-///
-/// # Errors
-///
-/// [`CliError::NotFound`] if an asset's bytes are missing or do not decode;
-/// [`CliError::Render`] if an upload fails.
-pub fn upload_images(
-    renderer: &mut Renderer,
-    document: &Document,
-    host: &mut LocalHost,
-) -> Result<(), CliError> {
-    let max_dimension = Limits::WORKING_DIMENSION.min(renderer.info().max_texture_dimension_2d);
-    for asset in document.assets().filter(|asset| asset.image().is_some()) {
-        let request = HostRequest::Job {
-            job: Job::DecodeImage {
-                hash: asset.hash(),
-                max_dimension,
-            },
-        };
-        match jobs::run(request, &mut *host.store, &host.limits) {
-            HostReply::Decoded { image } => renderer.upload_image(
-                asset.hash(),
-                &AssetImage {
-                    width: image.width,
-                    height: image.height,
-                    levels: image.levels,
-                    pixels: &image.pixels,
-                },
-            )?,
-            HostReply::Failed { error } => {
-                return Err(CliError::NotFound(format!(
-                    "asset {}: {}",
-                    asset.hash(),
-                    error.code
-                )));
-            }
-            HostReply::Imported { .. } => {}
-        }
-    }
-    Ok(())
 }
 
 fn adapter(adapter: Adapter) -> AdapterPreference {

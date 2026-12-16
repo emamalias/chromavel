@@ -36,6 +36,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-19 | Notifications (toasts) cannot be reached with F6 | v0.1 | When React Aria's toast region joins landmark navigation |
 | KL-20 | Ungrouping drops the group's own opacity, blend mode and visibility | v0.1 | Undecided |
 | KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.5 |
+| KL-22 | Images cannot be imported in Safari's private windows | v0.1 | Undecided |
 
 ## Details
 
@@ -199,6 +200,26 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **Planned.** Undecided; revisited when blend modes beyond normal arrive (M4.4).
 
+### KL-21 — Missing images show as a plain box
+
+**What you experience.** While an image is loading, and when its file is no longer available on this device, the canvas shows a plain gray box of the image's size. The box carries no icon yet, so a missing image looks like one still loading.
+
+**Why.** The placeholder of [SPEC-AST-001](../specifications/assets/local-asset-store.md) is drawn by the renderer as a flat fill in M2.5; the icon and the document-information list of missing images arrive with the import interface (M3.5).
+
+**What to do.** If the box stays gray, the image's file is not on this device: import the image again.
+
+**Planned.** M3.5.
+
+### KL-22 — No image imports in Safari's private windows
+
+**What you experience.** In a private Safari window, importing an image fails with a storage error and nothing is added.
+
+**Why.** Imported images are kept in the browser's Origin Private File System ([SPEC-AST-001](../specifications/assets/local-asset-store.md)), which WebKit does not offer in private (ephemeral) sessions. Playwright's WebKit runs the same way, so the browser tests of the asset store run in Chromium and Firefox only.
+
+**What to do.** Use a regular Safari window, or another browser.
+
+**Planned.** Undecided; an in-memory store for the session is the likely answer if private windows matter.
+
 ## Limitations for self-hosters and integrators
 
 | Limitation | Detail |
@@ -222,13 +243,3 @@ Recorded to save discussion; reasons are in [vision.md](../product/vision.md) an
 ## Lifted
 
 None yet.
-
-### KL-21 — Missing images show as a plain box
-
-**What you experience.** While an image is loading, and when its file is no longer available on this device, the canvas shows a plain gray box of the image's size. The box carries no icon yet, so a missing image looks like one still loading.
-
-**Why.** The placeholder of [SPEC-AST-001](../specifications/assets/local-asset-store.md) is drawn by the renderer as a flat fill in M2.5; the icon and the document-information list of missing images arrive with the import interface (M3.5).
-
-**What to do.** If the box stays gray, the image's file is not on this device: import the image again.
-
-**Planned.** M3.5.

@@ -22,6 +22,10 @@ mod compositor;
 
 #[cfg(target_arch = "wasm32")]
 pub use compositor::{CompositorHarness, CompositorReadback};
+
+// The job worker's hashing, probing and decoding (SPEC-AST-001).
+mod jobs;
+pub use jobs::{decode_job, import_job};
 #[cfg(target_arch = "wasm32")]
 pub use render_spike::{RenderSpike, RenderSpikeReadback};
 
@@ -168,10 +172,21 @@ fn request_id(message: &JsValue) -> Option<RequestId> {
 
 /// Encodes replies as plain objects and arrays (no `Map`), so they survive `postMessage`.
 fn encode(replies: &[FromEngine]) -> Result<js_sys::Array, JsError> {
-    let serializer = serde_wasm_bindgen::Serializer::json_compatible();
     let array = js_sys::Array::new();
     for reply in replies {
-        array.push(&reply.serialize(&serializer)?);
+        array.push(&reply.serialize(&serializer())?);
     }
     Ok(array)
+}
+
+/// JSON-compatible values, except that bytes (images, imported files) become a
+/// `Uint8Array` rather than an array of numbers, which `postMessage` can transfer.
+fn serializer() -> serde_wasm_bindgen::Serializer {
+    serde_wasm_bindgen::Serializer::json_compatible().serialize_bytes_as_arrays(false)
+}
+
+/// `value` as a JavaScript value; `undefined` if it does not convert, which the
+/// protocol types always do.
+pub(crate) fn to_js_value(value: &impl Serialize) -> JsValue {
+    value.serialize(&serializer()).unwrap_or(JsValue::UNDEFINED)
 }

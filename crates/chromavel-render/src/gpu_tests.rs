@@ -537,3 +537,47 @@ fn cache_stays_within_budget_with_5000_contents() {
     assert!(small.stats().over_budget);
     assert!(small.stats().draw_calls > 0);
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn recovers_from_device_loss() {
+    // T-10: a lost device fails the frame; after recovery the same frame is complete
+    // and correct.
+    let mut renderer = renderer();
+    let productions = counting(&mut renderer);
+    let mut builder = Builder::new();
+    let artboard = builder.artboard(64.0);
+    builder.rect(artboard, at(0.0, 0.0, 16.0, 16.0), RED);
+    let request = screen(&builder, Point::ORIGIN);
+    assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Complete);
+    assert_eq!(productions.load(Ordering::Relaxed), 1);
+
+    renderer.destroy_device();
+    // Reported until recovery, also when nothing changed.
+    for _ in 0..2 {
+        assert_eq!(
+            renderer.render(&request).err().map(|error| error.code()),
+            Some("gpu.device_lost")
+        );
+    }
+    pollster::block_on(renderer.recover()).unwrap();
+    assert_eq!(renderer.memory_stats().content_entries, 0);
+    assert!(renderer.needs_frame());
+    assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Complete);
+    // The registered producer survived recovery, and drew again.
+    assert_eq!(productions.load(Ordering::Relaxed), 2);
+    // The default producer draws again too.
+    let mut recovered = self::renderer();
+    recovered.destroy_device();
+    pollster::block_on(recovered.recover()).unwrap();
+    let image = render(&mut recovered, &builder);
+    assert_eq!(pixel(&image, 4, 4), [255, 0, 0, 255]);
+    assert_eq!(pixel(&image, 40, 40), [255, 255, 255, 255]);
+}
+
+fn pixel(image: &crate::Image, x: u32, y: u32) -> [u8; 4] {
+    let at = ((y * image.width + x) * 4) as usize;
+    let mut rgba = [0; 4];
+    rgba.copy_from_slice(&image.rgba[at..at + 4]);
+    rgba
+}

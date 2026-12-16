@@ -117,8 +117,8 @@ struct Shown {
 }
 
 struct SurfaceState {
-    // Kept alive with the surface.
-    _instance: wgpu::Instance,
+    // Kept with the surface, for recovery.
+    instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     configured: bool,
@@ -148,6 +148,9 @@ pub struct Renderer {
     shown: Option<Shown>,
     /// The screen target of a headless renderer.
     offscreen: Option<wgpu::Texture>,
+    /// The adapter a headless renderer asks for again after device loss.
+    #[cfg(not(target_arch = "wasm32"))]
+    headless: Option<AdapterPreference>,
 }
 
 /// One instanced draw of a layer.
@@ -167,23 +170,15 @@ impl Renderer {
     /// [`RenderError::Unavailable`] if no adapter or device can be had, the surface offers
     /// no 8-bit non-sRGB format, or a baseline capability is missing.
     pub async fn new(target: RenderTarget, config: RendererConfig) -> Result<Self, RenderError> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut headless = None;
         let (gpu, surface) = match target {
             RenderTarget::Surface { instance, surface } => {
-                let adapter = instance
-                    .request_adapter(&wgpu::RequestAdapterOptions {
-                        power_preference: wgpu::PowerPreference::HighPerformance,
-                        force_fallback_adapter: false,
-                        compatible_surface: Some(&surface),
-                        apply_limit_buckets: false,
-                    })
-                    .await
-                    .map_err(|error| RenderError::Unavailable(error.to_string()))?;
-                let config = surface_config(&surface, &adapter)?;
-                let gpu = Gpu::new(&adapter).await?;
+                let (gpu, config) = surface_gpu(&instance, &surface).await?;
                 (
                     gpu,
                     Some(SurfaceState {
-                        _instance: instance,
+                        instance,
                         surface,
                         config,
                         configured: false,
@@ -191,14 +186,63 @@ impl Renderer {
                 )
             }
             #[cfg(not(target_arch = "wasm32"))]
-            RenderTarget::Headless { adapter } => (
-                Gpu::new(&Gpu::headless_adapter(adapter).await?).await?,
-                None,
-            ),
+            RenderTarget::Headless { adapter } => {
+                headless = Some(adapter);
+                (
+                    Gpu::new(&Gpu::headless_adapter(adapter).await?).await?,
+                    None,
+                )
+            }
         };
         let renderer = Self::with_gpu(gpu, surface, config);
+        #[cfg(not(target_arch = "wasm32"))]
+        let renderer = Self {
+            headless,
+            ..renderer
+        };
         renderer.gpu.check()?;
         Ok(renderer)
+    }
+
+    /// Rebuilds the GPU state after [`RenderError::DeviceLost`] (FR-11): a new adapter
+    /// and device, with empty caches and pools; the size, settings and producers stay,
+    /// and the next frame is drawn in full.
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::Unavailable`] if no adapter or device can be had any more.
+    pub async fn recover(&mut self) -> Result<(), RenderError> {
+        let mut surface = self.surface.take();
+        let gpu = match &mut surface {
+            Some(state) => {
+                let (gpu, config) = surface_gpu(&state.instance, &state.surface).await?;
+                state.config = config;
+                state.configured = false;
+                gpu
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            None => {
+                let preference = self.headless.unwrap_or(AdapterPreference::Any);
+                Gpu::new(&Gpu::headless_adapter(preference).await?).await?
+            }
+            #[cfg(target_arch = "wasm32")]
+            None => return Err(RenderError::Unavailable("no surface to recover".to_owned())),
+        };
+        let mut fresh = Self::with_gpu(gpu, surface, self.config);
+        fresh.producers = std::mem::take(&mut self.producers);
+        fresh.stats.frame = self.stats.frame;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            fresh.headless = self.headless;
+        }
+        let TargetSize {
+            width_px,
+            height_px,
+            device_pixel_ratio,
+        } = self.size;
+        *self = fresh;
+        self.resize(width_px, height_px, device_pixel_ratio);
+        self.gpu.check()
     }
 
     /// A headless renderer, waiting for the adapter natively.
@@ -270,6 +314,8 @@ impl Renderer {
             dirty: true,
             shown: None,
             offscreen: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            headless: None,
         }
     }
 
@@ -326,6 +372,20 @@ impl Renderer {
         let kind = producer.kind();
         self.producers.retain(|existing| existing.kind() != kind);
         self.producers.push(producer);
+    }
+
+    /// Whether the next [`Self::render`] would draw: something changed since the last
+    /// complete frame. A new viewport or page also draws, without being reported here.
+    #[must_use]
+    pub fn needs_frame(&self) -> bool {
+        self.dirty
+    }
+
+    /// Drops all cached content and marks the next frame dirty: for another document,
+    /// whose changes the renderer has not seen.
+    pub fn invalidate(&mut self) {
+        self.cache.clear(&mut self.textures);
+        self.dirty = true;
     }
 
     /// Follows a transaction's changes (FR-10): drops the content they invalidate and
@@ -504,6 +564,8 @@ impl Renderer {
     /// Destroys the device, as a driver reset would; the next frame reports
     /// [`RenderError::DeviceLost`]. For testing recovery.
     pub fn destroy_device(&self) {
+        // wgpu reports a destroyed device once its queue is empty: let it empty first.
+        let _ = self.gpu.device.poll(wgpu::PollType::wait_indefinitely());
         self.gpu.device.destroy();
     }
 
@@ -851,6 +913,24 @@ impl Renderer {
             .as_ref()
             .is_some_and(|surface| surface.config.format == wgpu::TextureFormat::Bgra8Unorm)
     }
+}
+
+/// An adapter compatible with `surface`, its device, and the surface's configuration.
+async fn surface_gpu(
+    instance: &wgpu::Instance,
+    surface: &wgpu::Surface<'static>,
+) -> Result<(Gpu, wgpu::SurfaceConfiguration), RenderError> {
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            force_fallback_adapter: false,
+            compatible_surface: Some(surface),
+            apply_limit_buckets: false,
+        })
+        .await
+        .map_err(|error| RenderError::Unavailable(error.to_string()))?;
+    let config = surface_config(surface, &adapter)?;
+    Ok((Gpu::new(&adapter).await?, config))
 }
 
 /// The page region of an export and the only node to draw, if it is an artboard export.

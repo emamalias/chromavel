@@ -11,6 +11,7 @@ mod interactions;
 mod naming;
 mod registry;
 mod remote;
+mod rendering;
 mod resolvers;
 mod structure;
 mod view_models;
@@ -52,6 +53,7 @@ pub struct Session {
     /// Events not yet drained, in order.
     events: Vec<EngineEvent>,
     observers: remote::Observers,
+    renderer: rendering::Attached,
 }
 
 impl Session {
@@ -78,6 +80,7 @@ impl Session {
             interaction: None,
             events: Vec::new(),
             observers: remote::Observers::default(),
+            renderer: rendering::Attached::default(),
         }
     }
 
@@ -226,6 +229,7 @@ impl Session {
             .apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
             .map_err(|error| op_error(&error))?;
         self.observers.notify(&tx);
+        self.render_changes(&applied.changes);
         let before = self.selection.clone();
         let after = selection.unwrap_or_else(|| before.clone());
         self.history.commit(
@@ -252,6 +256,7 @@ impl Session {
         }
         .map_err(|error: HistoryError| EngineError::new(error.code(), Severity::Error))?;
         self.observers.notify(&done.transaction);
+        self.render_changes(&done.changes);
         self.selection = done.selection;
         self.filter_selection();
         Ok(CommandOutcome::default())
@@ -403,6 +408,7 @@ impl Session {
         doc.apply_transaction(&tx, ApplyMode::Strict, &mut self.ids)
             .map_err(|error| op_error(&error))?;
         self.document = Some(doc);
+        self.render_document();
         // An interaction is discarded with the old document.
         self.interaction = None;
         self.history.clear();
@@ -463,3 +469,6 @@ mod read_only_tests;
 
 #[cfg(test)]
 mod remote_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod rendering_tests;

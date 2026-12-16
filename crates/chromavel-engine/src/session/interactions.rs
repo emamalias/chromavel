@@ -21,13 +21,13 @@ pub(super) struct Active {
 }
 
 impl Active {
-    /// Reverts the preview; records nothing.
+    /// Reverts the preview; records nothing. Returns what changed.
     pub(super) fn cancel(
         self,
         doc: &mut chromavel_core::Document,
         ids: &mut dyn chromavel_core::IdGenerator,
-    ) {
-        self.interaction.cancel(doc, ids);
+    ) -> chromavel_core::ChangeSet {
+        self.interaction.cancel(doc, ids)
     }
 }
 
@@ -101,10 +101,11 @@ impl Session {
             label: resolution.label,
             undoable: true,
         };
-        active
+        let changes = active
             .interaction
             .update(doc, tx, &mut self.ids)
             .map_err(|error| op_error(&error))?;
+        self.render_changes(&changes);
         Ok(CommandOutcome::default())
     }
 
@@ -124,7 +125,8 @@ impl Session {
     pub(super) fn cancel_interaction(&mut self, id: u32) -> Result<CommandOutcome, EngineError> {
         let active = self.take_active(id)?;
         if let Some(doc) = self.document.as_mut() {
-            active.cancel(doc, &mut self.ids);
+            let changes = active.cancel(doc, &mut self.ids);
+            self.render_changes(&changes);
         }
         Ok(CommandOutcome::default())
     }

@@ -132,6 +132,10 @@ impl Gpu {
     /// The first error the device reported since the last call: a loss, which stays
     /// reported, or an uncaptured validation error.
     pub(crate) fn check(&self) -> Result<(), RenderError> {
+        // Native devices report a destroyed device from their maintenance, which a
+        // non-blocking poll runs; in browsers the callback comes by itself and polling
+        // does nothing. A failing poll is a lost device, reported by the callback.
+        let _ = self.device.poll(wgpu::PollType::Poll);
         if let Some(detail) = self
             .errors
             .lost

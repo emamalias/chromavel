@@ -1,6 +1,6 @@
 //! View models on the wire (SPEC-ENG-003 section 6, "View models").
 
-use chromavel_core::{DocumentId, Label, NodeId, PageId, ParentRef};
+use chromavel_core::{AssetHash, DocumentId, Label, NodeId, PageId, ParentRef};
 use serde::{Deserialize, Serialize};
 
 /// One row of the layers panel.
@@ -173,8 +173,8 @@ impl From<chromavel_core::HistoryState> for HistoryView {
     }
 }
 
-/// The document's identity, mode, pages and artboards. `formatVersion`, `missingAssets` and
-/// `missingFonts` with M2.8, M2.5 and M2.7.
+/// The document's identity, mode, pages, artboards and missing assets.
+/// `formatVersion` and `missingFonts` with M2.8 and M2.7.
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -191,6 +191,9 @@ pub struct DocumentInfo {
     pub pages: Vec<PageInfo>,
     /// Artboards in document order.
     pub artboards: Vec<ArtboardInfo>,
+    /// Assets of the asset table that image nodes show but whose bytes the
+    /// store does not have, in hash order (SPEC-AST-001 section 7).
+    pub missing_assets: Vec<AssetHash>,
 }
 
 /// A page of [`DocumentInfo`].

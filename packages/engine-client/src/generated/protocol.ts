@@ -924,8 +924,8 @@ export type HistoryState = {
 };
 
 /**
- * The document's identity, mode, pages and artboards. `formatVersion`, `missingAssets` and
- * `missingFonts` with M2.8, M2.5 and M2.7.
+ * The document's identity, mode, pages, artboards and missing assets.
+ * `formatVersion` and `missingFonts` with M2.8 and M2.7.
  */
 export type DocumentInfo = {
   /**
@@ -952,6 +952,11 @@ export type DocumentInfo = {
    * Artboards in document order.
    */
   artboards: Array<ArtboardInfo>;
+  /**
+   * Assets of the asset table that image nodes show but whose bytes the
+   * store does not have, in hash order (SPEC-AST-001 section 7).
+   */
+  missingAssets: Array<AssetHash>;
 };
 
 /**

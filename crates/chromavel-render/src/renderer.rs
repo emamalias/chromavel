@@ -1,11 +1,12 @@
 //! The renderer: GPU state, pools and the executor of a frame's layers
 //! (SPEC-RND-001 steps 1 – 3).
 
-use chromavel_core::{Affine, ChangeSet, Color, Node, NodeId, NodeKind, PageId, Rect};
+use chromavel_core::{Affine, AssetHash, ChangeSet, Color, Node, NodeId, NodeKind, PageId, Rect};
 
 use crate::RenderError;
+use crate::assets::{AssetImage, AssetTexture, AssetTextures};
 use crate::cache::ContentCache;
-use crate::content::{Content, ContentProducer, SolidRectangleProducer};
+use crate::content::{Content, ContentProducer, ImageProducer, SolidRectangleProducer};
 use crate::frame::{Frame, Item};
 use crate::gpu::{Gpu, GpuInfo};
 use crate::invalidation::Invalidation;
@@ -28,11 +29,17 @@ pub struct RendererConfig {
     pub artboard_outline: Color,
     /// Budget for cached content and pooled targets (TR-3).
     pub cache_budget_bytes: u64,
+    /// Budget for asset textures with their mip chains (SPEC-AST-001 section 5); the
+    /// textures of the current frame are kept even above it.
+    pub asset_budget_bytes: u64,
 }
 
 impl RendererConfig {
     /// Default cache budget: 256 MiB.
     pub const DEFAULT_CACHE_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
+    /// Default asset-texture budget: 512 MiB, an 8,192-pixel square working copy with
+    /// its mip chain (about 358 MiB) and some more.
+    pub const DEFAULT_ASSET_BUDGET_BYTES: u64 = 512 * 1024 * 1024;
 }
 
 impl Default for RendererConfig {
@@ -42,6 +49,7 @@ impl Default for RendererConfig {
             pasteboard: Color::from_rgba8(0xE5, 0xE5, 0xE5, 0xFF),
             artboard_outline: Color::from_rgba8(0x00, 0x00, 0x00, 0x33),
             cache_budget_bytes: Self::DEFAULT_CACHE_BUDGET_BYTES,
+            asset_budget_bytes: Self::DEFAULT_ASSET_BUDGET_BYTES,
         }
     }
 }
@@ -67,8 +75,12 @@ pub enum RenderTarget {
 /// Bytes the renderer holds on the GPU (`Renderer::memory_stats`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MemoryStats {
-    /// All textures: content, swatches and pooled targets.
+    /// All textures: content, swatches, pooled targets and assets.
     pub texture_bytes: u64,
+    /// Asset textures with their mip chains, included in `texture_bytes`.
+    pub asset_bytes: u64,
+    /// Number of asset textures.
+    pub assets: usize,
     /// Pooled isolation targets, included in `texture_bytes`.
     pub target_bytes: u64,
     /// Cached content, included in `texture_bytes`.
@@ -94,6 +106,8 @@ pub struct RenderStats {
     pub productions: u32,
     /// Content-cache entries evicted in the last frame (TR-3).
     pub evictions: u32,
+    /// Asset textures evicted in the last frame.
+    pub asset_evictions: u32,
     /// Whether the last frame's content and targets exceeded the cache budget even
     /// after eviction: it was drawn anyway (edge case "cache budget exceeded").
     pub over_budget: bool,
@@ -136,6 +150,7 @@ pub struct Renderer {
     pub(crate) swatches: SwatchAtlas,
     pub(crate) targets: TargetPool,
     pub(crate) cache: ContentCache,
+    pub(crate) assets: AssetTextures,
     pub(crate) producers: Vec<Box<dyn ContentProducer>>,
     pub(crate) checkerboard: TextureHandle,
     pub(crate) frame: Frame,
@@ -304,7 +319,8 @@ impl Renderer {
             swatches,
             targets: TargetPool::default(),
             cache: ContentCache::default(),
-            producers: vec![Box::new(SolidRectangleProducer)],
+            assets: AssetTextures::default(),
+            producers: vec![Box::new(SolidRectangleProducer), Box::new(ImageProducer)],
             checkerboard,
             frame: Frame::default(),
             instance_data: Vec::new(),
@@ -472,9 +488,11 @@ impl Renderer {
     fn build(&mut self, request: &RenderRequest<'_>) -> Result<Option<bool>, RenderError> {
         self.stats.productions = 0;
         self.stats.evictions = 0;
+        self.stats.asset_evictions = 0;
         self.stats.over_budget = false;
         let built = self.build_mode(request)?;
         self.enforce_budget();
+        self.enforce_asset_budget();
         self.stats.over_budget =
             self.cache.bytes() + self.targets.bytes() > self.config.cache_budget_bytes;
         Ok(built)
@@ -490,6 +508,127 @@ impl Renderer {
         self.stats.evictions += self
             .cache
             .evict(&mut self.textures, limit, self.stats.frame);
+    }
+
+    /// Evicts asset textures not used in this frame above their budget; content
+    /// showing them is dropped, so the producer asks for them again when they are seen.
+    fn enforce_asset_budget(&mut self) {
+        let evicted = self.assets.evict(
+            &mut self.textures,
+            self.config.asset_budget_bytes,
+            self.stats.frame,
+        );
+        self.stats.asset_evictions = u32::try_from(evicted.len()).unwrap_or(u32::MAX);
+        for texture in evicted {
+            self.cache.remove_showing(&mut self.textures, texture);
+        }
+    }
+
+    /// Uploads the decoded pixels of asset `hash` with their mip chain (SPEC-AST-001
+    /// step 7), replacing a texture it had, and marks the next frame dirty. The pixels
+    /// can be released afterwards (TR-4).
+    ///
+    /// # Errors
+    ///
+    /// [`RenderError::TargetTooLarge`] if a side is zero or exceeds the device limit;
+    /// [`RenderError::InvalidRequest`] if `levels` is not the full chain or `pixels` has
+    /// the wrong length.
+    pub fn upload_image(
+        &mut self,
+        hash: AssetHash,
+        image: &AssetImage<'_>,
+    ) -> Result<(), RenderError> {
+        let max = self.gpu.info.max_texture_dimension_2d;
+        let size = [image.width, image.height];
+        if image.width == 0 || image.height == 0 || image.width > max || image.height > max {
+            return Err(RenderError::TargetTooLarge(format!(
+                "image {} × {}, limit {max}",
+                image.width, image.height
+            )));
+        }
+        if image.levels != texture::level_count(size) {
+            return Err(RenderError::InvalidRequest(format!(
+                "{} mip levels for a {} × {} image",
+                image.levels, image.width, image.height
+            )));
+        }
+        let expected: u64 = (0..image.levels)
+            .map(|level| {
+                let [w, h] = texture::level_size(size, level);
+                texture::texture_bytes(w, h)
+            })
+            .sum();
+        if image.pixels.len() as u64 != expected {
+            return Err(RenderError::InvalidRequest(format!(
+                "{} bytes for a {} × {} image with {} levels, expected {expected}",
+                image.pixels.len(),
+                image.width,
+                image.height,
+                image.levels
+            )));
+        }
+        let handle = self.textures.create_levels(
+            &self.gpu.device,
+            &self.binding,
+            size,
+            image.levels,
+            Usage::Content,
+            Sampling::Mipmapped,
+        );
+        if let Some(entry) = self.textures.get(handle) {
+            let mut offset = 0usize;
+            for level in 0..image.levels {
+                let [w, h] = texture::level_size(size, level);
+                // Within `expected`, checked above, which fits the address space.
+                #[expect(clippy::cast_possible_truncation, reason = "a slice length")]
+                let bytes = texture::texture_bytes(w, h) as usize;
+                self.gpu.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &entry.texture,
+                        mip_level: level,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    &image.pixels[offset..offset + bytes],
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(w * 4),
+                        rows_per_image: None,
+                    },
+                    wgpu::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
+                );
+                offset += bytes;
+            }
+        }
+        let texture = AssetTexture {
+            texture: handle,
+            width: image.width,
+            height: image.height,
+        };
+        if let Some(old) = self
+            .assets
+            .insert(&mut self.textures, hash, texture, self.stats.frame)
+        {
+            self.cache.remove_showing(&mut self.textures, old);
+        }
+        self.dirty = true;
+        Ok(())
+    }
+
+    /// Assets the image producer found without a texture since the last call, in hash
+    /// order: the session asks the host to decode them.
+    pub fn take_wanted_assets(&mut self) -> Vec<AssetHash> {
+        self.assets.take_wanted()
+    }
+
+    /// Whether asset `hash` has a texture.
+    #[must_use]
+    pub fn has_asset(&self, hash: AssetHash) -> bool {
+        self.assets.contains(hash)
     }
 
     fn build_mode(&mut self, request: &RenderRequest<'_>) -> Result<Option<bool>, RenderError> {
@@ -547,6 +686,8 @@ impl Renderer {
     pub fn memory_stats(&self) -> MemoryStats {
         MemoryStats {
             texture_bytes: self.textures.bytes(),
+            asset_bytes: self.assets.bytes(),
+            assets: self.assets.len(),
             target_bytes: self.targets.bytes(),
             content_bytes: self.cache.bytes(),
             textures: self.textures.len(),

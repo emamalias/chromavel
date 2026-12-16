@@ -322,11 +322,15 @@ impl Renderer {
                 binding: &self.binding,
                 textures: &mut self.textures,
                 swatches: &mut self.swatches,
+                assets: &mut self.assets,
+                frame,
                 max_dimension: self.gpu.info.max_texture_dimension_2d,
                 created: Vec::new(),
+                awaiting_asset: false,
             };
             let result = self.producers[producer].produce(&mut ctx, node, bucket);
             let created = std::mem::take(&mut ctx.created);
+            let awaiting_asset = ctx.awaiting_asset;
             self.stats.productions += 1;
             match result {
                 ProduceResult::Ready(content) => {
@@ -353,7 +357,9 @@ impl Renderer {
                             self.textures.free(handle);
                         }
                     }
-                    pass.refining = true;
+                    // Waiting for an asset's upload, which marks the renderer dirty,
+                    // asks for no further frames meanwhile.
+                    pass.refining |= !awaiting_asset;
                     placeholder
                 }
             }

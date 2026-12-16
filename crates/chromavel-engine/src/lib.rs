@@ -21,5 +21,7 @@ pub mod session;
 /// The document model, re-exported so that hosts (the CLI, the WebAssembly adapter) name
 /// its types without depending on it directly.
 pub use chromavel_core as core;
+/// Image hashing, probing and decoding, re-exported for hosts that run jobs.
+pub use chromavel_imaging as imaging;
 /// The renderer, re-exported for hosts that create surfaces or render offscreen.
 pub use chromavel_render as render;

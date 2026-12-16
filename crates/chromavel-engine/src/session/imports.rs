@@ -30,6 +30,7 @@ const IMPORT_LABEL: &str = LABELS[7];
 #[derive(Debug)]
 enum Pending {
     Import(Box<PendingImport>),
+    Decode(AssetHash),
 }
 
 #[derive(Debug)]
@@ -41,13 +42,20 @@ struct PendingImport {
     document: DocumentId,
 }
 
-/// The outbox, the requests awaiting replies, and finished deferred commands.
+/// The outbox, the requests awaiting replies, finished deferred commands, and
+/// the state of asset decodes.
 #[derive(Debug, Default)]
 pub(super) struct Imports {
     next: u32,
     outbox: Vec<(HostRequestId, HostRequest)>,
     pending: BTreeMap<HostRequestId, Pending>,
     completed: Vec<(u32, Result<CommandOutcome, EngineError>)>,
+    /// Assets with a decode in flight.
+    decoding: BTreeSet<AssetHash>,
+    /// Assets whose bytes the store does not have (`asset.missing`).
+    pub(super) missing: BTreeSet<AssetHash>,
+    /// Assets whose decode failed otherwise; not asked for again.
+    failed: BTreeSet<AssetHash>,
 }
 
 impl Imports {
@@ -116,6 +124,7 @@ impl Session {
             return;
         };
         match pending {
+            Pending::Decode(hash) => self.decoded(hash, reply),
             Pending::Import(import) => {
                 let ticket = import.ticket;
                 let result = match reply {
@@ -134,6 +143,54 @@ impl Session {
                 self.imports.completed.push((ticket, result));
             }
         }
+    }
+
+    /// Queues a `DecodeImage` job for each of `hashes` that is neither being
+    /// decoded nor known to fail (SPEC-AST-001 section 5, "Asset textures").
+    pub(super) fn request_decodes(&mut self, hashes: Vec<AssetHash>) {
+        let max_dimension = self.working_dimension();
+        for hash in hashes {
+            let imports = &mut self.imports;
+            if imports.decoding.contains(&hash)
+                || imports.missing.contains(&hash)
+                || imports.failed.contains(&hash)
+            {
+                continue;
+            }
+            imports.decoding.insert(hash);
+            let id = imports.request(HostRequest::Job {
+                job: Job::DecodeImage {
+                    hash,
+                    max_dimension,
+                },
+            });
+            imports.pending.insert(id, Pending::Decode(hash));
+        }
+    }
+
+    /// The reply to a decode of `hash`: pixels go to the renderer; a missing
+    /// asset is listed in `DocumentInfo.missingAssets`, other failures are
+    /// sent as notices (edge case "decode fails after the node exists").
+    fn decoded(&mut self, hash: AssetHash, reply: HostReply) {
+        self.imports.decoding.remove(&hash);
+        match reply {
+            HostReply::Decoded { image } => self.image_decoded(hash, image),
+            HostReply::Failed { error } if error.code == codes::ASSET_MISSING => {
+                self.imports.missing.insert(hash);
+                self.publish(false);
+            }
+            HostReply::Failed { error } => {
+                self.imports.failed.insert(hash);
+                self.events.push(EngineEvent::Notice { notice: error });
+            }
+            HostReply::Imported { .. } => {}
+        }
+    }
+
+    /// Forgets which assets failed to decode: for another document or renderer.
+    pub(super) fn reset_decodes(&mut self) {
+        self.imports.missing.clear();
+        self.imports.failed.clear();
     }
 
     /// The live assets (FR-12): hashes referenced by an image node, or by an

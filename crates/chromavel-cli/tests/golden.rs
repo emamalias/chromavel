@@ -14,11 +14,12 @@
 use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
-use chromavel_cli::{image_file, script};
-use chromavel_engine::core::Color;
+use chromavel_cli::{image_file, script, upload_images};
+use chromavel_engine::core::{Color, Point};
 use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
+    Viewport,
 };
 
 /// Scene time of the spike scene's reference frame; the browser test reads the same.
@@ -54,17 +55,28 @@ fn check_driver(adapter: &str, driver: &str) {
 /// Renders the scene script `tests/golden/scenes/<scene>.json` in screen mode on the
 /// software adapter, `size_css_px` square at `device_pixel_ratio`.
 fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
+    render_scene_in(scene, size_css_px, device_pixel_ratio, None)
+}
+
+/// As [`render_scene`], in `view` rather than the script's view if given.
+fn render_scene_in(
+    scene: &str,
+    size_css_px: u32,
+    device_pixel_ratio: f64,
+    view: Option<Viewport>,
+) -> Image {
     let path = format!(
         "{}/../../tests/golden/scenes/{scene}.json",
         env!("CARGO_MANIFEST_DIR")
     );
     let json = std::fs::read_to_string(&path).unwrap();
-    let scripted = script::run(&json).unwrap();
+    let mut scripted = script::run(&json).unwrap();
     let document = scripted.session.document().unwrap();
     let mut renderer =
         Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
     let info = renderer.info();
     check_driver(&info.adapter, &info.driver);
+    upload_images(&mut renderer, document, &mut scripted.host).unwrap();
     let size_px = (f64::from(size_css_px) * device_pixel_ratio).round();
     #[expect(
         clippy::cast_possible_truncation,
@@ -78,7 +90,7 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
             document,
             page: document.pages()[0],
             mode: RenderMode::Screen {
-                viewport: scripted.view.unwrap(),
+                viewport: view.or(scripted.view).unwrap(),
             },
         })
         .unwrap()
@@ -193,6 +205,79 @@ fn compositor_device_pixel_ratios() {
         );
         assert_eq!(f64::from(image.width), 128.0 * ratio);
     }
+}
+
+/// Renders the image scene in `view` and checks it against the reference `name`.
+fn check_image(name: &str, view: Viewport, tolerance: Tolerance) -> Image {
+    let image = render_scene_in("image", SCENE_SIZE_PX, 1.0, Some(view));
+    if let Err(failure) = Harness::for_repository().check(name, &image, tolerance) {
+        panic!("{name}: {failure}");
+    }
+    image
+}
+
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+const WHITE: [u8; 4] = [255, 255, 255, 255];
+const IMAGE_RED: [u8; 4] = [230, 40, 30, 255];
+const IMAGE_BLUE: [u8; 4] = [40, 80, 230, 255];
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn image_at_100_percent() {
+    // SPEC-AST-001 T-5: texel for pixel; the image spans 96 – 160.
+    let image = check_image(
+        "image-100",
+        Viewport::new(Point::new(-28.0, -28.0), 1.0),
+        Tolerance::SAME_BACKEND,
+    );
+    assert_eq!(pixel(&image, 96, 96), BLACK);
+    assert_eq!(pixel(&image, 97, 96), WHITE);
+    assert_eq!(pixel(&image, 127, 127), BLACK);
+    assert_eq!(pixel(&image, 140, 100), IMAGE_RED);
+    assert_eq!(pixel(&image, 159, 140), IMAGE_BLUE);
+    // The half-transparent yellow band over the white artboard, premultiplied.
+    assert_near(pixel(&image, 140, 150), [252, 232, 137, 255], 2, "yellow");
+    assert_eq!(pixel(&image, 94, 94), WHITE);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn image_at_25_percent_is_not_aliased() {
+    // SPEC-AST-001 T-5, FR-11: at a quarter, the checkerboard samples its mip chain
+    // and shows an even gray; the image spans 120 – 136.
+    let image = check_image(
+        "image-25",
+        Viewport::new(Point::new(-412.0, -412.0), 0.25),
+        Tolerance::SAME_BACKEND,
+    );
+    for y in 120..136 {
+        for x in 120..128 {
+            assert_near(pixel(&image, x, y), [128, 128, 128, 255], 6, "checkerboard");
+        }
+    }
+    assert_near(pixel(&image, 132, 121), IMAGE_RED, 2, "red");
+    assert_near(pixel(&image, 132, 130), IMAGE_BLUE, 2, "blue");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn image_at_400_percent() {
+    // SPEC-AST-001 T-5: magnified with bilinear filtering; the image fills the target.
+    // Lavapipe versions round bilinear weights differently: Mesa 24.0.5 (the pinned
+    // reference) and 26.3 differ by one code value on 889 of 65,536 pixels, so one code
+    // value per channel does not count here.
+    let magnified = Tolerance {
+        channel: 1,
+        ..Tolerance::SAME_BACKEND
+    };
+    let image = check_image(
+        "image-400",
+        Viewport::new(Point::new(68.0, 68.0), 4.0),
+        magnified,
+    );
+    assert_eq!(pixel(&image, 1, 1), BLACK);
+    assert_eq!(pixel(&image, 200, 30), IMAGE_RED);
+    assert_eq!(pixel(&image, 200, 160), IMAGE_BLUE);
 }
 
 #[test]

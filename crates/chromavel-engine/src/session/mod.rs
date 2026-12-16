@@ -163,6 +163,7 @@ impl Session {
             selection: &self.selection,
             history: self.history.state(),
             read_only: self.config.read_only,
+            missing_assets: &self.imports.missing,
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);

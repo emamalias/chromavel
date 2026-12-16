@@ -7,6 +7,14 @@ import { readFileSync } from "node:fs";
 
 import { expect, type Page, test } from "./fixtures";
 
+// Playwright's WebKit runs in an ephemeral session, where WebKit offers no Origin
+// Private File System (`getDirectory` fails with `UnknownError`), as in Safari's
+// private windows (KL-22). Safari's regular windows are part of the manual check, T-0096.
+test.skip(
+  ({ browserName }) => browserName === "webkit",
+  "no OPFS in WebKit's ephemeral sessions (KL-22)",
+);
+
 /** The 64 × 64 test image of the image golden scenes. */
 const PNG: number[] = [
   ...Buffer.from(

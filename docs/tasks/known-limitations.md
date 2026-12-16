@@ -38,6 +38,8 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.5 |
 | KL-22 | Images cannot be imported in Safari's private windows | v0.1 | Undecided |
 | KL-23 | Emoji are drawn in one color, the text's fill, not in their own colors | v0.1 | Undecided |
+| KL-24 | A tab in text is as wide as a space | v0.1 | M5.5 |
+| KL-25 | Thai, Khmer, Lao and Myanmar text wraps between any two characters, not between words | v0.1 | Undecided |
 
 ## Details
 
@@ -230,6 +232,26 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Nothing; emoji are readable and export the same way.
 
 **Planned.** Undecided; with gradient paints in the rasterizer (M5.2) at the earliest.
+
+### KL-24 — A tab is as wide as a space
+
+**What you experience.** A tab character in a text box moves the following text by one space, not to the next tab stop.
+
+**Why.** The layout library, Parley ([ADR-010](../architecture/technical-decisions.md#adr-010-text-stack)), has no tab stops, so a tab is laid out as a space.
+
+**What to do.** Use several spaces, or separate text boxes for columns.
+
+**Planned.** With text spacing controls (M5.5).
+
+### KL-25 — Some Southeast Asian scripts wrap between any characters
+
+**What you experience.** In a fixed-width text box, Thai, Khmer, Lao and Myanmar text can wrap in the middle of a word.
+
+**Why.** These scripts write words without spaces; finding word boundaries needs dictionaries, which would add to the download, and the MVP's layout does not include them ([ADR-010](../architecture/technical-decisions.md#adr-010-text-stack)). No font for these scripts is bundled either, so they also show as missing-glyph boxes unless such a font is registered.
+
+**What to do.** Insert line breaks by hand, or use an auto-width text box.
+
+**Planned.** Undecided; with font upload (M5.6) at the earliest.
 
 ## Limitations for self-hosters and integrators
 

@@ -7,12 +7,16 @@
 
 mod bundled;
 mod error;
+mod layout;
 mod registry;
 
 pub use bundled::{
     BUNDLED_FONTS, BundledFont, Coverage, DEFAULT_FAMILY, bundled, bundled_fallback, bundled_family,
 };
 pub use error::TextError;
+pub use layout::{
+    Affinity, FontHandle, GlyphRun, LineMetrics, PositionedGlyph, Substitution, TextLayout, layout,
+};
 pub use registry::{FontFaceInfo, FontLimits, FontRegistry, FontSource};
 
 #[cfg(feature = "text-spike")]

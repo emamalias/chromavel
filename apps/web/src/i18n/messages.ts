@@ -2,9 +2,9 @@
 // message syntax. Translations are added to `translations` as `{ "<locale>": { … } }`.
 // Development routes keep their messages in `src/dev/messages.ts`.
 
-import type { EngineError } from "@chromavel/engine-client";
+import type { EngineError, Label } from "@chromavel/engine-client";
 
-import { type Catalog, catalogLocales, createTranslator } from "./catalog";
+import { type Catalog, catalogLocales, createTranslator, type MessageParams } from "./catalog";
 
 const en = {
   "app.title": "Chromavel",
@@ -132,6 +132,24 @@ export function errorMessage(error: EngineError): string {
     }
   }
   return t("error.generic", { code: error.code });
+}
+
+/** The localized history label of an undo or redo step (SPEC-ENG-003 section 7). */
+export function labelMessage(label: Label): string {
+  const params: Record<string, boolean | number | string> = {};
+  for (const [key, value] of Object.entries(label.params ?? {})) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      params[key] = value;
+    }
+  }
+  if (isMessageId(label.code)) {
+    try {
+      return t(label.code, params satisfies MessageParams);
+    } catch {
+      // A missing parameter; fall through to the code.
+    }
+  }
+  return label.code;
 }
 
 function isMessageId(id: string): id is MessageId {

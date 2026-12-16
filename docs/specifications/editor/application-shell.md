@@ -7,7 +7,7 @@
 | **Features** | PL-16; groundwork for ED-12, ED-13 |
 | **Priority** | P1 (PL-16) |
 | **Owner crates and packages** | `packages/ui` (tokens, themes, base components, icons); `apps/web/src/app` (bootstrap, routes, error boundaries), `apps/web/src/editor` (layout, canvas host), `apps/web/src/commands`, `apps/web/src/i18n`, `apps/web/src/stores`, `apps/web/src/styles` |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
@@ -44,7 +44,7 @@ Out of scope, and where it is handled:
 | FR-2 | "New design" must navigate to `/edit/<id>`, where `<id>` is a new random identifier (`crypto.randomUUID()`). Nothing is stored; the editor shows the title "Untitled design". |
 | FR-3 | `/edit/:projectId` must show the editor shell for any `projectId`. Opening a stored project, and "project not found", arrive with M3.11. |
 | FR-4 | Any other path must show a not-found screen with a link to the start screen. `/edit/` without an identifier is not found. A trailing slash is ignored. |
-| FR-5 | In development and test-hooks builds only, `/dev/components` must show the component gallery, `/dev/render-spike` the M1.4 rendering spike and `/dev/recovery` a deliberate render error, so that browser tests reach the recovery screen. In production builds these paths are not found, and their code is not in the build. |
+| FR-5 | In development and test-hooks builds only, `/dev/components` must show the component gallery, `/dev/render-spike` the M1.4 rendering spike, `/dev/engine` the engine development panel of [SPEC-ENG-003](../engine/engine-bridge.md#8-ui-requirements) and `/dev/recovery` a deliberate render error, so that browser tests reach the recovery screen. In production builds these paths are not found, and their code is not in the build. |
 | FR-6 | On every navigation, the document title must name the screen (for example "Untitled design – Chromavel") and focus must move to the new screen's main heading. |
 
 ### Editor layout
@@ -352,3 +352,4 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 | 2026-12-15 | Step 8 done: router error component and an outer boundary show the recovery screen; each editor region has its own boundary with "Try again"; the recovery alert dialog opens on engine failure, closing About and open menus; "Copy details" with success and failure toasts; `checkSupport` before the engine starts, skipped on development routes, which check the device themselves; status text per FR-14; SPEC-ENG-003 T-11 and T-12 adapted as T-18 and T-19 |
 | 2026-12-15 | Step 9 done: axe in Playwright on every screen and dialog of T-11 in both themes, theme emulation, layout shift, snapshots and the pseudo-locale. Findings fixed: a selected toggle button now uses the text color on the selected background (the accent was 4.17:1 in the dark theme). Checks adjusted: axe's experimental `label-content-name-mismatch` is off, since it counts a menu item's shortcut as part of its label; under forced colors `color-contrast` is off, since the colors are the user's system colors; in Firefox, T-11 skips the editor and the recovery dialog ([TD-28](../../tasks/technical-debt.md)). FR-5 gains `/dev/recovery`. T-15 compares snapshots only once baselines are committed: they are taken by the manual "Visual snapshot baselines" workflow (T-0106) |
 | 2026-12-15 | Step 10 done: every acceptance criterion verified against the running build and ticked; inspecting the gallery found submenus opening over their menu, fixed (`Menu` takes `isSubmenu`, with a browser check). Status Implemented |
+| 2026-12-16 | FR-5 gains `/dev/engine`, the engine development panel of SPEC-ENG-003 (M2.3, T-0144) |

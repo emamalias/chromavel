@@ -71,9 +71,9 @@ flowchart LR
 - **Performance:** command round trip (dispatch to result) under 2 ms excluding command work; layer-tree patch for a single rename under 1 kB.
 - **Acceptance criteria:**
   - [x] Every initial command is undoable and updates the relevant view models.
-  - [ ] The UI development panel reflects engine state without holding document data.
-  - [ ] TypeScript types for all messages are generated and used; no `any` at the boundary.
-  - [ ] Errors reach the UI with stable codes.
+  - [x] The UI development panel reflects engine state without holding document data.
+  - [x] TypeScript types for all messages are generated and used; no `any` at the boundary.
+  - [x] Errors reach the UI with stable codes.
   - [x] The same test script runs against native and WebAssembly builds.
 - **Complexity:** Large
 

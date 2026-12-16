@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved for the M2.1 and M2.2 scope, checklist steps 1 – 5 (2026-12-16, T-0040); Draft for later steps |
+| **Status** | Approved for the M2.1 and M2.2 scope, checklist steps 1 – 5 (2026-12-16, T-0040), and for the M2.3 scope, the session part of step 4 and step 6, with [SPEC-ENG-003](../engine/engine-bridge.md) section 5 (2026-12-16, T-0044); Draft for later steps |
 | **Milestone** | Constraint on [M2.1](../../roadmap/phase-02-core-engine.md), M2.2, M2.3 and M2.8; input to [M9.1](../../roadmap/phase-09-collaboration.md#m91--sync-model-decision-and-prototype) |
 | **Features** | Foundation for CO-03, CO-04, CO-05, CO-08 |
 | **Priority** | P0 for the constraints (they shape MVP code); the collaboration features themselves are P1 – P2 after the MVP |
@@ -226,3 +226,4 @@ Carried out inside the milestones named, not as a separate milestone.
 | 2026-12-15 | Created |
 | 2026-12-16 | Approved by the maintainer for the M2.1 and M2.2 scope (T-0040) |
 | 2026-12-16 | M2.2 (T-0127, T-0131): op format version 1 is defined in SPEC-ENG-002 section 6. By the maintainer's decision the remote apply is in the core now (`decode_transaction`, `Document::apply_remote`), and `Session::apply_remote` and `subscribe_transactions` wrap it in M2.3, so step 4 completes there; `sync.malformed` added for input that is not a transaction. Step 3's T-7 rows for the core are tested; the rows on selection, interactions, assets and carets belong to steps 6 – 8 |
+| 2026-12-16 | M2.3 scope approved with SPEC-ENG-003 (T-0044): `Session::apply_remote` takes the encoded transaction and returns `ApplyOutcome`, with `Rejected` added to the core type; `subscribe_transactions` reports committed local transactions only, an interaction once on commit; a remote transaction cancels an active interaction until step 8 (M3.2) |

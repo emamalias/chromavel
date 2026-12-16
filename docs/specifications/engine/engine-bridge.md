@@ -2,18 +2,20 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved; M1.3 scope implemented (2026-12-15) except the manual Safari check (T-0096); M2.3 scope Draft |
+| **Status** | Approved; M1.3 scope implemented (2026-12-15) except the manual Safari check (T-0096); M2.3 scope approved (2026-12-16, T-0044) |
 | **Milestone** | [M1.3](../../roadmap/phase-01-foundation.md#m13--webassembly-pipeline-and-worker-bootstrap) (envelope and lifecycle), [M2.3](../../roadmap/phase-02-core-engine.md#m23--session-and-bridge-protocol) (commands, view models) |
 | **Features** | Foundation for all editor features; PR-30, PR-33 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine`, `chromavel-wasm`, `packages/engine-client` |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
 Defines how a host drives the engine: the `Session` API in Rust and the message protocol that carries it across the worker boundary to TypeScript. It specifies the message envelope, lifecycle, the initial command and query set, events, view models and the error model.
 
-Out of scope: input events and tools (SPEC-EDT-003), commands added by later features (each feature specification adds its own rows to the protocol).
+Out of scope: input events and tools (SPEC-EDT-003, M3.2), commands added by later features (each feature specification adds its own rows to the protocol).
+
+Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): `LoadDocument`, `SerializeDocument` and the `DocumentDirty` event (M2.8, file format and autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `CursorChanged` (M3.2); `FrameStats` (M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `DocumentInfo.formatVersion` (M2.8), `missingAssets` (M2.5) and `missingFonts` (M2.7).
 
 ## 2. User stories
 
@@ -37,6 +39,8 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 | FR-10 | The engine must never send display text; it sends codes and parameters. |
 | FR-11 | Binary payloads (asset bytes, exported files) must be transferred, not copied, across the worker boundary. |
 | FR-12 | The session must support a read-only mode in which every document-mutating command is rejected. |
+| FR-13 | Commands that create nodes name them from a base name sent by the client, numbered with the lowest unused number for that base within the page ("Group" → "Group 3"), so that names follow [SPEC-ENG-001](document-model.md#defaults-for-new-nodes) while the engine still sends no display text (FR-10). |
+| FR-14 | The session must provide `apply_remote` and `subscribe_transactions` as specified in [SPEC-COL-001](../collaboration/collaboration-readiness.md#7-api-or-engine-interfaces) section 7, and selection must tolerate changes it did not issue (SPEC-COL-001 FR-11). Neither is exposed over the bridge in the MVP. |
 
 ## 4. Technical requirements
 
@@ -62,6 +66,18 @@ Out of scope: input events and tools (SPEC-EDT-003), commands added by later fea
 - **Panics in WebAssembly.** The release profile uses `panic = "abort"`, so a panic cannot be caught as a Rust value. `chromavel-wasm` installs a panic hook that records the panic message; the worker entry catches the resulting trap, posts `fatal` with code `engine.panic` and the recorded message in `debug`, and from then on answers every request itself with `bridge.session_poisoned` without calling into WebAssembly.
 - Commands are an open set: features register `CommandResolver`s. The wire type is a tagged union generated from all built-in commands; plugin commands (Phase 12) use a generic `{ id, params }` variant.
 
+### Session (M2.3)
+
+- **`Session`** lives in `chromavel-engine` (module `session`) and owns the document (none until `NewDocument`), the `History<Selection>`, the selection, the active interaction, the view-model builder, the command registry, the event queue and the ID generator. `Bridge` creates it on `init` and passes it every command and query; the envelope does not change.
+- **`Host`** in M2.3 has one method, the random source for IDs: `fn random_u128(&mut self) -> u128` (SPEC-COL-001 TR-2). The session wraps it in the `IdGenerator` it passes to `chromavel-core`, and draws its `SessionId` and the local `ActorId` from it at start (the actor becomes the signed-in user in Phase 6). The browser host in `chromavel-wasm` uses `crypto.getRandomValues` through `web-sys`; native tests pass a host with sequential values. Asset requests, time, frame requests, jobs and capabilities are added to `Host` by the milestones that use them (M2.5, M2.4, later), not as placeholders.
+- **Registries.** M2.3 creates only the command registry: `CommandKind` → `Box<dyn CommandResolver>`. A resolver is a pure function from the document, the selection and the command to a `Resolution` (the transaction to apply, the selection after it, and the IDs it created) or an `EngineError`; it never mutates (rule 1 of [Commands, transactions, ops](../../architecture/rust-engine-architecture.md#commands-transactions-ops)). The document-changing commands (`InsertNode`, `DeleteNodes`, `SetProps`, `Reorder`, `Group`, `Ungroup`, `Duplicate`) are registered resolvers. `NewDocument`, `Select`, `Undo`, `Redo` and the interaction commands act on session state rather than resolving to one transaction, and are handled by the session itself. Registries for tools, adjustments, effects, importers and exporters come with their features.
+- **Applying.** A resolved transaction applies in strict mode, with origin `{ actor, session, kind: User }`, the document's revision as its base, a label from the command (section 7), and is committed to history with the selection before and after. Undo and redo use `History::undo` and `redo` and restore the selection they return, minus nodes that no longer exist.
+- **Interactions** follow [SPEC-ENG-002 interaction semantics](operations-and-history.md#interaction-semantics). At most one is active. Any document-changing command, `Undo`, `Redo` or `BeginInteraction` first commits the active interaction (rule 5); `Select` and queries do not.
+- **Events and view models.** After each command, undo, redo or remote transaction, the session turns the merged `ChangeSet` and the selection and history changes into at most one patch per view model and queues them, then the result. `Bridge` sends the queued events before the result (FR-4).
+- **Remote transactions.** `Session::apply_remote(encoded: &str) -> ApplyOutcome` decodes with `chromavel_core::decode_transaction`; a rejection returns `ApplyOutcome::Rejected(RejectReason)` (a variant added to the core type, as SPEC-COL-001 section 6 has it) and changes nothing. Otherwise it applies with `Document::apply_remote`, records nothing, drops deleted nodes from the selection, and queues view-model patches. An active interaction is first cancelled (open question 7).
+- **Observers.** `Session::subscribe_transactions(observer: Box<dyn FnMut(&Transaction)>)` registers an observer called, in order, with every local transaction that the session applies and keeps: each command's transaction, each undo and redo transaction as applied, and the last preview of each committed interaction. Previews and cancelled interactions are not reported (open question 6). A replica that applies the reported transactions with `apply_remote`, in order, stays equal to the session's document.
+- **Document data on the wire.** Node data, property patches, paints, sizes, transforms and labels use the encodings of op format version 1 ([SPEC-ENG-002 section 6](operations-and-history.md#6-data-structures)), so there is one encoding of document data; their members are `snake_case`, unlike the `camelCase` envelope types. Their TypeScript types are generated from the `chromavel-core` types through a `typescript` Cargo feature of `chromavel-core` that derives `ts_rs::TS`; only `chromavel-engine`'s tests enable it (open question 4).
+
 ## 6. Data structures
 
 ### Envelope
@@ -78,7 +94,7 @@ type ToEngine =
 
 type FromEngine =
   | { kind: "ready"; protocol: number; info: EngineInfo; capabilities: Capabilities }
-  | { kind: "result"; id: number; ok: true; value: CommandOutcome | QueryResult }
+  | { kind: "result"; id: number; ok: true; value: CommandOutcome | QueryResult } // both tagged by `type`
   | { kind: "result"; id: number; ok: false; error: EngineError }
   | { kind: "event"; event: EngineEvent }
   | { kind: "host_request"; id: number; request: HostRequest } // asset bytes, job, clipboard
@@ -116,7 +132,33 @@ type Capabilities = {
 
 M2.3 and later specifications add fields to `SessionConfig` and `Capabilities`; fields are added with defaults so the protocol version does not change.
 
+### Session types (M2.3)
+
+```ts
+type SessionConfig = {
+  locale: string; debug: boolean;          // M1.3
+  readOnly: boolean;                       // default false; FR-12
+};
+
+type CommandOutcome = {
+  type: "CommandOutcome";
+  created: NodeId[];                       // nodes the command created, in back-to-front document order; usually empty
+};
+
+// Document data: op format version 1 encodings, generated from chromavel-core (section 5).
+type NodeId = string; type PageId = string;        // 32 lowercase hex characters (TR-9)
+type ParentRef = { page: PageId } | { node: NodeId };
+type Size = [number, number];
+type PropPatch;                                    // SPEC-ENG-002 section 6
+type Paint;
+type Node;                                         // with id, parent and children
+type NewNode;                                      // a Node without id, parent and children; leaf or empty container
+type Label = { code: string; params?: Record<string, JsonValue> };
+```
+
 ### Events
+
+In M2.3 the engine emits `ViewModel` and `Notice`; the other events come with the milestones in section 1.
 
 ```ts
 type EngineEvent =
@@ -132,10 +174,13 @@ type EngineEvent =
 
 ```ts
 type LayerRow = {
-  id: NodeId; parent: NodeId | PageId; depth: number; index: number;
+  id: NodeId; parent: ParentRef;
+  depth: number;                               // 0 for a node directly on a page
+  index: number;                               // position in the parent's child list, 0 = back
   name: string; kind: NodeKindTag;
   visible: boolean; locked: boolean; hasChildren: boolean;
 };
+type NodeKindTag = "artboard" | "group" | "shape" | "image" | "text" | "unknown";
 
 type ViewModelPatch =
   | { model: "LayerTree"; revision: number; reset?: LayerRow[];
@@ -147,22 +192,39 @@ type ViewModelPatch =
   | { model: "Tool"; revision: number; state: ToolState };          // from M3.2
 
 type SelectionState = {
-  ids: NodeId[];
-  bounds: Rect | null;                         // page space
-  common: Partial<NodeProps>;                  // values shared by all selected nodes
-  mixed: (keyof NodeProps)[];                  // properties that differ
-  schemas: ParamSchemaRef[];                   // sections the properties panel should show
+  ids: NodeId[];                               // back-to-front document order
+  bounds: Rect | null;                         // page space; null when empty, spread over pages, or without extent
+  common: Partial<NodeProps>;                  // from M3.8: values shared by all selected nodes
+  mixed: (keyof NodeProps)[];                  // from M3.8: properties that differ
+  schemas: ParamSchemaRef[];                   // from M3.8: sections the properties panel should show
 };
+type Rect = { x: number; y: number; width: number; height: number };
 
-type HistoryState = { canUndo: boolean; canRedo: boolean; undoLabel?: Label; redoLabel?: Label };
+type HistoryState = {
+  canUndo: boolean; canRedo: boolean; undoLabel?: Label; redoLabel?: Label;
+  lastStepUnrecorded: boolean;                 // the last step exceeded the history budget (SPEC-ENG-002)
+};
 
 type DocumentInfo = {
-  id: DocumentId; name: string; formatVersion: number; readOnly: boolean;
+  id: DocumentId; name: string;
+  revision: string;                            // document revision, a 64-bit count (TR-9; SPEC-COL-001)
+  readOnly: boolean;
   pages: { id: PageId; name: string }[];
-  artboards: { id: NodeId; name: string; size: Size }[];
-  missingAssets: AssetHash[]; missingFonts: string[];
+  artboards: { id: NodeId; page: PageId; name: string; size: Size }[];   // document order
+  formatVersion: number;                       // from M2.8
+  missingAssets: AssetHash[];                  // from M2.5
+  missingFonts: string[];                      // from M2.7
 };
+// The `DocumentInfo` patch carries `state: DocumentInfo | null`: null while the session has no document.
 ```
+
+**Rules for view models (M2.3).**
+
+- **Order of layer rows:** pages in document order; within each, a pre-order walk that lists each parent's children front to back (the reverse of the child list), which is the order of the layers panel. `order` is the full list of node IDs in this order.
+- **Revisions:** each view model has its own revision, a 32-bit count that starts at 0 for the empty state when the session starts and increases by one with every patch of that model. A client that receives revision `r + 2` after `r` has missed a patch and asks for a snapshot (FR-6, section 9).
+- **Snapshots:** `GetViewModel` returns the current state at the current revision without advancing it: a `LayerTree` patch with `reset` and no other members, or the full `state` of the other models. `NewDocument` emits a `reset` and a full state of every model.
+- **Incremental `LayerTree` patches (FR-5):** `upsert` holds exactly the rows that were added or whose fields changed (including `depth` and `index`, so a move also updates the siblings whose position changed); `remove` the IDs of removed nodes; `order` is present only when the sequence of rows changed. A rename therefore sends one `upsert` row and nothing else (TR-2).
+- **Other models** send their full `state`, and only when it differs from the last one sent.
 
 **File-format impact:** none.
 
@@ -197,30 +259,63 @@ M1.3 implements only: `init` and `ready` with the protocol check; the query `Get
 
 ### Initial commands (M2.3)
 
-| Command | Parameters | Effect | Undoable |
-| --- | --- | --- | --- |
-| `NewDocument` | name, artboard size, background | Replace session document; one page, one artboard | No (clears history) |
-| `LoadDocument` | serialized document | Replace session document after validation and migration (M2.8) | No |
-| `InsertNode` | node data, parent, index | Insert with a fresh ID; selects it | Yes |
-| `DeleteNodes` | IDs (default: selection) | Remove subtrees; selection cleared | Yes |
-| `SetProps` | IDs, patch | Apply the same patch to each | Yes |
-| `Reorder` | IDs, target parent, index, or relative (`Forward`, `Backward`, `Front`, `Back`) | Move nodes | Yes |
-| `Group` | IDs | Wrap in a new group at the topmost node's position | Yes |
-| `Ungroup` | group IDs | Move children out preserving world transforms; remove group | Yes |
-| `Duplicate` | IDs | Deep copy with new IDs, placed above originals | Yes |
-| `Select` | IDs, mode (`Replace`, `Add`, `Toggle`, `Remove`) | Change selection | No (editor state) |
-| `Undo`, `Redo` | — | History | — |
-| `BeginInteraction`, `UpdateInteraction`, `CommitInteraction`, `CancelInteraction` | interaction ID, patch | UI-driven interactions such as slider scrubbing ([SPEC-ENG-002](operations-and-history.md#interaction-semantics)) | One step on commit |
+Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter names. "Selection" below means the session's selection; an `ids` parameter that is omitted defaults to it, and an empty default fails with `session.nothing_selected`. When both a node and one of its ancestors are targeted, the command acts on the ancestor only. Locked nodes are not protected from commands (locking affects canvas tools, M3.3). A failed command changes nothing: not the document, not the selection, not history.
+
+| Command | Parameters | Effect | Selection after | Label | Undoable |
+| --- | --- | --- | --- | --- | --- |
+| `NewDocument` | `name`, `pageName`, `artboardName` (base name, FR-13), `artboardSize: Size`, `background?: Paint \| null` (default white) | Replace the session's document with a new one: one page, one artboard at the origin. Cancels an active interaction; clears history; every view model sends a full state | Empty | — | No (clears history) |
+| `LoadDocument` | Serialized document | Replace the document after validation and migration | Empty | — | No (M2.8) |
+| `InsertNode` | `node: NewNode` (its `name` is a base name, FR-13), `parent: ParentRef`, `index?` (default: front, the end of the child list) | Insert with a fresh ID | The new node | `command.insert_node` | Yes |
+| `DeleteNodes` | `ids?` | Remove the subtrees | Empty | `command.delete_nodes` `{count}` | Yes |
+| `SetProps` | `ids?`, `patch: PropPatch` | Apply the same patch to each node; a patch that does not match a node's kind fails the command (`op.kind_mismatch`) | Unchanged | `command.set_props` `{count}` | Yes |
+| `Reorder` | `ids?`, `to: ReorderTarget` | Move nodes (below) | Unchanged | `command.reorder` `{count}` | Yes |
+| `Group` | `ids?`, `name` (base name, FR-13) | Wrap the nodes in a new group (below) | The group | `command.group` | Yes |
+| `Ungroup` | `ids?` | Move each group's children out, preserving their world transforms, and remove the group (below) | The former children | `command.ungroup` `{count}` | Yes |
+| `Duplicate` | `ids?` | Deep copy each subtree with new IDs, each copy directly in front of its original in the same parent; names unchanged | The copies | `command.duplicate` `{count}` | Yes |
+| `Select` | `ids`, `mode: "Replace" \| "Add" \| "Toggle" \| "Remove"` | Change the selection; an unknown ID fails with `op.node_not_found` | As given | — | No (editor state) |
+| `Undo`, `Redo` | — | History, in tolerant mode; `history.nothing_to_undo` or `history.nothing_to_redo` when empty | Restored from history, minus nodes that no longer exist | — | — |
+| `BeginInteraction` | `interaction: number` (chosen by the client) | Start an interaction (section 5) | Unchanged | — | — |
+| `UpdateInteraction` | `interaction`, `ids?`, `patch: PropPatch` | Replace the preview with `SetProps` of the patch, resolved against the state at begin | Unchanged | — | — |
+| `CommitInteraction` | `interaction` | One history step with the last preview | Unchanged | `command.set_props` `{count}` | One step on commit |
+| `CancelInteraction` | `interaction` | Revert the preview | Unchanged | — | — |
+
+`UpdateInteraction` carries a property patch only, which covers the UI-driven interactions of M2.3 (slider scrubbing, number-field dragging); tools that drive other changes run inside the engine (M3.2) and do not need the bridge. An interaction command naming an interaction that is not the active one fails with `session.no_interaction`.
+
+**Read-only mode (FR-12).** With `SessionConfig.readOnly`, `InsertNode`, `DeleteNodes`, `SetProps`, `Reorder`, `Group`, `Ungroup`, `Duplicate`, `Undo`, `Redo` and the four interaction commands fail with `session.read_only`. `NewDocument` and `LoadDocument` open a document rather than change one and are allowed, as are `Select`, every query and `apply_remote`. `DocumentInfo.readOnly` reports the mode.
+
+**`ReorderTarget`:**
+
+| Target | Effect |
+| --- | --- |
+| `{ type: "Into", parent: ParentRef, index }` | Move the nodes, in back-to-front document order, to consecutive positions in `parent` starting at `index`, counted in the child list without the moved nodes. A node that changes parent keeps its world transform: its transform is set to the inverse of the new parent's page transform times its old page transform. |
+| `{ type: "Forward" }`, `{ type: "Backward" }` | Within its parent, each node moves one step in front of (behind) the nearest sibling that is not itself targeted; a node already at the front (back) stays. |
+| `{ type: "Front" }`, `{ type: "Back" }` | Within its parent, the targeted nodes move to the front (back), keeping their relative order. |
+
+**`Group`:** all nodes must be on one page (`command.mixed_pages`). The group is inserted in the parent of the front-most targeted node, directly in front of it, with an identity transform; the nodes move into it in back-to-front document order and keep their world transforms. Grouping an artboard fails with `op.invalid_parent`.
+
+**`Ungroup`:** every target must be a group (`command.not_a_group`). Its children replace it in its parent's child list, in order, each with its transform composed with the group's. The group's own opacity, blend mode and visibility are dropped ([known limitations](../../tasks/known-limitations.md)).
 
 ### Initial queries
 
 | Query | Returns |
 | --- | --- |
 | `GetEngineInfo` | Version, build hash, protocol version, graphics backend |
-| `GetViewModel { model }` | Full snapshot of one view model |
-| `GetNodeProps { id }` | Complete properties of a node |
+| `GetViewModel { model: "LayerTree" \| "Selection" \| "History" \| "DocumentInfo" }` | `{ type: "ViewModel", patch }`: a full snapshot of one view model (section 6) |
+| `GetNodeProps { id }` | `{ type: "NodeProps", node: Node }`: every property of the node in op format; `op.node_not_found` for an unknown ID; `session.no_document` without a document |
 | `SerializeDocument` | Document JSON bytes (M2.8) |
-| `GetMemoryStats` | Heap, cache and history bytes |
+| `GetMemoryStats` | `{ type: "MemoryStats", historyBytes, historyBudget, nodeCount, heapBytes: number \| null }`: history memory and budget, the document's node count, and the size of WebAssembly linear memory (`null` natively). Cache bytes are added with the caches (M2.4) |
+
+### Rust API (M2.3)
+
+| Interface | Description |
+| --- | --- |
+| `Session::new(config: SessionConfig, host: Box<dyn Host>) -> Session` | A session with no document |
+| `Session::dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError>` | Executes a command |
+| `Session::query(&self, query: &Query) -> Result<QueryResult, EngineError>` | Answers a query |
+| `Session::drain_events(&mut self) -> Vec<EngineEvent>` | Events queued since the last call, in order |
+| `Session::apply_remote(&mut self, encoded: &str) -> ApplyOutcome` | SPEC-COL-001; section 5 |
+| `Session::subscribe_transactions(&mut self, observer: Box<dyn FnMut(&Transaction)>)` | SPEC-COL-001; section 5 |
+| `Bridge::new(host: Box<dyn Host>) -> Bridge` | The dispatcher now takes the host for the session it creates on `init` |
 
 ### Client API (TypeScript)
 
@@ -229,6 +324,7 @@ M1.3 implements only: `init` and `ready` with the protocol check; the query `Get
 | `EngineClient.create(options): Promise<EngineClient>` | Start worker, handshake; rejects if the engine never becomes ready |
 | `EngineClient.start(options): EngineClient` | Same, returning at once with status `starting`; requests are queued; `ready` is a promise for the handshake |
 | `dispatch(command): Promise<CommandOutcome>` | Rejects with an `EngineRequestError`, an `Error` whose `error` field is the `EngineError` |
+| `viewModels` | M2.3: the view-model stores (`layerTree`, `selection`, `history`, `documentInfo`), vanilla Zustand stores that only the client writes; it applies each patch, and on a revision gap asks for a snapshot with `GetViewModel` |
 | `query(query): Promise<QueryResult>` | Rejects with an `EngineRequestError` |
 | `sendInput(event): void` | Fire and forget |
 | `on(eventType, handler): Unsubscribe` | Event subscription |
@@ -236,7 +332,7 @@ M1.3 implements only: `init` and `ready` with the protocol check; the query `Get
 | `info`, `capabilities` | From `ready` |
 | `dispose()` | Terminate |
 
-View-model patches are applied to stores by the client package; components do not subscribe to raw events.
+View-model patches are applied to stores by the client package; components do not subscribe to raw events. `apps/web` reads the stores with `useStore` and narrow selectors ([frontend-architecture.md](../../architecture/frontend-architecture.md#state)).
 
 ### Errors
 
@@ -250,6 +346,11 @@ View-model patches are applied to stores by the client package; components do no
 | `bridge.timeout` | Notice: no result after 30 s for a request not flagged as long-running; the request stays pending |
 | `session.read_only` | Mutating command in read-only mode |
 | `session.no_document` | Command requires a document and none is loaded |
+| `session.nothing_selected` | A command that defaults to the selection was sent without IDs while the selection is empty |
+| `session.no_interaction` | An interaction command names an interaction that is not active |
+| `command.not_a_group` | `Ungroup` of a node that is not a group |
+| `command.mixed_pages` | `Group` of nodes on different pages |
+| `op.*`, `history.*` | The op and history errors of [SPEC-ENG-002](operations-and-history.md#errors), with `opIndex` and the subject's ID in `params` |
 | `engine.panic` | Fatal; carries the panic message in `debug` |
 | `gpu.unavailable`, `gpu.device_lost` | Rendering initialization failure; device lost (notice, recoverable) |
 
@@ -259,6 +360,8 @@ View-model patches are applied to stores by the client package; components do no
 - A rejected command shows a non-blocking message derived from `code` through the message catalog; unknown codes fall back to a generic message plus the code.
 - `Notice` events of severity `warning` or higher are shown as toasts and announced politely.
 - Development builds include a bridge inspector listing recent messages with timings.
+- **Development panel (M2.3).** The development route `/dev/engine` lists the layer tree from the `LayerTree` store, shows the selection, the history labels and the document information, and offers a control for each initial command, so that every command can be exercised in the browser. It holds no document data of its own: it renders the stores and sends commands. Its bridge inspector lists the last 200 messages in both directions with their kind, request ID and the time from request to result. Its strings are in the message catalog and its controls are React Aria Components, as everywhere else.
+- The history labels of section 7 (`command.*`) are message codes in the catalog, used by the Undo and Redo menu items of [SPEC-ENG-002](operations-and-history.md#8-ui-requirements).
 
 ## 9. Edge cases
 
@@ -277,15 +380,24 @@ View-model patches are applied to stores by the client package; components do no
 | Panic during `init` | `fatal` with `engine.panic` instead of `ready`; `create` rejects with that error |
 | Requests pending when `fatal` arrives | Each rejects with the fatal `EngineError` |
 | Requests after `dispose()` | Reject with `bridge.session_poisoned` without reaching the worker |
+| A document command before `NewDocument` | `session.no_document`; `Select` with IDs fails the same way |
+| `Select` of a node that is already selected with `Add`, or not selected with `Remove` | No change; no `Selection` patch |
+| A command whose transaction changes nothing (`SetProps` with the current values, `Reorder` `Forward` of the front-most node) | Succeeds; no history step (SPEC-ENG-002 FR-10, [TD-32](../../tasks/technical-debt.md)); no view-model patch for unchanged models |
+| Undo restores a selection naming nodes deleted since | The selection keeps only existing nodes |
+| A remote transaction deletes selected nodes | They leave the selection; one `Selection` patch (SPEC-COL-001 FR-11) |
+| A remote transaction arrives during an interaction | The interaction is cancelled first; a later command naming it fails with `session.no_interaction` (open question 7) |
+| `NewDocument` during an interaction | The interaction is discarded with the old document |
+| `Group` of nodes from different parents on one page | They move into the new group, keeping their world transforms |
+| `Reorder` `Into` the subtree of a targeted node | `op.would_create_cycle`; no change |
 
 ## 10. Testing scenarios
 
 | ID | Level | Scenario | Covers |
 | --- | --- | --- | --- |
 | T-1 | Unit (Rust) | Encode and decode every message variant; protocol mismatch, duplicate `init` and unknown query produce the specified errors | FR-1, FR-7 |
-| T-2 | Integration (native) | Script of all initial commands against `Session`; assert view models and undo | FR-9 |
-| T-3 | Integration (browser) | Same script through `EngineClient` and a real worker | FR-2, FR-4, TR-5 |
-| T-4 | Integration | Rename one of 1,000 nodes: one `upsert` row, size under 1 kB | FR-5, TR-2 |
+| T-2 | Integration (native) | The shared script (below) of all initial commands against `Bridge` and `Session`: view models after each step, undo and redo of every undoable command, and the errors of section 7 | FR-9, FR-13 |
+| T-3 | Integration (WebAssembly and browser) | The same script, unchanged, in WebAssembly through `wasm-bindgen-test` in Node, and through `EngineClient` and a real worker in Playwright (Chromium, Firefox, WebKit): events before each result, results correlated | FR-2, FR-4, TR-5 |
+| T-4 | Integration | Rename one of 1,000 nodes: one `upsert` row, no `order`, size under 1 kB; insert, move and remove send only the changed rows and `order` | FR-5, TR-2 |
 | T-5 | Integration (WebAssembly) | `wasm-bindgen-test` in Node and in headless Chromium and Firefox, in a test binary of its own: with the panic reporter installed, `DebugPanic` traps with its message. A trap leaves the instance unusable, so that the reporter receives the message and later calls are refused is tested with the worker (T-7 suite) and in browsers by T-12 | FR-8 |
 | T-6 | Integration | Read-only session rejects each mutating command | FR-12 |
 | T-7 | Unit (TypeScript) | Client queues before ready, correlates results, recovers from revision gap | FR-2, FR-6 |
@@ -295,6 +407,11 @@ View-model patches are applied to stores by the client package; components do no
 | T-11 | Browser (Playwright: Chromium, Firefox, WebKit) | Production build of `apps/web`: the page shows the engine version from `GetEngineInfo`; time to `ready` is recorded | FR-2, TR-5, TR-7 |
 | T-12 | Browser (Playwright: Chromium, Firefox, WebKit) | Test-hooks build: `DebugPanic` makes the client status `failed`, the UI shows the panic message, the next request rejects with `bridge.session_poisoned` | FR-8 |
 | T-13 | Build | Release WebAssembly size is reported compressed with Brotli and fails CI above the NFR-10 budget | TR-8 |
+| T-14 | Unit (Rust) | Each resolver: the transaction it builds, the selection after it, created IDs, numbering from base names, world transforms kept by `Group`, `Ungroup` and `Reorder` `Into`, and each error of section 7 | FR-9, FR-13 |
+| T-15 | Integration (native) | `apply_remote`: rejection codes change nothing; no history entry; deleted nodes leave the selection; view models match those of the same ops applied locally. `subscribe_transactions`: a replica fed the reported transactions through `apply_remote` equals the session's document after a random command sequence with undo, redo and interactions | FR-14; SPEC-COL-001 T-6, T-7 (FR-11 rows), T-8 |
+| T-16 | Unit (Rust) | Interactions through the session: 500 updates give one history step; cancel restores the state at begin; another command, `Undo` or `BeginInteraction` commits the active one first; `Select` does not | FR-9 |
+
+**The shared script** of T-2 and T-3 is one JSON file in `chromavel-engine`'s tests: a list of steps, each a message to send and the expected result code and view-model states, where an ID created by an earlier step is referred to by a name bound to that step's `created` list. Each runner (native, WebAssembly, browser) reads the same file; IDs differ between hosts, so the runners compare through the bindings, never through literal IDs.
 
 WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Safari itself is manual and recorded in the milestone.
 
@@ -303,6 +420,11 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 - [x] The web app shows engine information obtained through `GetEngineInfo` (M1.3).
 - [ ] The M1.3 round trip and panic report work in Chrome, Firefox and Safari (M1.3). Verified in Chrome and Firefox, and in WebKit through Playwright (T-11, T-12); Safari itself: T-0096.
 - [ ] Every initial command works through the worker, updates view models and is undoable where stated (M2.3).
+- [ ] Errors reach the UI with stable codes (M2.3).
+- [ ] The development panel reflects engine state without holding document data (M2.3).
+- [ ] The performance budgets TR-1, TR-2 and TR-3 hold in a browser (T-4, T-9).
+- [ ] `apply_remote` and `subscribe_transactions` behave as specified, and selection tolerates external changes (T-15).
+- [ ] A read-only session rejects every document-mutating command (T-6).
 - [x] TypeScript message types are generated; CI fails when they are stale.
 - [x] A deliberate engine panic leads to the recovery screen, not a frozen UI. Verified 2026-12-15 by SPEC-EDT-010 T-19 (M1.5) in Chromium, Firefox and WebKit: the panic opens the recovery alert dialog.
 - [ ] The integration script passes unchanged against native and WebAssembly builds.
@@ -314,7 +436,7 @@ WebKit in Playwright stands in for Safari in CI; the M1.3 acceptance check in Sa
 | --- | --- |
 | Requires | SPEC-ENG-001, SPEC-ENG-002; M1.3 for the pipeline |
 | Requires (decisions) | [ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) (resolved OQ-07) |
-| Third-party libraries | `wasm-bindgen`, `serde`, `serde-wasm-bindgen`, `ts-rs` (development only); the panic hook is written in `chromavel-wasm` |
+| Third-party libraries | `wasm-bindgen`, `serde`, `serde-wasm-bindgen`, `ts-rs` (development only; from M2.3 also an optional dependency of `chromavel-core` behind its `typescript` feature); the panic hook is written in `chromavel-wasm`. M2.3: `web-sys` `Crypto` in `chromavel-wasm` for the random source; `zustand` (MIT, already used by `apps/web`) in `engine-client`; `proptest` for T-10 and T-15 (development only) |
 | Enables | Every UI feature; SPEC-EDT-003 adds input; later specifications add commands |
 
 ## 13. Implementation checklist
@@ -330,15 +452,16 @@ M1.3:
 
 M2.3:
 
-- [ ] 7. `Session` skeleton, `Host` trait, registries, error model.
-- [ ] 8. Command resolvers for the initial set, one at a time with tests (T-2).
-- [ ] 9. Selection state and `Select`.
-- [ ] 10. View-model builder with incremental patches and revisions; `GetViewModel`.
-- [ ] 11. Zustand stores and patch application in `engine-client`.
-- [ ] 12. UI-driven interaction commands.
-- [ ] 13. Read-only mode; memory stats query.
-- [ ] 14. Browser integration tests (T-3, T-4, T-6), performance tests (T-9), fuzz (T-10).
-- [ ] 15. Development panel and bridge inspector; update documentation and statuses.
+- [ ] 7. `Session` skeleton in `chromavel-engine` with `Host` and its random source, the ID generator, the command registry and the error model; `Bridge` holds the session; `SessionConfig.readOnly`; `NewDocument`; `CommandOutcome` on the wire; `ApplyOutcome::Rejected` in `chromavel-core`; the `typescript` feature of `chromavel-core` and the generated document-data types (T-1, T-8).
+- [ ] 8. Command resolvers for the initial set, one at a time with tests: `InsertNode`, `DeleteNodes`, `SetProps`, `Reorder`, `Group`, `Ungroup`, `Duplicate` with public construction of containers with children ([T-0130](../../tasks/backlog.md)); `Undo` and `Redo`; history labels in the message catalog (T-14, T-2 natively).
+- [ ] 9. Selection state and `Select`; selection filtered after undo, redo and remote changes.
+- [ ] 10. View-model builder with incremental patches and revisions; `GetViewModel`; `GetNodeProps` (T-4 natively).
+- [ ] 11. Zustand stores and patch application in `engine-client`, with snapshot recovery on a revision gap (T-7).
+- [ ] 12. UI-driven interaction commands (T-16).
+- [ ] 13. Read-only mode; memory stats query (T-6).
+- [ ] 14. `apply_remote` and `subscribe_transactions` (SPEC-COL-001 steps 4 and 6; T-15).
+- [ ] 15. The shared script in WebAssembly and in browsers (T-2, T-3), performance tests (T-9), fuzz (T-10).
+- [ ] 16. Development panel and bridge inspector; update documentation and statuses.
 
 ## Open questions
 
@@ -347,6 +470,10 @@ M2.3:
 | 1 | Wire encoding: structured-clone objects versus a compact binary format for large patches | M2.3 | Structured clone ([ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects)): about 1.4 ms for a 1,000-row patch in Node; T-9 re-checks in browsers |
 | 2 | Should `SelectionState.common` be computed for all properties eagerly? | M3.8 | Decide with the properties panel specification |
 | 3 | Do the protocol types live in `chromavel-engine` (created early, in M1.3) or temporarily in `chromavel-wasm`? | M1.3 | Resolved 2026-12-15: `chromavel-engine`, so native tests and the CLI share them (US-2, TR-5) and nothing moves in M2.3. The crate tables in [system-overview.md](../../architecture/system-overview.md#repository-layout) and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#crates) show M1.3 as its first milestone |
+| 4 | Document data on the bridge: the op format encodings from `chromavel-core` (`snake_case` members, TypeScript generated through a `typescript` feature of the core), or separate `camelCase` bridge types in `chromavel-engine` converted to and from the core types? | M2.3 | Resolved 2026-12-16 by the maintainer: the op format encodings, so document data has one encoding and no second copy of every property type |
+| 5 | Does `SelectionState` in M2.3 carry only `ids` and `bounds`, leaving `common`, `mixed` and `schemas` to the properties panel (M3.8, question 2)? | M2.3 | Resolved 2026-12-16 by the maintainer: yes; the fields are additive |
+| 6 | Does `subscribe_transactions` report every interaction preview, or only the committed interaction? | M2.3 | Resolved 2026-12-16 by the maintainer: only the committed interaction (its last preview, which is resolved against the state at begin), so that the outbox sends one transaction per undo step and a replica stays equal |
+| 7 | What happens to an active interaction when a remote transaction arrives, until SPEC-COL-001 step 8 (M3.2) re-evaluates previews? | M2.3 | Resolved 2026-12-16 by the maintainer: the interaction is cancelled before the remote transaction applies, which keeps the preview's inverse valid; M3.2 replaces this with FR-12 of SPEC-COL-001 |
 
 ## Change log
 
@@ -362,3 +489,5 @@ M2.3:
 | 2026-12-15 | T-5 restated: a trap leaves the WebAssembly instance unusable, so T-5 checks the trap and its message in its own test binary; the reporter and the refusal of later calls are covered by the worker tests and T-12. Steps 1 and 5 done |
 | 2026-12-15 | Client API: requests reject with `EngineRequestError` carrying the `EngineError` (a rejection is an `Error`); `start`, `ready`, `onStatusChange`, `failure`, `info` and `capabilities` named; steps 3 and 4 done |
 | 2026-12-15 | T-11 and T-12 move to the application shell ([SPEC-EDT-010](../editor/application-shell.md) T-18 and T-19, M1.5 step 8): the status region now reads "Engine {version} ready" and the About dialog shows the build, protocol and graphics backend; the panic report is the recovery alert dialog "The engine stopped". The scenarios and what they verify are unchanged |
+| 2026-12-16 | M2.3 scope reviewed against SPEC-ENG-001, SPEC-ENG-002, SPEC-COL-001 and the M1.4 and M1.6 results (T-0044): session design in section 5 (`Host` with only the random source, command registry, interactions, events, remote apply, observers, document data in op format); deferrals in section 1; FR-13 (names from client base names, reconciling SPEC-ENG-001 naming with FR-10) and FR-14; session types; LayerRow parent as `ParentRef`; view-model ordering, revision, snapshot and patch rules; command parameters, effects, selection, labels and read-only rules; queries and the Rust API; new errors, edge cases, tests T-14 – T-16 and the shared script; M2.3 acceptance criteria; checklist steps 7 – 16; open questions 4 – 7 |
+| 2026-12-16 | Approved by the maintainer for the M2.3 scope, with the proposals of open questions 4 – 7; steps 7 – 16 mapped to T-0134 – T-0144 and T-0130 |

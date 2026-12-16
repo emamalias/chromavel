@@ -11,8 +11,8 @@ use std::fmt::Write as _;
 use ts_rs::{Config, TS};
 
 use chromavel_core::{
-    ArtboardData, AssetHash, BlendMode, Color, DocumentId, GroupData, ImageData, Label, LineCap,
-    LineJoin, Node, NodeId, NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData,
+    ArtboardData, AssetHash, BlendMode, Color, DocumentId, GroupData, ImageData, ImageMeta, Label,
+    LineCap, LineJoin, Node, NodeId, NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData,
     ShapeGeometry, Stroke, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind, Value,
 };
 
@@ -21,9 +21,10 @@ use super::view_model::{
     ViewModelKind, ViewModelPatch, ViewRect,
 };
 use super::{
-    Capabilities, Command, CommandOutcome, EngineError, EngineEvent, EngineInfo, ErrorParam,
-    FromEngine, GraphicsBackend, NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult,
-    ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity, ToEngine,
+    Capabilities, Command, CommandOutcome, DecodedPixels, EngineError, EngineEvent, EngineInfo,
+    ErrorParam, FromEngine, GraphicsBackend, HostReply, HostRequest, HostRequestId, ImportedAsset,
+    Job, NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult, ReorderTarget, RequestId,
+    ResultValue, SelectMode, SessionConfig, Severity, ToEngine,
 };
 
 #[cfg(feature = "test-hooks")]
@@ -82,6 +83,14 @@ fn generate() -> String {
     declare::<NewNode>(&mut out, &cfg);
     declare::<ReorderTarget>(&mut out, &cfg);
     declare::<SelectMode>(&mut out, &cfg);
+    // Host requests (SPEC-AST-001, ADR-023).
+    declare::<HostRequestId>(&mut out, &cfg);
+    declare::<HostRequest>(&mut out, &cfg);
+    declare::<Job>(&mut out, &cfg);
+    declare::<HostReply>(&mut out, &cfg);
+    declare::<ImportedAsset>(&mut out, &cfg);
+    declare::<DecodedPixels>(&mut out, &cfg);
+    declare::<ImageMeta>(&mut out, &cfg);
     // View models (section 6).
     declare::<ViewModelKind>(&mut out, &cfg);
     declare::<ViewModelPatch>(&mut out, &cfg);
@@ -159,7 +168,7 @@ fn t8_every_type_referenced_is_declared() {
         }
         word.clear();
     }
-    let builtin = ["Array", "Record"];
+    let builtin = ["Array", "Record", "Uint8Array"];
     for name in names {
         assert!(
             builtin.contains(&name.as_str()) || generated.contains(&format!("export type {name} ")),

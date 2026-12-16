@@ -41,19 +41,39 @@ impl Serialize for AssetHash {
     }
 }
 
-impl<'de> Deserialize<'de> for AssetHash {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(d)?;
-        let invalid = || serde::de::Error::custom("expected 64 lowercase hexadecimal characters");
+impl std::str::FromStr for AssetHash {
+    type Err = InvalidHash;
+
+    /// Parses 64 lowercase hexadecimal characters.
+    fn from_str(text: &str) -> Result<Self, InvalidHash> {
         if text.len() != 64 || !text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            return Err(invalid());
+            return Err(InvalidHash);
         }
         let mut bytes = [0; 32];
         for (i, byte) in bytes.iter_mut().enumerate() {
-            let pair = text.get(2 * i..2 * i + 2).ok_or_else(invalid)?;
-            *byte = u8::from_str_radix(pair, 16).map_err(|_| invalid())?;
+            let pair = text.get(2 * i..2 * i + 2).ok_or(InvalidHash)?;
+            *byte = u8::from_str_radix(pair, 16).map_err(|_| InvalidHash)?;
         }
         Ok(Self(bytes))
+    }
+}
+
+/// Text that is not 64 lowercase hexadecimal characters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidHash;
+
+impl fmt::Display for InvalidHash {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("expected 64 lowercase hexadecimal characters")
+    }
+}
+
+impl std::error::Error for InvalidHash {}
+
+impl<'de> Deserialize<'de> for AssetHash {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(d)?;
+        text.parse().map_err(serde::de::Error::custom)
     }
 }
 
@@ -165,6 +185,9 @@ mod tests {
         assert_eq!(text.len(), 64);
         assert!(text.starts_with("3f00"));
         assert!(text.ends_with("00c1"));
+        assert_eq!(text.parse(), Ok(AssetHash::from_bytes(bytes)));
+        assert_eq!("00".parse::<AssetHash>(), Err(InvalidHash));
+        assert_eq!(text.to_uppercase().parse::<AssetHash>(), Err(InvalidHash));
     }
 
     #[test]

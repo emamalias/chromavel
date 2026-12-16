@@ -11,6 +11,7 @@
 
 pub mod golden;
 pub mod image_file;
+pub mod store;
 pub use chromavel_engine::script;
 
 use std::fmt;

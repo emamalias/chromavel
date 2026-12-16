@@ -54,7 +54,7 @@ Out of scope: the cloud asset library (M6.4), adjustments (SPEC-IMG-001), fonts 
 
 - **Host requests** ([ADR-023](../../architecture/technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)). The engine asks the host for work by queuing `HostRequest`s in the session's outbox; the host drains it, performs each request, and answers with `Session::host_reply(id, reply)`. In the browser the bridge sends them as `host_request` messages and receives `host_reply` ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)); natively, `chromavel_engine::host::LocalHost` performs them synchronously against an `AssetStore`. The engine never touches storage APIs.
 - **Jobs.** Two job kinds, both executed by `chromavel_engine::jobs::run` (natively) or the same Rust code in the browser's job worker:
-  - `ImportAsset { bytes }`: size check, SHA-256, format sniffing, header probe with limits, EXIF orientation, then **put into the store**. The engine never needs the bytes back, so there is no "asset bytes" request.
+  - `ImportAsset { bytes, max_dimension }`: size check, SHA-256, format sniffing, header probe with limits, EXIF orientation, a full decode (so that a corrupt file fails before a node exists, FR-13, and the first texture needs no second decode), then **put into the store**. The engine never needs the bytes back, so there is no "asset bytes" request.
   - `DecodeImage { hash, max_dimension }`: reads the bytes from the store (`asset.missing` if absent), decodes, orients, converts to premultiplied RGBA8, downscales to the working limit, and builds the mip chain.
 - **Store implementations:** browser — a directory `assets/` in the Origin Private File System, one file per hash (shared across local projects), used from the job worker; native — a directory (`chromavel-cli`); tests and command scripts — in memory (`chromavel-engine`).
 - **Working copy** for oversized images is derived data: produced by the decode job on every decode and never stored (not an asset, not saved in project files). Persisting it is open question 2.
@@ -106,8 +106,8 @@ pub trait AssetStore {              // native stores; the browser's OPFS store i
 }
 
 pub enum HostRequest { Job { job: Job } }
-pub enum Job { ImportAsset { bytes: ByteBuf }, DecodeImage { hash: AssetHash, max_dimension: u32 } }
-pub enum HostReply { Imported { probe: Probe }, Decoded { image: DecodedImage }, Failed { error: EngineError } }
+pub enum Job { ImportAsset { bytes: ByteBuf, max_dimension: u32 }, DecodeImage { hash: AssetHash, max_dimension: u32 } }
+pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, Decoded { image: DecodedPixels }, Failed { error: EngineError } }
 ```
 
 **File-format impact:** additive only. `AssetRef` gains the optional `name` and `image` members, omitted when absent; documents written before M2.5 load unchanged ([file format compatibility](../../development/release-strategy.md#file-format-compatibility)). They appear in the document's `assets` table and in `add_asset` ops.
@@ -117,10 +117,10 @@ pub enum HostReply { Imported { probe: Probe }, Decoded { image: DecodedImage },
 | Interface | Kind | Description |
 | --- | --- | --- |
 | `ImportImage { bytes, name, target?, at? }` | Command | Starts an import job; its `result` is sent when the import finishes: `created` holds the new node, or the error of the table below. One undo step. `target` is an artboard or group (default: the first page's first artboard, else the page); `at` is a page point (default: the target's center) |
-| `ImportAsset { bytes }` | Host job | Hash, probe and put; returns `Probe` |
+| `ImportAsset { bytes, max_dimension }` | Host job | Hash, probe, decode and put; returns the probe and the pixels |
 | `DecodeImage { hash, max_dimension }` | Host job | Returns `DecodedImage` |
 | `host_request` / `host_reply` | Bridge | The job requests and their replies ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)) |
-| `DocumentInfo.missingAssets` | View model | Hashes referenced by nodes whose bytes the store does not have (a decode failed with `asset.missing`) |
+| `DocumentInfo.missingAssets` | View model (T-0153) | Hashes referenced by nodes whose bytes the store does not have (a decode failed with `asset.missing`) |
 | `Session::live_assets()` | Engine API | The live assets of FR-12, for saving |
 | Notice `asset.downscaled` | Event | `{ width, height, workingWidth, workingHeight }` |
 | Notice `asset.animation_unsupported` | Event | Animated GIF or WebP; the first frame is used |
@@ -201,12 +201,12 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 - [x] 2. Format sniffing and header probing with limits. (T-0151)
 - [x] 3. Decoders behind one `decode(bytes, max_dimension)` function; orientation; premultiplication; downscale; mip chain. (T-0151)
 - [x] 4. Fuzz tests for probe and decode. (T-0151)
-- [ ] 5. Host requests and jobs: the session outbox, `host_reply`, `LocalHost`, `jobs::run`. ([T-0152](../../tasks/backlog.md))
+- [x] 5. Host requests and jobs: the session outbox, `host_reply`, `LocalHost`, `jobs::run`. ([T-0152](../../tasks/backlog.md))
 - [ ] 6. Directory store (native) and OPFS store (browser); conformance tests. (T-0152 directory, [T-0154](../../tasks/backlog.md) OPFS)
 - [ ] 7. Asset texture cache with mip upload and budget. ([T-0153](../../tasks/backlog.md))
 - [ ] 8. Image content producer with placeholder and pending states. (T-0153)
-- [ ] 9. `ImportImage` command with fit-to-artboard sizing; error mapping; notices. (T-0152)
-- [ ] 10. Live-asset computation. (T-0152)
+- [x] 9. `ImportImage` command with fit-to-artboard sizing; error mapping; notices. (T-0152)
+- [x] 10. Live-asset computation. (T-0152)
 - [ ] 11. Golden (native T-0153, browsers T-0154), memory and performance tests ([T-0155](../../tasks/backlog.md)); update statuses.
 
 ## Open questions

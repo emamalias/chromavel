@@ -769,3 +769,90 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
     });
     assert_eq!(error_code(&failed[0]), "op.invalid_value");
 }
+
+#[test]
+fn t1_host_requests_and_replies_round_trip() {
+    round_trip(
+        &ToEngine::HostReply {
+            id: HostRequestId(3),
+            reply: HostReply::Failed {
+                error: EngineError::new(codes::ASSET_MISSING, Severity::Warning),
+            },
+        },
+        json!({
+            "kind": "host_reply", "id": 3,
+            "reply": { "type": "Failed", "error": { "code": "asset.missing", "severity": "warning" } }
+        }),
+    );
+    round_trip(
+        &FromEngine::HostRequest {
+            id: HostRequestId(4),
+            request: HostRequest::Job {
+                job: Job::ImportAsset {
+                    bytes: vec![1, 2],
+                    max_dimension: 8192,
+                },
+            },
+        },
+        json!({
+            "kind": "host_request", "id": 4,
+            "request": { "type": "Job", "job": { "type": "ImportAsset", "bytes": [1, 2], "maxDimension": 8192 } }
+        }),
+    );
+    round_trip(
+        &Command::ImportImage {
+            bytes: vec![9],
+            name: "a.png".to_owned(),
+            target: None,
+            at: Some([1.0, 2.0]),
+        },
+        json!({ "type": "ImportImage", "bytes": [9], "name": "a.png", "at": [1.0, 2.0] }),
+    );
+}
+
+#[test]
+fn an_import_through_the_bridge_answers_after_the_host_reply() {
+    let mut bridge = ready_bridge();
+    bridge.handle(ToEngine::Command {
+        id: RequestId(1),
+        command: Box::new(new_document(None)),
+    });
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(4, 2, image::Rgba([1, 2, 3, 255]))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let replies = bridge.handle(ToEngine::Command {
+        id: RequestId(2),
+        command: Box::new(Command::ImportImage {
+            bytes: png.into_inner(),
+            name: "dot.png".to_owned(),
+            target: None,
+            at: None,
+        }),
+    });
+    // No result yet: one host request.
+    let [FromEngine::HostRequest { id, request }] = replies.as_slice() else {
+        panic!("expected one host request: {replies:?}");
+    };
+    let mut store = crate::assets::MemoryStore::new();
+    let reply = crate::jobs::run(
+        request.clone(),
+        &mut store,
+        &chromavel_imaging::Limits::default(),
+    );
+    let replies = bridge.handle(ToEngine::HostReply { id: *id, reply });
+    let (result, events) = replies.split_last().unwrap();
+    assert!(!events.is_empty());
+    let FromEngine::Result {
+        id,
+        outcome:
+            Outcome::Ok {
+                value: ResultValue::Command(outcome),
+                ..
+            },
+    } = result
+    else {
+        panic!("expected the import's result: {result:?}");
+    };
+    assert_eq!((*id, outcome.created.len()), (RequestId(2), 1));
+}

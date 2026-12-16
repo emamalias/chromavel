@@ -577,7 +577,8 @@ fn t14_labels_are_the_documented_codes() {
             "command.reorder",
             "command.group",
             "command.ungroup",
-            "command.duplicate"
+            "command.duplicate",
+            "command.import_image"
         ]
     );
 }

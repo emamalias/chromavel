@@ -38,6 +38,8 @@ function sentDetail(message: ToEngine): [number | null, string | null] {
       return [message.id, message.command.type];
     case "query":
       return [message.id, message.query.type];
+    case "host_reply":
+      return [null, message.reply.type];
     case "init":
     case "dispose":
       return [null, null];
@@ -55,6 +57,8 @@ function receivedDetail(message: FromEngine): [number | null, string | null] {
       ];
     case "fatal":
       return [null, message.error.code];
+    case "host_request":
+      return [null, message.request.job.type];
     case "ready":
       return [null, null];
   }

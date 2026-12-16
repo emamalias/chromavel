@@ -15,7 +15,7 @@ Defines how a host drives the engine: the `Session` API in Rust and the message 
 
 Out of scope: input events and tools (SPEC-EDT-003, M3.2), commands added by later features (each feature specification adds its own rows to the protocol).
 
-Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): `LoadDocument`, `SerializeDocument` and the `DocumentDirty` event (M2.8, file format and autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `CursorChanged` (M3.2); `FrameStats` (M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `DocumentInfo.formatVersion` (M2.8), `missingAssets` (M2.5) and `missingFonts` (M2.7).
+Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): `LoadDocument`, `SerializeDocument` and the `DocumentDirty` event (M2.8, file format and autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `CursorChanged` (M3.2); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `DocumentInfo.formatVersion` (M2.8), `missingAssets` (M2.5) and `missingFonts` (M2.7).
 
 ## 2. User stories
 
@@ -497,3 +497,4 @@ M2.3:
 | 2026-12-16 | Section 10: which errors of section 7 the shared script cannot reach and where they are tested; step 15 split into T-0143 (native and WebAssembly runners, fuzz) and T-0145 (browser runner, performance) |
 | 2026-12-16 | Step 15 done (T-0145): the shared script in browsers through `EngineClient` and the worker; T-4 and T-9 in browsers, whose round trip is the mean of 200 because browsers coarsen `performance.now()` |
 | 2026-12-16 | Step 16 done (T-0144): `/dev/engine` with the bridge inspector, which wraps the worker transport in development and test-hooks builds only; the M2.3 acceptance criteria verified. M2.3 scope implemented; the status stays Approved until the Safari check (T-0096) |
+| 2026-12-16 | `FrameStats` deferred from M2.4 to M3.1: in M2.4 the compositor renders through the CLI, tests and `/dev/compositor`, not through the bridge (SPEC-RND-001 section 5); `Host::request_frame` added by SPEC-RND-001 |

@@ -34,6 +34,21 @@ impl fmt::Display for AssetHash {
     }
 }
 
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for AssetHash {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "AssetHash".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "description": "SHA-256 of the asset's bytes.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+        })
+    }
+}
+
 impl Serialize for AssetHash {
     /// As 64 lowercase hexadecimal characters.
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -78,6 +93,7 @@ impl<'de> Deserialize<'de> for AssetHash {
 }
 
 /// What the document knows about one asset.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AssetRef {
@@ -155,6 +171,7 @@ impl AssetRef {
 }
 
 /// What an image asset looks like once decoded (SPEC-AST-001 section 6).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

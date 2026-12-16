@@ -76,6 +76,7 @@ pub enum Paint {
 }
 
 /// Shape at the open ends of a stroked line.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +91,7 @@ pub enum LineCap {
 }
 
 /// Shape where two stroked segments meet.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -104,6 +106,7 @@ pub enum LineJoin {
 }
 
 /// A solid, center-aligned stroke. Alignment and dashes arrive in M5.1.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -218,6 +221,23 @@ mod tests {
     }
 }
 
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for Color {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Color".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "description": "sRGB components and straight alpha, each 0 to 1.",
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 4,
+            "maxItems": 4
+        })
+    }
+}
+
 impl Serialize for Color {
     /// As `[r, g, b, a]`, each with its shortest digits.
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -233,11 +253,23 @@ impl<'de> Deserialize<'de> for Color {
 }
 
 /// A paint as written: a tagged union.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(rename = "Paint"))]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum PaintRepr {
     Solid { color: Color },
+}
+
+#[cfg(feature = "schema")]
+impl schemars::JsonSchema for Paint {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "Paint".into()
+    }
+
+    fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        PaintRepr::json_schema(generator)
+    }
 }
 
 impl Serialize for Paint {

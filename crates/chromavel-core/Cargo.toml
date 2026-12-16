@@ -17,10 +17,15 @@ thiserror = "2.0.21"
 # Bridge types for document data (SPEC-ENG-003 section 5, ADR-022); enabled only by
 # `chromavel-engine`'s tests, which generate the TypeScript types. Never part of a build.
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings", "serde-json-impl"], optional = true }
+# The JSON Schema of `document.json` (SPEC-ENG-004 section 6); enabled only by
+# `chromavel-io`'s tests, which generate it. Never part of a build.
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"], optional = true }
 
 [features]
 # Derives `ts_rs::TS` on the types the bridge carries in their op format encoding.
 typescript = ["dep:ts-rs"]
+# Derives `schemars::JsonSchema` on the values `document.json` holds.
+schema = ["dep:schemars"]
 
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

@@ -26,6 +26,7 @@ pub enum ParentRef {
 
 /// How a node's content is combined with what lies below it. Only `Normal`
 /// exists in version 1; M4.4 adds the other modes.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -337,10 +338,12 @@ impl UnknownKind {
 }
 
 /// Data of an artboard.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArtboardData {
     #[serde(with = "wire::size")]
+    #[cfg_attr(feature = "schema", schemars(with = "[f64; 2]"))]
     #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -413,6 +416,7 @@ impl ArtboardData {
 }
 
 /// Data of a group: only its children.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct GroupData {
@@ -445,6 +449,7 @@ impl GroupData {
 }
 
 /// Parametric geometry of a shape, fitted to the shape's size.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -473,11 +478,13 @@ pub enum ShapeGeometry {
 }
 
 /// Data of a shape.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ShapeData {
     pub(crate) geometry: ShapeGeometry,
     #[serde(with = "wire::size")]
+    #[cfg_attr(feature = "schema", schemars(with = "[f64; 2]"))]
     #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -557,11 +564,13 @@ impl ShapeData {
 }
 
 /// Data of an image node.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImageData {
     pub(crate) asset: AssetHash,
     #[serde(with = "wire::size")]
+    #[cfg_attr(feature = "schema", schemars(with = "[f64; 2]"))]
     #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
 }
@@ -587,6 +596,7 @@ impl ImageData {
 }
 
 /// How a text box is sized.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
@@ -601,6 +611,7 @@ pub enum TextBoxMode {
 }
 
 /// Horizontal alignment of text lines.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -617,6 +628,7 @@ pub enum TextAlign {
 }
 
 /// The single style of a text node in version 1 (runs arrive in M5.5).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -707,6 +719,7 @@ impl TextStyle {
 
 /// Data of a text node. Its laid-out size is not stored: bounds queries get it
 /// from a `TextExtents` provider (SPEC-ENG-001 section 5).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TextData {

@@ -50,7 +50,7 @@ User files are the most valuable thing Chromavel touches. The specification is [
 8. **Pre-release builds** (nightly, branches) may write files that no release can read; such builds mark files with a `prerelease` flag in the manifest, and released builds refuse them with an explanation.
 9. **From 1.0** the format specification is published as a stable public document, with a JSON Schema, so that other tools can read and write Chromavel files.
 
-A change that touches persisted types must say in its pull request which of rules 2 or 3 applies. CI loads every fixture of every released version on every change.
+A change that touches persisted types must say in its pull request which of rules 2 or 3 applies. CI loads every fixture of every released version on every change. Fixtures live in `tests/fixtures/format/v<N>/`, each with its golden image beside it; the JSON Schema of the current version, generated from the Rust types (`just gen-schema`), is [project-file-format.schema.json](../specifications/engine/project-file-format.schema.json).
 
 ## Branching and release process
 

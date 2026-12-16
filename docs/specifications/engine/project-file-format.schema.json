@@ -1,0 +1,726 @@
+{
+  "$defs": {
+    "ArtboardData": {
+      "description": "Data of an artboard.",
+      "properties": {
+        "background": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Paint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "clip_content": {
+          "type": "boolean"
+        },
+        "size": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "clip_content"
+      ],
+      "type": "object"
+    },
+    "AssetEntry": {
+      "additionalProperties": false,
+      "description": "What the document knows about one asset.",
+      "properties": {
+        "byte_length": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Image metadata, for image assets (SPEC-AST-001, M2.5)."
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "name": {
+          "description": "Original file name, informational (SPEC-AST-001, M2.5).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "media_type",
+        "byte_length"
+      ],
+      "type": "object"
+    },
+    "AssetHash": {
+      "description": "SHA-256 of the asset's bytes.",
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "BlendMode": {
+      "description": "How a node's content is combined with what lies below it. Only `Normal`\nexists in version 1; M4.4 adds the other modes.",
+      "oneOf": [
+        {
+          "const": "normal",
+          "description": "Source-over compositing.",
+          "type": "string"
+        }
+      ]
+    },
+    "Color": {
+      "description": "sRGB components and straight alpha, each 0 to 1.",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "type": "array"
+    },
+    "DocumentId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "Extensions": {
+      "description": "Data of extensions, by namespace; preserved unchanged.",
+      "type": "object"
+    },
+    "GroupData": {
+      "description": "Data of a group: only its children.",
+      "properties": {
+        "children": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ImageData": {
+      "description": "Data of an image node.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/AssetHash"
+        },
+        "size": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "asset",
+        "size"
+      ],
+      "type": "object"
+    },
+    "ImageMeta": {
+      "additionalProperties": false,
+      "description": "What an image asset looks like once decoded (SPEC-AST-001 section 6).",
+      "properties": {
+        "has_alpha": {
+          "description": "Whether the pixels carry an alpha channel.",
+          "type": "boolean"
+        },
+        "has_color_profile": {
+          "description": "Whether the file embeds a color profile; informational until color\nmanagement exists.",
+          "type": "boolean"
+        },
+        "height": {
+          "description": "Height in pixels, after the EXIF orientation is applied.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "orientation": {
+          "description": "The EXIF orientation applied, 1 – 8; 1 is upright.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "description": "Width in pixels, after the EXIF orientation is applied.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "has_alpha",
+        "orientation",
+        "has_color_profile"
+      ],
+      "type": "object"
+    },
+    "LineCap": {
+      "description": "Shape at the open ends of a stroked line.",
+      "oneOf": [
+        {
+          "const": "butt",
+          "description": "Ends exactly at the end point.",
+          "type": "string"
+        },
+        {
+          "const": "round",
+          "description": "A half circle beyond the end point.",
+          "type": "string"
+        },
+        {
+          "const": "square",
+          "description": "A half square beyond the end point.",
+          "type": "string"
+        }
+      ]
+    },
+    "LineJoin": {
+      "description": "Shape where two stroked segments meet.",
+      "oneOf": [
+        {
+          "const": "miter",
+          "description": "A sharp corner, cut to a bevel beyond the miter limit.",
+          "type": "string"
+        },
+        {
+          "const": "round",
+          "description": "A rounded corner.",
+          "type": "string"
+        },
+        {
+          "const": "bevel",
+          "description": "A corner cut straight across.",
+          "type": "string"
+        }
+      ]
+    },
+    "Node": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "artboard"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/ArtboardData"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "group"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/GroupData"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "shape"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/ShapeData"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "image"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/ImageData"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "text"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/TextData"
+          }
+        }
+      ],
+      "description": "A node: its common members, then those of its kind. Members this version does not know are preserved, as are nodes of unknown kinds.",
+      "properties": {
+        "blend_mode": {
+          "$ref": "#/$defs/BlendMode"
+        },
+        "extensions": {
+          "$ref": "#/$defs/Extensions"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "transform": {
+          "$ref": "#/$defs/Transform"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "NodeId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "Page": {
+      "description": "A page with its top-level nodes in back-to-front order. Unknown members are preserved.",
+      "properties": {
+        "children": {
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "type": "array"
+        },
+        "extensions": {
+          "$ref": "#/$defs/Extensions"
+        },
+        "id": {
+          "$ref": "#/$defs/PageId"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "PageId": {
+      "pattern": "^[0-9a-f]{32}$",
+      "type": "string"
+    },
+    "Paint": {
+      "description": "A paint as written: a tagged union.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "color": {
+              "$ref": "#/$defs/Color"
+            },
+            "type": {
+              "const": "solid",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "color"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ShapeData": {
+      "description": "Data of a shape.",
+      "properties": {
+        "fill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Paint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "geometry": {
+          "$ref": "#/$defs/ShapeGeometry"
+        },
+        "size": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Stroke"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "geometry",
+        "size"
+      ],
+      "type": "object"
+    },
+    "ShapeGeometry": {
+      "description": "Parametric geometry of a shape, fitted to the shape's size.",
+      "oneOf": [
+        {
+          "description": "A rectangle with corner radii, top-left, top-right, bottom-right, bottom-left.",
+          "properties": {
+            "corner_radii": {
+              "description": "Radii, each at least 0.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            "type": {
+              "const": "rectangle",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "corner_radii"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An ellipse inscribed in the box.",
+          "properties": {
+            "type": {
+              "const": "ellipse",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A horizontal line whose length is the width; the height is 0.",
+          "properties": {
+            "type": {
+              "const": "line",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A regular polygon inscribed in the ellipse of the box.",
+          "properties": {
+            "sides": {
+              "description": "Number of sides, `3..=64`.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "polygon",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "sides"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A star with points on the ellipse of the box.",
+          "properties": {
+            "inner_ratio": {
+              "description": "Inner radius as a fraction of the outer one, `0.05..=0.95`.",
+              "format": "double",
+              "type": "number"
+            },
+            "points": {
+              "description": "Number of points, `3..=64`.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "star",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "points",
+            "inner_ratio"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Stroke": {
+      "additionalProperties": false,
+      "description": "A solid, center-aligned stroke. Alignment and dashes arrive in M5.1.",
+      "properties": {
+        "cap": {
+          "$ref": "#/$defs/LineCap"
+        },
+        "join": {
+          "$ref": "#/$defs/LineJoin"
+        },
+        "miter_limit": {
+          "format": "double",
+          "type": "number"
+        },
+        "paint": {
+          "$ref": "#/$defs/Paint"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "paint",
+        "width",
+        "cap",
+        "join",
+        "miter_limit"
+      ],
+      "type": "object"
+    },
+    "TextAlign": {
+      "description": "Horizontal alignment of text lines.",
+      "oneOf": [
+        {
+          "const": "start",
+          "description": "Aligned to the start of the line (left for left-to-right text).",
+          "type": "string"
+        },
+        {
+          "const": "center",
+          "description": "Centered.",
+          "type": "string"
+        },
+        {
+          "const": "end",
+          "description": "Aligned to the end of the line.",
+          "type": "string"
+        },
+        {
+          "const": "justify",
+          "description": "Stretched to both edges, except the last line.",
+          "type": "string"
+        }
+      ]
+    },
+    "TextBoxMode": {
+      "description": "How a text box is sized.",
+      "oneOf": [
+        {
+          "description": "One line per paragraph; the box grows with the text.",
+          "properties": {
+            "mode": {
+              "const": "auto_width",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Lines wrap at this width (positive); the height grows with the text.",
+          "properties": {
+            "mode": {
+              "const": "fixed_width",
+              "type": "string"
+            },
+            "width": {
+              "description": "Wrapping width in local units.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "mode",
+            "width"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextData": {
+      "description": "Data of a text node. Its laid-out size is not stored: bounds queries get it\nfrom a `TextExtents` provider (SPEC-ENG-001 section 5).",
+      "properties": {
+        "align": {
+          "$ref": "#/$defs/TextAlign"
+        },
+        "box": {
+          "$ref": "#/$defs/TextBoxMode"
+        },
+        "content": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/$defs/TextStyle"
+        }
+      },
+      "required": [
+        "content",
+        "style",
+        "box",
+        "align"
+      ],
+      "type": "object"
+    },
+    "TextStyle": {
+      "additionalProperties": false,
+      "description": "The single style of a text node in version 1 (runs arrive in M5.5).",
+      "properties": {
+        "family": {
+          "type": "string"
+        },
+        "fill": {
+          "$ref": "#/$defs/Paint"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "size": {
+          "format": "double",
+          "type": "number"
+        },
+        "weight": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "family",
+        "weight",
+        "italic",
+        "size",
+        "fill"
+      ],
+      "type": "object"
+    },
+    "Transform": {
+      "description": "Affine transform [a, b, c, d, e, f], column-major; omitted when identity.",
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 6,
+      "minItems": 6,
+      "type": "array"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generated from the Rust types by crates/chromavel-io/tests/schema.rs (SPEC-ENG-004); do not edit. Members this version does not know are preserved on the document, pages and nodes; nested values are closed.",
+  "properties": {
+    "assets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/AssetEntry"
+      },
+      "propertyNames": {
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "type": "object"
+    },
+    "color_space": {
+      "const": "srgb"
+    },
+    "dpi": {
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "extensions": {
+      "$ref": "#/$defs/Extensions"
+    },
+    "id": {
+      "$ref": "#/$defs/DocumentId"
+    },
+    "name": {
+      "type": "string"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/Page"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "color_space",
+    "pages"
+  ],
+  "title": "Chromavel document.json, format version 1",
+  "type": "object"
+}

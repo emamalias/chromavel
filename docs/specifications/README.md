@@ -51,7 +51,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | SPEC-ENG-001 | [Document model](engine/document-model.md) | M2.1 | Implemented |
 | SPEC-ENG-002 | [Operations and history](engine/operations-and-history.md) | M2.2 | Implemented |
 | SPEC-ENG-003 | [Engine bridge](engine/engine-bridge.md) | M1.3, M2.3 | Approved: M1.3 and M2.3 scopes implemented, Safari check open (T-0096) |
-| SPEC-ENG-004 | [Project file format](engine/project-file-format.md) | M2.8 | Approved |
+| SPEC-ENG-004 | [Project file format](engine/project-file-format.md) | M2.8 | Implemented |
 | SPEC-RND-001 | [Compositor](rendering/compositor.md) | M2.4 | Implemented |
 | SPEC-AST-001 | [Local asset store](assets/local-asset-store.md) | M2.5 | Implemented |
 | SPEC-VEC-001 | [Basic shapes](vector/basic-shapes.md) | M2.6, M3.5 | Approved |

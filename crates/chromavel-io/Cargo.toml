@@ -19,3 +19,12 @@ thiserror = "2.0.21"
 # Deflate through `flate2` (pure Rust), which the engine already contains.
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+
+[dev-dependencies]
+# The JSON Schema of `document.json` is generated from the core types (tests/schema.rs).
+chromavel-core = { path = "../chromavel-core", features = ["schema"] }
+schemars = { version = "1.2.3", default-features = false, features = ["std"] }
+# Validates documents against the committed schema; no remote references.
+jsonschema = { version = "0.66.1", default-features = false }
+# The loader fuzz test (tests/fuzz.rs, T-10).
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }

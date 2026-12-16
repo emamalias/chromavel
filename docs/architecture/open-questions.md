@@ -9,7 +9,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | ID | Question | Decide by | Blocks |
 | --- | --- | --- | --- |
 | [OQ-01](#oq-01-project-license) | Project license | **Resolved: MIT** | — |
-| [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | M2.6 | Shapes, text |
+| [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | **Resolved: `vello_cpu`** | — |
 | [OQ-03](#oq-03-text-stack) | Text stack | M2.7 | Text |
 | [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
 | [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | Measured in M1.4; tracked on every pull request | Load time |
@@ -53,6 +53,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 **Owner:** project owner.
 
 ## OQ-02: Vector rasterizer
+
+**Resolved 2026-12-16:** `vello_cpu`, with curves flattened by the adapter, after the T-0048 spike, under the maintainer's standing instruction of 2026-12-16. Recorded as [ADR-024](technical-decisions.md#adr-024-vello_cpu-as-the-vector-rasterizer) with the measurements; ADR-004 is accepted. The question as planned is kept below for the record.
 
 **Why it matters:** quality and speed of all shapes and text; see [ADR-004](technical-decisions.md#adr-004-vector-and-text-content-rasterized-into-cached-textures).
 

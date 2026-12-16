@@ -20,6 +20,7 @@ mod gpu_tests;
 mod image_tests;
 mod invalidation;
 mod pipeline;
+pub mod raster;
 mod readback;
 mod renderer;
 mod scene;

@@ -41,7 +41,7 @@ pub use bounds::{NoTextExtents, TextExtents};
 pub use change::{Change, ChangeKind, ChangeSet, PropMask};
 pub use document::{ColorSpace, Document, Page, Revision};
 pub use extension::{ExtensionMap, UnknownMembers, Value};
-pub use geometry::{Affine, Point, Rect, Size, Vec2};
+pub use geometry::{Affine, BezPath, PathEl, Point, Rect, Size, Vec2};
 pub use heap::HeapSize;
 pub use history::{History, HistoryError, HistoryState, Selections, Undone};
 pub use id::{

@@ -57,6 +57,7 @@ Entries marked `Planned` are design-level shortcuts already built into the archi
 | TD-36 | Targets larger than the device's maximum texture dimension fail with `render.target_too_large` instead of being rendered in tiles (SPEC-RND-001 TR-7); screen targets are clamped to the limit (`crates/chromavel-render/src/renderer.rs`) | Rendering | M2.4 | M3.12: export of large artboards needs tiling | Open |
 | TD-37 | The compositor's browser golden run (`CompositorHarness` and `CompositorReadback` in `chromavel-wasm`, with `chromavel_engine::script` and `serde_json`) is compiled into every engine build, about 56 KiB Brotli, because the generated TypeScript types of both builds must agree | Rendering | M2.4 | M3.1: the editor canvas renders through the session; run the golden scenes through it and remove the harness with the spike (TD-35) | Open |
 | TD-38 | One job worker performs every host request in arrival order, so a decode waits behind a long import (`packages/engine-client/src/jobs/serve.ts`) | Assets | M2.5 | T-0091 or M3.5: a measured import or decode delay; run jobs in a small pool of workers | Open |
+| TD-39 | The OQ-02 spike's `tiny-skia` adapter and the rasterizer benchmark (`raster-spike` feature, `examples/raster_bench*`, `examples/raster_size_*`, `just raster-bench`) stay in `chromavel-render`, outside every build | Rendering | M2.6 | M5.2 (paths) or a `vello_cpu` upgrade: run the benchmark again, then remove the `tiny-skia` adapter or replace it with the next candidate (`vello_hybrid`) | Open |
 
 ## Notes on selected entries
 

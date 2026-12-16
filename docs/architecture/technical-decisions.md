@@ -18,7 +18,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [001](#adr-001-rust-engine-as-the-single-implementation-of-editing-logic) | Rust engine is the only implementation of editing logic | Accepted | — |
 | [002](#adr-002-single-repository-with-cargo-and-pnpm-workspaces) | Monorepo with Cargo and pnpm workspaces | Accepted | — |
 | [003](#adr-003-wgpu-as-the-rendering-backend) | `wgpu` rendering, WebGPU with WebGL2 fallback | Proposed | M1.4 |
-| [004](#adr-004-vector-and-text-content-rasterized-into-cached-textures) | Vector and text rasterized into cached textures behind a trait | Proposed | M2.6 |
+| [004](#adr-004-vector-and-text-content-rasterized-into-cached-textures) | Vector and text rasterized into cached textures behind a trait | Accepted | M2.6 ([ADR-024](#adr-024-vello_cpu-as-the-vector-rasterizer)) |
 | [005](#adr-005-engine-in-a-dedicated-worker-single-threaded) | Engine in a dedicated worker, single-threaded | Proposed | M1.4, M3.1 |
 | [006](#adr-006-typed-message-bridge-between-ui-and-engine) | Typed message bridge; UI holds no document truth | Accepted | — |
 | [007](#adr-007-node-tree-with-stable-ids-mutated-only-by-reversible-ops) | Node tree, stable IDs, reversible ops | Accepted | — |
@@ -38,6 +38,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [021](#adr-021-developer-certificate-of-origin-for-contributions) | Contributions under a Developer Certificate of Origin sign-off | Accepted | — |
 | [022](#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) | Bridge types generated with ts-rs; messages sent as structured-clone objects | Accepted | — |
 | [023](#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging) | Host requests as a session outbox; jobs for imaging; `chromavel-engine` may use `chromavel-imaging`; the `image` crate for decoders | Accepted | — |
+| [024](#adr-024-vello_cpu-as-the-vector-rasterizer) | `vello_cpu` as the vector rasterizer, curves flattened by the adapter; WebAssembly SIMD and `opt-level = 3` for the rasterizer | Accepted | M2.6 spike (T-0048) |
 
 ## Record format
 
@@ -135,7 +136,7 @@ Every configuration started, rendered, recovered from two device losses without 
 
 ## ADR-004: Vector and text content rasterized into cached textures
 
-**Status:** Proposed — confirm in [M2.6](../roadmap/phase-02-core-engine.md#m26--vector-shape-rendering) · **Date:** 2026-12-15
+**Status:** Accepted 2026-12-16 on the M2.6 rasterizer spike ([ADR-024](#adr-024-vello_cpu-as-the-vector-rasterizer)): 500 shapes re-rasterize within TR-2's 250 ms in WebAssembly, and the trait kept both candidates to one module each · **Date:** 2026-12-15
 
 **Context:** Shapes and text must be anti-aliased, sharp at any zoom, and work on the WebGL2 baseline.
 
@@ -406,3 +407,55 @@ The patch is 193 KiB as JSON; a single-row rename patch is 296 bytes (TR-2 requi
 **Alternatives:** callbacks on `Host` (re-entrancy, and the browser host would need to queue anyway); a separate asset-bytes request with decoding in the engine worker (blocks the engine thread, TR-2); the hosts depending on `chromavel-imaging` directly (two places that must agree on the job format); individual decoder crates with `kamadak-exif` and `fast_image_resize` (more dependencies to vet for the same behavior).
 
 **Consequences:** native callers (CLI, tests, command scripts) drive the outbox with `chromavel_engine::host::LocalHost`, which performs requests synchronously; a command whose work is a job (`ImportImage`) is answered when the job finishes, not at once. The decoders add to the WebAssembly binary, which the job worker loads as a second instance of the same module.
+
+## ADR-024: vello_cpu as the vector rasterizer
+
+**Status:** Accepted · **Date:** 2026-12-16 · **Decided by:** maintainer's standing instruction, 2026-12-16, on the T-0048 spike ([OQ-02](open-questions.md#oq-02-vector-rasterizer))
+
+**Context:** ADR-004 rasterizes vector and text content on the CPU behind the `Rasterizer` trait (SPEC-VEC-001 section 6). OQ-02 asked which library: `tiny-skia` (mature, development slowed), `vello_cpu` (new, actively developed by the team behind Parley and Skrifa, ADR-010) or `vello_hybrid` (GPU-assisted, least mature; not measured, as its WebGL2 path is not yet usable on the baseline). The budget is SPEC-VEC-001 TR-2: 500 visible shapes re-rasterized within 250 ms after a zoom.
+
+**Decision:**
+
+- **`vello_cpu` 0.5** (Apache-2.0 OR MIT), without default features (`std`, `u8_pipeline`), single-threaded, is the implementation of `chromavel_render::raster::Rasterizer`. `raster::rasterizer()` is the one place that names it.
+- **The adapter flattens curves itself** at 0.01 texel and widens strokes with `kurbo` in local units before filling them; `vello_cpu`'s own quarter-texel flattening covers small curves short (below).
+- **The engine's WebAssembly build enables SIMD** (`simd128`, in every supported browser, NFR-40) and builds the rasterizer's crates at `opt-level = 3` inside the size-optimized profile; applied with the shape producer in T-0049.
+- The `tiny-skia` adapter and the benchmark stay behind the `raster-spike` feature, outside every build, for the next comparison ([TD-39](../tasks/technical-debt.md)).
+
+**Alternatives:** `tiny-skia` (the OQ-02 default): misses TR-2 in the production WebAssembly profile and has coarser edges, though about 43 KB smaller. `vello_hybrid`: GPU rasterization would remove the CPU cost, but it is the least mature and the trait allows moving to it later. Tessellation with `lyon` was rejected in ADR-004.
+
+**Consequences:** Shapes rasterize in 6 – 28 ms per 500 in the browser with the profile above, so a zoom settles within a few frames under a 4 ms per-frame budget. The rasterizer adds about 102 KB Brotli to the engine (with SIMD; NFR-10 allows 3 MB). `vello_cpu` is 0.x and breaks its API between releases; the adapter is one module. Native builds detect AVX2 or NEON at run time and the browser uses `simd128`, so CLI and browser output may differ by a code value at edges; golden tolerances cover that. The same library family can rasterize glyph runs for M2.7.
+
+### Spike report (M2.6, 2026-12-16)
+
+**What ran.** Both adapters behind the trait in `crates/chromavel-render/src/raster/`, the shared behavior tests in `raster/tests.rs` (both pass), and the benchmark `just raster-bench` (`examples/raster_bench*`): each scenario rasterizes every shape into its own buffer, as the producer will; the median of 20 runs after 3 warm-up runs. Native: release build on an AMD Ryzen 7 7700 desktop (x86-64, AVX2), Linux. WebAssembly: Node 26 (V8), the engine's `wasm-release` profile (`opt-level = "z"`, LTO), then with `simd128`, then with `opt-level = 3` as well. The machine was shared with other work, so single figures vary by up to 1.5×; the ratios held across runs.
+
+| Scenario (median ms) | tiny-skia native | vello_cpu native | tiny-skia Wasm | vello_cpu Wasm | tiny-skia Wasm SIMD | vello_cpu Wasm SIMD | tiny-skia Wasm SIMD O3 | vello_cpu Wasm SIMD O3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fill, 500 shapes of 120 × 80 at 1× | 6.7 | 3.8 | 48.3 | 32.4 | 48.5 | 16.0 | 11.9 | 5.6 |
+| Stroke 4 px, 500 shapes at 1× | 15.6 | 7.2 | 151.6 | 59.4 | 154.3 | 25.3 | 26.7 | 10.8 |
+| Fill and stroke, 500 shapes at 2× (re-raster after zoom, TR-2) | 45.2 | 18.3 | **429.0** | 185.7 | **428.4** | 82.5 | 79.0 | 28.5 |
+| One 2,048 px ellipse, fill and stroke | 1.6 | 1.4 | 9.0 | 11.1 | 9.0 | 7.9 | 1.6 | 1.1 |
+| 500 icons of 8 px, fill and 1 px stroke | 2.3 | 4.5 | 18.3 | 13.7 | 19.1 | 6.1 | 3.9 | 4.1 |
+
+Native vello_cpu figures are with the adapter's flattening; without it vello_cpu was 1.3 – 5.6× faster than tiny-skia, and the flattening costs most on tiny shapes (the icon row). `tiny-skia`'s `simd` feature has no WebAssembly path, so `simd128` does not speed it up.
+
+**Quality.** Coverage of a 64 × 64 rasterization against an exact 16 × 16 supersampled inside test: mean and largest alpha error in code values, and the error of the total coverage.
+
+| Case | tiny-skia | vello_cpu, own flattening | vello_cpu, adapter flattening (chosen) |
+| --- | --- | --- | --- |
+| Circle, radius 10.3 | 0.15 / 28, −0.48% | 0.59 / 65, −2.86% | 0.02 / 4, −0.09% |
+| Circle, radius 2.7 | 0.04 / 24, −2.30% | 0.14 / 51, −10.07% | 0.01 / 4, −0.43% |
+| Five-point star | 0.40 / 32, +0.04% | 0.05 / 6, +0.00% | 0.05 / 6, +0.00% |
+
+`tiny-skia` samples coverage 4 × 4 per texel, so edges step in sixteenths; `vello_cpu` computes exact area coverage of the flattened outline, so it is exact on straight edges and as good on curves as the flattening.
+
+**Size.** Each candidate alone in a WebAssembly probe that fills and strokes one path (`examples/raster_size_*`), after `wasm-opt -Oz`, Brotli, minus a probe without a rasterizer:
+
+| Profile | tiny-skia | vello_cpu |
+| --- | ---: | ---: |
+| `opt-level = "z"` | +67.3 KB | +131.0 KB |
+| `opt-level = "z"`, `simd128` | +58.8 KB | +101.9 KB |
+| `opt-level = 3`, `simd128` | +66.4 KB | +118.3 KB |
+
+**License and maintenance.** `vello_cpu`, `vello_common`, `peniko`, `color`, `fearless_simd`: Apache-2.0 OR MIT; `tiny-skia`: BSD-3-Clause; `cargo deny check licenses bans` passes with both. `vello_cpu` is at 0.5, developed in the Vello repository by the Linebender organization, which also maintains Parley and Skrifa; `tiny-skia` 0.12 belongs to the same organization and changes slowly.
+

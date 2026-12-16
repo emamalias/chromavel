@@ -126,7 +126,7 @@ flowchart LR
   - [ ] Shapes are sharp at 10% and 6,400% zoom after settling.
   - [ ] Corner radii clamp correctly when larger than half the side.
   - [ ] Output is identical within tolerance across backends.
-  - [ ] ADR-004 is accepted or replaced, with measurements.
+  - [x] ADR-004 is accepted or replaced, with measurements.
 - **Complexity:** Medium
 
 ## M2.7 — Text foundation

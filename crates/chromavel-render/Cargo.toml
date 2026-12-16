@@ -10,6 +10,14 @@ license.workspace = true
 chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
 # Browser backends (WebGPU, WebGL2 fallback); native targets add Vulkan below.
 wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+# The vector rasterizer (SPEC-VEC-001, ADR-024), single-threaded, with its own `kurbo`.
+vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "u8_pipeline"] }
+# The other OQ-02 candidate, for the rasterizer benchmark only (`raster-spike`).
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"], optional = true }
+
+[features]
+# The OQ-02 spike's other rasterizer and the benchmark (T-0048, TD-38); never in a build.
+raster-spike = ["dep:tiny-skia"]
 
 # Native rendering for the CLI and golden-image tests (M1.6): Vulkan, which includes the
 # Lavapipe software adapter, and a blocking executor for wgpu's futures.
@@ -18,8 +26,32 @@ wgpu = { version = "31.0.1", default-features = false, features = ["vulkan"] }
 pollster = "0.4.0"
 
 [dev-dependencies]
+kurbo = { version = "0.13.1", default-features = false, features = ["std"] }
 # Validates the shaders and translates them to GLSL ES 3.0, the WebGL2 baseline (coding standards, "Shaders").
 naga = { version = "31.0.0", features = ["wgsl-in", "glsl-out"] }
 
 [lints]
 workspace = true
+
+# The OQ-02 rasterizer benchmark (T-0048): `just raster-bench`.
+[[example]]
+name = "raster_bench"
+required-features = ["raster-spike"]
+
+[[example]]
+name = "raster_bench_wasm"
+crate-type = ["cdylib"]
+required-features = ["raster-spike"]
+
+[[example]]
+name = "raster_size_none"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "raster_size_tiny_skia"
+crate-type = ["cdylib"]
+required-features = ["raster-spike"]
+
+[[example]]
+name = "raster_size_vello_cpu"
+crate-type = ["cdylib"]

@@ -144,7 +144,7 @@ flowchart LR
   - [ ] Wrapping respects the box width and re-wraps on resize.
   - [ ] Unsupported characters use a fallback font or a visible missing-glyph box, never disappear.
   - [ ] The bundled font set and its licenses are documented.
-  - [ ] ADR-010 is accepted or replaced.
+  - [x] ADR-010 is accepted or replaced.
 - **Complexity:** Large
 
 ## M2.8 — Project file format

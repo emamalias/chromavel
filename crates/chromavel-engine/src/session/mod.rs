@@ -19,6 +19,8 @@ mod view_models;
 
 use std::collections::BTreeSet;
 
+use chromavel_render::chromavel_text::Typesetter;
+
 use chromavel_core::{
     ActorId, ApplyMode, ArtboardData, Document, History, HistoryError, Label, Node, NodeId,
     NodeKind, Op, Origin, OriginKind, Paint, ParentRef, Selections, SessionId, Size, Transaction,
@@ -56,6 +58,8 @@ pub struct Session {
     observers: remote::Observers,
     renderer: rendering::Attached,
     imports: imports::Imports,
+    /// Fonts and text layouts (SPEC-TYP-001 section 5).
+    typesetter: Typesetter,
 }
 
 impl Session {
@@ -84,7 +88,15 @@ impl Session {
             observers: remote::Observers::default(),
             renderer: rendering::Attached::default(),
             imports: imports::Imports::default(),
+            typesetter: Typesetter::default(),
         }
+    }
+
+    /// The fonts and text layouts the session's bounds and the renderer use
+    /// (SPEC-TYP-001 section 5).
+    #[must_use]
+    pub fn typesetter(&self) -> &Typesetter {
+        &self.typesetter
     }
 
     /// The settings the session was started with.
@@ -158,12 +170,16 @@ impl Session {
     /// Queues a patch for each view model that changed; with `reset`, a full
     /// state of every model.
     pub(super) fn publish(&mut self, reset: bool) {
+        if let Some(document) = &self.document {
+            self.typesetter.retain(document);
+        }
         let sources = view_models::Sources {
             document: self.document.as_ref(),
             selection: &self.selection,
             history: self.history.state(),
             read_only: self.config.read_only,
             missing_assets: &self.imports.missing,
+            text: &self.typesetter,
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);

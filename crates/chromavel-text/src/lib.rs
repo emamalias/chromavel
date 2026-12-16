@@ -9,6 +9,7 @@ mod bundled;
 mod error;
 mod layout;
 mod registry;
+mod typesetter;
 
 pub use bundled::{
     BUNDLED_FONTS, BundledFont, Coverage, DEFAULT_FAMILY, bundled, bundled_fallback, bundled_family,
@@ -18,6 +19,7 @@ pub use layout::{
     Affinity, FontHandle, GlyphRun, LineMetrics, PositionedGlyph, Substitution, TextLayout, layout,
 };
 pub use registry::{FontFaceInfo, FontLimits, FontRegistry, FontSource};
+pub use typesetter::{DocumentText, Typesetter};
 
 #[cfg(feature = "text-spike")]
 pub mod spike;

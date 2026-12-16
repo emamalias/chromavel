@@ -16,6 +16,7 @@ use crate::readback::PendingReadback;
 use crate::scene::{ExportArea, FrameOutcome, FrameSpec, RenderMode, RenderRequest, Viewport};
 use crate::swatch::{SwatchAtlas, premultiplied_rgba8};
 use crate::targets::TargetPool;
+use crate::text::TextProducer;
 use crate::texture::{self, Binding, Sampling, TextureHandle, TextureStore, Usage};
 use crate::vector::VectorProducer;
 
@@ -335,7 +336,11 @@ impl Renderer {
             cache: ContentCache::default(),
             atlas: ContentAtlas::default(),
             assets: AssetTextures::default(),
-            producers: vec![Box::new(VectorProducer::new()), Box::new(ImageProducer)],
+            producers: vec![
+                Box::new(VectorProducer::new()),
+                Box::new(ImageProducer),
+                Box::new(TextProducer::new()),
+            ],
             checkerboard,
             frame: Frame::default(),
             instance_data: Vec::new(),
@@ -674,6 +679,7 @@ impl Renderer {
                 Ok(Some(self.build_frame(
                     request.document,
                     request.page,
+                    request.text,
                     &FrameSpec {
                         page_to_pixels: viewport.page_to_pixels(device_pixel_ratio),
                         size: [width_px, height_px],
@@ -699,6 +705,7 @@ impl Renderer {
                 Ok(Some(self.build_frame(
                     request.document,
                     request.page,
+                    request.text,
                     &FrameSpec {
                         page_to_pixels,
                         size,

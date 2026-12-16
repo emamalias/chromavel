@@ -1,0 +1,251 @@
+{
+  "description": "SPEC-TYP-001 T-6: Latin text in the bundled families. An auto-width bold heading; one paragraph in a 170-unit fixed-width box in each alignment (start, center, end, justify), wrapping at word boundaries; auto-width lines in Source Serif 4, JetBrains Mono and Inter italic, and a two-line auto-width text that never wraps.",
+  "view": {
+    "origin": [-10, -10],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [380, 300],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "heading",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 12],
+          "content": "Chromavel type",
+          "style": {
+            "family": "Inter",
+            "weight": 700,
+            "italic": false,
+            "size": 28,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "start",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 60],
+          "content": "The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow!",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 13,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "fixed_width",
+            "width": 170
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "center",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 196, 60],
+          "content": "The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow!",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 13,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "fixed_width",
+            "width": 170
+          },
+          "align": "center"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "end",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 140],
+          "content": "The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow!",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 13,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "fixed_width",
+            "width": 170
+          },
+          "align": "end"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "justify",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 196, 140],
+          "content": "The quick brown fox jumps over the lazy dog. Sphinx of black quartz, judge my vow!",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 13,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "fixed_width",
+            "width": 170
+          },
+          "align": "justify"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "serif",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 220],
+          "content": "Source Serif 4, regular",
+          "style": {
+            "family": "Source Serif 4",
+            "weight": 400,
+            "italic": false,
+            "size": 16,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "mono",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 196, 220],
+          "content": "fn main() { 0x2A }",
+          "style": {
+            "family": "JetBrains Mono",
+            "weight": 400,
+            "italic": false,
+            "size": 14,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "auto",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 16, 250],
+          "content": "Auto width never wraps,\nonly at line breaks.",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": true,
+            "size": 14,
+            "fill": {
+              "type": "solid",
+              "color": [0.75, 0.1, 0.1, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

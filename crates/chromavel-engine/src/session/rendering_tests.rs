@@ -158,7 +158,7 @@ impl ContentProducer for SlowProducer {
         NodeKindTag::Shape
     }
 
-    fn cache_key(&self, _node: &Node, _request: &ProduceRequest) -> ContentKey {
+    fn cache_key(&self, _node: &Node, _request: &ProduceRequest<'_>) -> ContentKey {
         ContentKey(0)
     }
 
@@ -166,7 +166,7 @@ impl ContentProducer for SlowProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         _node: &Node,
-        _request: &ProduceRequest,
+        _request: &ProduceRequest<'_>,
     ) -> ProduceResult {
         self.calls.set(self.calls.get() + 1);
         let content: Content = ctx.swatch(chromavel_core::Color::new(0.0, 0.0, 1.0, 1.0));
@@ -245,6 +245,7 @@ fn pixel_at(session: &mut Session, x: u32, y: u32) -> [u8; 4] {
             mode: chromavel_render::RenderMode::Screen {
                 viewport: Viewport::new(chromavel_core::Point::ORIGIN, 1.0),
             },
+            text: &chromavel_render::chromavel_text::Typesetter::default(),
         })
         .unwrap()
         .wait()

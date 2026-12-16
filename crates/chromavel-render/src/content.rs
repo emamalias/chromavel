@@ -4,6 +4,7 @@
 use std::hash::{Hash, Hasher};
 
 use chromavel_core::{AssetHash, Color, Node, NodeKind, Rect};
+use chromavel_text::Typesetter;
 
 use crate::RenderError;
 use crate::assets::{AssetTexture, AssetTextures};
@@ -101,13 +102,15 @@ impl ScaleBucket {
 }
 
 /// What content is asked for (SPEC-VEC-001 section 5).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ProduceRequest {
+#[derive(Clone, Copy, Debug)]
+pub struct ProduceRequest<'a> {
     /// Resolution.
     pub scale_bucket: ScaleBucket,
     /// The part of the node's local space visible in the target, for producers that
     /// rasterize oversized content by region (SPEC-VEC-001 TR-3); others ignore it.
     pub visible: Rect,
+    /// The layouts of text nodes (SPEC-TYP-001 section 5).
+    pub text: &'a Typesetter,
 }
 
 /// What [`ContentProducer::produce`] returns.
@@ -131,13 +134,13 @@ pub trait ContentProducer {
     /// The kind of node it draws.
     fn kind(&self) -> NodeKindTag;
     /// Key that changes whenever the produced pixels would change.
-    fn cache_key(&self, node: &Node, request: &ProduceRequest) -> ContentKey;
+    fn cache_key(&self, node: &Node, request: &ProduceRequest<'_>) -> ContentKey;
     /// Produces or schedules production.
     fn produce(
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        request: &ProduceRequest,
+        request: &ProduceRequest<'_>,
     ) -> ProduceResult;
 }
 
@@ -285,7 +288,7 @@ impl ContentProducer for ImageProducer {
         NodeKindTag::Image
     }
 
-    fn cache_key(&self, node: &Node, _request: &ProduceRequest) -> ContentKey {
+    fn cache_key(&self, node: &Node, _request: &ProduceRequest<'_>) -> ContentKey {
         // Mipmapped sampling serves every scale from one texture.
         match node.kind() {
             NodeKind::Image(image) => ContentKey::of(&(
@@ -301,7 +304,7 @@ impl ContentProducer for ImageProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        _request: &ProduceRequest,
+        _request: &ProduceRequest<'_>,
     ) -> ProduceResult {
         let NodeKind::Image(image) = node.kind() else {
             return ProduceResult::Empty;

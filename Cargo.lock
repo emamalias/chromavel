@@ -210,6 +210,7 @@ name = "chromavel-render"
 version = "0.1.0"
 dependencies = [
  "chromavel-core",
+ "chromavel-text",
  "etagere",
  "kurbo",
  "naga",
@@ -225,6 +226,7 @@ version = "0.1.0"
 dependencies = [
  "chromavel-core",
  "cosmic-text",
+ "kurbo",
  "parley",
  "proptest",
  "skrifa 0.50.0",

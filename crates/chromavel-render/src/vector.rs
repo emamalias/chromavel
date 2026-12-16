@@ -21,7 +21,7 @@ pub(crate) const MAX_CONTENT_TEXELS: u32 = 4096;
 /// Grid that visible regions snap to, and their margin (TR-3).
 pub(crate) const REGION_GRID_TEXELS: u32 = 256;
 
-/// Draws shape nodes (SPEC-VEC-001); paths and text later.
+/// Draws shape nodes (SPEC-VEC-001); its rasterizer also serves text (SPEC-TYP-001).
 pub struct VectorProducer {
     rasterizer: RefCell<Box<dyn Rasterizer>>,
     buffer: RefCell<PixelBuffer>,
@@ -128,14 +128,14 @@ fn hash_shape(shape: &ShapeData, state: &mut impl Hasher) {
 /// Where a shape's content lies in texels of its scale bucket: the whole padded raster,
 /// or for oversized content the visible part on the region grid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct Plan {
-    clip: TexelRect,
+pub(crate) struct Plan {
+    pub(crate) clip: TexelRect,
     /// Whether `clip` is a region of a larger raster.
     region: bool,
 }
 
-fn plan(shape: &ShapeData, scale: f64, visible: Rect) -> Option<Plan> {
-    let bounds = shape.visual_bounds();
+/// Plans the content of something whose ink lies within `bounds`, in local units.
+pub(crate) fn plan(bounds: Rect, scale: f64, visible: Rect) -> Option<Plan> {
     if ![bounds.x0, bounds.y0, bounds.x1, bounds.y1]
         .iter()
         .all(|v| v.is_finite())
@@ -206,11 +206,15 @@ impl ContentProducer for VectorProducer {
         NodeKindTag::Shape
     }
 
-    fn cache_key(&self, node: &Node, request: &ProduceRequest) -> ContentKey {
+    fn cache_key(&self, node: &Node, request: &ProduceRequest<'_>) -> ContentKey {
         let NodeKind::Shape(shape) = node.kind() else {
             return ContentKey(0);
         };
-        let plan = plan(shape, request.scale_bucket.scale(), request.visible);
+        let plan = plan(
+            shape.visual_bounds(),
+            request.scale_bucket.scale(),
+            request.visible,
+        );
         let mut state = std::hash::DefaultHasher::new();
         hash_shape(shape, &mut state);
         (request.scale_bucket, plan).hash(&mut state);
@@ -221,7 +225,7 @@ impl ContentProducer for VectorProducer {
         &self,
         ctx: &mut ProduceContext<'_>,
         node: &Node,
-        request: &ProduceRequest,
+        request: &ProduceRequest<'_>,
     ) -> ProduceResult {
         let NodeKind::Shape(shape) = node.kind() else {
             return ProduceResult::Empty;
@@ -230,7 +234,7 @@ impl ContentProducer for VectorProducer {
             return ProduceResult::Empty;
         };
         let scale = request.scale_bucket.scale();
-        let Some(plan) = plan(shape, scale, request.visible) else {
+        let Some(plan) = plan(shape.visual_bounds(), scale, request.visible) else {
             return ProduceResult::Empty;
         };
         let outline = shape.outline();
@@ -239,10 +243,24 @@ impl ContentProducer for VectorProducer {
             fill: paints.fill,
             stroke: paints.stroke,
         }];
+        self.rasterize(ctx, &draws, scale, plan)
+    }
+}
+
+impl VectorProducer {
+    /// Rasterizes `draws` at `scale` into the texels of `plan` and uploads them as
+    /// content; shared by the shape and text producers.
+    pub(crate) fn rasterize(
+        &self,
+        ctx: &mut ProduceContext<'_>,
+        draws: &[PathDraw<'_>],
+        scale: f64,
+        plan: Plan,
+    ) -> ProduceResult {
         let mut buffer = self.buffer.borrow_mut();
         self.rasterizer.borrow_mut().rasterize(
             &RasterRequest {
-                draws: &draws,
+                draws,
                 transform: Affine::scale(scale),
                 clip: plan.clip,
             },
@@ -288,7 +306,7 @@ mod tests {
     #[test]
     fn small_content_covers_the_padded_visual_bounds() {
         let shape = rect(10.0, 5.0).with_stroke(Some(Stroke::new(Paint::Solid(Color::BLACK), 2.0)));
-        let plan = plan(&shape, 2.0, Rect::ZERO).unwrap();
+        let plan = plan(shape.visual_bounds(), 2.0, Rect::ZERO).unwrap();
         // Visual bounds -1 – 11 × -1 – 6, at 2 texels per unit, plus one texel.
         assert_eq!(plan.clip, TexelRect::new(-3, -3, 26, 16));
         assert!(!plan.region);
@@ -296,7 +314,7 @@ mod tests {
 
     #[test]
     fn sub_texel_content_is_at_least_one_texel() {
-        let plan = plan(&rect(0.0, 0.0), 1.0, Rect::ZERO).unwrap();
+        let plan = plan(rect(0.0, 0.0).visual_bounds(), 1.0, Rect::ZERO).unwrap();
         assert!(plan.clip.width >= 1 && plan.clip.height >= 1);
     }
 
@@ -306,7 +324,7 @@ mod tests {
         // 32 texels per unit: 32,000 texels across.
         let scale = ScaleBucket(10).scale();
         let visible = Rect::new(100.0, 200.0, 140.0, 230.0);
-        let plan = plan(&shape, scale, visible).unwrap();
+        let plan = plan(shape.visual_bounds(), scale, visible).unwrap();
         assert!(plan.region);
         let grid = REGION_GRID_TEXELS.cast_signed();
         assert_eq!(plan.clip.x % grid, 0);
@@ -316,7 +334,10 @@ mod tests {
         assert!(plan.clip.width <= MAX_CONTENT_TEXELS);
         // A small pan inside the same grid cell keeps the same region.
         let panned = Rect::new(101.0, 201.0, 141.0, 231.0);
-        assert_eq!(super::plan(&shape, scale, panned).unwrap(), plan);
+        assert_eq!(
+            super::plan(shape.visual_bounds(), scale, panned).unwrap(),
+            plan
+        );
     }
 
     #[test]

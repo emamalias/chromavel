@@ -30,12 +30,16 @@ mod shader_tests;
 pub mod spike;
 mod swatch;
 mod targets;
+mod text;
 mod texture;
 mod vector;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod vector_tests;
 
 pub use assets::{AssetImage, AssetTexture};
+/// The text crate, whose [`Typesetter`](chromavel_text::Typesetter) a
+/// [`RenderRequest`] carries.
+pub use chromavel_text;
 pub use content::{
     Content, ContentKey, ContentProducer, IMAGE_PLACEHOLDER, ImageProducer, NodeKindTag,
     ProduceContext, ProduceRequest, ProduceResult, ScaleBucket,
@@ -46,6 +50,7 @@ pub use readback::{Image, PendingReadback};
 pub use renderer::{MemoryStats, RenderStats, RenderTarget, Renderer, RendererConfig};
 pub use scene::{ExportArea, FrameOutcome, RenderMode, RenderRequest, Viewport};
 pub use swatch::premultiplied_rgba8;
+pub use text::TextProducer;
 pub use texture::TextureHandle;
 pub use vector::VectorProducer;
 pub use wgpu;

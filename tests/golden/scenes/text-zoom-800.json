@@ -1,0 +1,51 @@
+{
+  "description": "SPEC-TYP-001 T-9: the glyphs \"Ag\" in Inter at 28 units, drawn at 800%: re-rasterized at the scale bucket of the zoom, so edges stay sharp (one-texel anti-aliasing) instead of a magnified low-resolution raster.",
+  "view": {
+    "origin": [10, 6],
+    "zoom": 8
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [100, 40],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "sample",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 8, 2],
+          "content": "Ag",
+          "style": {
+            "family": "Inter",
+            "weight": 400,
+            "italic": false,
+            "size": 28,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

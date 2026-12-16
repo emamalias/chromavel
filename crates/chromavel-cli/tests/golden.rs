@@ -11,11 +11,13 @@
     reason = "test helpers: a failure fails the test"
 )]
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
 use chromavel_cli::{image_file, script};
 use chromavel_engine::core::Color;
+use chromavel_engine::render::chromavel_text::{BUNDLED_FONTS, FontSource};
 use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
@@ -51,6 +53,24 @@ fn check_driver(adapter: &str, driver: &str) {
     }
 }
 
+/// Registers every bundled font with the script's session.
+// TODO(T-0163): the session asks the host for the fonts its text needs.
+fn register_fonts(scripted: &script::Scripted) {
+    for font in &BUNDLED_FONTS {
+        let path = format!(
+            "{}/../../assets/fonts/{}",
+            env!("CARGO_MANIFEST_DIR"),
+            font.file
+        );
+        let bytes = Arc::new(std::fs::read(&path).unwrap());
+        scripted
+            .session
+            .typesetter()
+            .register(bytes, FontSource::Bundled(font))
+            .unwrap();
+    }
+}
+
 /// Renders the scene script `tests/golden/scenes/<scene>.json` in screen mode on the
 /// software adapter, `size_css_px` square at `device_pixel_ratio`.
 fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
@@ -60,6 +80,7 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
     );
     let json = std::fs::read_to_string(&path).unwrap();
     let mut scripted = script::run(&json).unwrap();
+    register_fonts(&scripted);
     let document = scripted.session.document().unwrap();
     let mut renderer =
         Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
@@ -84,6 +105,7 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
             mode: RenderMode::Screen {
                 viewport: scripted.view.unwrap(),
             },
+            text: scripted.session.typesetter(),
         })
         .unwrap()
         .wait()
@@ -284,6 +306,78 @@ fn compositor_device_pixel_ratios() {
     }
 }
 
+/// Darkness of a pixel over white: 0 (white) to 255 (black), from its green channel.
+fn ink(image: &Image, x: u32, y: u32) -> u8 {
+    255 - pixel(image, x, y)[1]
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn text_latin_paragraphs() {
+    // SPEC-TYP-001 T-6: alignment, both box modes and the bundled families.
+    let image = check_scene("text-latin", "text-latin", 400, 1.0);
+    // Pixels of the scene are page units + 10. Every text draws ink in its box.
+    let inked = |x0: u32, y0: u32, x1: u32, y1: u32| {
+        (y0..y1).any(|y| (x0..x1).any(|x| ink(&image, x, y) > 128))
+    };
+    assert!(inked(26, 22, 250, 60), "heading");
+    // Start-aligned lines begin at the box's left edge, end-aligned lines end at its
+    // right edge; the centered paragraph's first line has margins on both sides.
+    assert!(inked(26, 70, 30, 84), "start: left edge");
+    assert!(inked(192, 150, 196, 164), "end: right edge");
+    assert!(
+        !inked(206, 70, 209, 84) && inked(209, 70, 376, 84),
+        "center"
+    );
+    assert!(inked(26, 230, 200, 250), "serif");
+    assert!(inked(206, 230, 376, 250), "mono");
+    // Auto width never wraps: the first line runs past 150 units.
+    assert!(inked(150, 260, 200, 276), "auto width");
+    // Outside the texts, the artboard stays white.
+    assert_eq!(pixel(&image, 380, 300), WHITE);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn text_at_25_percent() {
+    // SPEC-TYP-001 T-9: small text is drawn at its own scale, smooth and present.
+    let image = check_scene("text-zoom-25", "text-zoom-25", SCENE_SIZE_PX, 1.0);
+    let darkest = (118..140)
+        .flat_map(|y| (118..140).map(move |x| (x, y)))
+        .map(|(x, y)| ink(&image, x, y))
+        .max()
+        .unwrap();
+    assert!(darkest > 100, "the glyphs show: {darkest}");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn text_at_800_percent_is_sharp() {
+    // SPEC-TYP-001 T-9, FR-13: magnified 8×, edges are re-rasterized, so a scanline
+    // crosses from white to full ink within about two pixels, as at 100%.
+    let image = check_scene("text-zoom-800", "text-zoom-800", SCENE_SIZE_PX, 1.0);
+    let mut edges = 0;
+    for y in [100, 140, 180] {
+        let row: Vec<u8> = (0..SCENE_SIZE_PX).map(|x| ink(&image, x, y)).collect();
+        // The ink color's green is 0.12: full coverage is 224.
+        assert!(row.iter().any(|&v| v >= 220), "solid ink on row {y}");
+        // Every run of partial coverage between white and ink is at most 3 pixels.
+        let mut partial = 0;
+        for &v in &row {
+            if (16..208).contains(&v) {
+                partial += 1;
+                assert!(partial <= 3, "soft edge on row {y}: {row:?}");
+            } else {
+                if partial > 0 {
+                    edges += 1;
+                }
+                partial = 0;
+            }
+        }
+    }
+    assert!(edges >= 4, "edges crossed: {edges}");
+}
+
 /// Renders the image scene `name` and checks it against its reference.
 fn check_image(name: &str, tolerance: Tolerance) -> Image {
     let image = render_scene(name, SCENE_SIZE_PX, 1.0);
@@ -391,6 +485,7 @@ fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
         env!("CARGO_MANIFEST_DIR")
     );
     let scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    register_fonts(&scripted);
     let document = scripted.session.document().unwrap();
     let page = document.pages()[0];
     let artboard = document.page(page).unwrap().children()[0];
@@ -407,6 +502,7 @@ fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
                 scale,
                 background,
             },
+            text: scripted.session.typesetter(),
         })
         .unwrap()
         .wait()

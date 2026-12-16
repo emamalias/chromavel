@@ -5,6 +5,7 @@
 use chromavel_core::{
     Affine, Color, Document, NoTextExtents, Node, NodeId, NodeKind, PageId, Paint, Point, Rect,
 };
+use chromavel_text::Typesetter;
 
 use crate::content::{
     Content, NodeKindTag, ProduceContext, ProduceRequest, ProduceResult, ScaleBucket,
@@ -12,6 +13,7 @@ use crate::content::{
 use crate::frame::{Item, unit_to};
 use crate::pipeline::Instance;
 use crate::renderer::Renderer;
+use crate::text::text_bounds;
 
 /// The view of a page in screen mode, as in SPEC-EDT-001: `origin` is the page point at
 /// the target's top-left, `zoom` CSS pixels per page unit.
@@ -76,6 +78,8 @@ pub struct RenderRequest<'a> {
     pub page: PageId,
     /// How.
     pub mode: RenderMode,
+    /// The layouts of the document's text nodes (SPEC-TYP-001 section 5).
+    pub text: &'a Typesetter,
 }
 
 /// How a frame ended.
@@ -109,7 +113,9 @@ pub(crate) struct FrameSpec {
 }
 
 /// Per-frame parameters of the traversal.
-pub(crate) struct Pass {
+pub(crate) struct Pass<'a> {
+    /// The layouts of text nodes.
+    pub(crate) text: &'a Typesetter,
     /// Screen decorations: outlines and checkerboards.
     pub(crate) decorations: bool,
     /// The root target's rectangle in pixels.
@@ -129,6 +135,7 @@ impl Renderer {
         &mut self,
         document: &Document,
         page: PageId,
+        text: &Typesetter,
         spec: &FrameSpec,
     ) -> bool {
         let FrameSpec {
@@ -142,6 +149,7 @@ impl Renderer {
         self.frame.reset();
         let root = self.frame.add_layer(size, Self::clear_color(clear));
         let mut pass = Pass {
+            text,
             decorations,
             target: Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1])),
             budget: document.node_count(),
@@ -167,7 +175,7 @@ impl Renderer {
         parent_to_pixels: Affine,
         clip: Option<Rect>,
         layer: usize,
-        pass: &mut Pass,
+        pass: &mut Pass<'_>,
     ) {
         let Some(budget) = pass.budget.checked_sub(1) else {
             return;
@@ -204,7 +212,7 @@ impl Renderer {
         clip: Option<Rect>,
         visible: Rect,
         layer: usize,
-        pass: &mut Pass,
+        pass: &mut Pass<'_>,
     ) {
         let opacity = node.opacity().min(1.0);
         // Children are built into a layer of their own, in root pixels; whether it stays
@@ -302,12 +310,13 @@ impl Renderer {
         to_pixels: Affine,
         visible: Rect,
         layer: usize,
-        pass: &mut Pass,
+        pass: &mut Pass<'_>,
     ) {
         // Culling before production (edge case "node far outside the target"), with
         // strokes (SPEC-VEC-001 FR-11).
         let local = match node.kind() {
             NodeKind::Shape(shape) => Some(shape.visual_bounds()),
+            NodeKind::Text(text) => Some(text_bounds(pass.text, node, text)),
             _ => document.geometry_bounds(node.id(), &NoTextExtents),
         };
         let Some(local) = local else {
@@ -331,6 +340,7 @@ impl Renderer {
             } else {
                 Rect::ZERO
             },
+            text: pass.text,
         };
         let key = self.producers[producer].cache_key(node, &request);
         let frame = self.stats.frame;

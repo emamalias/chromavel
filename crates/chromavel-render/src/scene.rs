@@ -103,6 +103,9 @@ pub(crate) struct FrameSpec {
     pub(crate) clear: Option<Color>,
     pub(crate) decorations: bool,
     pub(crate) only: Option<NodeId>,
+    /// Texels the frame may rasterize for nodes that have older content to show instead
+    /// (SPEC-VEC-001 TR-2): 0 while moving, unlimited in export mode.
+    pub(crate) refine_texels: u64,
 }
 
 /// Per-frame parameters of the traversal.
@@ -115,6 +118,8 @@ pub(crate) struct Pass {
     pub(crate) budget: usize,
     /// Whether some content is pending.
     pub(crate) refining: bool,
+    /// Remaining refinement budget of the frame, in texels.
+    pub(crate) refine_texels: u64,
 }
 
 impl Renderer {
@@ -132,6 +137,7 @@ impl Renderer {
             clear,
             decorations,
             only,
+            refine_texels,
         } = *spec;
         self.frame.reset();
         let root = self.frame.add_layer(size, Self::clear_color(clear));
@@ -140,6 +146,7 @@ impl Renderer {
             target: Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1])),
             budget: document.node_count(),
             refining: false,
+            refine_texels,
         };
         if let Some(id) = only {
             self.visit(document, id, page_to_pixels, None, root, &mut pass);
@@ -329,6 +336,14 @@ impl Renderer {
         let frame = self.stats.frame;
         let content = if let Some(cached) = self.cache.get(node.id(), key, frame) {
             cached
+        } else if let Some(previous) = (pass.refine_texels == 0)
+            .then(|| self.cache.latest(node.id(), frame))
+            .flatten()
+        {
+            // Settling (SPEC-VEC-001 section 5): while moving or out of budget, the
+            // node's previous content, scaled; a later frame refines it.
+            pass.refining = true;
+            previous
         } else {
             let mut ctx = ProduceContext {
                 device: &self.gpu.device,
@@ -349,6 +364,7 @@ impl Renderer {
             let created = std::mem::take(&mut ctx.created);
             let slots = std::mem::take(&mut ctx.slots);
             let awaiting_asset = ctx.awaiting_asset;
+            pass.refine_texels = pass.refine_texels.saturating_sub(ctx.rasterized_texels);
             self.stats.productions += 1;
             match result {
                 ProduceResult::Ready(content) => {

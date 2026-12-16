@@ -309,3 +309,61 @@ fn t8_image_shows_a_placeholder_while_its_decode_is_withheld() {
     let memory = session.renderer_mut().unwrap().memory_stats();
     assert_eq!(memory.assets, 1);
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn shape_changes_redraw_and_undo() {
+    // SPEC-VEC-001 acceptance: changing a shape's parameters updates the canvas, and
+    // undo and redo restore each state.
+    const RED: [u8; 4] = [255, 0, 0, 255];
+    const BLUE: [u8; 4] = [0, 0, 255, 255];
+    let (mut session, _, artboard) = session();
+    session.attach_renderer(renderer());
+    let rect = session
+        .dispatch(Command::InsertNode {
+            node: rectangle(),
+            parent: ParentRef::Node(artboard),
+            index: None,
+        })
+        .unwrap()
+        .created[0];
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    // The rectangle covers 8 – 24; (9, 9) is inside its corner, outside an ellipse.
+    assert_eq!(pixel_at(&mut session, 16, 16), RED);
+    assert_eq!(pixel_at(&mut session, 9, 9), RED);
+
+    session
+        .dispatch(Command::SetProps {
+            ids: Some(vec![rect]),
+            patch: PropPatch {
+                kind: Some(chromavel_core::KindPatch::Shape(
+                    chromavel_core::ShapePatch {
+                        geometry: Some(ShapeGeometry::Ellipse),
+                        fill: Some(Some(Paint::Solid(chromavel_core::Color::new(
+                            0.0, 0.0, 1.0, 1.0,
+                        )))),
+                        ..chromavel_core::ShapePatch::default()
+                    },
+                )),
+                ..PropPatch::default()
+            },
+        })
+        .unwrap();
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    let ellipse = (pixel_at(&mut session, 16, 16), pixel_at(&mut session, 9, 9));
+    assert_eq!(ellipse.0, BLUE);
+    assert_ne!(ellipse.1, BLUE);
+    assert_ne!(ellipse.1, RED);
+
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert_eq!(pixel_at(&mut session, 16, 16), RED);
+    assert_eq!(pixel_at(&mut session, 9, 9), RED);
+
+    session.dispatch(Command::Redo).unwrap();
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert_eq!(
+        (pixel_at(&mut session, 16, 16), pixel_at(&mut session, 9, 9)),
+        ellipse
+    );
+}

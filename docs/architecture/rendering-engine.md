@@ -103,9 +103,9 @@ Defined by [ADR-009](technical-decisions.md#adr-009-color-pipeline):
 2. Fill and stroke are rasterized by the `Rasterizer` implementation at the **scale bucket** resolution.
 3. The result is uploaded as a texture padded by the stroke and anti-aliasing margin.
 
-**Scale buckets.** Rasterizing at every zoom level would thrash the cache. Content is rasterized at the smallest bucket (powers of √2) not below `zoom × device pixel ratio × node scale`. During a zoom gesture the existing texture is scaled by the GPU; when the gesture settles, visible nodes are re-rasterized at the new bucket, most visible first, within a per-frame time budget.
+**Scale buckets.** Rasterizing at every zoom level would thrash the cache. Content is rasterized at the smallest bucket (powers of √2) not below `zoom × device pixel ratio × node scale`. During a zoom gesture, detected as a screen scale that differs from the previous frame's, the existing texture is scaled by the GPU; when the scale settles, visible nodes are re-rasterized at the new bucket in traversal order, within a per-frame texel budget (`RendererConfig::refine_texel_budget`), and the rest stays scaled until a later frame ([SPEC-VEC-001](../specifications/vector/basic-shapes.md#5-architecture-considerations)). Content a node has never had is produced at once.
 
-**Large nodes.** A shape covering a huge area at high zoom is rasterized only for the visible region plus a margin, in tiles.
+**Large nodes.** A shape whose raster would exceed 4,096 texels a side is rasterized only for the visible region, snapped outward to a 256-texel grid plus one grid cell of margin, so that small pans reuse it.
 
 ## Text
 

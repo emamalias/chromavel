@@ -123,9 +123,9 @@ flowchart LR
 - **Testing:** golden images for every shape kind, extreme aspect ratios, zero and hairline strokes, large corner radii, rotation; zoom-sharpness test comparing against direct rasterization at the target scale.
 - **Performance:** 500 shapes re-rasterize after a zoom change within 250 ms spread across frames without dropping below 30 fps; steady-state frame cost unaffected by shape count beyond compositing.
 - **Acceptance criteria:**
-  - [ ] Shapes are sharp at 10% and 6,400% zoom after settling.
-  - [ ] Corner radii clamp correctly when larger than half the side.
-  - [ ] Output is identical within tolerance across backends.
+  - [x] Shapes are sharp at 10% and 6,400% zoom after settling.
+  - [x] Corner radii clamp correctly when larger than half the side.
+  - [x] Output is identical within tolerance across backends.
   - [x] ADR-004 is accepted or replaced, with measurements.
 - **Complexity:** Medium
 

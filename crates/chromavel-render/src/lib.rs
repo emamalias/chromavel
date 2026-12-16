@@ -32,6 +32,8 @@ mod swatch;
 mod targets;
 mod texture;
 mod vector;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod vector_tests;
 
 pub use assets::{AssetImage, AssetTexture};
 pub use content::{

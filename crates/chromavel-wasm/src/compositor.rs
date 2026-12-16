@@ -173,6 +173,9 @@ impl CompositorHarness {
             })
         });
         let mode = mode(artboard).ok_or_else(|| missing("artboard"))?;
+        // Each script is another document: nothing cached for the last one is shown,
+        // not even as stale content while the scale changes (SPEC-VEC-001 section 5).
+        self.renderer.invalidate();
         self.renderer
             .render_to_image(&RenderRequest {
                 document,

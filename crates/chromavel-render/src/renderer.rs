@@ -34,6 +34,10 @@ pub struct RendererConfig {
     /// Budget for asset textures with their mip chains (SPEC-AST-001 section 5); the
     /// textures of the current frame are kept even above it.
     pub asset_budget_bytes: u64,
+    /// Texels a settled screen frame may rasterize to refine content that is shown
+    /// stale meanwhile (SPEC-VEC-001 TR-2); content a node has never had is produced
+    /// regardless. At least 1.
+    pub refine_texel_budget: u64,
 }
 
 impl RendererConfig {
@@ -42,6 +46,9 @@ impl RendererConfig {
     /// Default asset-texture budget: 512 MiB, an 8,192-pixel square working copy with
     /// its mip chain (about 358 MiB) and some more.
     pub const DEFAULT_ASSET_BUDGET_BYTES: u64 = 512 * 1024 * 1024;
+    /// Default refinement budget: 1,000,000 texels, about 4 ms in WebAssembly by the
+    /// ADR-024 measurements.
+    pub const DEFAULT_REFINE_TEXEL_BUDGET: u64 = 1_000_000;
 }
 
 impl Default for RendererConfig {
@@ -52,6 +59,7 @@ impl Default for RendererConfig {
             artboard_outline: Color::from_rgba8(0x00, 0x00, 0x00, 0x33),
             cache_budget_bytes: Self::DEFAULT_CACHE_BUDGET_BYTES,
             asset_budget_bytes: Self::DEFAULT_ASSET_BUDGET_BYTES,
+            refine_texel_budget: Self::DEFAULT_REFINE_TEXEL_BUDGET,
         }
     }
 }
@@ -164,6 +172,9 @@ pub struct Renderer {
     /// Whether something changed since `shown` was drawn.
     dirty: bool,
     shown: Option<Shown>,
+    /// Device pixels per page unit of the last screen frame: a frame at another scale is
+    /// moving (SPEC-VEC-001 section 5, "Settling").
+    screen_scale: Option<f64>,
     /// The screen target of a headless renderer.
     offscreen: Option<wgpu::Texture>,
     /// The adapter a headless renderer asks for again after device loss.
@@ -333,6 +344,7 @@ impl Renderer {
             stats: RenderStats::default(),
             dirty: true,
             shown: None,
+            screen_scale: None,
             offscreen: None,
             #[cfg(not(target_arch = "wasm32"))]
             headless: None,
@@ -648,6 +660,17 @@ impl Renderer {
                 if width_px == 0 || height_px == 0 {
                     return Ok(None);
                 }
+                let scale = viewport.zoom * device_pixel_ratio;
+                // Any change counts: a gesture moves by small steps.
+                let moving = self
+                    .screen_scale
+                    .is_some_and(|last| last.to_bits() != scale.to_bits());
+                self.screen_scale = Some(scale);
+                let refine_texels = if moving {
+                    0
+                } else {
+                    self.config.refine_texel_budget.max(1)
+                };
                 Ok(Some(self.build_frame(
                     request.document,
                     request.page,
@@ -657,6 +680,7 @@ impl Renderer {
                         clear: Some(self.config.pasteboard),
                         decorations: true,
                         only: None,
+                        refine_texels,
                     },
                 )))
             }
@@ -681,6 +705,7 @@ impl Renderer {
                         clear: background,
                         decorations: false,
                         only,
+                        refine_texels: u64::MAX,
                     },
                 )))
             }

@@ -22,6 +22,12 @@ pub enum CommandKind {
     SetProps,
     /// `Reorder`.
     Reorder,
+    /// `Group`.
+    Group,
+    /// `Ungroup`.
+    Ungroup,
+    /// `Duplicate`.
+    Duplicate,
 }
 
 impl CommandKind {
@@ -33,6 +39,9 @@ impl CommandKind {
             Command::DeleteNodes { .. } => Some(Self::DeleteNodes),
             Command::SetProps { .. } => Some(Self::SetProps),
             Command::Reorder { .. } => Some(Self::Reorder),
+            Command::Group { .. } => Some(Self::Group),
+            Command::Ungroup { .. } => Some(Self::Ungroup),
+            Command::Duplicate { .. } => Some(Self::Duplicate),
             _ => None,
         }
     }

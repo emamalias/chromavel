@@ -14,11 +14,14 @@ use crate::protocol::{Command, CommandOutcome, EngineError, NewNode, ReorderTarg
 /// History label codes of the commands, message codes in the UI's catalog
 /// (SPEC-ENG-003 section 7). Exported to TypeScript so that a test can check
 /// that the catalog has each.
-pub const LABELS: [&str; 4] = [
+pub const LABELS: [&str; 7] = [
     "command.insert_node",
     "command.delete_nodes",
     "command.set_props",
     "command.reorder",
+    "command.group",
+    "command.ungroup",
+    "command.duplicate",
 ];
 
 /// Registers the resolvers of the initial commands.
@@ -27,10 +30,11 @@ pub(crate) fn register_builtin(registry: &mut Registry) {
     registry.register(CommandKind::DeleteNodes, Box::new(DeleteNodes));
     registry.register(CommandKind::SetProps, Box::new(SetProps));
     registry.register(CommandKind::Reorder, Box::new(Reorder));
+    super::structure::register(registry);
 }
 
 /// A label with a `count` parameter.
-fn counted(code: &str, count: usize) -> Label {
+pub(super) fn counted(code: &str, count: usize) -> Label {
     let mut label = Label::new(code);
     label.params.insert("count".to_owned(), Value::from(count));
     label
@@ -77,7 +81,7 @@ pub(crate) fn targets(
 }
 
 /// The page transform of what a parent's children are placed in.
-fn parent_to_page(doc: &Document, parent: ParentRef) -> Affine {
+pub(super) fn parent_to_page(doc: &Document, parent: ParentRef) -> Affine {
     match parent {
         ParentRef::Page(_) => Affine::IDENTITY,
         ParentRef::Node(id) => doc.local_to_page(id).unwrap_or(Affine::IDENTITY),

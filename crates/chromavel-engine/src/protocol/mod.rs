@@ -143,6 +143,30 @@ pub enum Command {
         /// Where to.
         to: ReorderTarget,
     },
+    /// Wraps the nodes in a new group, which becomes the selection.
+    Group {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// Base name of the group, numbered by the engine (FR-13).
+        name: String,
+    },
+    /// Replaces each group by its children, which become the selection.
+    Ungroup {
+        /// The groups; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+    },
+    /// Copies each subtree with new IDs directly in front of its original; the
+    /// copies become the selection.
+    Duplicate {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+    },
     /// Reverts the last undo step.
     Undo,
     /// Reapplies the last undone step.
@@ -610,6 +634,10 @@ pub mod codes {
     pub const NO_DOCUMENT: &str = "session.no_document";
     /// The command defaults to the selection, which is empty.
     pub const NOTHING_SELECTED: &str = "session.nothing_selected";
+    /// `Group` of nodes on different pages.
+    pub const MIXED_PAGES: &str = "command.mixed_pages";
+    /// `Ungroup` of a node that is not a group.
+    pub const NOT_A_GROUP: &str = "command.not_a_group";
 }
 
 #[cfg(test)]

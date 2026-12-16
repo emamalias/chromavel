@@ -34,6 +34,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-17 | Raw camera files, HEIC and CMYK images are not supported | v0.1 | Undecided |
 | KL-18 | Opening a project in two tabs at once is restricted | v0.1 | v1.x |
 | KL-19 | Notifications (toasts) cannot be reached with F6 | v0.1 | When React Aria's toast region joins landmark navigation |
+| KL-20 | Ungrouping drops the group's own opacity, blend mode and visibility | v0.1 | Undecided |
 
 ## Details
 
@@ -186,6 +187,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Nothing is lost: a notification only confirms or reports what the page already shows.
 
 **Planned.** Revisited when React Aria marks its toast stable, or when a toast first needs an action.
+
+### KL-20 — Ungrouping drops the group's own appearance
+
+**What you experience.** When a group has its own opacity, blend mode or is hidden, ungrouping it places its children in its parent with their own settings only: they show at full group opacity and visible, even if the group was faded or hidden. Their positions are kept.
+
+**Why.** Each child keeps its own opacity, and a group's opacity applies to the group as a whole, which cannot be reproduced exactly on separate children ([SPEC-ENG-003](../specifications/engine/engine-bridge.md#7-api-or-engine-interfaces), `Ungroup`).
+
+**What to do.** Adjust the children's opacity or visibility after ungrouping, or undo.
+
+**Planned.** Undecided; revisited when blend modes beyond normal arrive (M4.4).
 
 ## Limitations for self-hosters and integrators
 

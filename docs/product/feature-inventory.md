@@ -38,7 +38,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
-| LY-01 | Image layers | P0 | v0.1 | M2.5 | Image nodes exist as data since M2.1 |
+| LY-01 | Image layers | P0 | v0.1 | M2.5 | Image nodes import, store and render since M2.5 (engine and development routes); placed from the editor in M3.5 |
 | LY-02 | Text layers | P0 | v0.1 | M2.7 | Text nodes exist as data since M2.1; bounds take the laid-out size from the engine |
 | LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star; data and bounds since M2.1 |
 | LY-04 | Vector (path) layers | P1 | v0.3 | M5.2 | |
@@ -144,7 +144,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AS-01 | Upload images | P0 | v0.1 | M2.5, M3.5 | MVP: import into the project; cloud library in M6.4 |
+| AS-01 | Upload images | P0 | v0.1 | M2.5, M3.5 | MVP: import into the project (engine and OPFS store since M2.5, the editor's import in M3.5); cloud library in M6.4 |
 | AS-02 | Upload SVG files | P1 | v0.5 | M7.2 | |
 | AS-03 | Upload fonts | P1 | v0.3 | M5.6 | Same as TY-03 |
 | AS-04 | Asset library | P1 | v0.4 | M6.4 | |

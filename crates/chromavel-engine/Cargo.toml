@@ -27,7 +27,7 @@ serde_json = "1.0.157"
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # Generates the TypeScript protocol types in tests (ADR-022); never part of a build.
 ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # Waits for `Session::recover_renderer` in the renderer tests.

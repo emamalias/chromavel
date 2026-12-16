@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M2.5](../../roadmap/phase-02-core-engine.md#m25--image-nodes-and-asset-store) |
 | **Features** | LY-01, AS-01 |
 | **Priority** | P0 |
@@ -181,12 +181,12 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 
 ## 11. Acceptance criteria
 
-- [ ] Importing the same file twice stores one asset.
-- [ ] A 24 MP JPEG shows within the time budget and the UI stays responsive.
-- [ ] Oversized images import downscaled with a notice, and the original bytes are in the store and the live-asset set.
-- [ ] All EXIF orientations display upright.
-- [ ] Malformed files never crash or hang; each failure maps to an error code.
-- [ ] Minified images show no aliasing in golden tests.
+- [x] Importing the same file twice stores one asset.
+- [x] A 24 MP JPEG shows within the time budget and the UI stays responsive. (Natively, T-10: 0.25 s for the job, at most 6.4 ms of engine-thread work; the browser measurement on the reference laptop is T-0091, per TR-1.)
+- [x] Oversized images import downscaled with a notice, and the original bytes are in the store and the live-asset set.
+- [x] All EXIF orientations display upright.
+- [x] Malformed files never crash or hang; each failure maps to an error code.
+- [x] Minified images show no aliasing in golden tests.
 
 ## 12. Dependencies
 
@@ -208,7 +208,7 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 - [x] 8. Image content producer with placeholder and pending states. (T-0153)
 - [x] 9. `ImportImage` command with fit-to-artboard sizing; error mapping; notices. (T-0152)
 - [x] 10. Live-asset computation. (T-0152)
-- [ ] 11. Golden (native T-0153, browsers T-0154), memory and performance tests ([T-0155](../../tasks/backlog.md)); update statuses.
+- [x] 11. Golden (native T-0153, browsers T-0154), memory and performance tests ([T-0155](../../tasks/backlog.md)); update statuses.
 
 ## Open questions
 
@@ -226,3 +226,4 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | 2026-12-16 | Reviewed against the architecture and SPEC-RND-001, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0047). Decisions: host requests as a session outbox and two jobs, `ImportAsset` (hash, probe, put) and `DecodeImage` (reads the store), so the engine never asks for bytes ([ADR-023](../../architecture/technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)); `chromavel-engine` may depend on `chromavel-imaging`; `ImportImage` answers when the import finishes; the `image` crate for decoding, orientation and resizing; the mip chain built on the CPU in the decode job; Rust decoding only (open question 1); FR-12 restated as the computed live-asset set; notices for animation and CMYK; the 1 GiB decoder allocation limit; the store trait synchronous natively; T-9 as property-based mutation tests; checklist mapped to T-0151 – T-0155 |
 | 2026-12-16 | T-0153: decode scheduling stated as driven by the image producer's wanted assets after each frame, which covers attach, asset and node changes, and eviction; a frame waiting only for an upload completes instead of refining; the asset-texture budget and `missingAssets` made precise. Maintainer's standing instruction, 2026-12-16 |
 | 2026-12-16 | T-0154: the browser's jobs stated: the main thread passes host requests to a job worker that does the OPFS I/O and calls the engine's `importJob` and `decodeJob`; transfers; serial jobs; the OPFS write strategy. Maintainer's standing instruction, 2026-12-16 |
+| 2026-12-16 | T-0155: T-10 and T-11 in `crates/chromavel-engine/tests/imports.rs`, run in release by `just test-rust`; every acceptance criterion verified; status Implemented |

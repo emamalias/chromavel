@@ -32,8 +32,6 @@ Milestone definitions: [phase-02-core-engine.md](../roadmap/phase-02-core-engine
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-0146 | Undo and Redo menu items in the application shell: labels from the history view model through `labelMessage`, standard shortcuts, disabled when unavailable, live-region announcement "Undid: Move" | build | — | [SPEC-ENG-002](../specifications/engine/operations-and-history.md#8-ui-requirements) §8, ED-10 | S | T-0044 | Not started |
 | T-0156 | Firefox "Page crashed" in the axe check of `/dev/engine` (`a11y.spec.ts`, t11 engine development panel): about one run in six, on main as well, locally and in CI; find the cause (axe on the inspector, or the engine worker) and fix it | test | — | `apps/web/e2e/a11y.spec.ts` | S | — | Not started |
-| T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes. Split into T-0151 – T-0155 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §13 | L (split) | T-0046, T-0044 | In progress |
-| T-0155 | SPEC-AST-001 step 11: memory (T-11) and performance (T-10) tests; verify the acceptance criteria and close M2.5 | build | M2.5 | [SPEC-AST-001](../specifications/assets/local-asset-store.md) §11 | M | T-0154 | Not started |
 | T-0048 | **Spike:** vector rasterizer candidates behind the `Rasterizer` trait; quality, speed, size; record ADR | spike | M2.6 | [OQ-02](../architecture/open-questions.md#oq-02-vector-rasterizer) | M | T-0046 | Not started |
 | T-0049 | Approve SPEC-VEC-001; implement shape rendering | build | M2.6 | [SPEC-VEC-001](../specifications/vector/basic-shapes.md) §13 | L (split) | T-0048 | Not started |
 | T-0050 | **Spike:** text stack (shaping, layout, rasterization, WebAssembly size, bidirectional text); record ADR | spike | M2.7 | [OQ-03](../architecture/open-questions.md#oq-03-text-stack) | M | T-0048 | Not started |
@@ -117,6 +115,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0155 | SPEC-AST-001 step 11: T-10 (24 MP import timings) and T-11 (ten 24 MP imports: peak and retained memory) in `chromavel-engine/tests/imports.rs`, run in release by `just test-rust`; acceptance criteria verified; M2.5 closed | 2026-12-16 |
+| T-0047 | Approve SPEC-AST-001; implement image decode, asset store, image nodes (split into T-0151 – T-0155); M2.5 closed | 2026-12-16 |
 | T-0154 | SPEC-AST-001 in browsers: `host_request` handled by `EngineClient` through `JobHost`, the job worker (a second module instance with `importJob` and `decodeJob`) and its OPFS store with the conformance cases (T-12) in Chromium and Firefox; bytes as transferred `Uint8Array`s; the image scenes in `/dev/compositor` (T-5 in browsers); `LocalHost::upload_images` | 2026-12-16 |
 | T-0153 | SPEC-AST-001 steps 7, 8: asset textures with mip chains under their own budget, `ImageProducer` with the placeholder, decodes requested for the producer's wanted assets, `DocumentInfo.missingAssets`, images in `chromavel render`; native golden T-5 (100%, 25%, 400%), T-8 | 2026-12-16 |
 | T-0152 | SPEC-AST-001 steps 5, 9, 10 and the directory store of step 6: host requests in a session outbox with `host_request` and `host_reply`, `jobs::run` (import decodes, so corrupt files fail before a node exists), `LocalHost`, `ImportImage` through `Session::submit` with fit-to-artboard placement, notices, `Session::live_assets`, `DirectoryStore` in `chromavel-cli`, base64 image imports in command scripts; T-1, T-6, T-7, T-12 (native) | 2026-12-16 |

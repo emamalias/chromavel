@@ -13,6 +13,7 @@
 //! op format encoding from `chromavel-core` (SPEC-ENG-003 section 5).
 
 mod bridge;
+mod host;
 mod view_model;
 
 use std::collections::BTreeMap;
@@ -23,6 +24,7 @@ use chromavel_core::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
+pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
 pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
@@ -64,6 +66,13 @@ pub enum ToEngine {
         id: RequestId,
         /// The query.
         query: Query,
+    },
+    /// The host's answer to a [`FromEngine::HostRequest`].
+    HostReply {
+        /// The request's ID.
+        id: HostRequestId,
+        /// The answer.
+        reply: HostReply,
     },
     /// Ends the session. Later requests are rejected with [`codes::SESSION_POISONED`].
     Dispose,
@@ -211,6 +220,26 @@ pub enum Command {
     },
     /// Reverts the last undo step.
     Undo,
+    /// Imports an image file (SPEC-AST-001 FR-9): stores the asset, then inserts an
+    /// image node of its pixel size, scaled down to fit the artboard, and selects it;
+    /// one undo step. Answered when the import job finishes.
+    ImportImage {
+        /// The file's bytes.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+        /// The file name; the node is named after it without its extension.
+        name: String,
+        /// An artboard or group to insert into; absent: the first page's first
+        /// artboard, else the page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        target: Option<NodeId>,
+        /// Page point of the image's center; absent: the target artboard's center.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        at: Option<[f64; 2]>,
+    },
     /// Reapplies the last undone step.
     Redo,
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
@@ -428,6 +457,13 @@ pub enum FromEngine {
     Event {
         /// The event.
         event: EngineEvent,
+    },
+    /// Work for the host, answered by [`ToEngine::HostReply`] (ADR-023).
+    HostRequest {
+        /// Echoed in the reply.
+        id: HostRequestId,
+        /// The work.
+        request: HostRequest,
     },
     /// The session failed and accepts no further messages.
     Fatal {
@@ -744,6 +780,29 @@ pub mod codes {
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.
     pub const NOT_A_GROUP: &str = "command.not_a_group";
+    /// `ImportImage` into a node that is not an artboard or group.
+    pub const NOT_A_CONTAINER: &str = "command.not_a_container";
+    /// A command answered later (`ImportImage`) passed to `Session::dispatch`
+    /// instead of `Session::submit`.
+    pub const DEFERRED_COMMAND: &str = "session.deferred_command";
+    /// The content is not a supported image type (SPEC-AST-001).
+    pub const ASSET_UNSUPPORTED_FORMAT: &str = "asset.unsupported_format";
+    /// File size or declared dimensions exceed the limits.
+    pub const ASSET_TOO_LARGE: &str = "asset.too_large";
+    /// Corrupt or truncated image data.
+    pub const ASSET_DECODE_FAILED: &str = "asset.decode_failed";
+    /// Bytes for a referenced hash are unavailable.
+    pub const ASSET_MISSING: &str = "asset.missing";
+    /// The asset store could not be written.
+    pub const ASSET_STORAGE_FAILED: &str = "asset.storage_failed";
+    /// Notice: an image is shown from a downscaled working copy.
+    pub const ASSET_DOWNSCALED: &str = "asset.downscaled";
+    /// Notice: only the first frame of an animation is used.
+    pub const ASSET_ANIMATION_UNSUPPORTED: &str = "asset.animation_unsupported";
+    /// Notice: an embedded color profile is ignored.
+    pub const ASSET_COLOR_PROFILE_IGNORED: &str = "asset.color_profile_ignored";
+    /// Notice: a CMYK JPEG was converted to RGB.
+    pub const ASSET_CMYK_CONVERTED: &str = "asset.cmyk_converted";
 }
 
 #[cfg(test)]

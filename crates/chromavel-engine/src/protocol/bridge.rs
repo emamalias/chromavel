@@ -52,28 +52,50 @@ impl Bridge {
     /// Only on `Query::DebugPanic`, which exists with the `test-hooks` feature and
     /// is honoured in sessions started with [`SessionConfig::debug`].
     pub fn handle(&mut self, message: ToEngine) -> Vec<FromEngine> {
-        match message {
-            ToEngine::Init { protocol, config } => vec![self.init(protocol, config)],
-            ToEngine::Command { id, command } => {
-                let result = self.command(id, *command);
-                // Events caused by the command go before its result (FR-4).
-                let mut replies: Vec<FromEngine> = match &mut self.state {
-                    State::Ready(session) => session
-                        .drain_events()
-                        .into_iter()
-                        .map(|event| FromEngine::Event { event })
-                        .collect(),
-                    State::AwaitingInit(_) | State::Closed => Vec::new(),
-                };
-                replies.push(result);
-                replies
+        let mut replies = Vec::new();
+        let result = match message {
+            ToEngine::Init { protocol, config } => Some(self.init(protocol, config)),
+            ToEngine::Command { id, command } => self.command(id, *command),
+            ToEngine::Query { id, query } => Some(self.query(id, &query)),
+            ToEngine::HostReply { id, reply } => {
+                if let State::Ready(session) = &mut self.state {
+                    session.host_reply(id, reply);
+                }
+                None
             }
-            ToEngine::Query { id, query } => vec![self.query(id, &query)],
             ToEngine::Dispose => {
                 self.state = State::Closed;
-                Vec::new()
+                None
             }
+        };
+        if let State::Ready(session) = &mut self.state {
+            // Events caused by a command go before its result (FR-4).
+            replies.extend(
+                session
+                    .drain_events()
+                    .into_iter()
+                    .map(|event| FromEngine::Event { event }),
+            );
+            replies.extend(result);
+            replies.extend(
+                session
+                    .take_completed()
+                    .into_iter()
+                    .map(|(ticket, outcome)| match outcome {
+                        Ok(outcome) => FromEngine::ok(RequestId(ticket), outcome),
+                        Err(error) => FromEngine::err(RequestId(ticket), error),
+                    }),
+            );
+            replies.extend(
+                session
+                    .take_host_requests()
+                    .into_iter()
+                    .map(|(id, request)| FromEngine::HostRequest { id, request }),
+            );
+        } else {
+            replies.extend(result);
         }
+        replies
     }
 
     /// The answer to a message that failed to decode: a failed result if the host
@@ -114,14 +136,15 @@ impl Bridge {
         }
     }
 
-    fn command(&mut self, id: RequestId, command: Command) -> FromEngine {
+    /// The command's result, or `None` for one answered later.
+    fn command(&mut self, id: RequestId, command: Command) -> Option<FromEngine> {
         match &mut self.state {
-            State::Ready(session) => match session.dispatch(command) {
+            State::Ready(session) => session.submit(id.0, command).map(|result| match result {
                 Ok(outcome) => FromEngine::ok(id, outcome),
                 Err(error) => FromEngine::err(id, error),
-            },
-            State::AwaitingInit(_) => Self::malformed(Some(id), "request before init"),
-            State::Closed => FromEngine::err(id, poisoned()),
+            }),
+            State::AwaitingInit(_) => Some(Self::malformed(Some(id), "request before init")),
+            State::Closed => Some(FromEngine::err(id, poisoned())),
         }
     }
 

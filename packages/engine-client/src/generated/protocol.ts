@@ -14,6 +14,7 @@ export const HISTORY_LABELS = [
   "command.group",
   "command.ungroup",
   "command.duplicate",
+  "command.import_image",
 ] as const;
 
 /**
@@ -52,6 +53,17 @@ export type ToEngine =
        * The query.
        */
       query: Query;
+    }
+  | {
+      kind: "host_reply";
+      /**
+       * The request's ID.
+       */
+      id: HostRequestId;
+      /**
+       * The answer.
+       */
+      reply: HostReply;
     }
   | { kind: "dispose" };
 
@@ -218,6 +230,26 @@ export type Command =
       interaction: number;
     }
   | { type: "Undo" }
+  | {
+      type: "ImportImage";
+      /**
+       * The file's bytes.
+       */
+      bytes: Uint8Array;
+      /**
+       * The file name; the node is named after it without its extension.
+       */
+      name: string;
+      /**
+       * An artboard or group to insert into; absent: the first page's first
+       * artboard, else the page.
+       */
+      target?: NodeId;
+      /**
+       * Page point of the image's center; absent: the target artboard's center.
+       */
+      at?: [number, number];
+    }
   | { type: "Redo" };
 
 /**
@@ -295,6 +327,17 @@ export type FromEngine =
        * The event.
        */
       event: EngineEvent;
+    }
+  | {
+      kind: "host_request";
+      /**
+       * Echoed in the reply.
+       */
+      id: HostRequestId;
+      /**
+       * The work.
+       */
+      request: HostRequest;
     }
   | {
       kind: "fatal";
@@ -546,6 +589,162 @@ export type ReorderTarget =
  * How `Select` combines its nodes with the current selection.
  */
 export type SelectMode = "Replace" | "Add" | "Toggle" | "Remove";
+
+/**
+ * Correlates a host request with its reply. Chosen by the engine.
+ */
+export type HostRequestId = number;
+
+/**
+ * Work the engine asks of the host, answered by one [`HostReply`].
+ */
+export type HostRequest = {
+  type: "Job";
+  /**
+   * The job.
+   */
+  job: Job;
+};
+
+/**
+ * A job (SPEC-AST-001 section 5, "Jobs").
+ */
+export type Job =
+  | {
+      type: "ImportAsset";
+      /**
+       * The file's bytes.
+       */
+      bytes: Uint8Array;
+      /**
+       * Longest side of the decoded pixels.
+       */
+      maxDimension: number;
+    }
+  | {
+      type: "DecodeImage";
+      /**
+       * The asset.
+       */
+      hash: AssetHash;
+      /**
+       * Longest side of the result in pixels.
+       */
+      maxDimension: number;
+    };
+
+/**
+ * The host's answer to a [`HostRequest`].
+ */
+export type HostReply =
+  | {
+      type: "Imported";
+      /**
+       * What the probe found.
+       */
+      asset: ImportedAsset;
+      /**
+       * The decoded pixels.
+       */
+      image: DecodedPixels;
+    }
+  | {
+      type: "Decoded";
+      /**
+       * The pixels.
+       */
+      image: DecodedPixels;
+    }
+  | {
+      type: "Failed";
+      /**
+       * Why, with an `asset.*` code.
+       */
+      error: EngineError;
+    };
+
+/**
+ * A probed and stored asset (`chromavel_imaging::Probe` on the wire).
+ */
+export type ImportedAsset = {
+  /**
+   * Hash of the bytes.
+   */
+  hash: AssetHash;
+  /**
+   * Sniffed media type, such as `image/png`.
+   */
+  mediaType: string;
+  /**
+   * Size of the bytes.
+   */
+  byteLength: number;
+  /**
+   * Oriented size, alpha, orientation and profile.
+   */
+  image: ImageMeta;
+  /**
+   * An animated GIF or WebP.
+   */
+  animated: boolean;
+  /**
+   * A CMYK JPEG.
+   */
+  cmyk: boolean;
+};
+
+/**
+ * A decoded image (`chromavel_imaging::DecodedImage` on the wire).
+ */
+export type DecodedPixels = {
+  /**
+   * Width of level 0.
+   */
+  width: number;
+  /**
+   * Height of level 0.
+   */
+  height: number;
+  /**
+   * Number of mip levels.
+   */
+  levels: number;
+  /**
+   * Premultiplied RGBA8, all levels concatenated from level 0.
+   */
+  pixels: Uint8Array;
+  /**
+   * The oriented size before the downscale to the working limit.
+   */
+  downscaledFrom?: [number, number];
+};
+
+/**
+ * What an image asset looks like once decoded (SPEC-AST-001 section 6).
+ */
+export type ImageMeta = {
+  /**
+   * Width in pixels, after the EXIF orientation is applied.
+   */
+  width: number;
+  /**
+   * Height in pixels, after the EXIF orientation is applied.
+   */
+  height: number;
+  /**
+   * Whether the pixels carry an alpha channel.
+   */
+  has_alpha: boolean;
+  /**
+   * The EXIF orientation applied, 1 – 8; 1 is upright.
+   */
+  orientation: number;
+  /**
+   * Whether the file embeds a color profile; informational until color
+   * management exists.
+   */
+  has_color_profile: boolean;
+};
 
 /**
  * The view models a client can ask a snapshot of.

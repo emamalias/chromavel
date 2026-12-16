@@ -142,6 +142,12 @@ impl<S: Clone + HeapSize> History<S> {
         }
     }
 
+    /// The transactions undo would apply, the next one first: what undoing
+    /// can restore (SPEC-AST-001 FR-12).
+    pub fn undo_transactions(&self) -> impl Iterator<Item = &Transaction> {
+        self.undo.iter().rev().map(|entry| &entry.inverse)
+    }
+
     /// Records `forward`, which `applied` is the result of, and returns its
     /// changes.
     ///

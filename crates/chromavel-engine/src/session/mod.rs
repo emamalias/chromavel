@@ -7,6 +7,7 @@
 
 mod errors;
 mod host;
+mod imports;
 mod interactions;
 mod naming;
 mod registry;
@@ -54,6 +55,7 @@ pub struct Session {
     events: Vec<EngineEvent>,
     observers: remote::Observers,
     renderer: rendering::Attached,
+    imports: imports::Imports,
 }
 
 impl Session {
@@ -81,6 +83,7 @@ impl Session {
             events: Vec::new(),
             observers: remote::Observers::default(),
             renderer: rendering::Attached::default(),
+            imports: imports::Imports::default(),
         }
     }
 
@@ -113,7 +116,15 @@ impl Session {
     /// # Errors
     ///
     /// The command's [`EngineError`]; a failed command changes nothing.
+    /// A command answered later (`ImportImage`) fails with
+    /// `session.deferred_command`; pass it to [`Self::submit`].
     pub fn dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
+        if matches!(command, Command::ImportImage { .. }) {
+            return Err(EngineError::new(
+                crate::protocol::codes::DEFERRED_COMMAND,
+                Severity::Error,
+            ));
+        }
         let reset = matches!(command, Command::NewDocument { .. });
         if self.config.read_only && changes_document(&command) {
             // Nothing runs, so nothing is published.
@@ -146,7 +157,7 @@ impl Session {
 
     /// Queues a patch for each view model that changed; with `reset`, a full
     /// state of every model.
-    fn publish(&mut self, reset: bool) {
+    pub(super) fn publish(&mut self, reset: bool) {
         let sources = view_models::Sources {
             document: self.document.as_ref(),
             selection: &self.selection,
@@ -210,9 +221,22 @@ impl Session {
             selection,
             ..
         } = resolution;
+        self.commit_user(ops, label, selection)?;
+        Ok(outcome)
+    }
+
+    /// Applies `ops` as one strict, undoable user transaction labeled
+    /// `label`, then sets the selection (`None` keeps it). No ops: nothing.
+    fn commit_user(
+        &mut self,
+        ops: Vec<Op>,
+        label: Label,
+        selection: Option<Vec<NodeId>>,
+    ) -> Result<(), EngineError> {
         if ops.is_empty() {
-            return Ok(outcome);
+            return Ok(());
         }
+        let doc = self.document.as_mut().ok_or_else(no_document)?;
         let tx = Transaction {
             id: TransactionId::generate(&mut self.ids),
             origin: Origin {
@@ -242,7 +266,7 @@ impl Session {
         );
         self.selection = after;
         self.filter_selection();
-        Ok(outcome)
+        Ok(())
     }
 
     /// `Undo` (when `undo`) or `Redo`: restores the selection of the step,
@@ -429,6 +453,7 @@ fn changes_document(command: &Command) -> bool {
             command,
             Command::Undo
                 | Command::Redo
+                | Command::ImportImage { .. }
                 | Command::BeginInteraction { .. }
                 | Command::UpdateInteraction { .. }
                 | Command::CommitInteraction { .. }
@@ -472,3 +497,6 @@ mod remote_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod rendering_tests;
+
+#[cfg(test)]
+mod import_tests;

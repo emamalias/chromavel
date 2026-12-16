@@ -87,6 +87,21 @@ impl Session {
         Some(result)
     }
 
+    /// Pixels of an asset decoded by a job. Until the image producer
+    /// (SPEC-AST-001 step 7, T-0153) they are released at once (TR-4).
+    #[expect(clippy::unused_self, reason = "the renderer takes them with T-0153")]
+    pub(super) fn image_decoded(
+        &mut self,
+        _hash: chromavel_core::AssetHash,
+        _image: crate::protocol::DecodedPixels,
+    ) {
+    }
+
+    /// What the attached renderer runs on.
+    pub(super) fn renderer_info(&self) -> Option<&chromavel_render::GpuInfo> {
+        self.renderer.renderer.as_ref().map(Renderer::info)
+    }
+
     /// Follows a change of the document: the renderer drops what it
     /// invalidates, and a frame is requested when one is needed.
     pub(super) fn render_changes(&mut self, changes: &ChangeSet) {

@@ -14,7 +14,7 @@ use crate::protocol::{Command, CommandOutcome, EngineError, NewNode, ReorderTarg
 /// History label codes of the commands, message codes in the UI's catalog
 /// (SPEC-ENG-003 section 7). Exported to TypeScript so that a test can check
 /// that the catalog has each.
-pub const LABELS: [&str; 7] = [
+pub const LABELS: [&str; 8] = [
     "command.insert_node",
     "command.delete_nodes",
     "command.set_props",
@@ -22,6 +22,7 @@ pub const LABELS: [&str; 7] = [
     "command.group",
     "command.ungroup",
     "command.duplicate",
+    "command.import_image",
 ];
 
 /// Registers the resolvers of the initial commands.

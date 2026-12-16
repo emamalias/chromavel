@@ -36,7 +36,7 @@ pub mod tree;
 pub mod validate;
 pub mod wire;
 
-pub use asset::{AssetHash, AssetRef, ImageMeta};
+pub use asset::{AssetHash, AssetRef, ImageMeta, InvalidHash};
 pub use bounds::{NoTextExtents, TextExtents};
 pub use change::{Change, ChangeKind, ChangeSet, PropMask};
 pub use document::{ColorSpace, Document, Page, Revision};

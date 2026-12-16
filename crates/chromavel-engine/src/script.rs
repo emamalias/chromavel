@@ -20,10 +20,16 @@
 //! the result's `created` list, in order; a string `"@name"` anywhere in a later command
 //! stands for that ID, and `"@page"` for the document's first page once it exists. `view`
 //! is optional: the screen-mode viewport golden tests and the browser use.
+//!
+//! In an `ImportImage` command, `bytes` may be a base64 string (RFC 4648, with
+//! padding); the import runs to completion through an in-memory
+//! [`LocalHost`], which [`Scripted::host`] keeps for the decodes rendering asks
+//! for.
 
 use std::collections::HashMap;
 use std::fmt;
 
+use crate::host::LocalHost;
 use crate::protocol::{Command, SessionConfig};
 use crate::render::Viewport;
 use crate::session::{SequentialHost, Session};
@@ -38,6 +44,8 @@ pub struct Scripted {
     pub bindings: HashMap<String, String>,
     /// The script's viewport, if it names one.
     pub view: Option<Viewport>,
+    /// The host that ran the script's jobs, with the imported assets.
+    pub host: LocalHost,
 }
 
 /// Why a script failed.
@@ -92,6 +100,7 @@ pub fn run(json: &str) -> Result<Scripted, ScriptError> {
     let view = script.get("view").map(parse_view).transpose()?;
     let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
     let mut bindings = HashMap::new();
+    let mut host = LocalHost::default();
     for (index, step) in steps.iter().enumerate() {
         if let Some(page) = session
             .document()
@@ -104,14 +113,26 @@ pub fn run(json: &str) -> Result<Scripted, ScriptError> {
             .cloned()
             .ok_or_else(|| ScriptError::Format(format!("step {index} has no `command`")))?;
         substitute(&mut command, &bindings)?;
+        decode_bytes(&mut command)
+            .map_err(|error| ScriptError::Format(format!("step {index}: {error}")))?;
         let command: Command = serde_json::from_value(command)
             .map_err(|error| ScriptError::Format(format!("step {index}: {error}")))?;
-        let outcome = session
-            .dispatch(command)
-            .map_err(|error| ScriptError::Command {
-                step: index,
-                code: error.code.clone(),
-            })?;
+        let ticket = u32::try_from(index).unwrap_or(u32::MAX);
+        let result = match session.submit(ticket, command) {
+            Some(result) => result,
+            None => {
+                host.run(&mut session);
+                session
+                    .take_completed()
+                    .into_iter()
+                    .find_map(|(done, result)| (done == ticket).then_some(result))
+                    .ok_or_else(|| ScriptError::Format(format!("step {index} did not finish")))?
+            }
+        };
+        let outcome = result.map_err(|error| ScriptError::Command {
+            step: index,
+            code: error.code.clone(),
+        })?;
         if let Some(names) = step.get("bind") {
             let names = names.as_array().ok_or_else(|| {
                 ScriptError::Format(format!("step {index}: `bind` is not an array"))
@@ -129,6 +150,7 @@ pub fn run(json: &str) -> Result<Scripted, ScriptError> {
         session,
         bindings,
         view,
+        host,
     })
 }
 
@@ -147,6 +169,54 @@ fn parse_view(view: &Value) -> Result<Viewport, ScriptError> {
             "`view` needs `origin` [x, y] and a positive `zoom`".to_owned(),
         )),
     }
+}
+
+/// Replaces a base64 string in `bytes` of an `ImportImage` command by an array
+/// of numbers.
+fn decode_bytes(command: &mut Value) -> Result<(), String> {
+    if command.get("type").and_then(Value::as_str) != Some("ImportImage") {
+        return Ok(());
+    }
+    if let Some(Value::String(text)) = command.get("bytes") {
+        let bytes = base64(text)?;
+        command["bytes"] = Value::Array(bytes.into_iter().map(Value::from).collect());
+    }
+    Ok(())
+}
+
+/// Decodes standard base64 with padding; whitespace is ignored.
+fn base64(text: &str) -> Result<Vec<u8>, String> {
+    fn value(c: u8) -> Option<u32> {
+        match c {
+            b'A'..=b'Z' => Some(u32::from(c - b'A')),
+            b'a'..=b'z' => Some(u32::from(c - b'a') + 26),
+            b'0'..=b'9' => Some(u32::from(c - b'0') + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let clean: Vec<u8> = text.bytes().filter(|c| !c.is_ascii_whitespace()).collect();
+    if !clean.len().is_multiple_of(4) {
+        return Err("base64 length is not a multiple of 4".to_owned());
+    }
+    let mut out = Vec::with_capacity(clean.len() / 4 * 3);
+    for chunk in clean.chunks(4) {
+        let padding = chunk.iter().rev().take_while(|&&c| c == b'=').count();
+        if padding > 2 {
+            return Err("invalid base64 padding".to_owned());
+        }
+        let mut group = 0u32;
+        for &c in &chunk[..4 - padding] {
+            group = (group << 6) | value(c).ok_or("invalid base64 character")?;
+        }
+        for _ in 0..padding {
+            group <<= 6;
+        }
+        let bytes = group.to_be_bytes();
+        out.extend_from_slice(&bytes[1..4 - padding]);
+    }
+    Ok(out)
 }
 
 /// Replaces `"@name"` strings by bound IDs.
@@ -221,6 +291,33 @@ mod tests {
             scripted.view,
             Some(Viewport::new(crate::core::Point::new(-10.0, -10.0), 2.0))
         );
+    }
+
+    #[test]
+    fn imports_images_given_as_base64() {
+        let script = r#"{ "steps": [
+            { "command": { "type": "NewDocument", "name": "T", "pageName": "P",
+                           "artboardName": "A", "artboardSize": [10, 10] } },
+            { "command": { "type": "ImportImage", "name": "red.png", "bytes": "BYTES" },
+              "bind": ["image"] }
+        ] }"#
+        .replace("BYTES", "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4z8DwH4QZYAwAR8oH+WdZbrcAAAAASUVORK5CYII=");
+        let scripted = run(&script).unwrap();
+        let document = scripted.session.document().unwrap();
+        assert_eq!(document.node_count(), 2);
+        assert_eq!(document.assets().len(), 1);
+        assert!(scripted.bindings.contains_key("image"));
+        let hash = document.assets().next().unwrap().hash();
+        assert_eq!(scripted.host.store.contains(hash), Ok(true));
+    }
+
+    #[test]
+    fn base64_decodes_with_padding() {
+        assert_eq!(base64("aGVsbG8="), Ok(b"hello".to_vec()));
+        assert_eq!(base64("aGk="), Ok(b"hi".to_vec()));
+        assert_eq!(base64("YWJj\nZA=="), Ok(b"abcd".to_vec()));
+        assert!(base64("abc").is_err());
+        assert!(base64("ab!=").is_err());
     }
 
     #[test]

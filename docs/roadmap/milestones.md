@@ -59,7 +59,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Spec ready |
+| M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | In progress |
 | M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | SPEC-EDT-003 (planned) | Not started |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-16 | M3.1 | In progress: the engine's viewport, its commands, normalized input and the `Viewport` view model (T-0171), with SPEC-EDT-001 T-1 – T-6. |
 | 2026-12-16 | M3.1 | Spec ready: SPEC-EDT-001 reviewed, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0070): screen space in CSS px; the canvas transferred to the worker and drawn on its animation frames; normalized `Wheel`, `Pinch` and `Pan` input interpreted by the engine; the editor opens a new design until M3.11; the hand tool moved to M3.2; fit shortcuts on Shift + digits; latency measured with `Host::now_ms` and `FrameStats`; checklist mapped to T-0171 – T-0175 and T-0023. |
 | 2026-12-16 | M2.9 | Done: SPEC-ENG-005 steps 1 – 3 (T-0053, T-0054, T-0170). Every acceptance criterion was verified against the unit tests T-1 – T-11, the T-12 property test (10,000 cases in release, compared with a brute-force filter, order included), and T-14: a worst-case point query on 1,002 nodes took about 140 µs in release against the 0.5 ms budget. M2.9 is the last milestone of phase 2. |
 | 2026-12-16 | M2.9 | Spec ready: SPEC-ENG-005 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0053): geometry hit tests in `chromavel-core::hit` computed in local space; hidden and locked nodes transparent to hits; artboards hit behind their content and entered at top scope; rectangle queries by visual bounds clipped by clipping artboards; no bridge query (ADR-017); checklist mapped to T-0054 and T-0170. |

@@ -15,6 +15,7 @@
 mod bridge;
 mod host;
 mod view_model;
+mod viewport;
 
 use std::collections::BTreeMap;
 
@@ -29,6 +30,7 @@ pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
 };
+pub use viewport::{FitTarget, InputEvent, ViewportState, WheelUnit, ZoomDirection};
 
 /// Version of the protocol. Increases on any incompatible change to the envelope or
 /// an existing message; additive variants and defaulted fields do not change it.
@@ -73,6 +75,11 @@ pub enum ToEngine {
         id: HostRequestId,
         /// The answer.
         reply: HostReply,
+    },
+    /// A normalized input event from the canvas host (SPEC-EDT-001); no reply.
+    Input {
+        /// The event.
+        event: InputEvent,
     },
     /// Ends the session. Later requests are rejected with [`codes::SESSION_POISONED`].
     Dispose,
@@ -277,6 +284,54 @@ pub enum Command {
         #[serde(with = "serde_bytes")]
         #[cfg_attr(test, ts(type = "Uint8Array"))]
         bytes: Vec<u8>,
+    },
+    /// The canvas's size and pixel ratio (SPEC-EDT-001 FR-10): editor state.
+    /// Keeps the page point at the canvas center; the first non-zero size
+    /// applies a pending initial fit (FR-9).
+    SetCanvasSize {
+        /// CSS pixels.
+        size: [f64; 2],
+        /// Device pixels per CSS pixel.
+        device_pixel_ratio: f64,
+        /// The backing size in device pixels (TR-4).
+        pixel_size: [u32; 2],
+    },
+    /// Multiplies the zoom by `factor` about `anchor` (SPEC-EDT-001 FR-3).
+    ZoomBy {
+        /// Positive.
+        factor: f64,
+        /// Screen point; absent: the canvas center.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        anchor: Option<[f64; 2]>,
+    },
+    /// Sets the zoom, clamped to 2% – 25,600%, about `anchor`.
+    ZoomTo {
+        /// CSS pixels per page unit; positive.
+        zoom: f64,
+        /// Screen point; absent: the canvas center.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        anchor: Option<[f64; 2]>,
+    },
+    /// Zooms to the next stop in `direction` (SPEC-EDT-001 FR-6).
+    ZoomStep {
+        /// In or out.
+        direction: ZoomDirection,
+        /// Screen point; absent: the canvas center.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        anchor: Option<[f64; 2]>,
+    },
+    /// Frames `target` with 48 CSS px padding (SPEC-EDT-001 FR-7).
+    ZoomToFit {
+        /// What to frame.
+        target: FitTarget,
+    },
+    /// Moves the page by `delta` CSS pixels, within the pan limit (FR-8).
+    PanBy {
+        /// Screen-space movement.
+        delta: [f64; 2],
     },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]

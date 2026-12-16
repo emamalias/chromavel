@@ -2,41 +2,31 @@
 //! change of the document to an attached renderer and asks the host for a
 //! frame; the host calls [`Session::render_frame`] on its frame callback.
 //!
-//! Until the viewport commands of SPEC-EDT-001 (M3.1), the host sets the
-//! viewport with [`Session::set_viewport`], and the document's first page is
-//! drawn.
+//! The session's viewport (SPEC-EDT-001, [`super::viewport`]) decides what
+//! is drawn of the document's first page; a canvas size set with
+//! `SetCanvasSize` resizes the renderer before the next frame.
 
 use std::fmt;
 
-use chromavel_core::{ChangeSet, Point};
+use chromavel_core::ChangeSet;
 use chromavel_render::{
-    AssetImage, FrameOutcome, RenderError, RenderMode, RenderRequest, Renderer, Viewport,
+    AssetImage, FrameOutcome, RenderError, RenderMode, RenderRequest, Renderer,
 };
 
 use crate::protocol::{EngineError, EngineEvent, Severity, codes};
 
 use super::Session;
 
-/// The attached renderer and the view it draws.
+/// The attached renderer.
+#[derive(Default)]
 pub(super) struct Attached {
     renderer: Option<Renderer>,
-    viewport: Viewport,
-}
-
-impl Default for Attached {
-    fn default() -> Self {
-        Self {
-            renderer: None,
-            viewport: Viewport::new(Point::ORIGIN, 1.0),
-        }
-    }
 }
 
 impl fmt::Debug for Attached {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Attached")
             .field("renderer", &self.renderer.as_ref().map(Renderer::info))
-            .field("viewport", &self.viewport)
             .finish()
     }
 }
@@ -52,10 +42,8 @@ impl Session {
         self.ids.0.request_frame();
     }
 
-    /// Sets the view of the page: `origin` at the target's top-left, `zoom`
-    /// CSS pixels per page unit. Asks for a frame if a renderer is attached.
-    pub fn set_viewport(&mut self, viewport: Viewport) {
-        self.renderer.viewport = viewport;
+    /// Asks the host for a frame if a renderer is attached.
+    pub(super) fn request_frame_if_attached(&mut self) {
         if self.renderer.renderer.is_some() {
             self.ids.0.request_frame();
         }
@@ -69,13 +57,21 @@ impl Session {
     /// After [`RenderError::DeviceLost`], call [`Self::recover_renderer`].
     pub fn render_frame(&mut self) -> Option<Result<FrameOutcome, RenderError>> {
         let renderer = self.renderer.renderer.as_mut()?;
+        let view = *self.navigation.view();
+        if self.navigation.take_resized() {
+            renderer.resize(
+                view.pixel_size.0,
+                view.pixel_size.1,
+                view.device_pixel_ratio,
+            );
+        }
         let document = self.document.as_ref()?;
         let page = *document.pages().first()?;
         let result = renderer.render(&RenderRequest {
             document,
             page,
             mode: RenderMode::Screen {
-                viewport: self.renderer.viewport,
+                viewport: view.render_view(),
             },
             text: &self.typesetter,
         });

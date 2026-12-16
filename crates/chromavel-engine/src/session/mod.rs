@@ -18,6 +18,7 @@ mod rendering;
 mod resolvers;
 mod structure;
 mod view_models;
+pub mod viewport;
 
 use std::collections::BTreeSet;
 
@@ -59,6 +60,8 @@ pub struct Session {
     events: Vec<EngineEvent>,
     observers: remote::Observers,
     renderer: rendering::Attached,
+    /// The view of the canvas (SPEC-EDT-001).
+    navigation: viewport::Navigation,
     imports: imports::Imports,
     /// Fonts and text layouts (SPEC-TYP-001 section 5).
     typesetter: Typesetter,
@@ -92,6 +95,7 @@ impl Session {
             events: Vec::new(),
             observers: remote::Observers::default(),
             renderer: rendering::Attached::default(),
+            navigation: viewport::Navigation::default(),
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
             format_version: chromavel_io::FORMAT_VERSION,
@@ -162,11 +166,20 @@ impl Session {
                 | Command::UpdateInteraction { .. }
                 | Command::CommitInteraction { .. }
                 | Command::CancelInteraction { .. }
+                | Command::SetCanvasSize { .. }
+                | Command::ZoomBy { .. }
+                | Command::ZoomTo { .. }
+                | Command::ZoomStep { .. }
+                | Command::ZoomToFit { .. }
+                | Command::PanBy { .. }
                 | Command::Unregistered
         ) {
             self.commit_active();
         }
         let result = self.execute(command);
+        if reset && result.is_ok() {
+            self.document_opened();
+        }
         self.publish(reset && result.is_ok());
         result
     }
@@ -183,6 +196,7 @@ impl Session {
         if let Some(document) = &self.document {
             self.typesetter.retain(document);
         }
+        self.navigation.document_changed();
         self.request_fonts();
         let sources = view_models::Sources {
             document: self.document.as_ref(),
@@ -192,6 +206,7 @@ impl Session {
             missing_assets: &self.imports.missing,
             text: &self.typesetter,
             format_version: self.format_version,
+            viewport: self.navigation.view().state(),
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -226,6 +241,16 @@ impl Session {
                 bytes,
                 format_version,
             } => self.load_document(&bytes, format_version),
+            Command::SetCanvasSize {
+                size,
+                device_pixel_ratio,
+                pixel_size,
+            } => self.set_canvas_size(size, device_pixel_ratio, pixel_size),
+            Command::ZoomBy { factor, anchor } => self.zoom_by(factor, anchor),
+            Command::ZoomTo { zoom, anchor } => self.zoom_to(zoom, anchor),
+            Command::ZoomStep { direction, anchor } => self.zoom_step(direction, anchor),
+            Command::ZoomToFit { target } => self.zoom_to_fit(target),
+            Command::PanBy { delta } => self.pan_command(delta),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),

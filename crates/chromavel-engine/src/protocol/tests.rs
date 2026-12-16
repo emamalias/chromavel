@@ -742,7 +742,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             ))[0];
     // The view-model patches of `NewDocument` come first, then the result (FR-4).
     let (result, events) = replies.split_last().unwrap();
-    assert_eq!(events.len(), 4);
+    assert_eq!(events.len(), 5);
     assert!(events.iter().all(|reply| matches!(
         reply,
         FromEngine::Event {

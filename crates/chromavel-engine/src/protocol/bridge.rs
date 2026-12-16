@@ -63,6 +63,12 @@ impl Bridge {
                 }
                 None
             }
+            ToEngine::Input { event } => {
+                if let State::Ready(session) = &mut self.state {
+                    session.handle_input(event);
+                }
+                None
+            }
             ToEngine::Dispose => {
                 self.state = State::Closed;
                 None

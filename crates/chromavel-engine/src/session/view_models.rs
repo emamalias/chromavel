@@ -12,7 +12,7 @@ use chromavel_render::chromavel_text::Typesetter;
 
 use crate::protocol::{
     ArtboardInfo, DocumentInfo, EngineEvent, HistoryView, LayerRow, NodeKindTag, PageInfo,
-    SelectionState, ViewModelKind, ViewModelPatch, ViewRect,
+    SelectionState, ViewModelKind, ViewModelPatch, ViewRect, ViewportState,
 };
 
 /// The view models last sent, with their revisions.
@@ -27,6 +27,8 @@ pub(crate) struct ViewModels {
     history: HistoryView,
     info_revision: u32,
     info: Option<DocumentInfo>,
+    viewport_revision: u32,
+    viewport: ViewportState,
 }
 
 /// What the view models are built from.
@@ -40,11 +42,13 @@ pub(crate) struct Sources<'a> {
     pub(crate) text: &'a Typesetter,
     /// The format version the document was read from.
     pub(crate) format_version: u32,
+    /// The view of the canvas.
+    pub(crate) viewport: ViewportState,
 }
 
 impl ViewModels {
     /// Patches for every model that changed, in the order `DocumentInfo`,
-    /// `LayerTree`, `Selection`, `History`. With `reset`, every model sends
+    /// `LayerTree`, `Selection`, `History`, `Viewport`. With `reset`, every model sends
     /// its full state and the layer tree a `reset`.
     pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
         let mut patches = Vec::new();
@@ -79,6 +83,12 @@ impl ViewModels {
             self.history = history;
             self.history_revision += 1;
             patches.push(self.snapshot(ViewModelKind::History));
+        }
+
+        if reset || sources.viewport != self.viewport {
+            self.viewport = sources.viewport;
+            self.viewport_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::Viewport));
         }
 
         patches
@@ -150,6 +160,10 @@ impl ViewModels {
             ViewModelKind::DocumentInfo => ViewModelPatch::DocumentInfo {
                 revision: self.info_revision,
                 state: self.info.clone(),
+            },
+            ViewModelKind::Viewport => ViewModelPatch::Viewport {
+                revision: self.viewport_revision,
+                state: self.viewport,
             },
         }
     }

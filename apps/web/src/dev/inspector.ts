@@ -40,6 +40,8 @@ function sentDetail(message: ToEngine): [number | null, string | null] {
       return [message.id, message.query.type];
     case "host_reply":
       return [null, message.reply.type];
+    case "input":
+      return [null, message.event.type];
     case "init":
     case "dispose":
       return [null, null];

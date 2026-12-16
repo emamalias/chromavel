@@ -209,7 +209,7 @@ The model provides constructors that fill every property with the defaults in th
 | Image | Name from the source file name without extension |
 | Text | Name mirrors the first 30 characters of content unless renamed by the user |
 
-Auto-generated names use the lowest unused number per kind within the page. Naming is performed by command resolvers, not by the model.
+Auto-generated names use the lowest unused number per kind within the page. Naming is performed by command resolvers, not by the model. The words ("Artboard", "Group") are display text, so the client sends them, localized, as base names, and the resolver adds the number ([SPEC-ENG-003](engine-bridge.md) FR-13).
 
 ### Bounds
 
@@ -360,3 +360,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | 2026-12-16 | Reviewed against the spike results and SPEC-COL-001 (T-0040). Deferred page guides, image crop and adjustments, and blend modes other than normal to the milestones that introduce them. Added `TextStyle` fields, unknown members, `AssetRef` fields for M2.1, `Limits`, a bounds section with `Option<Rect>` bounds and the `TextExtents` provider, invariant I-11 and clarified I-6, I-7 and I-10. Added `parent`, `page_of`, `pages` and `validate_with`. Added tests T-9 and T-10 and the performance and build criteria from M2.1. Chose `serde_json::Value` for opaque data. Resolved open question 1; added 3 and 4 |
 | 2026-12-16 | Approved by the maintainer; open question 3 resolved with the `TextExtents` provider |
 | 2026-12-16 | Implemented in M2.1 (T-0108 – T-0117); every acceptance criterion verified. The node and page maps use an unkeyed ID hasher for speed (TD-31) |
+| 2026-12-16 | Defaults for new nodes: base names come from the client and resolvers add the number (SPEC-ENG-003 FR-13, T-0044); no change to the model |

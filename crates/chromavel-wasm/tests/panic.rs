@@ -29,7 +29,7 @@ fn t5_debug_panic_traps_with_its_message() {
         "message",
         "globalThis.chromavelRecordedPanic = message;",
     ));
-    let mut bridge = EngineBridge::new();
+    let mut bridge = EngineBridge::new().unwrap();
     bridge
         .handle(&parse(
             r#"{"kind":"init","protocol":1,"config":{"locale":"en","debug":true}}"#,

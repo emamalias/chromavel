@@ -31,7 +31,7 @@ fn info_wire() -> Value {
 }
 
 fn ready_bridge() -> Bridge {
-    let mut bridge = Bridge::new();
+    let mut bridge = Bridge::new(Box::new(crate::session::SequentialHost::new()));
     let replies = bridge.handle(ToEngine::Init {
         protocol: PROTOCOL_VERSION,
         config: SessionConfig::default(),
@@ -83,6 +83,41 @@ fn t1_to_engine_variants_round_trip() {
     round_trip(&ToEngine::Dispose, json!({ "kind": "dispose" }));
 }
 
+fn new_document(background: Option<Paint>) -> Command {
+    Command::NewDocument {
+        name: "Poster".to_owned(),
+        page_name: "Page 1".to_owned(),
+        artboard_name: "Artboard".to_owned(),
+        artboard_size: [1080.0, 1350.0],
+        background,
+    }
+}
+
+#[test]
+fn t1_new_document_round_trips_with_document_data_in_op_format() {
+    let red = Paint::Solid(Color::new(1.0, 0.0, 0.0, 1.0));
+    let wire = json!({
+        "type": "NewDocument",
+        "name": "Poster",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [1080.0, 1350.0],
+        "background": { "type": "solid", "color": [1.0, 0.0, 0.0, 1.0] },
+    });
+    round_trip(&new_document(Some(red)), wire.clone());
+
+    // `null` is transparent; an absent background is white.
+    let mut transparent = wire.clone();
+    transparent["background"] = Value::Null;
+    round_trip(&new_document(None), transparent);
+    let mut absent = wire;
+    absent.as_object_mut().unwrap().remove("background");
+    assert_eq!(
+        decode::<Command>(absent),
+        new_document(Some(Paint::Solid(Color::WHITE)))
+    );
+}
+
 #[test]
 fn t1_from_engine_variants_round_trip() {
     round_trip(
@@ -103,6 +138,20 @@ fn t1_from_engine_variants_round_trip() {
     round_trip(
         &FromEngine::ok(RequestId(7), QueryResult::EngineInfo(EngineInfo::current())),
         json!({ "kind": "result", "id": 7, "ok": true, "value": info }),
+    );
+    round_trip(
+        &FromEngine::ok(
+            RequestId(9),
+            CommandOutcome {
+                created: vec![NodeId::from_raw(0x1f)],
+            },
+        ),
+        json!({
+            "kind": "result",
+            "id": 9,
+            "ok": true,
+            "value": { "type": "CommandOutcome", "created": ["0000000000000000000000000000001f"] },
+        }),
     );
     round_trip(
         &FromEngine::err(
@@ -217,7 +266,7 @@ fn t1_session_config_fields_default_when_missing() {
 
 #[test]
 fn t1_init_answers_ready_with_engine_info() {
-    let mut bridge = Bridge::new();
+    let mut bridge = Bridge::new(Box::new(crate::session::SequentialHost::new()));
     let replies = bridge.handle(ToEngine::Init {
         protocol: PROTOCOL_VERSION,
         config: SessionConfig::default(),
@@ -234,7 +283,7 @@ fn t1_init_answers_ready_with_engine_info() {
 
 #[test]
 fn t1_protocol_mismatch_is_fatal_and_closes_the_session() {
-    let mut bridge = Bridge::new();
+    let mut bridge = Bridge::new(Box::new(crate::session::SequentialHost::new()));
     let replies = bridge.handle(ToEngine::Init {
         protocol: PROTOCOL_VERSION + 1,
         config: SessionConfig::default(),
@@ -332,7 +381,7 @@ fn t1_unregistered_command_and_query_are_unknown() {
 
 #[test]
 fn t1_request_before_init_is_malformed_with_its_id() {
-    let mut bridge = Bridge::new();
+    let mut bridge = Bridge::new(Box::new(crate::session::SequentialHost::new()));
     let replies = bridge.handle(ToEngine::Query {
         id: RequestId(5),
         query: Query::GetEngineInfo,
@@ -392,7 +441,7 @@ mod test_hooks {
     use super::*;
 
     fn debug_bridge() -> Bridge {
-        let mut bridge = Bridge::new();
+        let mut bridge = Bridge::new(Box::new(crate::session::SequentialHost::new()));
         let replies = bridge.handle(ToEngine::Init {
             protocol: PROTOCOL_VERSION,
             config: SessionConfig {
@@ -425,4 +474,43 @@ mod test_hooks {
         });
         assert_eq!(error_code(&replies[0]), codes::UNKNOWN_COMMAND);
     }
+}
+
+#[test]
+fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
+    let mut bridge = ready_bridge();
+    let replies = bridge.handle(ToEngine::Command {
+        id: RequestId(5),
+        command: new_document(None),
+    });
+    let artboard =
+        bridge
+            .session()
+            .unwrap()
+            .document()
+            .unwrap()
+            .children(chromavel_core::ParentRef::Page(
+                bridge.session().unwrap().document().unwrap().pages()[0],
+            ))[0];
+    assert_eq!(
+        replies,
+        vec![FromEngine::ok(
+            RequestId(5),
+            CommandOutcome {
+                created: vec![artboard]
+            }
+        )]
+    );
+
+    let failed = bridge.handle(ToEngine::Command {
+        id: RequestId(6),
+        command: Command::NewDocument {
+            name: String::new(),
+            page_name: String::new(),
+            artboard_name: String::new(),
+            artboard_size: [0.0, 0.0],
+            background: None,
+        },
+    });
+    assert_eq!(error_code(&failed[0]), "op.invalid_value");
 }

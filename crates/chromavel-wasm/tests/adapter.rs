@@ -27,7 +27,7 @@ fn only(replies: &Array) -> JsValue {
 }
 
 fn ready_bridge() -> EngineBridge {
-    let mut bridge = EngineBridge::new();
+    let mut bridge = EngineBridge::new().unwrap();
     let ready = only(
         &bridge
             .handle(&parse(
@@ -54,7 +54,7 @@ fn is_plain(value: &JsValue) -> bool {
 
 #[wasm_bindgen_test]
 fn t1_ready_reports_engine_info_as_plain_objects() {
-    let mut bridge = EngineBridge::new();
+    let mut bridge = EngineBridge::new().unwrap();
     let ready = only(
         &bridge
             .handle(&parse(r#"{"kind":"init","protocol":1,"config":{}}"#))
@@ -126,4 +126,32 @@ fn t1_non_object_message_is_a_notice() {
     let mut bridge = ready_bridge();
     let notice = only(&bridge.handle(&JsValue::from_f64(3.0)).unwrap());
     assert_eq!(get(&notice, "kind"), "event");
+}
+
+#[wasm_bindgen_test]
+fn t1_a_command_creates_nodes_with_ids_from_the_browser_random_source() {
+    let mut bridge = ready_bridge();
+    let command = r#"{"kind":"command","id":3,"command":{"type":"NewDocument","name":"Poster",
+        "pageName":"Page 1","artboardName":"Artboard","artboardSize":[1080,1350]}}"#;
+    let ids: Vec<String> = (0..2)
+        .map(|_| {
+            let result = only(&bridge.handle(&parse(command)).unwrap());
+            assert!(is_plain(&result));
+            assert_eq!(get(&result, "ok"), true);
+            let value = get(&result, "value");
+            assert_eq!(get(&value, "type"), "CommandOutcome");
+            let created = Array::from(&get(&value, "created"));
+            assert_eq!(created.length(), 1);
+            created.get(0).as_string().unwrap()
+        })
+        .collect();
+    for id in &ids {
+        assert_eq!(id.len(), 32);
+        assert!(
+            id.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        );
+    }
+    // Random, not sequential: the two documents' artboards differ.
+    assert_ne!(ids[0], ids[1]);
 }

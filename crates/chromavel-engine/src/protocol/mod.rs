@@ -5,14 +5,18 @@
 //! them: `chromavel-wasm` converts them to structured-clone-compatible JavaScript
 //! values, native tests use JSON. [`Bridge`] answers them.
 //!
-//! M1.3 implements only the handshake, [`Query::GetEngineInfo`], `dispose` and the
-//! panic test hook; every other command or query is rejected with
-//! [`codes::UNKNOWN_COMMAND`] until the milestone that adds it.
+//! M1.3 implemented the handshake, [`Query::GetEngineInfo`], `dispose` and the
+//! panic test hook; M2.3 adds the session's commands and queries. A command or
+//! query this build does not know is rejected with [`codes::UNKNOWN_COMMAND`].
+//!
+//! Document data (paints, IDs and, later, nodes and patches) is carried in its
+//! op format encoding from `chromavel-core` (SPEC-ENG-003 section 5).
 
 mod bridge;
 
 use std::collections::BTreeMap;
 
+use chromavel_core::{Color, NodeId, Paint};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
@@ -45,8 +49,6 @@ pub enum ToEngine {
         /// Correlation ID.
         id: RequestId,
         /// The command.
-        // No command can be sent before M2.3.
-        #[cfg_attr(test, ts(type = "never"))]
         command: Command,
     },
     /// A read-only question; answered by exactly one [`FromEngine::Result`].
@@ -81,15 +83,49 @@ impl Default for SessionConfig {
     }
 }
 
-/// Commands. None exist before M2.3; any command decodes as [`Command::Unregistered`].
-/// Not declared in TypeScript until it has a variant a client can send.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type")]
+/// Commands (SPEC-ENG-003 section 7, "Initial commands").
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum Command {
+    /// Replaces the session's document with a new one: one page holding one
+    /// artboard at the origin. Clears history.
+    NewDocument {
+        /// Document name.
+        name: String,
+        /// Name of the page.
+        page_name: String,
+        /// Base name of the artboard, numbered by the engine (FR-13).
+        artboard_name: String,
+        /// Width and height of the artboard; positive.
+        artboard_size: [f64; 2],
+        /// Background paint; `null` is transparent. Absent: white.
+        #[serde(default = "white")]
+        #[cfg_attr(test, ts(optional = nullable))]
+        background: Option<Paint>,
+    },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
+    #[cfg_attr(test, ts(skip))]
     Unregistered,
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "serde's `default` needs a function returning the field type"
+)]
+fn white() -> Option<Paint> {
+    Some(Paint::Solid(Color::WHITE))
+}
+
+/// The answer to a successful command.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename = "CommandOutcome")]
+pub struct CommandOutcome {
+    /// Nodes the command created, in back-to-front document order; usually empty.
+    pub created: Vec<NodeId>,
 }
 
 /// Queries.
@@ -148,7 +184,8 @@ pub enum FromEngine {
 impl FromEngine {
     /// A successful result.
     #[must_use]
-    pub fn ok(id: RequestId, value: QueryResult) -> Self {
+    pub fn ok(id: RequestId, value: impl Into<ResultValue>) -> Self {
+        let value = value.into();
         Self::Result {
             id,
             outcome: Outcome::Ok { ok: Bool, value },
@@ -184,7 +221,7 @@ pub enum Outcome {
         #[cfg_attr(test, ts(type = "true"))]
         ok: Bool<true>,
         /// The answer.
-        value: QueryResult,
+        value: ResultValue,
     },
     /// The request failed and changed nothing.
     Err {
@@ -214,6 +251,30 @@ impl<'de, const B: bool> Deserialize<'de> for Bool<B> {
         } else {
             Err(serde::de::Error::custom(format_args!("expected `{B}`")))
         }
+    }
+}
+
+/// The value of a successful result: a command's or a query's answer, told
+/// apart by their `type`.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ResultValue {
+    /// Answer to a command.
+    Command(CommandOutcome),
+    /// Answer to a query.
+    Query(QueryResult),
+}
+
+impl From<CommandOutcome> for ResultValue {
+    fn from(outcome: CommandOutcome) -> Self {
+        Self::Command(outcome)
+    }
+}
+
+impl From<QueryResult> for ResultValue {
+    fn from(result: QueryResult) -> Self {
+        Self::Query(result)
     }
 }
 

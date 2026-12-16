@@ -154,12 +154,14 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "ts-rs",
 ]
 
 [[package]]
 name = "chromavel-engine"
 version = "0.1.0"
 dependencies = [
+ "chromavel-core",
  "chromavel-render",
  "serde",
  "serde_json",

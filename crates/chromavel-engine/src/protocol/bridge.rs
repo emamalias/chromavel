@@ -2,41 +2,47 @@
 
 use super::{
     Capabilities, Command, EngineError, EngineInfo, ErrorParam, FromEngine, PROTOCOL_VERSION,
-    Query, QueryResult, RequestId, SessionConfig, Severity, ToEngine, codes,
+    Query, RequestId, SessionConfig, Severity, ToEngine, codes,
 };
+use crate::session::{Host, Session};
 
 /// Answers protocol messages for one session.
 ///
 /// Hosts decode each incoming message into a [`ToEngine`], pass it to
 /// [`Bridge::handle`], and send every returned message in order. A message that
-/// fails to decode is answered with [`Bridge::malformed`] instead. In M2.3 the
-/// bridge gains a `Session`; until then it answers the M1.3 subset of SPEC-ENG-003.
-#[derive(Debug, Default)]
+/// fails to decode is answered with [`Bridge::malformed`] instead. The bridge
+/// creates its [`Session`] on `init` and passes it every command and query.
+#[derive(Debug)]
 pub struct Bridge {
     state: State,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 enum State {
-    #[default]
-    AwaitingInit,
-    #[cfg_attr(
-        not(feature = "test-hooks"),
-        expect(
-            dead_code,
-            reason = "read by test hooks now and by the session from M2.3"
-        )
-    )]
-    Ready(SessionConfig),
+    /// Holds the host for the session that `init` creates.
+    AwaitingInit(Box<dyn Host>),
+    Ready(Box<Session>),
     /// After a fatal error or `dispose`: requests are rejected.
     Closed,
 }
 
 impl Bridge {
-    /// A bridge waiting for [`ToEngine::Init`].
+    /// A bridge waiting for [`ToEngine::Init`]; `host` serves the session it
+    /// then creates.
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(host: Box<dyn Host>) -> Self {
+        Self {
+            state: State::AwaitingInit(host),
+        }
+    }
+
+    /// The session, once `init` has created it and until it ends.
+    #[must_use]
+    pub fn session(&self) -> Option<&Session> {
+        match &self.state {
+            State::Ready(session) => Some(session),
+            State::AwaitingInit(_) | State::Closed => None,
+        }
     }
 
     /// Handles one message and returns the messages to send, in order.
@@ -48,7 +54,7 @@ impl Bridge {
     pub fn handle(&mut self, message: ToEngine) -> Vec<FromEngine> {
         match message {
             ToEngine::Init { protocol, config } => vec![self.init(protocol, config)],
-            ToEngine::Command { id, command } => vec![self.command(id, &command)],
+            ToEngine::Command { id, command } => vec![self.command(id, command)],
             ToEngine::Query { id, query } => vec![self.query(id, &query)],
             ToEngine::Dispose => {
                 self.state = State::Closed;
@@ -69,13 +75,15 @@ impl Bridge {
     }
 
     fn init(&mut self, protocol: u32, config: SessionConfig) -> FromEngine {
-        match self.state {
-            State::AwaitingInit => {}
-            State::Ready(_) => return Self::malformed(None, "duplicate init"),
+        let host = match std::mem::replace(&mut self.state, State::Closed) {
+            State::AwaitingInit(host) => host,
+            ready @ State::Ready(_) => {
+                self.state = ready;
+                return Self::malformed(None, "duplicate init");
+            }
             State::Closed => return FromEngine::notice(poisoned()),
-        }
+        };
         if protocol != PROTOCOL_VERSION {
-            self.state = State::Closed;
             return FromEngine::Fatal {
                 error: EngineError::new(codes::PROTOCOL_MISMATCH, Severity::Fatal)
                     .with_param("engine", ErrorParam::Number(f64::from(PROTOCOL_VERSION)))
@@ -85,7 +93,7 @@ impl Bridge {
         let capabilities = Capabilities {
             test_hooks: cfg!(feature = "test-hooks") && config.debug,
         };
-        self.state = State::Ready(config);
+        self.state = State::Ready(Box::new(Session::new(config, host)));
         FromEngine::Ready {
             protocol: PROTOCOL_VERSION,
             info: EngineInfo::current(),
@@ -93,49 +101,27 @@ impl Bridge {
         }
     }
 
-    fn command(&mut self, id: RequestId, command: &Command) -> FromEngine {
-        if let Some(rejection) = self.reject_if_not_ready(id) {
-            return rejection;
-        }
-        match command {
-            Command::Unregistered => FromEngine::err(id, unknown()),
-        }
-    }
-
-    fn query(&mut self, id: RequestId, query: &Query) -> FromEngine {
-        if let Some(rejection) = self.reject_if_not_ready(id) {
-            return rejection;
-        }
-        match query {
-            Query::GetEngineInfo => {
-                FromEngine::ok(id, QueryResult::EngineInfo(EngineInfo::current()))
-            }
-            #[cfg(feature = "test-hooks")]
-            Query::DebugPanic => self.debug_panic(id),
-            Query::Unregistered => FromEngine::err(id, unknown()),
+    fn command(&mut self, id: RequestId, command: Command) -> FromEngine {
+        match &mut self.state {
+            State::Ready(session) => match session.dispatch(command) {
+                Ok(outcome) => FromEngine::ok(id, outcome),
+                Err(error) => FromEngine::err(id, error),
+            },
+            State::AwaitingInit(_) => Self::malformed(Some(id), "request before init"),
+            State::Closed => FromEngine::err(id, poisoned()),
         }
     }
 
-    #[cfg(feature = "test-hooks")]
-    #[allow(clippy::panic, reason = "the test hook exists to panic on purpose")]
-    fn debug_panic(&self, id: RequestId) -> FromEngine {
+    fn query(&self, id: RequestId, query: &Query) -> FromEngine {
         match &self.state {
-            State::Ready(config) if config.debug => panic!("DebugPanic requested"),
-            _ => FromEngine::err(id, unknown()),
+            State::Ready(session) => match session.query(query) {
+                Ok(result) => FromEngine::ok(id, result),
+                Err(error) => FromEngine::err(id, error),
+            },
+            State::AwaitingInit(_) => Self::malformed(Some(id), "request before init"),
+            State::Closed => FromEngine::err(id, poisoned()),
         }
     }
-
-    fn reject_if_not_ready(&self, id: RequestId) -> Option<FromEngine> {
-        match self.state {
-            State::Ready(_) => None,
-            State::AwaitingInit => Some(Self::malformed(Some(id), "request before init")),
-            State::Closed => Some(FromEngine::err(id, poisoned())),
-        }
-    }
-}
-
-fn unknown() -> EngineError {
-    EngineError::new(codes::UNKNOWN_COMMAND, Severity::Error)
 }
 
 fn poisoned() -> EngineError {

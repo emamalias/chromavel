@@ -1,10 +1,12 @@
-// EngineClient (SPEC-ENG-003 section 7, "Client API", M1.3 subset): starts the engine,
-// performs the handshake, correlates requests with results, queues requests made
-// before `ready`, and reports load failures, timeouts and fatal errors.
-// Commands (`dispatch`) and input (`sendInput`) arrive with M2.3 and SPEC-EDT-003.
+// EngineClient (SPEC-ENG-003 section 7, "Client API"): starts the engine, performs the
+// handshake, sends commands and queries and correlates their results, queues requests
+// made before `ready`, and reports load failures, timeouts and fatal errors.
+// Input (`sendInput`) arrives with SPEC-EDT-003.
 
 import {
   type Capabilities,
+  type Command,
+  type CommandOutcome,
   type EngineError,
   type EngineEvent,
   type EngineInfo,
@@ -12,6 +14,7 @@ import {
   PROTOCOL_VERSION,
   type Query,
   type QueryResult,
+  type ResultValue,
   type SessionConfig,
   type ToEngine,
 } from "./generated/protocol";
@@ -55,7 +58,7 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 export const READY_TIMEOUT_MS = 10_000;
 
 interface Pending {
-  resolve(value: QueryResult): void;
+  resolve(value: ResultValue): void;
   reject(reason: EngineRequestError): void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -161,13 +164,26 @@ export class EngineClient {
     };
   }
 
+  /** Sends a command; resolves with its outcome or rejects with an `EngineRequestError`. */
+  async dispatch(command: Command): Promise<CommandOutcome> {
+    const value = await this.#request((id) => ({ kind: "command", id, command }));
+    if (value.type !== "CommandOutcome") throw new EngineRequestError(unexpected(value));
+    return value;
+  }
+
   /** Sends a query; resolves with its result or rejects with an `EngineRequestError`. */
-  query(query: Query): Promise<QueryResult> {
+  async query(query: Query): Promise<QueryResult> {
+    const value = await this.#request((id) => ({ kind: "query", id, query }));
+    if (value.type === "CommandOutcome") throw new EngineRequestError(unexpected(value));
+    return value;
+  }
+
+  #request(message: (id: number) => ToEngine): Promise<ResultValue> {
     if (this.#status === "failed" || this.#status === "disposed") {
       return Promise.reject(new EngineRequestError(poisoned()));
     }
     const id = this.#nextId++;
-    return new Promise<QueryResult>((resolve, reject) => {
+    return new Promise<ResultValue>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#emit({
           type: "Notice",
@@ -175,7 +191,7 @@ export class EngineClient {
         });
       }, this.#requestTimeoutMs);
       this.#pending.set(id, { resolve, reject, timer });
-      this.#send({ kind: "query", id, query });
+      this.#send(message(id));
     });
   }
 
@@ -274,6 +290,11 @@ export class EngineClient {
 
 function loadFailed(detail: string): EngineError {
   return { code: "bridge.load_failed", severity: "fatal", debug: detail };
+}
+
+/** A result whose value does not answer the kind of request it correlates with. */
+function unexpected(value: ResultValue): EngineError {
+  return { code: "bridge.malformed_message", severity: "error", debug: `unexpected ${value.type}` };
 }
 
 function poisoned(): EngineError {

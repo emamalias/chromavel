@@ -20,6 +20,12 @@ const replies: FromEngine[] = [
   },
   {
     kind: "result",
+    id: 3,
+    ok: true,
+    value: { type: "CommandOutcome", created: ["0000000000000000000000000000001f"] },
+  },
+  {
+    kind: "result",
     id: 2,
     ok: false,
     error: { code: "bridge.unknown_command", severity: "error" },
@@ -30,12 +36,13 @@ test("the protocol version matches the engine", () => {
   expect(PROTOCOL_VERSION).toBe(1);
 });
 
-test("a result narrows to its value or its error on `ok`", () => {
+test("a result narrows to its value or its error on `ok`, and the value on `type`", () => {
   const seen = replies.map((reply) => {
     if (reply.kind !== "result") return null;
-    return reply.ok ? reply.value.version : reply.error.code;
+    if (!reply.ok) return reply.error.code;
+    return reply.value.type === "CommandOutcome" ? reply.value.created[0] : reply.value.version;
   });
-  expect(seen).toEqual(["0.1.0", "bridge.unknown_command"]);
+  expect(seen).toEqual(["0.1.0", "0000000000000000000000000000001f", "bridge.unknown_command"]);
 });
 
 test("an init message type-checks with the generated config", () => {

@@ -2,18 +2,18 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved (2026-12-16, maintainer's standing instruction) |
 | **Milestone** | [M2.4](../../roadmap/phase-02-core-engine.md#m24--compositor) |
 | **Features** | ED-01 (rendering), LY-05, LY-09 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-render`; wiring in `chromavel-engine`, `chromavel-cli` |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-16 |
 
 ## 1. Feature overview
 
 The first production version of the renderer: it draws a document's pasteboard, artboards and nodes with correct transforms, order, clipping and opacity, to a screen surface or an offscreen image. It establishes the structures later rendering work extends: scene build, content cache, composite plan, invalidation and frame scheduling.
 
-In this milestone the only content producer draws solid rectangles; images (M2.5), shapes (M2.6) and text (M2.7) add producers without changing the compositor. Out of scope: blend modes other than normal (M4.4), adjustments (M4.1), effects, masks, overlays (M3.2).
+In this milestone the only content producer draws solid rectangles (shapes of rectangle geometry with a solid fill); images (M2.5), shapes (M2.6) and text (M2.7) add producers without changing the compositor. Out of scope: blend modes other than normal (M4.4), adjustments (M4.1), effects, masks, overlays (M3.2).
 
 ## 2. User stories
 
@@ -60,11 +60,36 @@ In this milestone the only content producer draws solid rectangles; images (M2.5
 - **Clipping:** artboard clipping uses a scissor rectangle when the artboard is axis-aligned in the target (always true in version 1, since artboards cannot be rotated) and is otherwise implemented with an isolated target.
 - **Surface format:** an sRGB-encoded 8-bit surface is *not* used for blending, because compositing must happen on gamma-encoded values; the surface is treated as linear storage of already-encoded values. This must be verified per backend in M1.4 and in golden tests.
 - The M1.4 spike code is reused only if it satisfies this specification and the coding standards.
+- **Target formats in M2.4.** Every compositor target (the surface, export targets and isolation targets) is 8-bit and not sRGB-encoded: `Rgba8Unorm`, or `Bgra8Unorm` where a browser surface offers only that (spike report, finding 1). Content in M2.4 is 8-bit, so blending exactly in 8 bits loses nothing and T-5 can check computed values. The 16-bit float intermediates of [ADR-009](../../architecture/technical-decisions.md#adr-009-color-pipeline) arrive with the first pass that produces more than 8 bits of precision (the adjustment chain, M4.1), together with the dithered final pass.
+- **Swatches.** A solid color is content too: the renderer keeps a swatch atlas, one texel per color, sampled at the texel's center. Solid content, artboard backgrounds and outlines therefore share one texture and batch into one instanced draw; `DrawItem::Fill` is drawn by the quad pipeline with a swatch, so there is no separate fill pipeline. Gradients (M5.1) are produced as textures like other content.
+- **The M2.4 producer.** `SolidRectangleProducer` handles shape nodes of rectangle geometry with a solid fill, ignoring corner radii and stroke; other shape geometries, images, text and unknown kinds have no producer yet and draw nothing. SPEC-VEC-001's producer replaces it in M2.6 ([TD-34](../../tasks/technical-debt.md)).
+- **Drawable descendants.** For the isolation rule, a descendant is drawable when it is visible, has an opacity above 0, is not culled, and its kind has a producer, or it is an artboard with a background. The rule applies to artboards as well as groups; an unknown container kind composites its children like a group.
+- **Isolation targets** cover the group's bounds in target pixels, rounded out to whole pixels and clipped to the target (edge case "isolated group larger than the target"). They come from a pool keyed by power-of-two size classes and are reused within and across frames.
+- **Screen space.** The viewport follows [SPEC-EDT-001](../editor/viewport-navigation.md#6-data-structures): `origin` is the page point at the target's top-left and `zoom` CSS pixels per page unit. A page point `p` lands at device pixel `(p - origin) × zoom × device_pixel_ratio`. The target size and ratio come from `Renderer::resize`, for a surface and for headless screen-mode rendering alike.
+- **Testing on a GPU.** Tests that need an adapter (golden images, and the renderer's integration tests T-9 – T-11) run on the software adapter in the golden job; `just test-golden` runs both. T-8 needs no GPU: invalidation is tested on the renderer's bookkeeping with a counting producer.
+- **Browser rendering in M2.4.** The editor's canvas, its transfer to the worker and `SetCanvasSize` belong to [SPEC-EDT-001](../editor/viewport-navigation.md) (M3.1). For T-13 and the CLI-versus-browser criterion, a development route `/dev/compositor` (development and test-hooks builds only) runs the golden scenes through a session and the compositor in a worker on an `OffscreenCanvas`, reads them back, and the browser test compares them with the references using `chromavel compare --tolerance cross-backend`.
+- **The M1.4 spike** (`chromavel_render::spike`, `/dev/render-spike`, `chromavel render --scene spike`) stays until the editor canvas renders documents in M3.1, which removes it ([TD-35](../../tasks/technical-debt.md)). Nothing in the compositor depends on it.
 
 ## 6. Data structures
 
 ```rust
 pub struct Renderer { /* device, queue, pipelines, caches, pools */ }
+
+pub struct RendererConfig {
+    pub pasteboard: Color,           // from the UI theme; the bridge carries it from M3.1
+    pub artboard_outline: Color,     // screen mode only
+    pub cache_budget_bytes: u64,     // content cache and pooled targets (TR-3)
+}
+
+pub enum RenderTarget {              // what Renderer::new draws to
+    Surface { instance: wgpu::Instance, surface: wgpu::Surface<'static> },
+    Headless { adapter: AdapterPreference },   // native: CLI, tests
+}
+
+pub struct Viewport {
+    pub origin: Point,               // page point at the target's top-left
+    pub zoom: f64,                   // CSS px per page unit
+}
 
 pub struct RenderRequest<'a> {
     pub document: &'a Document,
@@ -73,16 +98,28 @@ pub struct RenderRequest<'a> {
 }
 
 pub enum RenderMode {
-    Screen { viewport: Viewport, device_pixel_ratio: f64 },
-    Export { region: Rect, scale: f64, background: Option<Color> },
+    Screen { viewport: Viewport },   // size and device-pixel ratio from resize()
+    Export { area: ExportArea, scale: f64, background: Option<Color> },
 }
+
+pub enum ExportArea {
+    Artboard(NodeId),                // that artboard and its descendants only
+    Region(Rect),                    // everything on the page within a page-space rectangle
+}
+
+pub enum FrameOutcome { Complete, Refining, Skipped }  // Skipped: zero-size target or nothing dirty
+
+pub enum NodeKindTag { Artboard, Group, Shape, Image, Text, Unknown }
+
+pub struct ContentKey(pub u64);      // node ID and producer key hashed together
+pub struct ScaleBucket(pub i32);     // texels per local unit = sqrt(2)^bucket
 
 /// Content of one node in its local space.
 pub struct Content {
-    pub texture: TextureHandle,
-    pub local_rect: Rect,        // where the texture maps in node-local units
-    pub uv: Rect,                // sub-region for atlased or padded textures
-    pub scale: f64,              // texels per local unit this was produced at
+    pub texture: TextureHandle,      // a texture or a swatch-atlas page
+    pub local_rect: Rect,            // where the texture maps in node-local units
+    pub uv: Rect,                    // sub-region for atlased or padded textures
+    pub scale: f64,                  // texels per local unit this was produced at
 }
 
 pub trait ContentProducer {
@@ -90,18 +127,25 @@ pub trait ContentProducer {
     /// Key that changes whenever the produced pixels would change.
     fn cache_key(&self, node: &Node, scale_bucket: ScaleBucket) -> ContentKey;
     /// Produce or schedule production. May return Pending with a placeholder.
+    /// `Empty`: the node draws nothing (for example, it has no fill).
     fn produce(&self, ctx: &mut ProduceContext, node: &Node, scale_bucket: ScaleBucket)
         -> ProduceResult;
 }
 
-pub enum ProduceResult { Ready(Content), Pending { placeholder: Option<Content> } }
+pub enum ProduceResult { Ready(Content), Empty, Pending { placeholder: Option<Content> } }
+
+/// What a producer can allocate: textures from RGBA8 premultiplied pixels, and swatches.
+impl ProduceContext<'_> {
+    pub fn upload(&mut self, width: u32, height: u32, rgba: &[u8]) -> Result<TextureHandle, RenderError>;
+    pub fn swatch(&mut self, color: Color) -> Content;  // a unit-square content of one color
+}
 
 enum DrawItem {
     Quad { content: Content, transform: Affine, opacity: f32 },
     PushIsolated { bounds: Rect },            // begin offscreen group
     PopIsolated { opacity: f32 },             // composite group into parent
     PushClip { rect: Rect }, PopClip,
-    Fill { rect: Rect, color: Color },        // backgrounds
+    Fill { rect: Rect, color: Color },        // backgrounds, outlines; a swatch quad
 }
 ```
 
@@ -123,26 +167,29 @@ enum DrawItem {
 
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `Renderer::new(surface_or_headless, config) -> Result<Renderer, RenderError>` | Rust | Adapter selection with backend preference |
+| `Renderer::new(target: RenderTarget, config) -> Result<Renderer, RenderError>` | Rust | Adapter selection with backend preference; asynchronous in browsers |
 | `Renderer::resize(size, device_pixel_ratio)` | Rust | Screen mode |
 | `Renderer::apply_changes(&ChangeSet)` | Rust | Invalidation |
-| `Renderer::render(request) -> FrameOutcome` | Rust | `Complete` or `Refining` (content pending) |
-| `Renderer::render_to_image(request) -> Result<ImageBuffer, RenderError>` | Rust | Export mode with read-back; asynchronous where the platform requires |
+| `Renderer::render(request) -> Result<FrameOutcome, RenderError>` | Rust | Screen mode to the surface: `Complete`, `Refining` (content pending) or `Skipped` |
+| `Renderer::render_to_image(request) -> Result<PendingReadback, RenderError>` | Rust | Either mode into an offscreen target with read-back (FR-8); polled in browsers, `wait()` natively |
 | `Renderer::register_producer(Box<dyn ContentProducer>)` | Rust | Extension point |
 | `Renderer::memory_stats()` | Rust | Cache and pool bytes |
-| `Session::render_frame()` | Engine | Called on the host's frame callback |
-| `chromavel render <file> --page --artboard --scale -o out.png` | CLI | Export mode |
+| `Renderer::stats()` | Rust | Draw calls, content productions and evictions of the last frame, for T-8 – T-11 and `FrameStats` (M3.1) |
+| `Host::request_frame()` | Engine | Added to `Host` (SPEC-ENG-003): the session asks for a frame callback when the document, viewport or pending content needs one; hosts without a display ignore it |
+| `Session::attach_renderer(Renderer)`, `Session::render_frame() -> Option<Result<FrameOutcome, RenderError>>` | Engine | The session feeds each transaction's `ChangeSet` to the renderer and requests a frame; the host calls `render_frame` on its frame callback; `None` without a renderer or document. The browser canvas is attached in M3.1 |
+| `chromavel render <script.json> [--page N] [--artboard N] [--scale S] [--background RRGGBBAA] -o out.png` | CLI | Export mode. The script is a JSON array of bridge commands (`Command`, SPEC-ENG-003) executed by a session; pages and artboards are numbered from 0; without `--artboard`, the page's first artboard. Project files replace scripts as input in M2.8. Without a script, `--scene spike` renders the M1.4 scene as before |
 
 | Code | When |
 | --- | --- |
 | `gpu.unavailable` | No adapter or required capability missing |
+| `gpu.error` | A GPU validation error or a failed surface |
 | `gpu.device_lost` | Notice; renderer recovers |
 | `render.target_too_large` | Requested size exceeds limits even with tiling |
 | `render.out_of_memory` | Allocation failed after cache eviction |
 
 ## 8. UI requirements
 
-No direct UI. Visible conventions fixed here: the pasteboard color comes from the UI theme through `SessionConfig`; artboards show a one-device-pixel outline in screen mode; transparent artboard backgrounds show a checkerboard in screen mode only.
+No direct UI. Visible conventions fixed here: the pasteboard color comes from the UI theme through `RendererConfig` (carried by `SessionConfig` from M3.1); artboards show a one-device-pixel outline in screen mode; transparent artboard backgrounds show a checkerboard in screen mode only.
 
 ## 9. Edge cases
 
@@ -176,7 +223,9 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | T-10 | Integration | Simulated device loss then successful render | FR-11 |
 | T-11 | Stress | Cache stays within budget with 5,000 distinct contents | TR-3 |
 | T-12 | Performance | 1,000 rectangles frame time | TR-2 |
-| T-13 | Cross-backend | Golden set on WebGPU, WebGL2 (browser) and the CI software adapter | TR-1, TR-4 |
+| T-13 | Cross-backend | Golden set on WebGPU, WebGL2 (browser, through `/dev/compositor`) and the CI software adapter; WebGL2 on SwiftShader in CI, WebGPU locally with `CHROMAVEL_E2E_GPU=1` | TR-1, TR-4 |
+| T-14 | Unit | Isolation rule: single drawable descendant, opacity 1 and opacity 0 produce no isolation; nested semi-transparent groups produce nested isolation | Section 5, edge cases |
+| T-15 | Unit | Scene build: hidden subtree skipped, node far outside the target culled without production, zero-size target skipped | FR-5, edge cases |
 
 ## 11. Acceptance criteria
 
@@ -209,18 +258,20 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 - [ ] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
 - [ ] 11. Frame scheduling through the host; `FrameOutcome`; placeholder path.
 - [ ] 12. Device-loss recovery (T-10); capability errors.
-- [ ] 13. Cross-backend golden run and performance test (T-12, T-13).
+- [ ] 13. Cross-backend golden run through `/dev/compositor` and performance test (T-12, T-13).
 - [ ] 14. Update specification status and milestone.
 
 ## Open questions
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Surface format handling per backend so that gamma-space blending is exact | M1.4 | From the spike report |
+| 1 | Surface format handling per backend so that gamma-space blending is exact | M1.4 | Resolved by the [spike report](../../architecture/technical-decisions.md#spike-report-m14-2026-12-15), finding 1: every backend offers an 8-bit non-sRGB surface format (`Rgba8Unorm`, or `Bgra8Unorm` on Firefox's WebGPU); readback swaps BGRA |
 | 2 | Whether screen-mode rendering should use a persistent artboard cache texture to speed up panning | After measurements in M3.1 | Open; premature until measured |
+| 3 | Float intermediate targets in the compositor | M2.4 | Not in M2.4: all content is 8-bit, so targets are 8-bit (section 5); float intermediates arrive with M4.1. Maintainer's standing instruction, 2026-12-16 |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-16 | Reviewed against ADR-003, ADR-009, the M1.4 spike report, SPEC-ENG-001 – 003 and SPEC-EDT-001, and approved under the maintainer's standing instruction (2026-12-16): 8-bit targets in M2.4, swatch atlas instead of a fill pipeline, the M2.4 producer's scope, drawable descendants, isolation-target pool, screen space as in SPEC-EDT-001, GPU tests in the golden job, `/dev/compositor` for browser goldens, the spike kept until M3.1; data structures and interfaces made concrete (`RendererConfig`, `RenderTarget`, `ExportArea`, `FrameOutcome::Skipped`, `ProduceResult::Empty`, `ProduceContext`, `Renderer::stats`, `Host::request_frame`, `Session::attach_renderer`, CLI scripts); T-14 and T-15 added; open question 1 resolved, 3 added and resolved; steps mapped to T-0147 – T-0151 and T-0046 |

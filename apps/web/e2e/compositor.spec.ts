@@ -134,6 +134,9 @@ async function replay(page: Page, scene: string): Promise<View> {
         const page = hooks.stores().DocumentInfo?.pages[0]?.id;
         if (page !== undefined) bindings.set("page", page);
       }
+      // The references hold content alone: nothing selected, so no selection overlay
+      // (SPEC-EDT-002 FR-15) over the inserted nodes.
+      await hooks.dispatch({ type: "Select", ids: [], mode: "Replace" });
       await hooks.dispatch({ type: "SetPasteboard", color: pasteboard as never });
       return parsed.view;
     },

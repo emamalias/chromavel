@@ -278,7 +278,7 @@ The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL-to-GLSL tra
 
 **Approach chosen (2026-12-17):** the default, as specified in [SPEC-EDT-003](../specifications/editor/tool-system.md#5-architecture-considerations) section 5: a hidden `textarea` proxy at the caret rectangle the engine reports, forwarding `TextInput`, `Composition` and `CompositionEnd` input; EditContext may replace it later behind the same events. The question stays open until the SPEC-TYP-002 prototype (M3.6) confirms it across browsers. **2026-12-18:** [SPEC-TYP-002](../specifications/typography/text-editing.md) specifies the proxy and [ADR-025](technical-decisions.md#adr-025-text-input-through-a-hidden-textarea-proxy) records it as Proposed; it is accepted when SPEC-TYP-002 T-14 passes in the three browsers (T-0209).
 
-**Resolved 2026-12-18:** the proxy in `apps/web/src/editor/text-proxy.ts` passes SPEC-TYP-002 T-13 – T-16 in Chromium, Firefox and WebKit, with composition driven through the DevTools protocol in Chromium and by composition events elsewhere; ADR-025 is accepted. Real input methods typed by a person (T-17) are T-0210.
+**Resolved 2026-12-18:** the proxy in `apps/web/src/editor/text-proxy.ts` passes SPEC-TYP-002 T-13 – T-15 in Chromium, Firefox and WebKit, and T-16 where the engine worker has graphics, with composition driven through the DevTools protocol in Chromium and by composition events elsewhere; ADR-025 is accepted. Real input methods typed by a person (T-17) are T-0210.
 
 ## OQ-24: Layout constraints for resize
 

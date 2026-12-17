@@ -8,7 +8,7 @@
 // content as its value; axe while editing. T-16: input-to-frame latency of typing into a
 // 2,000-character node.
 import { expect, type Page, test } from "./fixtures";
-import { expectNoAxeViolations } from "./shell";
+import { expectNoAxeViolations, workerGraphics } from "./shell";
 
 async function open(page: Page): Promise<{ x: number; y: number }> {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -289,12 +289,15 @@ test("t15 the proxy is a labeled text box; axe while editing", async ({ page, br
   await expect(box).toHaveValue("Accessible");
   await expect.poll(() => content(page, id)).toBe("Accessible");
   await page.keyboard.press("Shift+ArrowLeft");
-  expect(
-    await box.evaluate((element) => [
-      (element as HTMLTextAreaElement).selectionStart,
-      (element as HTMLTextAreaElement).selectionEnd,
-    ]),
-  ).toEqual([9, 10]);
+  // The mirror follows the engine's selection once its view model arrives.
+  await expect
+    .poll(() =>
+      box.evaluate((element) => [
+        (element as HTMLTextAreaElement).selectionStart,
+        (element as HTMLTextAreaElement).selectionEnd,
+      ]),
+    )
+    .toEqual([9, 10]);
   // A full axe run on the editor crashes Firefox's content process (TD-28).
   if (browserName !== "firefox") {
     await expectNoAxeViolations(page, "editor while editing text");
@@ -303,8 +306,8 @@ test("t15 the proxy is a labeled text box; axe while editing", async ({ page, br
 
 test("t16 typing latency on a 2,000-character node", async ({ page }, testInfo) => {
   await open(page);
-  const graphics = await page.evaluate(() => window.chromavelTestHooks?.canvasBackingSize());
-  test.skip(graphics === null, "no canvas in this browser");
+  // Frames, and so their latency, need graphics in the engine worker (TD-29).
+  test.skip(!(await workerGraphics(page)), "no WebGPU or WebGL2 in a worker");
   const words = ["design ", "photo ", "layer ", "text ", "canvas ", "colour "];
   let text = "";
   for (let index = 0; text.length < 2000; index++) text += words[index % words.length] ?? "";

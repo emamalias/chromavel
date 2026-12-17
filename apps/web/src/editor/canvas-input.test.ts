@@ -2,7 +2,7 @@
 // The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, TR-2): wheel normalization,
 // Safari's gesture events, Space-drag, middle-button and two-finger touch pans, the hand
 // cursors, and the suppressed browser defaults. The real browsers are exercised by T-12.
-import type { InputEvent } from "@chromavel/engine-client";
+import type { Command, CommandOutcome, InputEvent } from "@chromavel/engine-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { connectInput, normalizeWheel, type WheelLike } from "./canvas-input";
@@ -60,24 +60,37 @@ test("the zoom modifier is Ctrl, and Cmd on Apple platforms", () => {
 
 let layer: HTMLElement;
 let sent: InputEvent[];
+let dispatched: Command[];
+let selectionEmpty: boolean;
 let stop: () => void;
 let capture: ReturnType<typeof vi.fn<(pointerId: number) => void>>;
 
 beforeEach(() => {
   layer = document.createElement("div");
   document.body.append(layer);
-  vi.spyOn(layer, "getBoundingClientRect").mockReturnValue({ left: 10, top: 20 } as DOMRect);
+  vi.spyOn(layer, "getBoundingClientRect").mockReturnValue({
+    left: 10,
+    top: 20,
+    width: 500,
+    height: 300,
+  } as DOMRect);
   capture = vi.fn<(pointerId: number) => void>();
   layer.setPointerCapture = capture;
   sent = [];
+  dispatched = [];
+  selectionEmpty = true;
   stop = connectInput(
     layer,
     {
       sendInput: (event) => {
         sent.push(event);
       },
+      dispatch: (command) => {
+        dispatched.push(command);
+        return Promise.resolve({ type: "CommandOutcome", created: [] } as CommandOutcome);
+      },
     },
-    { applePlatform: false },
+    { applePlatform: false, selectionEmpty: () => selectionEmpty },
   );
 });
 
@@ -235,4 +248,44 @@ test("disconnecting removes the listeners", () => {
   expect(sent).toEqual([]);
   expect(layer.dataset.pan).toBeUndefined();
   stop = () => undefined;
+});
+
+/** A key pressed on the canvas; returns whether the browser's default action was kept. */
+function press(key: string, modifiers: KeyboardEventInit = {}, target: Element = layer): boolean {
+  return target.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }),
+  );
+}
+
+test("t7 arrows and Page Up and Down on the focused canvas pan it", () => {
+  expect(press("ArrowRight")).toBe(false);
+  press("ArrowLeft", { shiftKey: true });
+  press("ArrowDown");
+  press("ArrowUp", { shiftKey: true });
+  press("PageDown");
+  press("PageUp", { shiftKey: true });
+  const deltas = dispatched.map((command) => (command.type === "PanBy" ? command.delta : null));
+  expect(deltas).toEqual([
+    [-40, 0],
+    [400, 0],
+    [0, -40],
+    [0, 400],
+    [0, -240],
+    [400, 0],
+  ]);
+});
+
+test("arrows do not pan with a selection, with modifiers, or outside the canvas", () => {
+  selectionEmpty = false;
+  expect(press("ArrowRight")).toBe(true);
+  // Page keys pan whatever is selected.
+  press("PageDown");
+  selectionEmpty = true;
+  press("ArrowRight", { ctrlKey: true });
+  press("ArrowRight", { altKey: true });
+  press("a");
+  const child = document.createElement("button");
+  layer.append(child);
+  press("ArrowRight", {}, child);
+  expect(dispatched).toEqual([{ type: "PanBy", delta: [0, -240] }]);
 });

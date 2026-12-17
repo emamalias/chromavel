@@ -5,7 +5,13 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { testContext, testServices } from "../test/services";
 import { type CommandSpec, createCommandRegistry } from "./registry";
-import { formatShortcut, handleShortcut, isApplePlatform, matchesShortcut } from "./shortcuts";
+import {
+  formatShortcut,
+  handleShortcut,
+  isApplePlatform,
+  isTextField,
+  matchesShortcut,
+} from "./shortcuts";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -90,3 +96,45 @@ for (const role of ["menu", "listbox", "dialog"]) {
     expect(spec.run).not.toHaveBeenCalled();
   });
 }
+
+test("a shortcut with a code matches the physical key whatever the layout types", () => {
+  const fit = { key: "1", code: "Digit1", shift: true };
+  // Shift+1 types "!" on a US layout and "1" on a French one.
+  expect(matchesShortcut(key({ key: "!", code: "Digit1", shiftKey: true }), fit, false)).toBe(true);
+  expect(matchesShortcut(key({ key: "1", code: "Digit1", shiftKey: true }), fit, false)).toBe(true);
+  expect(matchesShortcut(key({ key: "!", code: "Digit8", shiftKey: true }), fit, false)).toBe(
+    false,
+  );
+  expect(matchesShortcut(key({ key: "1", code: "Digit1" }), fit, false)).toBe(false);
+});
+
+test("commands that suspend in text fields leave typing alone", () => {
+  const registry = createCommandRegistry();
+  const run = vi.fn();
+  registry.registerCommand({
+    id: "test.fit",
+    titleKey: "command.view.fitAll",
+    scope: "app",
+    defaultShortcut: [{ key: "1", code: "Digit1", shift: true }],
+    suspendInTextFields: true,
+    isEnabled: () => true,
+    run,
+  });
+  const ctx = testContext("app", testServices(registry));
+  const input = document.createElement("input");
+  document.body.append(input);
+  const press = () =>
+    handleShortcut(
+      key({ key: "!", code: "Digit1", shiftKey: true }),
+      registry,
+      ctx,
+      false,
+      document,
+    );
+  input.focus();
+  expect(press()).toBe(false);
+  expect(isTextField(input)).toBe(true);
+  input.blur();
+  expect(press()).toBe(true);
+  expect(run).toHaveBeenCalledTimes(1);
+});

@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.1 | Zoom from the keyboard, the View menu and the status bar's zoom field and menu; the arrow and page keys pan the focused canvas, which is a described `application` for assistive technology (T-0174, SPEC-EDT-001 T-7, T-11). |
 | 2026-12-17 | M3.1 | Wheel, trackpad pinch, Space-drag, middle-button and two-finger touch zoom and pan the canvas, without zooming or scrolling the page (T-0173, SPEC-EDT-001 T-12). |
 | 2026-12-17 | M3.1 | The editor draws: its canvas moves to the engine's worker, which draws on animation frames and recovers from a lost device; canvas size, pixel ratio and the theme's pasteboard reach the engine; the editor opens a new design fitted to the canvas (T-0172, SPEC-EDT-001 T-8). |
 | 2026-12-16 | M3.1 | In progress: the engine's viewport, its commands, normalized input and the `Viewport` view model (T-0171), with SPEC-EDT-001 T-1 – T-6. |

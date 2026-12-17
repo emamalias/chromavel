@@ -3,7 +3,9 @@
 // the page point at its center (FR-10), and the backing size follows (TR-4). Where the
 // browser has graphics, the engine draws the artboard on the pasteboard. T-12: Ctrl+wheel,
 // a plain wheel, Space-drag and middle-button drag over the canvas zoom and pan without
-// zooming or scrolling the page (FR-4, FR-5, TR-2).
+// zooming or scrolling the page (FR-4, FR-5, TR-2). T-7: each zoom shortcut, the View menu,
+// the status bar's field and menu, and the panning keys (FR-6, FR-11, FR-13). T-11: the
+// canvas host's semantics and the zoom control by keyboard (section 8).
 import { expect, type Page, test } from "./fixtures";
 import { decodePng } from "./png";
 
@@ -197,7 +199,7 @@ test("t12 wheel and drags over the canvas zoom and pan it, not the page", async 
   expect(await pageMoved(page)).toBe(false);
 
   // Space-drag pans by the pointer's movement.
-  await host.focus();
+  await page.getByRole("application", { name: "Canvas" }).focus();
   await page.keyboard.down("Space");
   await page.mouse.down();
   await page.mouse.move(x + 40, y + 30, { steps: 4 });
@@ -219,4 +221,132 @@ test("t12 wheel and drags over the canvas zoom and pan it, not the page", async 
   await page.mouse.up({ button: "middle" });
   await expected(scrolled.origin[0], scrolled.origin[1]);
   expect(await pageMoved(page)).toBe(false);
+});
+
+/** The zoom stops of FR-6. */
+const STOPS = [
+  0.02,
+  0.05,
+  0.1,
+  0.25,
+  1 / 3,
+  0.5,
+  2 / 3,
+  0.75,
+  1,
+  1.5,
+  2,
+  3,
+  4,
+  8,
+  16,
+  32,
+  64,
+  128,
+  256,
+];
+
+/** Waits until the viewport store's zoom is `zoom`. */
+async function zoomBecomes(page: Page, zoom: number): Promise<void> {
+  await expect.poll(async () => (await view(page)).zoom).toBeCloseTo(zoom, 9);
+}
+
+test("t7 the zoom shortcuts, the View menu and the status bar zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const fitted = await openEditor(page);
+  const canvas = page.getByRole("application", { name: "Canvas" });
+  await canvas.focus();
+  const above = STOPS.find((stop) => stop > fitted.zoom + 1e-9) ?? 256;
+  const below = [...STOPS].reverse().find((stop) => stop < above - 1e-9) ?? 0.02;
+
+  await page.keyboard.press("ControlOrMeta+Equal");
+  await zoomBecomes(page, above);
+  await page.keyboard.press("ControlOrMeta+Minus");
+  await zoomBecomes(page, below);
+  await page.keyboard.press("ControlOrMeta+Digit0");
+  await zoomBecomes(page, 1);
+  await page.keyboard.press("Shift+Digit1");
+  await zoomBecomes(page, fitted.zoom);
+  await page.keyboard.press("ControlOrMeta+Digit0");
+  await zoomBecomes(page, 1);
+  await page.keyboard.press("Shift+Digit3");
+  await zoomBecomes(page, fitted.zoom);
+  // Nothing is selected: fitting the selection leaves the view.
+  await page.keyboard.press("Shift+Digit2");
+  await page.keyboard.press("ControlOrMeta+Equal");
+  await zoomBecomes(page, above);
+
+  // The View menu.
+  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitem", { name: "Zoom to 100%" }).click();
+  await zoomBecomes(page, 1);
+
+  // The status bar's field and menu.
+  const field = page.getByRole("textbox", { name: "Zoom" });
+  await expect(field).toHaveValue("100%");
+  await field.fill("250%");
+  await field.press("Enter");
+  await zoomBecomes(page, 2.5);
+  await expect(field).toHaveValue("250%");
+  // Typing in the field does not run the fit shortcuts.
+  await field.fill("");
+  await field.press("Shift+Digit1");
+  await field.press("Escape");
+  await expect(field).toHaveValue("250%");
+  expect((await view(page)).zoom).toBeCloseTo(2.5, 9);
+  await page.getByRole("button", { name: "Zoom options" }).click();
+  await page.getByRole("menuitem", { name: "Fit all" }).click();
+  await zoomBecomes(page, fitted.zoom);
+  expect(await pageMoved(page)).toBe(false);
+
+  // The panning keys on the focused canvas.
+  await canvas.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => (await view(page)).origin[0])
+    .toBeCloseTo(fitted.origin[0] + 40 / fitted.zoom, 6);
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect
+    .poll(async () => (await view(page)).origin[0])
+    .toBeCloseTo(fitted.origin[0] - 360 / fitted.zoom, 6);
+  // Page Down pans up to the pan limit (FR-8), which a whole page reaches at this zoom.
+  await page.keyboard.press("PageDown");
+  await expect.poll(async () => (await view(page)).origin[1]).toBeGreaterThan(fitted.origin[1]);
+  expect(await pageMoved(page)).toBe(false);
+});
+
+test("t11 the canvas is a described application and the zoom control works by keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page);
+  const canvas = page.getByRole("main", { name: "Canvas" }).getByRole("application");
+  await expect(canvas).toHaveAccessibleName("Canvas");
+  await expect(canvas).toHaveAccessibleDescription(/Layers panel/);
+  // F6 reaches the canvas, with focus visible.
+  await page.getByRole("button", { name: "File" }).focus();
+  for (
+    let step = 0;
+    step < 6 && !(await canvas.evaluate((e) => e === document.activeElement));
+    step++
+  ) {
+    await page.keyboard.press("F6");
+  }
+  await expect(canvas).toBeFocused();
+  expect(await canvas.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+
+  // The zoom field and its menu, from the keyboard alone.
+  const field = page.getByRole("textbox", { name: "Zoom" });
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("50");
+  await page.keyboard.press("Tab");
+  await zoomBecomes(page, 0.5);
+  const options = page.getByRole("button", { name: "Zoom options" });
+  await expect(options).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  // Opened from the keyboard, the menu focuses its first item, "Zoom in".
+  await page.keyboard.press("Enter");
+  await zoomBecomes(page, 2 / 3);
 });

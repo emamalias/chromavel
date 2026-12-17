@@ -60,7 +60,7 @@ function CommandItem({ spec, ctx }: { spec: CommandSpec; ctx: CommandContext }) 
   );
 }
 
-function MenuEntries({ menu, ctx }: { menu: MenuSpec; ctx: CommandContext }): ReactNode {
+export function MenuEntries({ menu, ctx }: { menu: MenuSpec; ctx: CommandContext }): ReactNode {
   return groups(menu, ctx).map((group, index) => {
     const checkable = group.every((entry) => entry.kind === "command" && entry.spec.isChecked);
     const key = `group-${String(index)}`;

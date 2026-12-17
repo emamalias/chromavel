@@ -46,6 +46,7 @@ export {
   Tabs,
   type TabsProps,
 } from "./components/Tabs";
+export { TextField, type TextFieldProps } from "./components/TextField";
 export {
   TOAST_TIMEOUT_MS,
   type ToastContentValue,

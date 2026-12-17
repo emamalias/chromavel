@@ -23,8 +23,11 @@ async function untranslated(page: Page): Promise<string[]> {
     }
     for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]")) {
       for (const name of ["aria-label", "title", "placeholder"]) {
+        // Empty values show nothing (React Aria's inputs carry `title=""`).
         const value = element.getAttribute(name);
-        if (value !== null && !message(value) && !exempt(element)) found.push(`${name}: ${value}`);
+        if (value !== null && value !== "" && !message(value) && !exempt(element)) {
+          found.push(`${name}: ${value}`);
+        }
       }
     }
     return found;

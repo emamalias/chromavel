@@ -1,11 +1,14 @@
-// The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, TR-2, TR-3): wheel, pinch and
-// pan drags over the canvas become normalized `input` messages, which the engine interprets.
+// The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, FR-11, TR-2, TR-3): wheel,
+// pinch and pan drags over the canvas become normalized `input` messages, which the engine
+// interprets; the panning keys on the focused canvas become `PanBy` commands.
 // Listeners sit directly on the canvas's container, outside React. The browser's own page
 // zoom, scrolling, overscroll and swipe gestures are suppressed over the canvas. In M3.1
 // the host decides that a drag pans (Space held, the middle button, two touch points); from
 // M3.2 the tool pipeline receives the pointer events (SPEC-EDT-003).
 
 import type { EngineClient, InputEvent } from "@chromavel/engine-client";
+
+import { isTextField } from "../commands/shortcuts";
 
 /** The wheel event fields the normalization reads. */
 export interface WheelLike {
@@ -50,16 +53,6 @@ export function normalizeWheel(
     : wheel([event.deltaX, event.deltaY], "Pixels");
 }
 
-/** Whether a key event's target takes typed text, so Space types rather than pans. */
-function typesText(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return (
-    target.closest(
-      "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']",
-    ) !== null
-  );
-}
-
 /** Whether Space on a key event's target activates a control (a button, a menu item). */
 function activatesControl(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
@@ -77,16 +70,49 @@ interface GestureEventLike extends UIEvent {
   clientY: number;
 }
 
+/** Arrow-key pan step in CSS px, and with Shift (FR-11). */
+const ARROW_STEP = 40;
+const ARROW_STEP_SHIFT = 400;
+/** Page Up and Page Down pan by this share of the canvas's height, or width with Shift. */
+const PAGE_SHARE = 0.8;
+
 /**
- * Forwards wheel, pinch and pan-drag input over `layer` to the engine and suppresses the
- * browser's gestures there; `layer` is the canvas's container. Sets `data-pan` on it to
+ * The `PanBy` delta of a key pressed on the focused canvas, or null if the key does not
+ * pan: arrows when nothing is selected (with a selection they are left to nudging,
+ * SPEC-EDT-002), Page Up and Page Down. The page moves opposite to the key, as scrolling
+ * does: Right shows what is to the right.
+ */
+export function keyPan(
+  key: { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean },
+  size: { width: number; height: number },
+  selectionEmpty: boolean,
+): [number, number] | null {
+  if (key.ctrlKey || key.metaKey || key.altKey) return null;
+  const step = key.shiftKey ? ARROW_STEP_SHIFT : ARROW_STEP;
+  const arrows: Record<string, [number, number]> = {
+    ArrowLeft: [step, 0],
+    ArrowRight: [-step, 0],
+    ArrowUp: [0, step],
+    ArrowDown: [0, -step],
+  };
+  const arrow = arrows[key.key];
+  if (arrow !== undefined) return selectionEmpty ? arrow : null;
+  const sign = key.key === "PageUp" ? 1 : key.key === "PageDown" ? -1 : 0;
+  if (sign === 0) return null;
+  return key.shiftKey ? [sign * PAGE_SHARE * size.width, 0] : [0, sign * PAGE_SHARE * size.height];
+}
+
+/**
+ * Forwards wheel, pinch, pan-drag and panning-key input over `layer` to the engine and
+ * suppresses the browser's gestures there; `layer` is the canvas's container and the
+ * focusable canvas element. `selectionEmpty` tells whether arrows pan. Sets `data-pan` on it to
  * `ready` while Space is held and `active` during a pan drag, for the hand cursors.
  * Returns a function that removes every listener.
  */
 export function connectInput(
   layer: HTMLElement,
-  client: Pick<EngineClient, "sendInput">,
-  options: { applePlatform: boolean; window?: Window },
+  client: Pick<EngineClient, "sendInput" | "dispatch">,
+  options: { applePlatform: boolean; selectionEmpty: () => boolean; window?: Window },
 ): () => void {
   const view = options.window ?? window;
   const listeners: [EventTarget, string, EventListener, AddEventListenerOptions][] = [];
@@ -136,6 +162,21 @@ export function connectInput(
     false,
   );
 
+  // Panning keys on the focused canvas (FR-11).
+  listen(
+    layer,
+    "keydown",
+    (event) => {
+      if (event.target !== layer) return;
+      const rect = layer.getBoundingClientRect();
+      const delta = keyPan(event, rect, options.selectionEmpty());
+      if (delta === null) return;
+      event.preventDefault();
+      client.dispatch({ type: "PanBy", delta }).catch(() => undefined);
+    },
+    false,
+  );
+
   // Safari's trackpad pinch: scales relative to the gesture's start, sent relative to the
   // previous event.
   let gestureScale = 1;
@@ -168,7 +209,7 @@ export function connectInput(
     view,
     "keydown",
     (event) => {
-      if (event.code !== "Space" || typesText(event.target) || activatesControl(event.target)) {
+      if (event.code !== "Space" || isTextField(event.target) || activatesControl(event.target)) {
         return;
       }
       // Holding Space must not scroll whatever has focus.

@@ -17,7 +17,7 @@ use chromavel_core::{
 };
 
 pub use hand::HandTool;
-pub use select::SelectTool;
+pub use select::{OUTLINE_LIMIT, SelectTool};
 
 use chromavel_render::OverlayList;
 
@@ -161,6 +161,8 @@ pub struct ToolView<'a> {
     pub selection: &'a [NodeId],
     /// The view of the canvas.
     pub viewport: &'a Viewport,
+    /// Text layouts, for the bounds of text nodes.
+    pub text: &'a chromavel_render::chromavel_text::Typesetter,
 }
 
 /// What a tool may do: lent to [`Tool::on_input`] for one input.
@@ -276,6 +278,9 @@ pub(crate) struct Tools {
     gestures: Gestures,
     /// The tool driving the current gesture.
     gesture_tool: Option<usize>,
+    /// The selection before the gesture's press, restored when the gesture is
+    /// cancelled (SPEC-EDT-002 FR-10).
+    selection_at_press: Option<Vec<NodeId>>,
     /// Space is held.
     space: bool,
     /// The overlay of the tool in charge, as last built.
@@ -391,6 +396,7 @@ impl Session {
                 .and_then(|doc| doc.pages().first().copied()),
             selection: &self.selection,
             viewport: self.navigation.view(),
+            text: &self.typesetter,
         }
     }
 
@@ -416,6 +422,7 @@ impl Session {
             return;
         }
         self.tools.gestures.abandon();
+        self.tools.selection_at_press = None;
         if let Some(index) = self.tools.gesture_tool.take()
             && let Some(Some(tool)) = self.tools.entries.get_mut(index)
         {
@@ -428,6 +435,10 @@ impl Session {
     fn cancel_gesture(&mut self) {
         self.tools.gestures.abandon();
         self.cancel_tool_interaction();
+        if let Some(selection) = self.tools.selection_at_press.take() {
+            self.selection = selection;
+            self.filter_selection();
+        }
         if let Some(index) = self.tools.gesture_tool.take()
             && let Some(Some(tool)) = self.tools.entries.get_mut(index)
         {
@@ -565,6 +576,7 @@ impl Session {
                             None
                         };
                         self.tools.gesture_tool = trigger.or_else(|| self.tools.current());
+                        self.tools.selection_at_press = Some(self.selection.clone());
                     }
                     let ends = matches!(input, ToolInput::DragEnd { .. } | ToolInput::Click { .. });
                     if let Some(index) = self.tools.current() {
@@ -572,6 +584,7 @@ impl Session {
                     }
                     if ends {
                         self.tools.gesture_tool = None;
+                        self.tools.selection_at_press = None;
                     }
                 }
             }

@@ -1,6 +1,8 @@
 //! SPEC-EDT-003 T-10 (TR-1): handling one input event takes under 1 ms on
 //! average on a 1,000-node document in a release build, with the hand tool and
-//! with a tool that previews a change on every move. Run by `just test-rust`.
+//! with a tool that previews a change on every move. SPEC-EDT-002 T-10 (TR-1):
+//! a marquee move over the same 1,000 nodes, with the selection's view model and
+//! overlay, takes under 2 ms. Run by `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -195,4 +197,56 @@ fn t10_input_takes_under_one_millisecond_per_event() {
     println!("mean per event: hand {hand:.4} ms, previewing tool {preview:.4} ms");
     assert!(hand < 1.0, "hand: {hand} ms per event");
     assert!(preview < 1.0, "previewing tool: {preview} ms per event");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn t10_a_marquee_over_1000_nodes_takes_under_two_milliseconds_per_move() {
+    let mut session = document();
+    session
+        .dispatch(Command::Select {
+            ids: Vec::new(),
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    // The fitted view shows the whole 4,000-unit artboard; a press outside it
+    // starts the marquee, and each move sweeps over the grid of shapes.
+    let at = |x: f64, y: f64| [x, y];
+    let moves = 500_u32;
+    let started = Instant::now();
+    session.handle_input(InputEvent::PointerDown {
+        pointer_id: 1,
+        position: at(1.0, 1.0),
+        button: PointerButton::Primary,
+        buttons: 1,
+        modifiers: Modifiers::default(),
+        pointer_type: PointerType::Mouse,
+        pressure: None,
+    });
+    for index in 1..=moves {
+        let reach = 10.0 + f64::from(index % 101) * 10.0;
+        session.handle_input(InputEvent::PointerMove {
+            pointer_id: 1,
+            position: at(reach * 1.6, reach),
+            buttons: 1,
+            modifiers: Modifiers::default(),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            coalesced: Vec::new(),
+        });
+        session.drain_events();
+    }
+    let selected = session.selection().len();
+    session.handle_input(InputEvent::PointerUp {
+        pointer_id: 1,
+        position: at(1.0, 1.0),
+        button: PointerButton::Primary,
+        buttons: 0,
+        modifiers: Modifiers::default(),
+        pointer_type: PointerType::Mouse,
+    });
+    let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(moves + 2);
+    println!("mean per marquee move: {mean:.4} ms ({selected} nodes selected at the last move)");
+    assert!(selected > 900, "the marquee covered the grid: {selected}");
+    assert!(mean < 2.0, "marquee: {mean} ms per move");
 }

@@ -1,6 +1,6 @@
-//! SPEC-EDT-003 T-8, WebAssembly half: the recorded input replays through the
-//! WebAssembly adapter to the view-model states the native test checks. Runs in
-//! Node (`just test-wasm`).
+//! SPEC-EDT-003 T-8 and SPEC-EDT-002 T-9, WebAssembly half: the recorded input
+//! and the selection recording replay through the WebAssembly adapter to the
+//! view-model states the native tests check. Runs in Node (`just test-wasm`).
 
 #![cfg(target_arch = "wasm32")]
 #![allow(
@@ -16,10 +16,10 @@ use js_sys::JSON;
 use serde_json::Value;
 use wasm_bindgen_test::wasm_bindgen_test;
 
-#[wasm_bindgen_test]
-fn t8_recorded_input_replays_in_webassembly() {
+/// Sends `recording` through a new WebAssembly bridge.
+fn replay_in_webassembly(recording: &str) {
     let mut bridge = EngineBridge::new().unwrap();
-    replay::replay(&mut |message: Value| {
+    replay::replay_recording(recording, &mut |message: Value| {
         let message = JSON::parse(&message.to_string()).unwrap();
         bridge
             .handle(&message)
@@ -31,4 +31,14 @@ fn t8_recorded_input_replays_in_webassembly() {
             })
             .collect()
     });
+}
+
+#[wasm_bindgen_test]
+fn t8_recorded_input_replays_in_webassembly() {
+    replay_in_webassembly(replay::RECORDED);
+}
+
+#[wasm_bindgen_test]
+fn t9_recorded_selection_replays_in_webassembly() {
+    replay_in_webassembly(replay::SELECTION);
 }

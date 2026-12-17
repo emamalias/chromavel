@@ -265,9 +265,9 @@ M3.3:
 
 - [x] 1. `session::selection` with FR-2 in `Select`, `SelectAll`, `ToolContext::select` and `ToolContext::query_rect` (T-1, T-2, T-7).
 - [x] 2. Select tool registered first: click, Shift-click, `Mod`-click, double-click, Escape, select-behind and the keys of FR-12 (T-3, T-4, T-6).
-- [ ] 3. Hover outline, selection outlines and the bounding box in the overlay (T-8).
-- [ ] 4. Marquee with its overlay (T-5).
-- [ ] 5. Recorded selection script and its WebAssembly replay; marquee performance in `just test-rust` (T-9, T-10).
+- [x] 3. Hover outline, selection outlines and the bounding box in the overlay (T-8).
+- [x] 4. Marquee with its overlay (T-5).
+- [x] 5. Recorded selection script and its WebAssembly replay; marquee performance in `just test-rust` (T-9, T-10).
 - [ ] 6. UI: Edit menu with Select all and Deselect all; `Tab` forwarding; announcements; end-to-end and accessibility tests; documentation and statuses (T-11 – T-13).
 
 M3.4:
@@ -300,3 +300,4 @@ M3.4:
 | 2026-12-15 | Created |
 | 2026-12-17 | Selection part completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0192): built on SPEC-EDT-003's tool system; the scope derived from the selection; press versus release rules (FR-8); select-behind by `Alt`-click instead of repeated clicks and `Mod`+`[`; keyboard selection as select-tool keys with `SelectAll` as the only new command; `Tab` passes focus on with an empty selection; text editing on `Enter` and double-click moved to M3.6; artboards not selectable by clicking until labels (KL-28); common and mixed values of the `Selection` view model moved to SPEC-EDT-006; overlay from the existing primitives in the accent color; testing scenarios renumbered (M3.3: T-1 – T-13; M3.4: T-20 – T-28); checklist mapped to T-0193 – T-0195 |
 | 2026-12-17 | Steps 1 – 2 done (T-0193): `session::selection` (`scope`, `hit_scope`, `normalize`, `select_all`, `sibling`, `children`, `parents`, `escape`, `behind`, `selectable`, `is_artboard`); `Select` normalizes by FR-2 (Toggle: removed nodes leave, added ones are named); `SelectAll`; `ToolContext::select` and `ToolContext::query_rect`; `SelectTool` (`chromavel.tool.select`) registered before the hand, with the rail item, its icon and `V` (moved here from step 6, since registering the tool changes the rail). T-1 – T-4, T-6 and T-7 are in `session/selection/tests.rs`; the SPEC-EDT-003 tests and the recorded input select the hand explicitly |
+| 2026-12-17 | Steps 3 – 5 done (T-0194): the select tool's overlay (oriented outlines from `geometry_bounds` through `local_to_page`, the bounding box above one node, only the box above `OUTLINE_LIMIT` = 200, the hover outline, the marquee in the accent at 10 % alpha), `ToolView::text` for text bounds; the marquee with intersect, `Alt` contain, Shift add, `Mod` deep and the scope of the selection at the press. The session keeps the selection of a gesture's press and restores it when the gesture is cancelled by Escape or a cancelled pointer (FR-10), for every tool; an interrupted gesture keeps the selection. T-5 and T-8 are in `session/selection/tests.rs`; T-9 is `tests/input/selection.json` replayed by `tests/input.rs` and `chromavel-wasm/tests/input.rs` (the replay helper gained `bind` for IDs created by commands, and compares the `Selection` model by count and bounds); T-10 in `tests/input_perf.rs` measured 0.18 ms per marquee move over 999 nodes in release |

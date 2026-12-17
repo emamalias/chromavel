@@ -1,7 +1,9 @@
 // SPEC-EDT-001 in the browser, against the test-hooks build. T-8: the editor opens a new
 // design fitted to the canvas (FR-9); resizing the canvas and changing the pixel ratio keep
 // the page point at its center (FR-10), and the backing size follows (TR-4). Where the
-// browser has graphics, the engine draws the artboard on the pasteboard.
+// browser has graphics, the engine draws the artboard on the pasteboard. T-12: Ctrl+wheel,
+// a plain wheel, Space-drag and middle-button drag over the canvas zoom and pan without
+// zooming or scrolling the page (FR-4, FR-5, TR-2).
 import { expect, type Page, test } from "./fixtures";
 import { decodePng } from "./png";
 
@@ -149,4 +151,72 @@ test("the engine draws the artboard on the theme's pasteboard", async ({ page })
       return { center: at(image.width / 2, image.height / 2), corner: at(4, 4) };
     })
     .toEqual({ center: [255, 255, 255], corner: expected });
+});
+
+/** Whether the browser zoomed or scrolled the page itself. */
+async function pageMoved(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      (window.visualViewport?.scale ?? 1) !== 1 ||
+      window.scrollX !== 0 ||
+      window.scrollY !== 0 ||
+      document.documentElement.scrollTop !== 0,
+  );
+}
+
+test("t12 wheel and drags over the canvas zoom and pan it, not the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const fitted = await openEditor(page);
+  const host = page.getByRole("main", { name: "Canvas" });
+  const box = await host.boundingBox();
+  if (box === null) throw new Error("no canvas host");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+
+  // Ctrl+wheel zooms in about the pointer.
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await page.waitForFunction(
+    (zoom) => (window.chromavelTestHooks?.viewport().zoom ?? 0) > zoom,
+    fitted.zoom,
+  );
+  expect(await pageMoved(page)).toBe(false);
+
+  // A plain wheel pans vertically.
+  const zoomed = await view(page);
+  await page.mouse.wheel(0, 100);
+  await page.waitForFunction(
+    (top) => window.chromavelTestHooks?.viewport().origin[1] !== top,
+    zoomed.origin[1],
+  );
+  const scrolled = await view(page);
+  expect(scrolled.origin[1]).toBeGreaterThan(zoomed.origin[1]);
+  expect(scrolled.zoom).toBe(zoomed.zoom);
+  expect(await pageMoved(page)).toBe(false);
+
+  // Space-drag pans by the pointer's movement.
+  await host.focus();
+  await page.keyboard.down("Space");
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 30, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  // Each move is a message: wait for the last one's view.
+  const expected = (left: number, top: number) =>
+    expect
+      .poll(async () => {
+        const { origin } = await view(page);
+        return Math.hypot(origin[0] - left, origin[1] - top);
+      })
+      .toBeLessThan(1e-6);
+  await expected(scrolled.origin[0] - 40 / scrolled.zoom, scrolled.origin[1] - 30 / scrolled.zoom);
+
+  // So does the middle button.
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up({ button: "middle" });
+  await expected(scrolled.origin[0], scrolled.origin[1]);
+  expect(await pageMoved(page)).toBe(false);
 });

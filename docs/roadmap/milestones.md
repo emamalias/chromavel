@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 15 |
+| v0.1 (MVP) | 29 | 16 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.1 (viewport navigation): [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) approved (T-0070) and being implemented in T-0171 – T-0175, with the input-latency spike (T-0023). M2.9 (hit testing and spatial queries) is done: point queries (T-0054), and rectangle queries with the property and performance tests (T-0170), in `chromavel-core::hit` ([SPEC-ENG-005](../specifications/engine/hit-testing.md)).
+**Next milestone:** M3.2 (tool system and input pipeline): SPEC-EDT-003 is to be written (T-0060), then implemented (T-0071). M3.1 (viewport navigation) is done: the editor draws in the engine's worker, zooms and pans by wheel, pinch, drag, keyboard, menus and the status bar, and input reaches the screen within NFR-02 through the worker, so ADR-005 is accepted ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md)).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -59,7 +59,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | In progress |
+| M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Done |
 | M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | SPEC-EDT-003 (planned) | Not started |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.1 | Done: golden scenes at 37% and 333% (T-0175); every acceptance criterion verified. The compositor's browser goldens through the session and the removal of the rendering spike and its harness moved to T-0177 (TD-24, TD-35, TD-37, TD-42). |
 | 2026-12-17 | M3.1 | OQ-04 resolved: input reaches the screen in 40 ms (Chromium) and 34 ms (Firefox) at the 95th percentile through the worker, within NFR-02; ADR-005 accepted (T-0023). |
 | 2026-12-17 | M3.1 | Zoom from the keyboard, the View menu and the status bar's zoom field and menu; the arrow and page keys pan the focused canvas, which is a described `application` for assistive technology (T-0174, SPEC-EDT-001 T-7, T-11). |
 | 2026-12-17 | M3.1 | Wheel, trackpad pinch, Space-drag, middle-button and two-finger touch zoom and pan the canvas, without zooming or scrolling the page (T-0173, SPEC-EDT-001 T-12). |

@@ -40,11 +40,11 @@ flowchart LR
 - **Testing:** engine tests for anchor-preserving zoom math; end-to-end tests for each gesture and command; golden image at fractional zoom.
 - **Performance:** [NFR-01](../product/non-functional-requirements.md#interaction) and NFR-02 on the reference document.
 - **Acceptance criteria:**
-  - [ ] The point under the cursor stays fixed while zooming.
-  - [ ] Fit commands frame their target with consistent padding.
-  - [ ] Resizing the window or moving between displays with different pixel ratios keeps rendering sharp.
-  - [ ] Every viewport action has a keyboard equivalent.
-  - [ ] Measured latency meets NFR-02 or the documented fallback is adopted.
+  - [x] The point under the cursor stays fixed while zooming. Verified 2026-12-17 (SPEC-EDT-001 T-1, T-6, T-12).
+  - [x] Fit commands frame their target with consistent padding. Verified 2026-12-17 (T-3, T-6, T-7).
+  - [x] Resizing the window or moving between displays with different pixel ratios keeps rendering sharp. Verified 2026-12-17 (T-8, T-9).
+  - [x] Every viewport action has a keyboard equivalent. Verified 2026-12-17 (T-7, T-11).
+  - [x] Measured latency meets NFR-02 or the documented fallback is adopted. Verified 2026-12-17: 40 ms (Chromium) and 34 ms (Firefox) at the 95th percentile on Linux; NFR-01 on the reference document waits for T-0091.
 - **Complexity:** Medium
 
 ## M3.2 — Tool system and input pipeline

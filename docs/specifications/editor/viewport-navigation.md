@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.1](../../roadmap/phase-03-editor.md#m31--viewport-navigation) |
 | **Features** | ED-03 |
 | **Priority** | P0 |
@@ -175,12 +175,12 @@ Viewport commands without a document succeed and change only the canvas size. `Z
 
 ## 11. Acceptance criteria
 
-- [ ] The point under the cursor stays fixed during wheel and pinch zoom.
-- [ ] All zoom commands and shortcuts work and are listed in the zoom menu.
-- [ ] Fit commands frame their targets with the specified padding.
-- [ ] Rendering stays sharp after resize and pixel-ratio changes.
+- [x] The point under the cursor stays fixed during wheel and pinch zoom. Verified 2026-12-17: T-1 (property test) and the T-6 session tests of the modifier wheel and pinch; T-12 in Chromium and Firefox drives the wheel through the canvas host.
+- [x] All zoom commands and shortcuts work and are listed in the zoom menu. Verified 2026-12-17: T-7 in Chromium and Firefox (each shortcut, the View menu, the status bar's field and menu) and `ZoomControl.test.tsx`.
+- [x] Fit commands frame their targets with the specified padding. Verified 2026-12-17: T-3 and the T-6 fit-command tests; T-7 fits all and the artboard in the browser.
+- [x] Rendering stays sharp after resize and pixel-ratio changes. Verified 2026-12-17: T-8 (the backing size follows the canvas and a doubled pixel ratio, in Chromium; resizing in Chromium and Firefox), T-9 at 37% and 333% and the existing high-DPI goldens on the software adapter.
 - [x] The latency measurement is recorded; ADR-005 is confirmed or the fallback adopted and documented. Verified 2026-12-17: the [latency report](../../architecture/technical-decisions.md#latency-report-m31-2026-12-17) from T-10 in Chromium and Firefox on Linux; ADR-005 accepted.
-- [ ] Zoom and pan are fully operable by keyboard.
+- [x] Zoom and pan are fully operable by keyboard. Verified 2026-12-17: T-7 (shortcuts, arrow and page keys) and T-11 (the canvas reached with F6, the zoom field and its menu from the keyboard) in Chromium and Firefox.
 
 ## 12. Dependencies
 
@@ -193,7 +193,7 @@ Viewport commands without a document succeed and change only the canvas size. `Z
 
 ## 13. Implementation checklist
 
-Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half of 4 are T-0171; 3 and 8 are T-0172; the host half of 4, 5 and 9 are T-0173; 6 and 7 are T-0174; 10 is T-0023; 11 is spread over those tasks, with the golden scenes and the removal of the rendering spike in T-0175.
+Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half of 4 are T-0171; 3 and 8 are T-0172; the host half of 4, 5 and 9 are T-0173; 6 and 7 are T-0174; 10 is T-0023; 11 is spread over those tasks, with the golden scenes in T-0175; the compositor's browser goldens through the session and the removal of the rendering spike moved to T-0177.
 
 - [x] 1. `Viewport` type and math with tests T-1 – T-5.
 - [x] 2. Viewport commands and `ViewportState` view model.
@@ -205,7 +205,7 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half o
 - [x] 8. Initial fit on document open; the editor opens a new design until M3.11.
 - [x] 9. Suppression of browser gestures over the canvas.
 - [x] 10. Latency instrumentation and measurement report; ADR update (T-10).
-- [ ] 11. End-to-end, golden and accessibility tests; update statuses.
+- [x] 11. End-to-end, golden and accessibility tests; update statuses.
 
 ## Open questions
 
@@ -228,3 +228,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half o
 | 2026-12-17 | Steps 4 (host half), 5 and 9 done (T-0173): `apps/web/src/editor/canvas-input.ts` normalizes wheel events and Safari's gesture events, pans with Space-drag, the middle button and two touch points (which also pinch) under pointer capture, sets the hand cursors through `data-pan`, and suppresses page zoom, scrolling, overscroll, touch gestures and middle-button autoscroll over the canvas (`preventDefault`, `touch-action: none`, `overscroll-behavior: contain`). Space pans unless focus is in a text field or on a control that Space activates (a button, a menu item, an option). T-12 is in `apps/web/e2e/viewport.spec.ts` |
 | 2026-12-17 | Steps 6 and 7 done (T-0174): the zoom commands in the registry, the View menu and the status bar's "Zoom options" menu; a shortcut may name a physical key (`code`), so that Shift + digits fit on every layout, and a command may be suspended while focus is in a text field, so that typing "!" or "-" in a field does not zoom; the panning keys of FR-11 are handled on the focused canvas and sent as `PanBy`; the canvas host is the `main` landmark holding one focusable `application` element named "Canvas" with its description and a focus ring drawn over the canvas; the zoom field (`TextField`, added to `packages/ui`) shows the zoom from the `Viewport` view model and zooms to a typed percentage on Enter or blur, and Escape or invalid input restores it. T-7 and T-11 are in `apps/web/e2e/viewport.spec.ts` and `ZoomControl.test.tsx`; axe runs on the editor in `a11y.spec.ts`. Page Up and Page Down stop at the pan limit (FR-8) |
 | 2026-12-17 | Step 10 done (T-0023). `Host::now_ms` defaults to `None`; the browser host reads `performance.timeOrigin + performance.now()`. `input` messages carry an optional `time`, which `EngineClient.sendInput` takes as a second argument. In debug sessions `render_frame` reports `FrameStats` with a `DrawnFrame` outcome (`Complete` or `Refining`) after each drawn frame. Skipped frames report nothing and discard the input time they consumed. The test hooks collect the events (`takeFrameStats`). T-10 measures latency on the new design, because the reference document does not exist yet; frame times on it wait for T-0091. The report is in ADR-005; OQ-04 is resolved |
+| 2026-12-17 | Step 11 done and the specification implemented (T-0175). T-9 adds the golden scenes `viewport-37` and `viewport-333`, the shapes scene at 37% and 333%, drawn through the scene scripts' views; at 333% edges stay within two pixels. Running the compositor's browser goldens through the session, and removing the M1.4 spike and the compositor harness, moved to T-0177 under the maintainer's standing instruction of 2026-12-16: it needs scene scripts in the live session, exact views beyond the pan limit, and a read-back of the editor's canvas, none of which the viewport needs. TD-24, TD-35, TD-37 and TD-42 now name T-0177. All acceptance criteria verified |

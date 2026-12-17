@@ -1,0 +1,430 @@
+{
+  "description": "SPEC-EDT-001 T-9: the shapes scene (SPEC-VEC-001 T-4) at 37%, the whole artboard centered on the pasteboard; edges stay smooth at a zoom off the stops.",
+  "view": {
+    "origin": [-246, -246],
+    "zoom": 0.37
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "rect fill",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [8, 8, 8, 8]
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 6, 12],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "ellipse fill",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 46, 12],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "line fill",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [32, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 86, 28],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hexagon fill",
+          "kind": "shape",
+          "geometry": {
+            "type": "polygon",
+            "sides": 6
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 126, 12],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "star fill",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 5,
+            "inner_ratio": 0.45
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 166, 12],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "rect stroke",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [8, 8, 8, 8]
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 6, 76],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "ellipse stroke",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 46, 76],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "line stroke",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [32, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 86, 92],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hexagon stroke",
+          "kind": "shape",
+          "geometry": {
+            "type": "polygon",
+            "sides": 6
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 126, 76],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "star stroke",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 5,
+            "inner_ratio": 0.45
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 166, 76],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "rect both",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [8, 8, 8, 8]
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 6, 140],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "ellipse both",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 46, 140],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "line both",
+          "kind": "shape",
+          "geometry": {
+            "type": "line"
+          },
+          "size": [32, 0],
+          "transform": [1.0, 0.0, -0.0, 1.0, 86, 156],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hexagon both",
+          "kind": "shape",
+          "geometry": {
+            "type": "polygon",
+            "sides": 6
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 126, 140],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "star both",
+          "kind": "shape",
+          "geometry": {
+            "type": "star",
+            "points": 5,
+            "inner_ratio": 0.45
+          },
+          "size": [32, 32],
+          "transform": [1.0, 0.0, -0.0, 1.0, 166, 140],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": [0.1, 0.2, 0.6, 1]
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miter_limit": 4
+          }
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

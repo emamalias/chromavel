@@ -546,3 +546,37 @@ fn compositor_export_transparent() {
     assert_eq!((filled.width, filled.height), (100, 100));
     assert_eq!(pixel(&filled, 2, 2), [255, 255, 255, 255]);
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn viewport_at_37_percent() {
+    // SPEC-EDT-001 T-9: a zoom between stops draws the whole scene, scaled and smooth;
+    // the filled ellipse at page (62, 28) is at ((62 + 246) × 0.37, (28 + 246) × 0.37).
+    let image = check_scene("viewport-37", "viewport-37", SCENE_SIZE_PX, 1.0);
+    assert_near(
+        pixel(&image, 114, 101),
+        [242, 140, 26, 255],
+        2,
+        "filled ellipse",
+    );
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn viewport_at_333_percent_is_sharp() {
+    // SPEC-EDT-001 T-9: magnified 3.33×, the filled ellipse at page (62, 28) is at
+    // ((62 − 50) × 3.33, (28 − 10) × 3.33), and its edge is re-rasterized: a row
+    // through it crosses from white to orange within about two pixels.
+    let image = check_scene("viewport-333", "viewport-333", SCENE_SIZE_PX, 1.0);
+    assert_near(
+        pixel(&image, 40, 60),
+        [242, 140, 26, 255],
+        1,
+        "filled ellipse",
+    );
+    let blue: Vec<u8> = (0..SCENE_SIZE_PX)
+        .map(|x| pixel(&image, x, 60)[2])
+        .collect();
+    let partial = blue.iter().filter(|&&v| (40..=240).contains(&v)).count();
+    assert!(partial <= 6, "soft edges on row 60: {blue:?}");
+}

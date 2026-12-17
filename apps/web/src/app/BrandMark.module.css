@@ -35,15 +35,20 @@
     stroke: var(--color-mark-4);
   }
 
+  /* The outlined name: its cap height at 16 px, in the text color. */
   .wordmark {
-    font-size: var(--font-size-l);
-    font-weight: var(--font-weight-strong);
-    letter-spacing: -0.01em;
+    block-size: 0.75rem;
+    inline-size: auto;
+    fill: currentcolor;
   }
 
   @media (forced-colors: active) {
     .mark circle {
       stroke: CanvasText;
+    }
+
+    .wordmark {
+      fill: CanvasText;
     }
   }
 }

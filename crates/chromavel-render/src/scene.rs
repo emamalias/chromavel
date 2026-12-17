@@ -95,6 +95,9 @@ pub enum FrameOutcome {
     Skipped,
 }
 
+/// Width of an artboard's shadow in CSS pixels (`apps/web/DESIGN.md`).
+const SHADOW_SPREAD_PX: f64 = 12.0;
+
 /// Edge of one checkerboard cell in device pixels.
 const CHECKER_CELL_PX: f64 = 8.0;
 
@@ -223,6 +226,10 @@ impl Renderer {
         if let NodeKind::Artboard(artboard) = node.kind() {
             let bounds = to_pixels.transform_rect_bbox(artboard.size().to_rect());
             artboard_pixels = Some(bounds);
+            if pass.decorations {
+                // Beneath the artboard, which is built into its own layer after this.
+                self.push_shadow(layer, bounds.round(), visible);
+            }
             if bounds.overlaps(visible) {
                 match artboard.background() {
                     Some(Paint::Solid(color)) => {
@@ -454,6 +461,35 @@ impl Renderer {
                 opacity: 1.0,
             },
         });
+    }
+
+    /// The soft shadow of an artboard in screen mode, on the pasteboard around `bounds`
+    /// (FR-2): rings of one device pixel outside the outline, each fainter than the one
+    /// inside it, so nothing is drawn under the artboard itself.
+    fn push_shadow(&mut self, layer: usize, bounds: Rect, visible: Rect) {
+        let spread = (SHADOW_SPREAD_PX * self.size.device_pixel_ratio).round().max(1.0);
+        if !bounds.inflate(spread + 1.0, spread + 1.0).overlaps(visible) {
+            return;
+        }
+        let swatch = self.swatch(self.config.artboard_shadow);
+        let mut ring = 1.0;
+        while ring <= spread {
+            let fade = 1.0 - (ring - 0.5) / spread;
+            #[expect(clippy::cast_possible_truncation, reason = "an opacity in 0..=1")]
+            let opacity = (fade * fade) as f32;
+            let Rect { x0, y0, x1, y1 } = bounds.inflate(ring, ring);
+            for edge in [
+                Rect::new(x0 - 1.0, y0 - 1.0, x1 + 1.0, y0),
+                Rect::new(x0 - 1.0, y1, x1 + 1.0, y1 + 1.0),
+                Rect::new(x0 - 1.0, y0, x0, y1),
+                Rect::new(x1, y0, x1 + 1.0, y1),
+            ] {
+                if edge.overlaps(visible) {
+                    self.push_content(layer, swatch, unit_to(edge, Affine::IDENTITY), opacity);
+                }
+            }
+            ring += 1.0;
+        }
     }
 
     /// The one-device-pixel outline of an artboard in screen mode, just outside `bounds`.

@@ -2,4 +2,12 @@
 // that unused icons are not bundled (SPEC-EDT-010 TR-12). Add an icon here before using it.
 
 export type { LucideIcon as Icon } from "lucide-react";
-export { ChevronDown, PanelLeft, PanelRight, Plus, Trash2 } from "lucide-react";
+export {
+  ChevronDown,
+  Layers,
+  PanelLeft,
+  PanelRight,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";

@@ -47,7 +47,7 @@ test("t10 panels toggle from the keyboard and F6 skips collapsed panels", async 
   const layers = page.getByRole("button", { name: "Layers panel" });
   await expect(layers).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("F6");
-  // From the menu bar's toolbar, Tab reaches the panel toggles.
+  // From the menu bar, Tab reaches the Layers item of the rail.
   while (!(await layers.evaluate((element) => element === document.activeElement))) {
     await page.keyboard.press("Tab");
   }
@@ -55,7 +55,7 @@ test("t10 panels toggle from the keyboard and F6 skips collapsed panels", async 
   await expect(layers).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("complementary", { name: "Layers" })).toHaveCount(0);
 
-  await page.keyboard.press("F6");
+  // Focus stays on the rail; the next region is the canvas.
   await page.keyboard.press("F6");
   expect((await focusedRegion(page)).region).toEqual(["main", "Canvas"]);
 

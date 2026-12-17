@@ -35,6 +35,11 @@
     outline-offset: var(--focus-ring-offset);
   }
 
+  /* A screen's heading takes focus on navigation (FR-6); its ring follows the radii. */
+  :is(h1, h2):focus-visible {
+    border-radius: var(--radius-s);
+  }
+
   /* Reduced motion (FR-23); important in the lowest layer wins over every later layer. */
   @media (prefers-reduced-motion: reduce) {
     *,

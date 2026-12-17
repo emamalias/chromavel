@@ -26,6 +26,8 @@ export interface RegionProps {
   className?: string | undefined;
   /** For a region that is itself the control, such as the canvas host. */
   tabIndex?: number;
+  /** Draws the region in the dark theme whatever the page's theme (tokens.css). */
+  scheme?: "dark";
   ref?: Ref<HTMLElement>;
   children?: ReactNode;
 }
@@ -44,7 +46,7 @@ export function focusRegion(region: HTMLElement) {
   region.focus();
 }
 
-export function Region({ role, label, className, tabIndex, ref, children }: RegionProps) {
+export function Region({ role, label, className, tabIndex, scheme, ref, children }: RegionProps) {
   const objectRef = useObjectRef(ref);
   const focus = useCallback(() => {
     if (objectRef.current !== null) focusRegion(objectRef.current);
@@ -57,6 +59,7 @@ export function Region({ role, label, className, tabIndex, ref, children }: Regi
       ref={objectRef}
       className={className}
       {...(tabIndex === undefined ? {} : { tabIndex })}
+      {...(scheme === undefined ? {} : { "data-scheme": scheme })}
     >
       {children}
     </Element>

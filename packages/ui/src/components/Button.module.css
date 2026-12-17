@@ -76,6 +76,64 @@
     font-size: var(--font-size-l);
   }
 
+  /* Rail item: the icon above a short caption, in the editor's category rail. Selected,
+     the icon sits on the accent's tint and the caption takes the accent's weight. */
+  .rail {
+    flex-direction: column;
+    gap: var(--space-2);
+    inline-size: 100%;
+    min-block-size: 3.5rem;
+    padding: var(--space-2) var(--space-1);
+    border: 0;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-muted);
+    background: transparent;
+  }
+
+  .railIcon {
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2rem;
+    border-radius: var(--radius-m);
+    transition: background-color var(--motion-duration-short) var(--motion-easing);
+  }
+
+  .railCaption {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rail[data-hovered] {
+    color: var(--color-text);
+  }
+
+  .rail[data-hovered] .railIcon {
+    background: var(--color-hover);
+  }
+
+  .rail[data-pressed] .railIcon {
+    background: var(--color-pressed);
+  }
+
+  .button.rail[data-selected] {
+    border: 0;
+    color: var(--color-text);
+    background: transparent;
+  }
+
+  .rail[data-selected] .railIcon {
+    color: var(--color-accent);
+    background: var(--color-selected);
+  }
+
+  .rail[data-selected] .railCaption {
+    font-weight: var(--font-weight-strong);
+  }
+
   /* ToggleButton: the selected state is marked by a background and an accent border, so
      that it stays distinguishable in forced-colors mode; the text keeps the contrast of
      text on the selected background (TR-3). */
@@ -92,6 +150,11 @@
 
     .button[data-selected] {
       border-color: Highlight;
+      color: HighlightText;
+      background: Highlight;
+    }
+
+    .rail[data-selected] .railIcon {
       color: HighlightText;
       background: Highlight;
     }

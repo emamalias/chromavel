@@ -38,3 +38,17 @@ test("t5 an icon toggle button is named by its label, with a tooltip, and can be
   await user.click(button);
   expect(onChange).not.toHaveBeenCalled();
 });
+
+test("t5 a rail toggle button shows its caption under the icon, named by its label", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(
+    <ToggleButton label="Layers panel" caption="Layers" icon={PanelLeft} onChange={onChange} />,
+  );
+  const button = screen.getByRole("button", { name: "Layers panel" });
+  expect(button.textContent).toBe("Layers");
+  await user.click(button);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  await expectNoAxeViolations();
+});

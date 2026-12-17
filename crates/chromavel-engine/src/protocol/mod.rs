@@ -14,6 +14,7 @@
 
 mod bridge;
 mod host;
+mod input;
 mod view_model;
 mod viewport;
 
@@ -26,6 +27,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
+pub use input::{Cursor, Modifiers, PointerButton, PointerType, ToolState};
 pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
@@ -343,6 +345,12 @@ pub enum Command {
     SetPasteboard {
         /// The color around artboards on the canvas.
         color: Color,
+    },
+    /// Makes a registered tool active (SPEC-EDT-003 FR-14): editor state, not
+    /// undoable, allowed in read-only sessions. Interrupts a gesture in progress.
+    SetTool {
+        /// The tool's ID, such as `chromavel.tool.hand`.
+        tool: String,
     },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
@@ -980,6 +988,10 @@ pub mod codes {
     pub const NO_INTERACTION: &str = "session.no_interaction";
     /// A document-changing command in a read-only session (FR-12).
     pub const READ_ONLY: &str = "session.read_only";
+    /// `SetTool` names a tool that is not registered (SPEC-EDT-003).
+    pub const TOOL_NOT_FOUND: &str = "tool.not_found";
+    /// A tool is registered under an ID already registered (SPEC-EDT-003).
+    pub const TOOL_DUPLICATE: &str = "tool.duplicate";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

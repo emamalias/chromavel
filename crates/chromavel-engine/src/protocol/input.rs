@@ -1,0 +1,96 @@
+//! Tool input on the wire (SPEC-EDT-003 sections 6 and 7): the parts of pointer
+//! and key events, the cursor and the `Tool` view model.
+
+use serde::{Deserialize, Serialize};
+
+/// Modifier keys held during an input event. Absent fields are `false`.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Modifiers {
+    /// Shift.
+    #[serde(skip_serializing_if = "is_false")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub shift: bool,
+    /// Alt (Option on Apple platforms).
+    #[serde(skip_serializing_if = "is_false")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub alt: bool,
+    /// The platform's command modifier: Ctrl, or Cmd on Apple platforms.
+    #[serde(rename = "mod", skip_serializing_if = "is_false")]
+    #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+    pub command: bool,
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if passes a reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// The button a pointer event is about.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PointerButton {
+    /// The main button: left mouse button, pen tip, touch contact.
+    Primary,
+    /// The middle button or wheel press.
+    Middle,
+    /// The secondary button: right mouse button, pen barrel button.
+    Secondary,
+    /// Any other button.
+    Other,
+}
+
+/// The kind of device a pointer event comes from.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PointerType {
+    /// A mouse or trackpad.
+    Mouse,
+    /// A pen or stylus.
+    Pen,
+    /// A touch contact.
+    Touch,
+}
+
+/// The pointer's cursor over the canvas; serialized as the CSS cursor name.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Cursor {
+    /// The arrow.
+    #[default]
+    Default,
+    /// A pointing hand.
+    Pointer,
+    /// An open hand.
+    Grab,
+    /// A closed hand.
+    Grabbing,
+    /// A crosshair.
+    Crosshair,
+    /// Four arrows.
+    Move,
+    /// A text caret.
+    Text,
+    /// A forbidden sign.
+    NotAllowed,
+}
+
+/// The `Tool` view model (SPEC-EDT-003 section 6).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolState {
+    /// The registered tools' IDs, in registration order.
+    pub tools: Vec<String>,
+    /// The active tool.
+    pub active: String,
+    /// The tool in charge: the temporary tool while one applies, else `active`.
+    pub current: String,
+    /// The cursor over the canvas.
+    pub cursor: Cursor,
+}

@@ -22,6 +22,7 @@ import {
   type HostRequest,
   type LayerRow,
   PROTOCOL_VERSION,
+  type ToolState,
   type ViewModelPatch,
 } from "./generated/protocol";
 
@@ -451,6 +452,22 @@ describe("t7 view models", () => {
     );
     expect(client.viewModels.selection.getState().state.ids).toEqual([a.id]);
     expect(client.viewModels.layerTree.getState().revision).toBe(0);
+  });
+
+  test("the tool model (SPEC-EDT-003) is kept as sent", () => {
+    const { client, transport } = readyClient();
+    expect(client.viewModels.tool.getState().state.cursor).toBe("default");
+    const state: ToolState = {
+      tools: ["chromavel.tool.hand"],
+      active: "chromavel.tool.hand",
+      current: "chromavel.tool.hand",
+      cursor: "grabbing",
+    };
+    transport.reply(event({ model: "Tool", revision: 1, state }));
+    expect(client.viewModels.tool.getState()).toEqual({ revision: 1, state });
+    // A repeated revision is ignored.
+    transport.reply(event({ model: "Tool", revision: 1, state: { ...state, cursor: "grab" } }));
+    expect(client.viewModels.tool.getState().state.cursor).toBe("grabbing");
   });
 
   test("a failed snapshot lets the next gap ask again", async () => {

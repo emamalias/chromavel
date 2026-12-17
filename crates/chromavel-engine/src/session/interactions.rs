@@ -6,6 +6,10 @@
 //! restores the state at begin. Any document-changing command, `Undo`, `Redo`
 //! or `BeginInteraction` first commits the active interaction; `Select` and
 //! queries do not.
+//!
+//! The interaction belongs either to a client, which names it by an ID of its
+//! choosing, or to the tool driving a gesture (SPEC-EDT-003 FR-16), which acts
+//! through its `ToolContext`.
 
 use chromavel_core::{Interaction, NodeId, PropPatch, Transaction, TransactionId};
 
@@ -13,10 +17,19 @@ use super::errors::{no_document, op_error};
 use super::{CommandKind, ResolveContext, Session};
 use crate::protocol::{Command, CommandOutcome, EngineError, Severity, codes};
 
-/// The active interaction and the ID the client chose for it.
+/// Who began the active interaction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Owner {
+    /// A client, with the ID it chose.
+    Client(u32),
+    /// The tool driving the current gesture.
+    Tool,
+}
+
+/// The active interaction and its owner.
 #[derive(Debug)]
 pub(super) struct Active {
-    id: u32,
+    owner: Owner,
     interaction: Interaction<Vec<NodeId>>,
 }
 
@@ -56,10 +69,85 @@ impl Session {
         }
         self.commit_active();
         self.interaction = Some(Active {
-            id,
+            owner: Owner::Client(id),
             interaction: Interaction::begin(self.selection.clone()),
         });
         Ok(CommandOutcome::default())
+    }
+
+    /// A tool begins its interaction: commits the active one first. Fails
+    /// without a document and in read-only sessions.
+    pub(super) fn begin_tool_interaction(&mut self) -> Result<(), EngineError> {
+        if self.document.is_none() {
+            return Err(no_document());
+        }
+        if self.config.read_only {
+            return Err(super::errors::read_only());
+        }
+        self.commit_active();
+        self.interaction = Some(Active {
+            owner: Owner::Tool,
+            interaction: Interaction::begin(self.selection.clone()),
+        });
+        Ok(())
+    }
+
+    /// Replaces the preview of the tool's interaction with `ops`.
+    pub(super) fn preview_tool_interaction(
+        &mut self,
+        ops: Vec<chromavel_core::Op>,
+        label: chromavel_core::Label,
+    ) -> Result<(), EngineError> {
+        let active = self
+            .interaction
+            .as_mut()
+            .filter(|active| active.owner == Owner::Tool)
+            .ok_or_else(no_interaction)?;
+        let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let tx = Transaction {
+            id: TransactionId::generate(&mut self.ids),
+            origin: chromavel_core::Origin {
+                actor: self.actor,
+                session: self.id,
+                kind: chromavel_core::OriginKind::User,
+            },
+            base_revision: doc.revision(),
+            ops,
+            label,
+            undoable: true,
+        };
+        let changes = active
+            .interaction
+            .update(doc, tx, &mut self.ids)
+            .map_err(|error| op_error(&error))?;
+        self.render_changes(&changes);
+        Ok(())
+    }
+
+    /// Whether the active interaction is a tool's.
+    pub(super) fn tool_interaction_active(&self) -> bool {
+        self.interaction
+            .as_ref()
+            .is_some_and(|active| active.owner == Owner::Tool)
+    }
+
+    /// Commits the tool's interaction, if it is active: one history step.
+    pub(super) fn commit_tool_interaction(&mut self) {
+        if self.tool_interaction_active() {
+            self.commit_active();
+        }
+    }
+
+    /// Reverts the tool's interaction, if it is active; records nothing
+    /// (SPEC-EDT-003 FR-17).
+    pub(super) fn cancel_tool_interaction(&mut self) {
+        if !self.tool_interaction_active() {
+            return;
+        }
+        if let (Some(active), Some(doc)) = (self.interaction.take(), self.document.as_mut()) {
+            let changes = active.cancel(doc, &mut self.ids);
+            self.render_changes(&changes);
+        }
     }
 
     /// `UpdateInteraction`: replaces the preview with `SetProps` of `patch`
@@ -74,7 +162,7 @@ impl Session {
         let active = self
             .interaction
             .as_mut()
-            .filter(|active| active.id == id)
+            .filter(|active| active.owner == Owner::Client(id))
             .ok_or_else(no_interaction)?;
         let doc = self.document.as_mut().ok_or_else(no_document)?;
         let resolver = self
@@ -134,7 +222,7 @@ impl Session {
     /// The active interaction if it is `id`, removed from the session.
     fn take_active(&mut self, id: u32) -> Result<Active, EngineError> {
         match self.interaction.take() {
-            Some(active) if active.id == id => Ok(active),
+            Some(active) if active.owner == Owner::Client(id) => Ok(active),
             other => {
                 self.interaction = other;
                 Err(no_interaction())

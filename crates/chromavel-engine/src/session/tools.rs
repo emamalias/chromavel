@@ -1,0 +1,533 @@
+//! Tools and the input pipeline (SPEC-EDT-003).
+//!
+//! Pointer and key input passes through the gesture recognizer
+//! (`session::gestures`) and reaches the tool in charge as [`ToolInput`]: the
+//! temporary tool while one applies (FR-15), otherwise the active tool. Tools
+//! are registered instances; the session names none of them. A tool changes the
+//! document only through its interaction, which the session cancels itself on
+//! Escape and cancelled pointers (FR-17) and commits when a command interrupts
+//! the gesture (FR-18).
+
+mod hand;
+
+use chromavel_core::{
+    Document, HitOptions, HitScope, Label, NodeId, Op, PageId, Point, Vec2, tolerance_from_screen,
+};
+
+pub use hand::HandTool;
+
+use super::Session;
+use super::gestures::{Gesture, Gestures, Press};
+use super::viewport::{Viewport, finite_point};
+use crate::protocol::{
+    Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, Severity, ToolState,
+    codes,
+};
+
+/// Hit-test tolerance of [`ToolContext::hit`], CSS px.
+pub const HIT_TOLERANCE: f64 = 4.0;
+
+/// A trigger that hands input to a tool temporarily (FR-15).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trigger {
+    /// Space held.
+    Space,
+    /// A gesture with the middle button.
+    MiddleButton,
+}
+
+/// Input for a tool (SPEC-EDT-003 section 6). Positions are canvas CSS px.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ToolInput {
+    /// The pointer moved with no gesture in progress.
+    Hover {
+        /// The pointer.
+        position: Point,
+        /// Modifier keys.
+        modifiers: Modifiers,
+    },
+    /// The pointer left the canvas.
+    Leave,
+    /// A gesture began.
+    Press {
+        /// The pointer.
+        position: Point,
+        /// Primary or middle.
+        button: PointerButton,
+        /// Modifier keys.
+        modifiers: Modifiers,
+        /// The device.
+        pointer_type: PointerType,
+        /// 0 – 1.
+        pressure: f64,
+        /// 1 for a single press, 2 for the second of a series, …
+        click_count: u32,
+    },
+    /// The pointer moved past the drag threshold.
+    DragStart {
+        /// The press position.
+        start: Point,
+        /// The pointer.
+        position: Point,
+        /// Modifier keys.
+        modifiers: Modifiers,
+    },
+    /// The pointer moved while dragging.
+    Drag {
+        /// The press position.
+        start: Point,
+        /// The pointer.
+        position: Point,
+        /// Earlier positions since the previous `Drag`, oldest first.
+        coalesced: Vec<Point>,
+        /// Modifier keys.
+        modifiers: Modifiers,
+    },
+    /// The button was released after a drag; the gesture ends.
+    DragEnd {
+        /// The press position.
+        start: Point,
+        /// The pointer.
+        position: Point,
+        /// Modifier keys.
+        modifiers: Modifiers,
+    },
+    /// The button was released before the drag threshold; the gesture ends.
+    Click {
+        /// The pointer.
+        position: Point,
+        /// Modifier keys.
+        modifiers: Modifiers,
+        /// The press's click count.
+        click_count: u32,
+    },
+    /// The modifier keys changed during a gesture or hover.
+    Modifiers {
+        /// Modifier keys now.
+        modifiers: Modifiers,
+    },
+    /// A key the session does not handle itself.
+    Key {
+        /// `KeyboardEvent.key`.
+        key: String,
+        /// `KeyboardEvent.code`.
+        code: String,
+        /// Modifier keys.
+        modifiers: Modifiers,
+        /// An auto-repeat.
+        repeat: bool,
+        /// Pressed (`true`) or released.
+        down: bool,
+    },
+}
+
+/// An editing tool (SPEC-EDT-003 section 6).
+pub trait Tool: std::fmt::Debug {
+    /// Namespaced, stable ID, such as `chromavel.tool.hand`.
+    fn id(&self) -> &str;
+
+    /// The temporary triggers this tool answers (FR-15).
+    fn triggers(&self) -> &[Trigger] {
+        &[]
+    }
+
+    /// One gesture or key input.
+    fn on_input(&mut self, ctx: &mut ToolContext<'_>, input: &ToolInput);
+
+    /// The cursor for the tool's state and hover target.
+    fn cursor(&self) -> Cursor;
+
+    /// The gesture ended without the tool: cancelled (the session reverted the
+    /// interaction) or interrupted (the session committed it). Drop gesture state.
+    fn cancel(&mut self);
+}
+
+/// What a tool may read.
+#[derive(Clone, Copy, Debug)]
+pub struct ToolView<'a> {
+    /// The document, if one is open.
+    pub document: Option<&'a Document>,
+    /// The page the canvas shows.
+    pub page: Option<PageId>,
+    /// The selection, in back-to-front document order.
+    pub selection: &'a [NodeId],
+    /// The view of the canvas.
+    pub viewport: &'a Viewport,
+}
+
+/// What a tool may do: lent to [`Tool::on_input`] for one input.
+pub struct ToolContext<'a> {
+    session: &'a mut Session,
+}
+
+impl std::fmt::Debug for ToolContext<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ToolContext")
+            .finish_non_exhaustive()
+    }
+}
+
+impl ToolContext<'_> {
+    /// The document, selection and viewport.
+    #[must_use]
+    pub fn view(&self) -> ToolView<'_> {
+        self.session.tool_view()
+    }
+
+    /// The nodes of the shown page under a canvas point, front to back, at
+    /// `scope`, within [`HIT_TOLERANCE`] CSS px (SPEC-ENG-005).
+    #[must_use]
+    pub fn hit(&self, position: Point, scope: HitScope) -> Vec<NodeId> {
+        let session = &*self.session;
+        let Some(doc) = session.document.as_ref() else {
+            return Vec::new();
+        };
+        let Some(&page) = doc.pages().first() else {
+            return Vec::new();
+        };
+        let view = session.navigation.view();
+        let options = HitOptions::new(tolerance_from_screen(HIT_TOLERANCE, view.zoom), scope);
+        let extents = session.typesetter.extents(doc);
+        doc.hit_point(page, view.screen_to_page(position), options, &extents)
+    }
+
+    /// Moves the page by `delta` CSS px, within the pan limit (SPEC-EDT-001 FR-8).
+    pub fn pan_by(&mut self, delta: Vec2) {
+        self.session.pan(delta);
+    }
+
+    /// Multiplies the zoom by `factor` about the canvas point `anchor`.
+    pub fn zoom_about(&mut self, anchor: Point, factor: f64) {
+        self.session.zoom_at(anchor, factor);
+    }
+
+    /// Begins the tool's interaction, committing any active one.
+    ///
+    /// # Errors
+    ///
+    /// `session.no_document` without a document; `session.read_only` in a
+    /// read-only session.
+    pub fn begin_interaction(&mut self) -> Result<(), EngineError> {
+        self.session.begin_tool_interaction()
+    }
+
+    /// Replaces the interaction's preview with `ops`, resolved against the
+    /// state at begin.
+    ///
+    /// # Errors
+    ///
+    /// `session.no_interaction` if the tool has no interaction; the op error
+    /// otherwise, with the previous preview still applied.
+    pub fn preview(&mut self, ops: Vec<Op>, label: Label) -> Result<(), EngineError> {
+        self.session.preview_tool_interaction(ops, label)
+    }
+
+    /// Commits the interaction as one history entry.
+    pub fn commit_interaction(&mut self) {
+        self.session.commit_tool_interaction();
+    }
+
+    /// Reverts the interaction; records nothing.
+    pub fn cancel_interaction(&mut self) {
+        self.session.cancel_tool_interaction();
+    }
+}
+
+/// The registered tools and the state of the input pipeline.
+#[derive(Debug, Default)]
+pub(crate) struct Tools {
+    /// In registration order; `None` while lent to its own call.
+    entries: Vec<Option<Box<dyn Tool>>>,
+    ids: Vec<String>,
+    active: usize,
+    gestures: Gestures,
+    /// The tool driving the current gesture.
+    gesture_tool: Option<usize>,
+    /// Space is held.
+    space: bool,
+}
+
+impl Tools {
+    /// The first registered tool declaring `trigger`.
+    fn triggered(&self, trigger: Trigger) -> Option<usize> {
+        self.entries.iter().position(|entry| {
+            entry
+                .as_ref()
+                .is_some_and(|tool| tool.triggers().contains(&trigger))
+        })
+    }
+
+    /// The tool in charge: the gesture's, else the Space tool while Space is
+    /// held, else the active tool. `None` with no tool registered.
+    fn current(&self) -> Option<usize> {
+        if self.entries.is_empty() {
+            return None;
+        }
+        self.gesture_tool
+            .or_else(|| {
+                (self.space && !self.gestures.pointer_down())
+                    .then(|| self.triggered(Trigger::Space))
+                    .flatten()
+            })
+            .or(Some(self.active))
+    }
+
+    /// The `Tool` view model.
+    pub(crate) fn state(&self) -> ToolState {
+        let id = |index: usize| self.ids.get(index).cloned().unwrap_or_default();
+        let current = self.current();
+        ToolState {
+            tools: self.ids.clone(),
+            active: id(self.active),
+            current: current.map(id).unwrap_or_default(),
+            cursor: current
+                .and_then(|index| self.entries.get(index)?.as_ref())
+                .map_or(Cursor::Default, |tool| tool.cursor()),
+        }
+    }
+}
+
+/// The built-in tools, in registration order.
+pub(crate) fn register_builtin(tools: &mut Tools) {
+    let builtin: Vec<Box<dyn Tool>> = vec![Box::new(HandTool::default())];
+    for tool in builtin {
+        tools.ids.push(tool.id().to_owned());
+        tools.entries.push(Some(tool));
+    }
+}
+
+impl Session {
+    /// Adds a tool after the registered ones (FR-13). The first registered tool
+    /// is active at session start.
+    ///
+    /// # Errors
+    ///
+    /// `tool.duplicate` if a tool with the same ID is registered.
+    pub fn register_tool(&mut self, tool: Box<dyn Tool>) -> Result<(), EngineError> {
+        if self.tools.ids.iter().any(|id| id == tool.id()) {
+            return Err(EngineError::new(codes::TOOL_DUPLICATE, Severity::Error));
+        }
+        self.tools.ids.push(tool.id().to_owned());
+        self.tools.entries.push(Some(tool));
+        self.publish(false);
+        Ok(())
+    }
+
+    /// The `Tool` view model's state.
+    #[must_use]
+    pub fn tool_state(&self) -> ToolState {
+        self.tools.state()
+    }
+
+    /// What a tool may read.
+    fn tool_view(&self) -> ToolView<'_> {
+        ToolView {
+            document: self.document.as_ref(),
+            page: self
+                .document
+                .as_ref()
+                .and_then(|doc| doc.pages().first().copied()),
+            selection: &self.selection,
+            viewport: self.navigation.view(),
+        }
+    }
+
+    /// `SetTool` (FR-14): interrupts a gesture, then activates the tool.
+    pub(super) fn set_tool(&mut self, id: &str) -> Result<(), EngineError> {
+        let index = self
+            .tools
+            .ids
+            .iter()
+            .position(|known| known == id)
+            .ok_or_else(|| EngineError::new(codes::TOOL_NOT_FOUND, Severity::Error))?;
+        self.interrupt_gesture();
+        self.commit_active();
+        self.tools.active = index;
+        Ok(())
+    }
+
+    /// Ends a gesture in progress without its tool (FR-18): the rest of the
+    /// gesture is ignored and the tool drops its state. The interaction is left
+    /// to the caller, which commits or discards it.
+    pub(super) fn interrupt_gesture(&mut self) {
+        if !self.tools.gestures.in_gesture() {
+            return;
+        }
+        self.tools.gestures.abandon();
+        if let Some(index) = self.tools.gesture_tool.take()
+            && let Some(Some(tool)) = self.tools.entries.get_mut(index)
+        {
+            tool.cancel();
+        }
+    }
+
+    /// Cancels a gesture in progress (FR-17): reverts the tool's interaction
+    /// and tells the tool.
+    fn cancel_gesture(&mut self) {
+        self.tools.gestures.abandon();
+        self.cancel_tool_interaction();
+        if let Some(index) = self.tools.gesture_tool.take()
+            && let Some(Some(tool)) = self.tools.entries.get_mut(index)
+        {
+            tool.cancel();
+        }
+    }
+
+    /// Pointer, key and focus input (SPEC-EDT-003 FR-1 – FR-12).
+    pub(super) fn tool_event(
+        &mut self,
+        event: InputEvent,
+        time: Option<f64>,
+    ) -> Result<(), EngineError> {
+        let gestures = match event {
+            InputEvent::PointerDown {
+                pointer_id,
+                position,
+                button,
+                modifiers,
+                pointer_type,
+                pressure,
+                ..
+            } => {
+                let position = finite_point(position, "position")?;
+                let pressure = pressure
+                    .filter(|pressure| pressure.is_finite())
+                    .map_or(0.5, |pressure| pressure.clamp(0.0, 1.0));
+                self.tools.gestures.down(Press {
+                    pointer_id,
+                    position,
+                    button,
+                    modifiers,
+                    pointer_type,
+                    pressure,
+                    time,
+                })
+            }
+            InputEvent::PointerMove {
+                pointer_id,
+                position,
+                modifiers,
+                coalesced,
+                ..
+            } => {
+                let position = finite_point(position, "position")?;
+                let coalesced = coalesced
+                    .into_iter()
+                    .map(|point| finite_point(point, "coalesced"))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.tools
+                    .gestures
+                    .moved(pointer_id, position, modifiers, coalesced)
+            }
+            InputEvent::PointerUp {
+                pointer_id,
+                position,
+                modifiers,
+                ..
+            } => {
+                let position = finite_point(position, "position")?;
+                self.tools.gestures.up(pointer_id, position, modifiers)
+            }
+            InputEvent::PointerCancel { pointer_id } => self.tools.gestures.cancel(pointer_id),
+            InputEvent::PointerLeave { .. } => self.tools.gestures.leave(),
+            InputEvent::KeyDown {
+                key,
+                code,
+                modifiers,
+                repeat,
+            } => {
+                let mut gestures = self.tools.gestures.set_modifiers(modifiers);
+                if key == "Escape" && self.tools.gestures.in_gesture() {
+                    self.run_gestures(gestures);
+                    self.cancel_gesture();
+                    return Ok(());
+                }
+                if code == "Space" {
+                    if !repeat {
+                        self.tools.space = true;
+                    }
+                } else {
+                    gestures.push(Gesture::Tool(ToolInput::Key {
+                        key,
+                        code,
+                        modifiers,
+                        repeat,
+                        down: true,
+                    }));
+                }
+                gestures
+            }
+            InputEvent::KeyUp {
+                key,
+                code,
+                modifiers,
+            } => {
+                let mut gestures = self.tools.gestures.set_modifiers(modifiers);
+                if code == "Space" {
+                    self.tools.space = false;
+                } else {
+                    gestures.push(Gesture::Tool(ToolInput::Key {
+                        key,
+                        code,
+                        modifiers,
+                        repeat: false,
+                        down: false,
+                    }));
+                }
+                gestures
+            }
+            InputEvent::Blur => {
+                self.tools.space = false;
+                self.tools.gestures.set_modifiers(Modifiers::default())
+            }
+            InputEvent::Wheel { .. } | InputEvent::Pinch { .. } | InputEvent::Pan { .. } => {
+                Vec::new()
+            }
+        };
+        self.run_gestures(gestures);
+        Ok(())
+    }
+
+    /// Delivers recognized gestures to the tool in charge.
+    fn run_gestures(&mut self, gestures: Vec<Gesture>) {
+        for gesture in gestures {
+            match gesture {
+                Gesture::Cancelled => self.cancel_gesture(),
+                Gesture::Tool(input) => {
+                    if let ToolInput::Press { button, .. } = &input {
+                        let trigger = if *button == PointerButton::Middle {
+                            self.tools.triggered(Trigger::MiddleButton)
+                        } else if self.tools.space {
+                            self.tools.triggered(Trigger::Space)
+                        } else {
+                            None
+                        };
+                        self.tools.gesture_tool = trigger.or_else(|| self.tools.current());
+                    }
+                    let ends = matches!(input, ToolInput::DragEnd { .. } | ToolInput::Click { .. });
+                    if let Some(index) = self.tools.current() {
+                        self.deliver(index, &input);
+                    }
+                    if ends {
+                        self.tools.gesture_tool = None;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Lends the session to tool `index` for one input.
+    fn deliver(&mut self, index: usize, input: &ToolInput) {
+        let Some(mut tool) = self.tools.entries.get_mut(index).and_then(Option::take) else {
+            return;
+        };
+        tool.on_input(&mut ToolContext { session: self }, input);
+        if let Some(slot) = self.tools.entries.get_mut(index) {
+            *slot = Some(tool);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

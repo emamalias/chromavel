@@ -1,0 +1,38 @@
+//! Recorded input replays deterministically natively (SPEC-EDT-003 T-8). The
+//! same recording runs in WebAssembly (`chromavel-wasm/tests/input.rs`).
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "test helpers outside #[test] functions: a failure panics"
+)]
+
+#[path = "input/replay.rs"]
+mod replay;
+
+use chromavel_engine::protocol::{Bridge, ToEngine};
+use chromavel_engine::session::SequentialHost;
+use serde_json::Value;
+
+fn run() -> Vec<Value> {
+    let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+    replay::replay(&mut |message: Value| {
+        let message: ToEngine = serde_json::from_value(message).unwrap();
+        bridge
+            .handle(message)
+            .into_iter()
+            .map(|reply| serde_json::to_value(reply).unwrap())
+            .collect()
+    })
+}
+
+#[test]
+fn t8_recorded_input_replays_identically() {
+    let first = run();
+    let second = run();
+    assert_eq!(first, second);
+    // The recording reached the engine: no notice of malformed input.
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}

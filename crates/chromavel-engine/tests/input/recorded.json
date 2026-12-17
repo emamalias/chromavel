@@ -1,0 +1,484 @@
+{
+  "description": "SPEC-EDT-003 T-8: hand drags, a click series, the middle button, Space released mid-drag, Escape and a cancelled pointer mid-drag, a modifier wheel zoom and a coalesced drag, through the bridge.",
+  "messages": [
+    {
+      "kind": "init",
+      "protocol": 1,
+      "config": {}
+    },
+    {
+      "kind": "command",
+      "id": 1,
+      "command": {
+        "type": "NewDocument",
+        "name": "Recorded",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [1920, 1080]
+      }
+    },
+    {
+      "kind": "command",
+      "id": 2,
+      "command": {
+        "type": "SetCanvasSize",
+        "size": [800, 600],
+        "devicePixelRatio": 1,
+        "pixelSize": [800, 600]
+      }
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [300, 300],
+        "pointerType": "Mouse",
+        "buttons": 0
+      },
+      "time": 1008.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [300, 300],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1016.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [310.0, 305.0],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1024.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [320.0, 310.0],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1032.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [330.0, 315.0],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1040.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [340.0, 320.0],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1048.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [350.0, 325.0],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1056.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [360.0, 330.0],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1064.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [360, 330],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1072.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [200, 200],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1080.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [200, 200],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1088.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [201, 200],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1188.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [201, 200],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1196.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [400, 300],
+        "pointerType": "Mouse",
+        "button": "Middle",
+        "buttons": 4
+      },
+      "time": 1204.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [395.0, 287.5],
+        "pointerType": "Mouse",
+        "buttons": 4
+      },
+      "time": 1212.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [390.0, 275.0],
+        "pointerType": "Mouse",
+        "buttons": 4
+      },
+      "time": 1220.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [385.0, 262.5],
+        "pointerType": "Mouse",
+        "buttons": 4
+      },
+      "time": 1228.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [380.0, 250.0],
+        "pointerType": "Mouse",
+        "buttons": 4
+      },
+      "time": 1236.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [380, 250],
+        "pointerType": "Mouse",
+        "button": "Middle",
+        "buttons": 0
+      },
+      "time": 1244.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": " ",
+        "code": "Space"
+      },
+      "time": 1252.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [100, 100],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1260.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [120, 110],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1268.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyUp",
+        "key": " ",
+        "code": "Space"
+      },
+      "time": 1276.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [140, 120],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1284.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [140, 120],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1292.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [500, 400],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1300.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [520, 400],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1308.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "Escape",
+        "code": "Escape"
+      },
+      "time": 1316.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [600, 400],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1324.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [600, 400],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1332.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [500, 400],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1340.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [490, 380],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1348.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerCancel",
+        "pointerId": 1
+      },
+      "time": 1356.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "Wheel",
+        "delta": [0, -50],
+        "unit": "Pixels",
+        "position": [400, 300],
+        "zoomModifier": true,
+        "shift": false
+      },
+      "time": 1364.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [300, 300],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1372.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [320, 300],
+        "pointerType": "Mouse",
+        "buttons": 1,
+        "coalesced": [
+          [305, 300],
+          [310, 300],
+          [315, 300]
+        ]
+      },
+      "time": 1380.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [320, 300],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1388.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerLeave",
+        "pointerId": 1
+      },
+      "time": 1396.0
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "Blur"
+      },
+      "time": 1404.0
+    }
+  ],
+  "expect": {
+    "viewport": {
+      "zoom": 0.604531132590047,
+      "origin": [19.7921534200744, 98.29309659875469],
+      "visible": {
+        "x": 19.7921534200744,
+        "y": 98.29309659875469,
+        "width": 1323.3396211912002,
+        "height": 992.5047158934002
+      },
+      "canvasSize": [800.0, 600.0]
+    },
+    "tool": {
+      "tools": ["chromavel.tool.hand"],
+      "active": "chromavel.tool.hand",
+      "current": "chromavel.tool.hand",
+      "cursor": "grab"
+    }
+  }
+}

@@ -1,0 +1,193 @@
+//! SPEC-EDT-003 T-10 (TR-1): handling one input event takes under 1 ms on
+//! average on a 1,000-node document in a release build, with the hand tool and
+//! with a tool that previews a change on every move. Run by `just test-rust`.
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "test helpers outside #[test] functions: a failure panics"
+)]
+
+use std::time::Instant;
+
+use chromavel_engine::core::{
+    Affine, BlendMode, ExtensionMap, Label, NodeId, NodeKind, Op, ParentRef, PropPatch, ShapeData,
+    ShapeGeometry, Size,
+};
+use chromavel_engine::protocol::{
+    Command, Cursor, InputEvent, Modifiers, NewNode, PointerButton, PointerType, SelectMode,
+    SessionConfig,
+};
+use chromavel_engine::session::{SequentialHost, Session, Tool, ToolContext, ToolInput};
+
+/// Moves the selection's first node with the drag, previewing on every move.
+#[derive(Debug, Default)]
+struct PreviewTool {
+    target: Option<(NodeId, Affine)>,
+}
+
+impl Tool for PreviewTool {
+    fn id(&self) -> &str {
+        "test.tool.preview"
+    }
+
+    fn on_input(&mut self, ctx: &mut ToolContext<'_>, input: &ToolInput) {
+        match input {
+            ToolInput::DragStart { .. } => {
+                let view = ctx.view();
+                self.target = view
+                    .selection
+                    .first()
+                    .and_then(|&id| Some((id, view.document?.node(id)?.transform())));
+                if ctx.begin_interaction().is_err() {
+                    self.target = None;
+                }
+            }
+            ToolInput::Drag {
+                start, position, ..
+            } => {
+                if let Some((id, transform)) = self.target {
+                    let mut patch = PropPatch::default();
+                    patch.common.transform =
+                        Some(Affine::translate(*position - *start) * transform);
+                    ctx.preview(vec![Op::SetProps { id, patch }], Label::new("command.move"))
+                        .unwrap();
+                }
+            }
+            ToolInput::DragEnd { .. } => {
+                ctx.commit_interaction();
+                self.target = None;
+            }
+            _ => {}
+        }
+    }
+
+    fn cursor(&self) -> Cursor {
+        Cursor::Default
+    }
+
+    fn cancel(&mut self) {
+        self.target = None;
+    }
+}
+
+fn document() -> Session {
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    session
+        .register_tool(Box::<PreviewTool>::default())
+        .unwrap();
+    let artboard = session
+        .dispatch(Command::NewDocument {
+            name: "Perf".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [4000.0, 4000.0],
+            background: None,
+        })
+        .unwrap()
+        .created[0];
+    let mut first = None;
+    for index in 0..999_u32 {
+        let x = f64::from(index % 32) * 120.0;
+        let y = f64::from(index / 32) * 120.0;
+        let created = session
+            .dispatch(Command::InsertNode {
+                node: NewNode {
+                    name: format!("Shape {index}"),
+                    transform: [1.0, 0.0, 0.0, 1.0, x, y],
+                    opacity: 1.0,
+                    blend_mode: BlendMode::Normal,
+                    visible: true,
+                    locked: false,
+                    kind: NodeKind::Shape(ShapeData::new(
+                        ShapeGeometry::Rectangle {
+                            corner_radii: [0.0; 4],
+                        },
+                        Size::new(100.0, 100.0),
+                    )),
+                    extensions: ExtensionMap::new(),
+                },
+                parent: ParentRef::Node(artboard),
+                index: None,
+            })
+            .unwrap()
+            .created[0];
+        first.get_or_insert(created);
+    }
+    session
+        .dispatch(Command::Select {
+            ids: first.into_iter().collect(),
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [1600.0, 1000.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [1600, 1000],
+        })
+        .unwrap();
+    assert_eq!(session.document().unwrap().node_count(), 1_000);
+    session.drain_events();
+    session
+}
+
+fn pointer(kind: u8, x: f64) -> InputEvent {
+    let position = [50.0 + x, 50.0];
+    match kind {
+        0 => InputEvent::PointerDown {
+            pointer_id: 1,
+            position,
+            button: PointerButton::Primary,
+            buttons: 1,
+            modifiers: Modifiers::default(),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+        },
+        1 => InputEvent::PointerMove {
+            pointer_id: 1,
+            position,
+            buttons: 1,
+            modifiers: Modifiers::default(),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            coalesced: Vec::new(),
+        },
+        _ => InputEvent::PointerUp {
+            pointer_id: 1,
+            position,
+            button: PointerButton::Primary,
+            buttons: 0,
+            modifiers: Modifiers::default(),
+            pointer_type: PointerType::Mouse,
+        },
+    }
+}
+
+/// Mean milliseconds per event of a drag of `moves` moves.
+fn mean_ms(session: &mut Session, moves: u32) -> f64 {
+    let started = Instant::now();
+    session.handle_input(pointer(0, 0.0));
+    for index in 1..=moves {
+        session.handle_input(pointer(1, f64::from(index % 200)));
+        session.drain_events();
+    }
+    session.handle_input(pointer(2, 0.0));
+    session.drain_events();
+    started.elapsed().as_secs_f64() * 1_000.0 / f64::from(moves + 2)
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn t10_input_takes_under_one_millisecond_per_event() {
+    let mut session = document();
+    let hand = mean_ms(&mut session, 1_000);
+    session
+        .dispatch(Command::SetTool {
+            tool: "test.tool.preview".to_owned(),
+        })
+        .unwrap();
+    let preview = mean_ms(&mut session, 1_000);
+    println!("mean per event: hand {hand:.4} ms, previewing tool {preview:.4} ms");
+    assert!(hand < 1.0, "hand: {hand} ms per event");
+    assert!(preview < 1.0, "previewing tool: {preview} ms per event");
+}

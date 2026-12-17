@@ -42,6 +42,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-25 | Thai, Khmer, Lao and Myanmar text wraps between any two characters, not between words | v0.1 | Undecided |
 | KL-26 | Files added to a project archive by other tools are dropped when Chromavel saves it | v0.1 | Undecided |
 | KL-27 | When the canvas cannot draw, the editor shows an empty canvas without saying why | v0.1 | M3.11 (T-0176) |
+| KL-28 | Artboards cannot be selected by clicking the canvas | v0.1 | v0.2 (artboard labels, M3.14) |
 
 ## Details
 
@@ -274,6 +275,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Use a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.
 
 **Planned.** Engine notices are shown in M3.11 (T-0176).
+
+### KL-28 — Artboards cannot be selected by clicking the canvas
+
+**What you experience.** Clicking an artboard's background on the canvas clears the selection instead of selecting the artboard, and a marquee never selects artboards.
+
+**Why.** Clicking the background is how you deselect, and it starts a marquee; artboards are meant to be picked by their name label above the canvas ([SPEC-EDT-002](../specifications/editor/selection-and-transform.md) FR-6, FR-10), and the canvas does not draw labels yet.
+
+**What to do.** Select an element inside the artboard and press `Shift`+`Enter` to select its parent artboard, or use the layers panel (M3.7).
+
+**Planned.** Artboard labels arrive with multiple artboards in M3.14.
 
 ## Limitations for self-hosters and integrators
 

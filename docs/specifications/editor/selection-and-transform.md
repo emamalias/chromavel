@@ -2,51 +2,62 @@
 
 | | |
 | --- | --- |
-| **Status** | Draft |
+| **Status** | Approved |
 | **Milestone** | [M3.3](../../roadmap/phase-03-editor.md#m33--selection) (selection), [M3.4](../../roadmap/phase-03-editor.md#m34--transform-move-resize-rotate) (transform) |
-| **Features** | ED-06, ED-07, ED-08, PH-02 |
+| **Features** | ED-06, ED-07 (M3.3); ED-08, PH-02 (M3.4) |
 | **Priority** | P0 |
-| **Owner crates and packages** | `chromavel-engine` (select tool, selection, transform commands), `chromavel-render` (overlay) |
-| **Last updated** | 2026-12-15 |
+| **Owner crates and packages** | `chromavel-engine` (`session::selection`, the select tool in `session::tools::select`, transform commands), `chromavel-render` (overlay primitives), `apps/web/src/editor` (tool rail, announcements, menus) |
+| **Last updated** | 2026-12-17 |
 
 ## 1. Feature overview
 
-The select tool: choosing nodes on the canvas and moving, resizing, rotating and flipping them, by pointer, keyboard and command. This is the most used interaction in the product and sets the feel of the editor.
+The select tool: choosing nodes on the canvas and moving, resizing, rotating and flipping them, by pointer, keyboard and command. This is the most used interaction in the product and sets the feel of the editor. It is a tool of [SPEC-EDT-003](tool-system.md): it receives gestures and keys from the session, reads hit tests ([SPEC-ENG-005](../engine/hit-testing.md)), changes the selection through its context, changes the document only through its interaction, and draws its feedback as an overlay.
 
-Out of scope: snapping and smart guides (M3.13), skew and distort (M8.8), the tool infrastructure itself (SPEC-EDT-003), panel-based editing (SPEC-EDT-005, SPEC-EDT-006).
+M3.3 delivers selection: click, Shift-click, `Mod`-click, double-click into groups, select-behind, the marquee, keyboard selection, hover and selection outlines, and announcements. M3.4 delivers the transforms: moving, resize handles, rotation, nudging, flips and the numeric commands.
+
+Out of scope: snapping and smart guides (M3.13), skew and distort (M8.8), the tool infrastructure itself (SPEC-EDT-003), panel-based editing and the selection's common and mixed property values (SPEC-EDT-005, SPEC-EDT-006, M3.7 and M3.8), text editing on double-click or `Enter` (SPEC-TYP-002, M3.6), selecting artboards by clicking their name label (labels arrive with M3.14; until then artboards are selected from the layers panel or by keyboard, [KL-28](../../tasks/known-limitations.md#kl-28--artboards-cannot-be-selected-by-clicking-the-canvas)).
 
 ## 2. User stories
 
 - **US-1:** As a user, I click a thing to select it and drag it to move it.
-- **US-2:** As a user, I select several things with shift-click or a marquee and transform them together.
+- **US-2:** As a user, I select several things with Shift-click or a marquee and transform them together.
 - **US-3:** As a user, I resize from any handle, keep proportions with a modifier, and rotate from just outside a corner.
 - **US-4:** As a keyboard-only user, I can select, move, resize and rotate without a pointer.
 - **US-5:** As a user, each gesture is one undo step, and Escape cancels a gesture in progress.
+- **US-6:** As a user working inside groups, I double-click to reach a nested element and press Escape to come back out.
+- **US-7:** As a screen-reader user, I hear what is selected whenever the selection changes.
 
 ## 3. Functional requirements
+
+Positions are canvas CSS pixels unless stated otherwise. `Mod` is Ctrl, or Cmd on Apple platforms (SPEC-EDT-003 `Modifiers::command`).
 
 ### Selection (M3.3)
 
 | ID | Requirement |
 | --- | --- |
-| FR-1 | Selection is an ordered set of node IDs within one page, stored in document order when reported. It is editor state. |
-| FR-2 | A node and its ancestor or descendant must never both be selected; selecting one removes the other. |
-| FR-3 | **Selection scope:** by default a click selects the outermost group containing the hit node (the top-level child of the artboard, or of the pasteboard). Double-click enters the group and selects the next level down, repeatedly. `Mod`-click selects the deepest node directly. Escape moves the scope up one level, then clears the selection. |
-| FR-4 | Click on empty canvas or on an artboard background clears the selection. Artboards are selected by clicking their label or from the layers panel. |
-| FR-5 | Shift-click toggles the hit node in the selection. |
-| FR-6 | Dragging from empty canvas draws a marquee; nodes whose visual bounds intersect it are selected; holding `Alt` requires full containment. Shift adds to the existing selection. The marquee selects at the current scope level. |
-| FR-7 | Locked and hidden nodes are ignored by canvas selection. Locked nodes can be selected in the layers panel and then show a non-interactive outline. |
-| FR-8 | Repeated clicks at the same position without moving cycle to the node beneath (select-behind), also available as `Mod`+`[`. |
-| FR-9 | Keyboard: `Mod`+`A` selects all at the current scope; `Tab` and `Shift`+`Tab` move the selection to the next or previous sibling; `Enter` enters a group (or starts text editing on a text node); `Shift`+`Enter` selects the parent; `Escape` as in FR-3. |
-| FR-10 | Hovering a selectable node with the select tool shows a hover outline. |
-| FR-11 | The overlay shows an outline for each selected node following its exact shape box (rotated), and one bounding box with handles for the whole selection. |
-| FR-12 | Selection changes are announced to assistive technology with count and names (up to three names). |
+| FR-1 | The selection must be a set of node IDs, reported in back-to-front document order. It is editor state: not saved, not undoable by itself, allowed in read-only sessions. Each history entry records the selection before and after its transaction, and undo and redo restore it (SPEC-ENG-003). |
+| FR-2 | A node and one of its ancestors must never both be selected. When `Select` would leave both, the nodes the command names win over those already selected; among the nodes it names, the ancestor wins. |
+| FR-3 | **Scope.** The selection's scope is the parent of the selected nodes when they all share one parent and that parent is a group or a node of unknown kind; otherwise it is the top level. A click must select the hit node at the scope: at the top level, the page's direct child or, inside an artboard, the artboard's direct child (SPEC-ENG-005 `Top`); inside a scope, the scope's direct child holding the hit, or the top-level node for a hit outside the scope (`Within`). `Mod`-click must select the deepest hit node (`Deep`). |
+| FR-4 | A press with a click count of 2 or more, without modifiers, on a single selected group must select the group's direct child under the pointer, so that repeated double-clicks descend one level each. If nothing inside the group is hit, the selection does not change. |
+| FR-5 | Escape with no gesture in progress must select the scope node when the scope is a group, and otherwise clear the selection. |
+| FR-6 | A click where no selectable node is hit, or where the frontmost hit is an artboard's own rectangle (its background), must clear the selection, unless Shift is held. |
+| FR-7 | Shift-click must toggle the hit node (at the scope, or the deepest with `Mod`) in the selection; the other selected nodes stay selected. |
+| FR-8 | A press on an unselected node without Shift must replace the selection with that node at the press. A click (press and release without a drag) on a node of a multi-selection without Shift must reduce the selection to that node at the release. A press with Shift on an unselected node must add it at the press; a Shift-click on a selected node must remove it at the release. |
+| FR-9 | `Alt`-click must select the node behind (select-behind): among the nodes hit at the click position at the scope, front to back, the one after the frontmost selected one, wrapping round to the front. With none of them selected it selects the front one. |
+| FR-10 | A drag that starts where no selectable node is hit, or on an artboard's background, must draw a marquee from the press to the pointer and select, as it moves, the nodes at the scope (deepest with `Mod`) whose query bounds (SPEC-ENG-005 FR-22) intersect it, or lie entirely inside it with `Alt` held. Artboards are never selected by the marquee. With Shift held at the press, the result is added to the selection at the press. Escape or a cancelled pointer restores the selection at the press. The marquee's rectangle is drawn in the overlay. |
+| FR-11 | Locked and hidden nodes, and nodes with a locked or hidden ancestor, must be ignored by canvas selection, the marquee and keyboard traversal (they are not hit, SPEC-ENG-005 FR-8 and FR-21). `Select` accepts them, so that the layers panel can select them; a selected locked node is outlined like any other. |
+| FR-12 | **Keyboard.** With the select tool in charge and focus on the canvas: `Tab` and `Shift`+`Tab` must select the next or previous visible, unlocked sibling of the frontmost (for `Tab`) or backmost (for `Shift`+`Tab`) selected node, in document order, wrapping round; `Enter` must replace each selected container (group, artboard, unknown kind) by its visible, unlocked children, leaving other selected nodes selected; `Shift`+`Enter` must replace each selected node by its parent, unless the parent is a page; `Escape` as FR-5. With an empty selection these keys do nothing, and `Tab` moves focus out of the canvas. |
+| FR-13 | `SelectAll` (`Mod`+`A`, Edit menu) must select every visible, unlocked node at the scope: the scope's children, or at the top level the page's direct children that are not artboards and the direct children of its artboards. With no document it selects nothing. |
+| FR-14 | Hovering with the select tool and no gesture in progress must outline the node a click at that position would select (with the modifiers held), unless it is already selected. |
+| FR-15 | The overlay must outline each selected node along its oriented box: its geometry bounds in its own space (SPEC-ENG-001 `geometry_bounds`) mapped through its local-to-page transform and the viewport, so that the outline follows rotation, zoom and pan. When more than one node is selected it must also draw the selection's bounding box: the axis-aligned union of their visual bounds. When more than 200 nodes are selected, only the bounding box is drawn. |
+| FR-16 | Selection changes must be announced to assistive technology through the canvas's polite live region: the count and up to three names ("3 selected: Rectangle 1, Ellipse 2, Title"; "5 selected: Rectangle 1, Ellipse 2, Title and 2 more"; "Selection cleared"). Changes within 300 ms are announced once, with the final state. |
+| FR-17 | The select tool must be the first registered tool, and so the active tool at session start (SPEC-EDT-003 FR-13). Its cursor in M3.3 is the default arrow. |
 
 ### Transform (M3.4)
 
 | ID | Requirement |
 | --- | --- |
-| FR-20 | Dragging a selected node (or any hit node, which first becomes selected) past a 4 CSS px threshold moves the selection. `Shift` constrains to horizontal, vertical or 45° from the start point. `Alt`-drag duplicates and moves the copies. |
+| FR-20 | Dragging a selected node (or any hit node, which first becomes selected by FR-8) past the drag threshold moves the selection. `Shift` constrains to horizontal, vertical or 45° from the start point. `Alt`-drag duplicates and moves the copies. |
 | FR-21 | The selection box has eight resize handles. Dragging a handle resizes with the opposite handle (or edge) as the fixed anchor. `Shift` preserves aspect ratio; `Alt` resizes about the center; both combine. |
 | FR-22 | For a single node, the selection box is aligned with the node's rotation and resizing happens in the node's local axes. For multiple nodes, the box is axis-aligned in page space unless all share the same rotation, in which case it is aligned with them. |
 | FR-23 | Resizing a box-like node changes its `size` and position, not its scale (strokes, radii and font sizes unchanged). Resizing a group or a multi-selection scales each member's position and size about the anchor; rotated members under non-uniform scaling receive the closest size-and-transform result that keeps them undistorted when possible, and otherwise acquire scale in their transform. |
@@ -59,67 +70,89 @@ Out of scope: snapping and smart guides (M3.13), skew and distort (M8.8), the to
 | FR-30 | Commands: flip horizontal, flip vertical (about the selection center), rotate 90° clockwise and counter-clockwise, and numeric `MoveBy`, `ResizeTo`, `RotateBy`, `SetTransform`. |
 | FR-31 | During a gesture the overlay shows a readout: position delta while moving, size while resizing, angle while rotating. |
 | FR-32 | Each gesture is one interaction: live preview, one history entry on release, full revert on Escape or pointer cancel. |
-| FR-33 | Nodes whose ancestors are locked cannot be transformed. Transforming nodes in different parents is allowed; each stays in its parent. |
+| FR-33 | Nodes that are locked or whose ancestors are locked cannot be transformed. Transforming nodes in different parents is allowed; each stays in its parent. |
 | FR-34 | Handles keep a constant screen size. When the selection box is smaller than 24 CSS px in a dimension, edge handles on that axis are hidden and only corner handles remain; below 8 CSS px only moving is offered on canvas. |
 
 ## 4. Technical requirements
 
 | ID | Requirement |
 | --- | --- |
-| TR-1 | [NFR-01](../../product/non-functional-requirements.md#interaction) while dragging 20 nodes in the reference document; marquee over 1,000 nodes at 60 fps. |
+| TR-1 | [NFR-01](../../product/non-functional-requirements.md#interaction) while dragging 20 nodes in the reference document. A marquee over 1,000 nodes updates at 60 fps: handling one marquee move, with the selection's view model and overlay, takes under 2 ms on average in a native release build. |
 | TR-2 | Transform math is performed in page space with `f64` and converted to each node's parent space; resize followed by the inverse resize restores geometry within 1e-6. |
-| TR-3 | Handle and rotation-zone hit testing uses screen-space tolerances independent of zoom. |
-| TR-4 | Overlay lines are 1 device pixel wide and aligned to device pixels. |
-| TR-5 | All gestures are replayable from recorded input scripts in native tests. |
+| TR-3 | Hit tolerances (4 CSS px for nodes, SPEC-EDT-003 `HIT_TOLERANCE`; handles and the rotation zone in M3.4) are screen-space and independent of zoom. |
+| TR-4 | Overlay lines are 1 device pixel wide and aligned to device pixels (SPEC-EDT-003 TR-3). |
+| TR-5 | All gestures are replayable from recorded input scripts in native tests, deterministically (SPEC-EDT-003 FR-23). |
+| TR-6 | Selection functions never panic on any document, including corrupt trees and IDs that no longer exist. |
 
 ## 5. Architecture considerations
 
-- Tools and interactions: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#tools-and-interactions); decision [ADR-017](../../architecture/technical-decisions.md#adr-017-tools-and-interaction-logic-live-in-the-engine).
-- Hit testing comes from [SPEC-ENG-005](../engine/hit-testing.md) (M2.9); this specification defines only how results map to selection.
-- The transform gesture computes a page-space affine `G` from the pointer state, then for each selected node derives new `size` and `transform` through a single function `apply_gesture(node, G, mode)`. Pointer gestures, keyboard nudges and numeric commands all call the same function, so they cannot diverge.
-- The gesture emits `SetProps` patches inside an interaction ([SPEC-ENG-002](../engine/operations-and-history.md#interaction-semantics)).
-- A snapping hook (`fn adjust(&self, proposed: G) -> G`) is called in the gesture pipeline and is the identity until M3.13.
-- Selection is stored in the session; history entries capture it before and after.
+- Tools and interactions: [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#tools-and-interactions); decision [ADR-017](../../architecture/technical-decisions.md#adr-017-tools-and-interaction-logic-live-in-the-engine). The select tool is a `Tool` of SPEC-EDT-003 registered in `session::tools::register_builtin` before the hand tool (FR-17); nothing in the session names it.
+- **Selection logic lives once, in `session::selection`**: pure functions over the document and the selection (the scope, `normalize` for FR-2, select-all, siblings, children, parents, select-behind). `Select`, `SelectAll` and the select tool's clicks and keys all call them, so the pointer, keyboard and command paths cannot diverge.
+- **The scope is derived from the selection** (FR-3), not stored beside it. Undo and redo restore the selection, and with it the scope; a remote change that moves or deletes nodes cannot leave a stale scope. This replaces the stored `scope` field of the first draft.
+- The tool changes the selection through `ToolContext::select(ids, mode)` and asks rectangle queries through `ToolContext::query_rect(rect, mode, scope)`, which wrap SPEC-ENG-005's `query_rect` in canvas coordinates as `ToolContext::hit` does for points. Selection changes are editor state and do not begin an interaction.
+- Keys: `Tab`, `Enter`, `Shift`+`Enter` and `Escape` reach the select tool as `ToolInput::Key` (SPEC-EDT-003 FR-4). `Mod`+`A` and the Edit menu's entries are UI commands dispatching `SelectAll` and `Select { ids: [], mode: "Replace" }`, so they follow the command registry's rules in text fields. The canvas host keeps `Tab` from moving focus only when the selection is not empty (FR-12), so the canvas never traps focus: Escape clears the selection, and `Tab` leaves.
+- The overlay uses the existing `OverlayItem::Line` and `OverlayItem::Rect` primitives (SPEC-EDT-003 section 6): an oriented outline is four lines; the bounding box, hover outline and marquee are rectangles. Colors are the accent of `apps/web/DESIGN.md` (`#b5179e`), the marquee filled with it at 10 % alpha.
+- Announcements are made by the UI from the `Selection` view model and the names in the `LayerTree` view model; the engine sends no text.
+- M3.4: the transform gesture computes a page-space affine `G` from the pointer state, then for each selected node derives new `size` and `transform` through a single function `apply_gesture(node, G, mode)`. Pointer gestures, keyboard nudges and numeric commands all call the same function, so they cannot diverge. The gesture emits `SetProps` patches inside the tool's interaction ([SPEC-ENG-002](../engine/operations-and-history.md#interaction-semantics)). A snapping hook (`fn adjust(&self, proposed: G) -> G`) is called in the gesture pipeline and is the identity until M3.13.
+- **Decisions forced:** none. The protocol additions are additive; the protocol version does not change.
 
 ## 6. Data structures
 
 ```rust
-pub struct Selection {
-    page: PageId,
-    ids: Vec<NodeId>,              // unique, no ancestor/descendant pairs
-    scope: Option<NodeId>,         // group currently "entered"; None = top level
-}
+// chromavel_engine::session::selection — pure functions, no state of their own.
+/// The scope of FR-3: `Some(group)` inside a group, `None` at the top level.
+pub fn scope(doc: &Document, selection: &[NodeId]) -> Option<NodeId>;
+/// The hit scope a click uses: `Deep` with `Mod`, `Within(scope)` or `Top`.
+pub fn hit_scope(doc: &Document, selection: &[NodeId], deep: bool) -> HitScope;
+/// FR-2: drops nodes with a selected ancestor, `named` winning over `kept`.
+pub fn normalize(doc: &Document, kept: &[NodeId], named: &[NodeId]) -> Vec<NodeId>;
+pub fn select_all(doc: &Document, page: PageId, selection: &[NodeId]) -> Vec<NodeId>;   // FR-13
+pub fn sibling(doc: &Document, selection: &[NodeId], forward: bool) -> Vec<NodeId>;      // FR-12
+pub fn children(doc: &Document, selection: &[NodeId]) -> Vec<NodeId>;                   // FR-12
+pub fn parents(doc: &Document, selection: &[NodeId]) -> Vec<NodeId>;                     // FR-12
+pub fn escape(doc: &Document, selection: &[NodeId]) -> Vec<NodeId>;                      // FR-5
+pub fn behind(hits: &[NodeId], selection: &[NodeId]) -> Option<NodeId>;                  // FR-9
 
-pub enum Handle { N, NE, E, SE, S, SW, W, NW }
-
-pub enum SelectToolState {
+// chromavel_engine::session::tools::select
+pub struct SelectTool { state: State, hover: Option<NodeId>, marquee: Option<Marquee> }
+enum State {
     Idle,
-    PendingClick { hit: Option<NodeId>, start: Point },   // before drag threshold
-    Marquee { start: Point, current: Point, additive: bool },
-    Moving { start: Point, duplicate: bool },
-    Resizing { handle: Handle, anchor: Point, start_box: OrientedBox },
-    Rotating { center: Point, start_angle: f64 },
+    /// Pressed on a node; the click decides at release (FR-8).
+    Pressed { hit: NodeId, shift: bool, was_selected: bool },
+    /// Dragging a marquee (FR-10); `base` is the selection at the press.
+    Marquee { start: Point, current: Point, base: Vec<NodeId>, add: bool },
+    // M3.4: Moving, Resizing, Rotating.
 }
 
+// M3.4
+pub enum Handle { N, NE, E, SE, S, SW, W, NW }
 pub struct OrientedBox { center: Point, size: Size, rotation: f64 }
 ```
 
-**File-format impact:** none (uses existing node properties).
+The `Selection` view model keeps its shape (`ids`, `bounds`); the common and mixed property values move to SPEC-EDT-006 (M3.8), whose panel is their only consumer.
+
+**File-format impact:** none (selection is editor state; transforms use existing node properties).
 
 ## 7. API or engine interfaces
 
+All additive to SPEC-ENG-003; the protocol version does not change.
+
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `Select { ids, mode }` | Command (existing) | Enforces FR-2, FR-7 |
-| `SelectAll`, `Deselect`, `SelectParent`, `EnterGroup`, `SelectSibling { direction }`, `SelectBehind` | Commands | Keyboard selection |
-| `MoveBy { delta }` | Command | Page-space delta applied to the selection |
-| `ResizeTo { size, anchor }` / `ResizeBy { scale, anchor }` | Command | Numeric resize of the selection box |
-| `RotateBy { angle, center: Option<Point> }` | Command | |
-| `Flip { axis }` | Command | About the selection center |
-| `SetTransform { id, position, size, rotation }` | Command | Used by the properties panel |
-| `InputEvent::Pointer*`, `Key*` to the select tool | Input | Gestures in section 3 |
-| `ViewModel Selection` | Event | IDs, bounds, common and mixed properties |
-| Overlay primitives | Render | Outlines, box, handles, marquee, readout, hover |
+| `Select { ids, mode }` | Command (existing) | Now enforces FR-2 |
+| `SelectAll` | Command (editor state) | FR-13; allowed in read-only sessions; does not commit an active interaction, as `Select` does not |
+| `ToolContext::select(ids, mode)` | Rust | Changes the selection as `Select` does; unknown IDs are dropped |
+| `ToolContext::query_rect(rect, mode, scope)` | Rust | SPEC-ENG-005 `query_rect` on the shown page with a rectangle in canvas CSS px |
+| `chromavel.tool.select` | Tool | Registered first; the default tool (FR-17) |
+| `ViewModel Selection` | Event (existing) | `ids` and `bounds` |
+| Overlay primitives | Render (existing) | Oriented outlines, bounding box, hover, marquee |
+| M3.4: `MoveBy { delta }` | Command | Page-space delta applied to the selection |
+| M3.4: `ResizeTo { size, anchor }` / `ResizeBy { scale, anchor }` | Command | Numeric resize of the selection box |
+| M3.4: `RotateBy { angle, center: Option<Point> }` | Command | |
+| M3.4: `Flip { axis }` | Command | About the selection center |
+| M3.4: `SetTransform { id, position, size, rotation }` | Command | Used by the properties panel |
+
+*Error codes introduced (M3.4):*
 
 | Code | When |
 | --- | --- |
@@ -128,55 +161,91 @@ pub struct OrientedBox { center: Point, size: Size, rotation: f64 }
 
 ## 8. UI requirements
 
-- **Toolbar:** select tool, shortcut `V`; it is the default tool and the tool the editor returns to after creation tools.
-- **Cursors:** default arrow; move cursor over a selected node; directional resize cursors rotated to match the selection box angle; rotation cursor in the rotation zone.
-- **Menus:** Edit (select all, deselect), Arrange (flip, rotate 90°), each with shortcuts, generated from the command registry.
-- **Announcements:** selection changes (FR-12); after a keyboard transform, the new position or size is announced.
-- **Touch and pen:** handles have a larger hit area for coarse pointers.
+- **Tool rail:** the select tool first, named "Select", with a pointer-arrow icon, tooltip "Select (V)"; shortcut `V` through the command registry. It is the default tool and, from M3.5, the tool the editor returns to after creation tools.
+- **Menus:** an Edit menu with "Select all" (`Mod`+`A`) and "Deselect all", generated from the command registry; neither applies while focus is in a text field. M3.4 adds the Arrange entries (flip, rotate 90°).
+- **Keyboard:** FR-12 on the focused canvas. The canvas host forwards `Tab` and `Shift`+`Tab` to the engine and prevents the browser's focus move only when the selection is not empty. Arrow keys pan the canvas with an empty selection (SPEC-EDT-001) and are left to nudging with a selection (M3.4).
+- **Announcements:** FR-16, in the message catalog with plural forms; after a keyboard transform (M3.4), the new position or size is announced.
+- **Cursors:** M3.3: the default arrow. M3.4: move cursor over a selected node; directional resize cursors rotated to match the selection box angle; rotation cursor in the rotation zone.
+- **Touch and pen:** taps select like clicks; handles have a larger hit area for coarse pointers (M3.4).
+- **Localization:** the tool name, menu entries and announcements are in the message catalog.
 
 ## 9. Edge cases
 
 | Case | Expected behavior |
 | --- | --- |
-| Click on a transparent pixel of an image | Counts as a hit in the MVP (bounding-box hit testing for images) |
-| Selected node becomes hidden or locked, or is deleted, by another command | Removed from the selection |
-| Marquee started over a locked node | Treated as empty canvas |
-| Drag begins on an unselected node while others are selected | Selection is replaced by that node, then moved |
-| Shift-drag begins on an unselected node | Node is added, then all move |
+| Click on a transparent pixel of an image | Counts as a hit in the MVP (bounding-box hit testing for images, SPEC-ENG-005 FR-5) |
+| Selected node is deleted by another command or a remote change | Removed from the selection (existing filtering) |
+| Selected node becomes hidden or locked | Stays selected (the layers panel may select such nodes, FR-11); it is not transformable (M3.4, FR-33) |
+| Marquee started over a locked or hidden node | Treated as empty canvas: it is not hit |
+| Click inside an entered group on empty space within the group's bounds | Nothing hit: the selection is cleared and the scope returns to the top level |
+| Double-click on a node that is not a group | Same as a click (text editing arrives in M3.6) |
+| `Mod`+`A` with focus in a text field | Selects the field's text; the canvas selection is unchanged |
+| `Tab` with an empty selection | Not handled by the engine; focus leaves the canvas |
+| Selection spread over several parents, then Escape | The scope is the top level: the selection is cleared |
+| `Enter` on an empty group or a group whose children are all hidden | The group stays selected |
+| Marquee with `Within` scope | Only the scope's children are candidates |
+| Read-only session | Selection works fully; transforms (M3.4) do nothing |
+| No document | Clicks, keys and `SelectAll` select nothing; no error |
+| Pointer cancelled mid-marquee | The selection at the press is restored |
+| Drag begins on an unselected node while others are selected | Selection is replaced by that node, then (M3.4) moved |
+| Shift-drag begins on an unselected node | Node is added, then (M3.4) all move |
 | Resize of a multi-selection containing rotated nodes, non-proportional | Per FR-23; verified by golden tests; never produces invalid transforms |
 | Resize to zero or through the anchor | Clamped at minimum size, then flips once past the anchor |
 | Rotate a multi-selection | Each node rotates about the common center: positions orbit and rotations add |
 | Nudge while a pointer gesture is active | Ignored |
-| Pointer capture lost or window blurred mid-gesture | Gesture cancelled and reverted |
-| Selected nodes in different artboards | Allowed; one box in page space |
-| Undo during an active gesture | The gesture is cancelled first; a second undo undoes the previous step |
-| Very large selection (5,000 nodes) | Individual outlines are replaced by the single bounding box when more than 200 nodes are selected |
+| Undo during an active gesture | The gesture is committed first (SPEC-EDT-003 FR-18); the undo then undoes it |
+| Very large selection (5,000 nodes) | Individual outlines are replaced by the single bounding box above 200 nodes (FR-15) |
 
 ## 10. Testing scenarios
 
+M3.3:
+
 | ID | Level | Scenario | Covers |
 | --- | --- | --- | --- |
-| T-1 | Unit | Selection set invariants (FR-2) under random operations | FR-1, FR-2 |
-| T-2 | Input script | Click, shift-click, click-empty, select-behind | FR-3 – FR-5, FR-8 |
-| T-3 | Input script | Scope: double-click into nested groups, Escape out | FR-3, FR-9 |
-| T-4 | Input script | Marquee intersect and contain, additive | FR-6 |
-| T-5 | Unit | `apply_gesture` for move, each resize handle, rotation on axis-aligned, rotated and nested nodes | FR-21 – FR-23 |
-| T-6 | Property | Resize then inverse resize restores geometry; rotate by θ then −θ restores | TR-2 |
-| T-7 | Input script | Each modifier: constrain, proportional, from center, duplicate, angle snap | FR-20, FR-21, FR-28 |
-| T-8 | Input script | Text node side versus corner resize; image proportional default | FR-24, FR-25 |
-| T-9 | Input script | Escape mid-gesture reverts; one history entry per gesture; nudge burst coalescing | FR-29, FR-32 |
-| T-10 | Golden | Overlay: single rotated node, multi-selection, small selection handle reduction, marquee | FR-11, FR-34 |
-| T-11 | End-to-end | Keyboard-only: select, move, flip, rotate through commands | US-4 |
-| T-12 | Accessibility | Announcements on selection change and keyboard transform | FR-12 |
-| T-13 | Performance | Drag 20 nodes; marquee over 1,000 | TR-1 |
+| T-1 | Property | `Select` with random IDs and modes on random trees never leaves a node with a selected ancestor, keeps document order and only existing IDs | FR-1, FR-2 |
+| T-2 | Unit | Selection functions: scope, select-all, siblings with wrapping, children, parents, escape, select-behind; hidden and locked nodes skipped | FR-3, FR-5, FR-9, FR-11 – FR-13 |
+| T-3 | Session (input script) | Click, Shift-click, `Mod`-click, click on empty canvas and on an artboard background, press versus release rules for multi-selections | FR-3, FR-6 – FR-8 |
+| T-4 | Session (input script) | Double-click into nested groups level by level, clicks within the entered scope, Escape back out to an empty selection | FR-3 – FR-5 |
+| T-5 | Session (input script) | Marquee: intersect, `Alt` contain, Shift additive, `Mod` deep, scope, artboards excluded, Escape and pointer cancel restore | FR-10 |
+| T-6 | Session (input script) | `Alt`-click cycles behind and wraps; `Tab`, `Shift`+`Tab`, `Enter`, `Shift`+`Enter`, Escape; `SelectAll` at the top level and inside a scope | FR-9, FR-12, FR-13 |
+| T-7 | Session | Undo and redo restore the selection of each step, including the scope | FR-1 |
+| T-8 | Session | Overlay: hover outline, outlines of a rotated node at two zooms and after a pan, the multi-selection bounding box, the marquee, the 200-node limit; selection changes in read-only sessions | FR-14, FR-15 |
+| T-9 | Determinism | A recorded selection script replays to the same selection, events and overlay natively and in WebAssembly | TR-5 |
+| T-10 | Performance | Mean time per marquee move over 1,000 nodes | TR-1 |
+| T-11 | Unit (web) | Announcement text with plural forms and the three-name limit; debounce; `Tab` forwarding only with a selection | FR-16, section 8 |
+| T-12 | End-to-end | Select tool from the rail and by `V`; click, Shift-click, marquee, Escape and `Mod`+`A` in the editor through the engine | FR-3, FR-10, FR-13, FR-17 |
+| T-13 | Accessibility | Keyboard-only selection on the canvas; the live region announces the selection; axe on the editor with the select tool | FR-12, FR-16, US-4 |
+
+M3.4:
+
+| ID | Level | Scenario | Covers |
+| --- | --- | --- | --- |
+| T-20 | Unit | `apply_gesture` for move, each resize handle, rotation on axis-aligned, rotated and nested nodes | FR-21 – FR-23 |
+| T-21 | Property | Resize then inverse resize restores geometry; rotate by θ then −θ restores | TR-2 |
+| T-22 | Input script | Each modifier: constrain, proportional, from center, duplicate, angle snap | FR-20, FR-21, FR-28 |
+| T-23 | Input script | Text node side versus corner resize; image proportional default | FR-24, FR-25 |
+| T-24 | Input script | Escape mid-gesture reverts; one history entry per gesture; nudge burst coalescing | FR-29, FR-32 |
+| T-25 | Golden | Overlay: single rotated node, multi-selection, small selection handle reduction | FR-15, FR-34 |
+| T-26 | End-to-end | Keyboard-only: select, move, flip, rotate through commands | US-4 |
+| T-27 | Accessibility | Announcements after keyboard transforms | Section 8 |
+| T-28 | Performance | Drag 20 nodes | TR-1 |
 
 ## 11. Acceptance criteria
 
-- [ ] All selection gestures behave as specified, including nested groups and select-behind.
+M3.3:
+
+- [ ] All selection gestures behave as specified, including inside nested groups and select-behind.
+- [ ] Selection outlines follow nodes exactly during zoom and pan.
+- [ ] Undo and redo restore the selection that existed at each step.
+- [ ] Selection can be changed entirely by keyboard.
+- [ ] Selection changes are announced to assistive technology.
+- [ ] A marquee over 1,000 nodes meets TR-1.
+
+M3.4:
+
 - [ ] Resizing a rotated node keeps the opposite handle fixed on screen.
 - [ ] Strokes, corner radii and font sizes are unchanged by side-handle resizing.
 - [ ] Every gesture yields exactly one undo step and Escape fully reverts it.
-- [ ] Undo and redo restore the selection of each step.
 - [ ] Keyboard, pointer and numeric transforms of the same amount produce identical documents.
 - [ ] Performance targets hold on the reference document.
 
@@ -184,33 +253,35 @@ pub struct OrientedBox { center: Point, size: Size, rotation: f64 }
 
 | Kind | Item |
 | --- | --- |
-| Requires | SPEC-EDT-003 (tools, overlay; M3.2), [SPEC-ENG-005](../engine/hit-testing.md) (hit testing; M2.9), SPEC-ENG-002 (interactions) |
+| Requires | [SPEC-EDT-003](tool-system.md) (tools, gestures, overlay; M3.2), [SPEC-ENG-005](../engine/hit-testing.md) (hit testing; M2.9), [SPEC-ENG-002](../engine/operations-and-history.md) (interactions), [SPEC-ENG-003](../engine/engine-bridge.md) (`Select`, view models) |
 | Third-party libraries | None new |
 | Enables | M3.5 – M3.10, snapping (M3.13), crop tool (M4.3) |
 
 ## 13. Implementation checklist
 
+Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0192; steps 1 – 2 are T-0193; 3 – 5 are T-0194; 6 is T-0195; M3.4's steps 7 – 16 are T-0073.
+
 M3.3:
 
-- [ ] 1. `Selection` with invariants and scope; commands for keyboard selection (T-1).
-- [ ] 2. Select tool: click and shift-click with scope rules (T-2, T-3).
-- [ ] 3. Hover outline and selection outlines in the overlay.
-- [ ] 4. Marquee (T-4).
-- [ ] 5. Select-behind; `SelectionState` view model with common and mixed values.
-- [ ] 6. Announcements; menu entries.
+- [ ] 1. `session::selection` with FR-2 in `Select`, `SelectAll`, `ToolContext::select` and `ToolContext::query_rect` (T-1, T-2, T-7).
+- [ ] 2. Select tool registered first: click, Shift-click, `Mod`-click, double-click, Escape, select-behind and the keys of FR-12 (T-3, T-4, T-6).
+- [ ] 3. Hover outline, selection outlines and the bounding box in the overlay (T-8).
+- [ ] 4. Marquee with its overlay (T-5).
+- [ ] 5. Recorded selection script and its WebAssembly replay; marquee performance in `just test-rust` (T-9, T-10).
+- [ ] 6. UI: select tool on the rail and `V`; Edit menu with Select all and Deselect all; `Tab` forwarding; announcements; end-to-end and accessibility tests; documentation and statuses (T-11 – T-13).
 
 M3.4:
 
 - [ ] 7. `OrientedBox` computation for single and multiple selections (FR-22).
-- [ ] 8. `apply_gesture` with unit and property tests (T-5, T-6).
-- [ ] 9. Move interaction with constraint and duplicate (T-7).
-- [ ] 10. Handles in the overlay with adaptive visibility; handle hit testing; cursors (T-10).
-- [ ] 11. Resize interaction with modifiers, flipping, minimum sizes (T-7).
-- [ ] 12. Text and image resize rules (T-8).
+- [ ] 8. `apply_gesture` with unit and property tests (T-20, T-21).
+- [ ] 9. Move interaction with constraint and duplicate (T-22).
+- [ ] 10. Handles in the overlay with adaptive visibility; handle hit testing; cursors (T-25).
+- [ ] 11. Resize interaction with modifiers, flipping, minimum sizes (T-22).
+- [ ] 12. Text and image resize rules (T-23).
 - [ ] 13. Rotation interaction with angle snap.
-- [ ] 14. Nudge with burst coalescing; flip and rotate commands; numeric commands (T-9, T-11).
+- [ ] 14. Nudge with burst coalescing; flip and rotate commands; numeric commands (T-24, T-26).
 - [ ] 15. Readout overlay; snapping hook (identity).
-- [ ] 16. Performance and accessibility tests; update statuses.
+- [ ] 16. Performance and accessibility tests; update statuses (T-27, T-28).
 
 ## Open questions
 
@@ -219,9 +290,12 @@ M3.4:
 | 1 | Exact rule for non-proportional scaling of rotated members in a multi-selection (FR-23) | M3.4 step 8 | Prototype the two common approaches and choose by golden comparison |
 | 2 | Should rotation be about the selection center or a movable pivot? | After MVP | Center only in the MVP |
 | 3 | Alpha-aware hit testing for images | v0.2 | Deferred |
+| 4 | Is the scope stored or derived? | M3.3 step 1 | Resolved (2026-12-17): derived from the selection (section 5), so undo, redo and remote changes cannot leave it stale |
+| 5 | Select-behind by repeated clicks or a modifier? | M3.3 step 2 | Resolved (2026-12-17): `Alt`-click (FR-9). Repeated clicks at one position already form a double-click series (SPEC-EDT-003 FR-9), which enters groups (FR-4) |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
 | 2026-12-15 | Created |
+| 2026-12-17 | Selection part completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0192): built on SPEC-EDT-003's tool system; the scope derived from the selection; press versus release rules (FR-8); select-behind by `Alt`-click instead of repeated clicks and `Mod`+`[`; keyboard selection as select-tool keys with `SelectAll` as the only new command; `Tab` passes focus on with an empty selection; text editing on `Enter` and double-click moved to M3.6; artboards not selectable by clicking until labels (KL-28); common and mixed values of the `Selection` view model moved to SPEC-EDT-006; overlay from the existing primitives in the accent color; testing scenarios renumbered (M3.3: T-1 – T-13; M3.4: T-20 – T-28); checklist mapped to T-0193 – T-0195 |

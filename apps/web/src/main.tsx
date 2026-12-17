@@ -69,7 +69,14 @@ function startApplication(): Services {
   const inspector =
     import.meta.env.DEV || import.meta.env.MODE === "test-hooks" ? createInspector() : null;
   const { client, jobs } = startEngine(
-    { config: { locale, debug: developmentBuild, readOnly: false } },
+    {
+      config: {
+        locale,
+        debug: developmentBuild,
+        readOnly: false,
+        applePlatform: isApplePlatform(navigator.platform),
+      },
+    },
     inspector?.wrap,
   );
   client.ready.then(

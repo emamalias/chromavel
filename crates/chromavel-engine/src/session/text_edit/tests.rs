@@ -1144,3 +1144,20 @@ fn t7_a_click_in_a_rotated_node_places_the_caret() {
     assert_eq!(f.session.text_editing(), Some(id));
     assert_eq!(f.selection(), [3, 3]);
 }
+
+#[test]
+fn t7_a_double_click_that_edits_leaves_the_next_tool_in_charge() {
+    let mut f = fixture();
+    let id = f.insert("Hello there");
+    f.select(&[id]);
+    let at = f.at_offset(id, 2);
+    f.clicks(at, 2);
+    assert_eq!(f.session.text_editing(), Some(id));
+    f.type_text("Howdy");
+    f.key("Escape", none());
+    f.tool(TEXT);
+    assert_eq!(f.session.tool_state().current, TEXT);
+    f.click([300.0, 600.0]);
+    let placed = f.session.text_editing().unwrap();
+    assert_ne!(placed, id, "the click placed new text");
+}

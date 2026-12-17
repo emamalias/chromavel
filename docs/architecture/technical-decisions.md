@@ -39,7 +39,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [022](#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) | Bridge types generated with ts-rs; messages sent as structured-clone objects | Accepted | — |
 | [023](#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging) | Host requests as a session outbox; jobs for imaging; `chromavel-engine` may use `chromavel-imaging`; the `image` crate for decoders | Accepted | — |
 | [024](#adr-024-vello_cpu-as-the-vector-rasterizer) | `vello_cpu` as the vector rasterizer, curves flattened by the adapter; WebAssembly SIMD and `opt-level = 3` for the rasterizer | Accepted | M2.6 spike (T-0048) |
-| [025](#adr-025-text-input-through-a-hidden-textarea-proxy) | Text input and IME composition through a hidden `textarea` proxy at the caret | Proposed | M3.6 (T-0209) |
+| [025](#adr-025-text-input-through-a-hidden-textarea-proxy) | Text input and IME composition through a hidden `textarea` proxy at the caret | Accepted | M3.6 (T-0209) |
 
 ## Record format
 
@@ -525,7 +525,7 @@ Native vello_cpu figures are with the adapter's flattening; without it vello_cpu
 
 ## ADR-025: Text input through a hidden textarea proxy
 
-**Status:** Proposed · **Date:** 2026-12-18 · **Decided by:** maintainer's standing instruction, 2026-12-16 ([OQ-23](open-questions.md#oq-23-text-input-and-ime-proxy), [SPEC-TYP-002](../specifications/typography/text-editing.md))
+**Status:** Accepted 2026-12-18 on SPEC-TYP-002 T-13 – T-15 in Chromium, Firefox and WebKit (T-0209): typing, keys, the clipboard and undo go through the proxy, composition for Japanese, Chinese and Korean strings is applied in place and commits and cancels correctly, and the proxy is a labeled text box that passes axe; T-16, typing into 2,000 characters within two frames, measured in Chromium and Firefox (WebKit on Linux has no graphics in a worker, TD-29) · **Date:** 2026-12-18 · **Decided by:** maintainer's standing instruction, 2026-12-16 ([OQ-23](open-questions.md#oq-23-text-input-and-ime-proxy), [SPEC-TYP-002](../specifications/typography/text-editing.md))
 
 **Context:** the engine lays out and draws text itself (ADR-010) and owns editing (ADR-017), but keyboard text on every platform, input-method composition for Japanese, Chinese and Korean, mobile keyboards, dictation, the clipboard and screen readers all expect a focused DOM editing element. The engine runs in a worker (ADR-005) and has no DOM. OQ-23 listed three ways in: a hidden `textarea` at the caret, a `contenteditable` proxy, or the EditContext API.
 

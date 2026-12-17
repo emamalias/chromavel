@@ -188,6 +188,23 @@
     outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
+  /* The text-input proxy (SPEC-TYP-002 section 8): a focusable text field at the caret
+     that shows nothing; the engine draws the text, caret and selection. */
+  .textProxy {
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    resize: none;
+    white-space: pre;
+    pointer-events: none;
+    user-select: text;
+  }
+
   .canvas {
     position: absolute;
     inset: 0;

@@ -21,6 +21,7 @@ import { connectCursor, connectInput } from "./canvas-input";
 import styles from "./Editor.module.css";
 import { connectPlacement, connectPlacementNotices } from "./place-images";
 import { connectAnnouncer } from "./selection-announcer";
+import { connectTextProxy } from "./text-proxy";
 
 /** The readout's offset from the pointer, CSS px, so that the pointer does not cover it. */
 const READOUT_OFFSET = 16;
@@ -79,6 +80,11 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       },
     });
     const disconnectCursor = connectCursor(element, client.viewModels.tool);
+    // After the canvas's input, so that its press handler focuses the canvas first.
+    const disconnectTextProxy = connectTextProxy(element, client, client.viewModels.tool, {
+      applePlatform,
+      className: styles.textProxy ?? "",
+    });
     const disconnectPlacement = connectPlacement(element, client, ui);
     const disconnectNotices = connectPlacementNotices(client);
     const region = live.current;
@@ -95,6 +101,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       disconnectAnnouncer();
       disconnectNotices();
       disconnectPlacement();
+      disconnectTextProxy();
       disconnectCursor();
       disconnectInput();
       disconnectCanvas();

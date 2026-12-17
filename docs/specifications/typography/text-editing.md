@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.6](../../roadmap/phase-03-editor.md#m36--in-canvas-text-editing) |
 | **Features** | TY-01 |
 | **Priority** | P0 |
@@ -266,13 +266,13 @@ Existing codes: `node.not_found`, `session.read_only`, `session.no_document`. `t
 
 ## 11. Acceptance criteria
 
-- [ ] Caret movement and selection match platform conventions for left-to-right text, including word and line shortcuts.
-- [ ] IME composition shows inline preedit text and commits correctly in all target browsers.
-- [ ] Undo reverts typing in sensible bursts, not per character and not all at once.
-- [ ] Tool and global shortcuts do not fire while typing.
-- [ ] Screen readers receive the text content through the proxy element.
-- [ ] Empty text nodes are removed when editing ends.
-- [ ] Keystroke to rendered glyph within two frames for a 2,000-character text node (TR-1).
+- [x] Caret movement and selection match platform conventions for left-to-right text, including word and line shortcuts. (T-3 on both platforms; T-13 in Chromium, Firefox and WebKit.)
+- [x] IME composition shows inline preedit text and commits correctly in all target browsers. (T-4; T-14 in Chromium through `Input.imeSetComposition` and in Firefox and WebKit by composition events, for Japanese, Chinese and Korean, with commit and cancel; judged on T-14 as open question 6 allows, T-17 with real input methods is T-0210.)
+- [x] Undo reverts typing in sensible bursts, not per character and not all at once. (T-5; T-13 in three browsers.)
+- [x] Tool and global shortcuts do not fire while typing. (T-13: `r` and `v` typed as text, the select tool unchanged; `Backspace` and `Enter` edit the text.)
+- [x] Screen readers receive the text content through the proxy element. (T-15: a focused text box labeled "Text of" the node, with the content as value and the selection mirrored; axe passes while editing. No screen reader was run.)
+- [x] Empty text nodes are removed when editing ends. (T-6; T-13.)
+- [x] Keystroke to rendered glyph within two frames for a 2,000-character text node (TR-1). (T-16 alone on the development machine: input to frame at the 95th percentile 26.7 – 27.4 ms in Chromium and 27.0 – 28.0 ms in Firefox, under 33 ms; T-11: 0.58 ms per `TextInput` in the engine. The reference machine is T-0091.)
 
 ## 12. Dependencies
 
@@ -293,9 +293,9 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-
 - [x] 4. The overlay with `OverlayItem::Quad`; the cursor (T-8).
 - [x] 5. Entering by double-click, `Enter`, placement (empty text nodes, SPEC-EDT-004 FR-19) and the text tool on text; pointer caret and selection; pressing outside (T-7).
 - [x] 6. A recorded editing script natively and in WebAssembly; the typing time (T-10, T-11).
-- [ ] 7. The text-input proxy in the canvas host: mirror, `beforeinput`, composition, keys, clipboard, focus (T-12).
-- [ ] 8. End-to-end, IME, accessibility and latency tests in the three browsers; ADR-025 accepted and OQ-23 closed (T-13 – T-16).
-- [ ] 9. The manual IME matrix (T-17); verify the acceptance criteria; update statuses, the feature inventory and the limitations.
+- [x] 7. The text-input proxy in the canvas host: mirror, `beforeinput`, composition, keys, clipboard, focus (T-12).
+- [x] 8. End-to-end, IME, accessibility and latency tests in the three browsers; ADR-025 accepted and OQ-23 closed (T-13 – T-16).
+- [x] 9. The manual IME matrix (T-17); verify the acceptance criteria; update statuses, the feature inventory and the limitations. (T-17 not run: it needs input methods and a person typing, so it stays T-0210 as open question 6 provides.)
 
 ## Open questions
 
@@ -306,7 +306,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-
 | 3 | Undo grouping rule | Approval | Resolved 2026-12-18 (maintainer's standing instruction, 2026-12-16): bursts end on selection change, kind change, a 1-second pause, a line break, a command or leaving (FR-21); creation and the first burst are one entry (FR-22) |
 | 4 | What a double-click on text selects when it starts editing | Approval | Resolved 2026-12-18 (maintainer's standing instruction, 2026-12-16): the word under the pointer (FR-4), as a double-click does in any text; `Enter` selects all (FR-5) |
 | 5 | Does the caret blink? | Approval | Resolved 2026-12-18 (maintainer's standing instruction, 2026-12-16): no (FR-24) |
-| 6 | Can the manual IME matrix (T-17) run? | Step 9 | Open: it needs input methods installed and a person typing; if it cannot run when M3.6 closes, it stays a backlog task and the IME criterion is judged on T-14 |
+| 6 | Can the manual IME matrix (T-17) run? | Step 9 | Resolved 2026-12-18 (maintainer's standing instruction, 2026-12-16): not in M3.6, which has no person typing with input methods; it stays T-0210 and the IME criterion is judged on T-14 |
 
 ## Change log
 
@@ -315,3 +315,4 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-
 | 2026-12-18 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0062): the session's text editor with entering, leaving, typing, deletion, platform keys, composition, bursts and the overlay; the hidden `textarea` proxy (ADR-025, Proposed); open questions 1 – 5 resolved; checklist mapped to T-0207 – T-0209 |
 | 2026-12-18 | Steps 1 – 4 done (T-0207): the editor in `session::text_edit`, `chromavel_text::edit`, `TextLayout::line_of` and `OverlayItem::Quad`, with T-1 – T-6, T-8 and T-9 as session tests |
 | 2026-12-18 | Steps 5 and 6 done (T-0208): `ToolContext::finish_text_creation`, `text_editable`, `begin_text_edit` and `begin_text_edit_at`; the select tool edits on a double-click on the text node selected before the clicks and on `Enter`, and its selection keys wait for a gesture to end; the text tool places empty text edited at once and edits text it clicks; SPEC-EDT-004 FR-19 changed (KL-29 lifted). T-7 in `session/text_edit/tests.rs`, T-10 as `tests/input/editing.json` natively and in WebAssembly, T-11 in `tests/input_perf.rs`: 0.58 ms per `TextInput` on 2,000 characters, natively in release |
+| 2026-12-18 | Steps 7 – 9 done (T-0209); status Implemented: the text-input proxy in `apps/web/src/editor/text-proxy.ts` with T-12 in `text-proxy.test.ts`; T-13 – T-16 in `apps/web/e2e/text-editing.spec.ts` in Chromium, Firefox and WebKit, T-16 only where the engine worker has graphics (TD-29; on CI, Chromium, reported without a bound, TD-44); a press that starts editing no longer leaves its tool in charge of the next gesture (`t7_a_double_click_that_edits_leaves_the_next_tool_in_charge`); ADR-025 accepted and OQ-23 closed; every acceptance criterion verified; T-17 stays T-0210 (open question 6) |

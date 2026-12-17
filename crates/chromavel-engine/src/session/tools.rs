@@ -711,7 +711,15 @@ impl Session {
             match gesture {
                 Gesture::Cancelled => self.cancel_gesture(),
                 Gesture::Tool(input) => {
+                    let ends = matches!(input, ToolInput::DragEnd { .. } | ToolInput::Click { .. });
                     if self.text_edit.is_some() && self.text_pointer(&input) {
+                        // The editor took it; a gesture that a tool began, such
+                        // as the press of a double-click that started editing,
+                        // still ends here (SPEC-TYP-002 FR-14).
+                        if ends {
+                            self.tools.gesture_tool = None;
+                            self.tools.selection_at_press = None;
+                        }
                         continue;
                     }
                     if let ToolInput::Press { button, .. } = &input {
@@ -725,7 +733,6 @@ impl Session {
                         self.tools.gesture_tool = trigger.or_else(|| self.tools.current());
                         self.tools.selection_at_press = Some(self.selection.clone());
                     }
-                    let ends = matches!(input, ToolInput::DragEnd { .. } | ToolInput::Click { .. });
                     if let Some(index) = self.tools.current() {
                         self.deliver(index, &input);
                     }

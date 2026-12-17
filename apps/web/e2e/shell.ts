@@ -43,3 +43,31 @@ export async function withoutOffscreenCanvas(page: Page) {
     delete window.OffscreenCanvas;
   });
 }
+
+/**
+ * Without graphics in a worker (Firefox on CI's runners; Playwright's Linux WebKit, which
+ * has WebGL2 only on the main thread) no renderer can be created (TD-29). The renderer runs
+ * in the engine worker, so the probe does too. The fixture's stand-in `navigator.gpu` has
+ * no `requestAdapter`.
+ */
+export async function workerGraphics(page: Page): Promise<boolean> {
+  return page.evaluate(async () => {
+    const probe = `postMessage(typeof navigator.gpu?.requestAdapter === "function" ||
+      new OffscreenCanvas(1, 1).getContext("webgl2") !== null)`;
+    const url = URL.createObjectURL(new Blob([probe], { type: "text/javascript" }));
+    const worker = new Worker(url);
+    try {
+      return await new Promise<boolean>((resolve) => {
+        worker.onmessage = (event: MessageEvent<boolean>) => {
+          resolve(event.data);
+        };
+        worker.onerror = () => {
+          resolve(false);
+        };
+      });
+    } finally {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    }
+  });
+}

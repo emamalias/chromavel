@@ -39,7 +39,11 @@ function setup(active = "test.tool.other", tools = [HAND_TOOL, "test.tool.other"
   }));
   const client = {
     status: "ready",
-    viewModels: { tool },
+    viewModels: {
+      tool,
+      documentInfo: createStore(() => ({ revision: 0, state: { readOnly: false } })),
+      viewport: createStore(() => ({ revision: 0, state: { canvasSize: [0, 0] } })),
+    },
     dispatch: vi.fn((command: Command) => {
       dispatched.push(command);
       if (command.type === "SetTool") {
@@ -201,4 +205,24 @@ test("spec-edt-004 t11 the keep-tool-active toggle sets the tool lock", async ()
   expect(lock.getAttribute("aria-pressed")).toBe("true");
   await user.click(lock);
   expect(dispatched.at(-1)).toEqual({ type: "SetToolLock", locked: false });
+});
+
+test("spec-edt-004 t11 the image item runs Place image…, with its shortcut in the tooltip", async () => {
+  const { user } = setup();
+  const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => undefined);
+  const image = screen.getByRole("button", { name: "Place image…" });
+  await user.click(screen.getByRole("button", { name: "Hand" }));
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(document.activeElement).toBe(image);
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Place image… (Ctrl+Shift+K)");
+  await user.click(image);
+  // The picker: a file input for the image types, several files allowed (FR-20).
+  const input = click.mock.contexts.at(-1) as HTMLInputElement;
+  expect([input.type, input.accept, input.multiple]).toEqual([
+    "file",
+    "image/png,image/jpeg,image/webp,image/gif",
+    true,
+  ]);
+  expect(image.getAttribute("aria-pressed")).toBe("false");
+  click.mockRestore();
 });

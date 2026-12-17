@@ -2,14 +2,15 @@
 // of the editor's category rail, with one rail item (icon over caption, apps/web/DESIGN.md)
 // per tool the engine registered, in its order; the active tool's item is pressed. A button is named by the tool's message, with a tooltip that adds its shortcut,
 // and pressing it runs the tool's command; a tool without a message or command is labeled
-// with its ID and selected directly. After the tools, the "Keep tool active" toggle sets the
-// engine's tool lock (SPEC-EDT-004 FR-7, section 8).
+// with its ID and selected directly. After the tools, "Image" runs "Place image…" and the
+// "Keep tool active" toggle sets the engine's tool lock (SPEC-EDT-004 FR-7, FR-20, section 8).
 
 import type { EngineClient } from "@chromavel/engine-client";
 import {
   Circle,
   Hand,
   type Icon,
+  ImagePlus,
   MousePointer2,
   Pin,
   Slash,
@@ -63,6 +64,12 @@ export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineC
           <ToggleButton key={id} label={t(name)} caption={t(name)} icon={icon} isDisabled />
         ))}
         <ToggleButton
+          label={t("command.file.placeImage")}
+          caption={t("editor.tools.image")}
+          icon={ImagePlus}
+          isDisabled
+        />
+        <ToggleButton
           label={t("editor.tools.lock")}
           caption={t("editor.tools.lockCaption")}
           icon={Pin}
@@ -100,6 +107,7 @@ export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineC
           />
         );
       })}
+      <PlaceImageButton ctx={ctx} client={client} />
       <ToggleButton
         icon={Pin}
         label={t("editor.tools.lock")}
@@ -111,5 +119,35 @@ export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineC
         }}
       />
     </Toolbar>
+  );
+}
+
+/** "Image": runs "Place image…" (SPEC-EDT-004 section 8); a button, never pressed. */
+function PlaceImageButton({ ctx, client }: { ctx: CommandContext; client: EngineClient }) {
+  // Enabled with an editable document, so it follows the document's information.
+  useStore(client.viewModels.documentInfo);
+  const spec = ctx.services.commands.getCommand("file.placeImage");
+  if (spec === undefined) return null;
+  const name = t(spec.titleKey);
+  const shortcut = spec.defaultShortcut?.[0];
+  return (
+    <ToggleButton
+      icon={ImagePlus}
+      label={name}
+      caption={t("editor.tools.image")}
+      tooltip={
+        shortcut === undefined
+          ? name
+          : t("editor.tools.tooltip", {
+              name,
+              shortcut: formatShortcut(shortcut, ctx.services.applePlatform),
+            })
+      }
+      isSelected={false}
+      isDisabled={!spec.isEnabled(ctx)}
+      onChange={() => {
+        ctx.services.commands.runCommand(spec.id, ctx);
+      }}
+    />
   );
 }

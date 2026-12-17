@@ -2,12 +2,12 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.5](../../roadmap/phase-03-editor.md#m35--creation-tools-shapes-images-text-placement) |
 | **Features** | VG-01, AS-01; the creation side of LY-01 – LY-03 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`session::creation`, the creation tools in `session::tools`, `ImportImage` placement), `apps/web/src/editor` (tool rail, drop and paste in the canvas host, image picker, messages) |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-18 |
 
 ## 1. Feature overview
 
@@ -196,12 +196,12 @@ No new error codes: imports keep SPEC-AST-001's (`asset.*`); a creation tool in 
 
 ## 11. Acceptance criteria
 
-- [ ] Each creation gesture produces exactly one undo step.
-- [ ] After creation the new node is selected and the tool returns to select, unless tool lock is on.
-- [ ] Dropped images land at the drop position inside the target artboard.
-- [ ] All creation tools have shortcuts and are reachable by keyboard, including placing at the artboard center without a pointer.
-- [ ] Unsupported and oversized files produce a clear message.
-- [ ] Drawing a shape previews at 60 fps (TR-1, engine side), and dropping a large photo never blocks the UI.
+- [x] Each creation gesture produces exactly one undo step.
+- [x] After creation the new node is selected and the tool returns to select, unless tool lock is on.
+- [x] Dropped images land at the drop position inside the target artboard.
+- [x] All creation tools have shortcuts and are reachable by keyboard, including placing at the artboard center without a pointer.
+- [x] Unsupported and oversized files produce a clear message.
+- [x] Drawing a shape previews at 60 fps (TR-1, engine side), and dropping a large photo never blocks the UI.
 
 ## 12. Dependencies
 
@@ -222,8 +222,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-
 - [x] 4. The text tool (T-7).
 - [x] 5. `ImportImage` with `canvas` and the placement rule (T-8).
 - [x] 6. UI: rail items, icons, shortcuts, lock toggle, cursors, the `length` readout; end-to-end and accessibility tests for the tools (T-11, T-12, T-14).
-- [ ] 7. UI: "Place image…", drop with cascade, paste, messages, busy indicator; end-to-end tests (T-11, T-13).
-- [ ] 8. Verify the acceptance criteria; update statuses, the feature inventory and the limitations.
+- [x] 7. UI: "Place image…", drop with cascade, paste, messages, busy indicator; end-to-end tests (T-11, T-13).
+- [x] 8. Verify the acceptance criteria; update statuses, the feature inventory and the limitations.
 
 ## Open questions
 
@@ -244,3 +244,4 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-
 | 2026-12-17 | Steps 1 – 3 done (T-0201): `session::creation` (`target`, `local_transform`, `node`, `default_shape`, `default_text`); `SetToolLock` and the `Tool` view model's `locked`; `ToolContext::finish_creation` and `ToolContext::activate_default_tool`; `ShapeTool` for the five shapes (`session/tools/create.rs`), registered after the hand; `ReadoutKind::Length` (its text in the editor's catalog, so that the readout stays exhaustive). T-1 in `session/creation/tests.rs`, T-2 – T-6 in `session/tools/create/tests.rs`, T-9 as `tests/input/creation.json` natively and in WebAssembly, T-10 in `tests/input_perf.rs`: 0.09 ms per drawing move on 1,000 nodes, natively in release |
 | 2026-12-17 | Steps 4 and 5 done (T-0202): `ShapeTool` becomes `CreationTool` with `CreationKind::Text` (`chromavel.tool.text`, `text` cursor): a click places auto-width text at the click, a drag fixed-width text at the dragged rectangle's top left corner, `Enter` centers the laid-out box at the canvas center; `ImportImage.canvas`, and the target and order of FR-2 and FR-3 for imports with a point (SPEC-AST-001 FR-9 extended). T-7 in `session/tools/create/tests.rs`, T-8 in `session/import_tests.rs` |
 | 2026-12-17 | Step 6 done (T-0203): the rail's creation tools with icons, names and the shortcuts `R`, `O`, `L`, `Y`, `Shift`+`Y` and `T`; the "Keep tool active" toggle after the tools; the rail scrolls in a short window; the `length` readout. T-11 in `ToolRail.test.tsx` and `selection-announcer.test.ts`, T-12 and T-14 in `e2e/creation.spec.ts` |
+| 2026-12-18 | Steps 7 and 8 done (T-0204): "Place image…" in the File menu (`Mod`+`Shift`+`K`) and the rail's "Image" item; drop with the 24 CSS px cascade, counted per file submitted, so a failing file keeps its place; paste of image files outside text fields; a toast per failed file and per downscaled image; "Placing images…" in the status bar after 300 ms. T-11 in `place-images.test.ts` and `ToolRail.test.tsx`, T-13 in `e2e/creation.spec.ts` (paste in Chromium only: the other browsers do not give a script-made clipboard's files to the page). Acceptance criteria verified: one undo step (T-4, T-12), selection and return to select (T-5, T-12, T-14), drop position inside the artboard (T-13), shortcuts and `Enter` (T-14), messages (T-11, T-13), drawing time 0.09 ms per move (T-10) and a 9,000 × 2,000 PNG placed with the busy indicator shown while the editor kept rendering (T-13). Status Implemented |

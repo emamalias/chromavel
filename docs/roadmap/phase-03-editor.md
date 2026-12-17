@@ -110,10 +110,10 @@ flowchart LR
 - **Testing:** input scripts for each tool and modifier; end-to-end tests for drop, paste and picker; tests for unsupported and oversized files.
 - **Performance:** drawing a shape previews at 60 fps; dropping a large photo never blocks the UI ([NFR-15](../product/non-functional-requirements.md#loading-and-size)).
 - **Acceptance criteria:**
-  - [ ] Each creation gesture produces exactly one undo step.
-  - [ ] After creation the new node is selected and the tool returns to select, unless tool lock is on.
-  - [ ] Dropped images land at the drop position inside the target artboard.
-  - [ ] All creation tools have shortcuts and are reachable by keyboard, including placing at the artboard center without a pointer.
+  - [x] Each creation gesture produces exactly one undo step.
+  - [x] After creation the new node is selected and the tool returns to select, unless tool lock is on.
+  - [x] Dropped images land at the drop position inside the target artboard.
+  - [x] All creation tools have shortcuts and are reachable by keyboard, including placing at the artboard center without a pointer.
 - **Complexity:** Medium
 
 ## M3.6 — In-canvas text editing

@@ -4,7 +4,7 @@
 // from assistive technology), and a polite live region. While the engine starts, it says so
 // visually, and the status bar announces it. The live region announces selection changes
 // (SPEC-EDT-002 FR-16) and keyboard transforms; a transform gesture shows its readout next
-// to the pointer (FR-31). Wheel, pinch, pointer and key input over the
+// to the pointer (FR-31). Dropped and pasted images are placed (SPEC-EDT-004 FR-21, FR-22). Wheel, pinch, pointer and key input over the
 // canvas go to the engine, and the canvas shows the engine's cursor (`canvas-input.ts`). Without an engine client (component
 // tests) it draws nothing. The forwarded ref is the focusable element.
 
@@ -19,6 +19,7 @@ import { t } from "../i18n/messages";
 import { connectCanvas } from "./canvas-host";
 import { connectCursor, connectInput } from "./canvas-input";
 import styles from "./Editor.module.css";
+import { connectPlacement, connectPlacementNotices } from "./place-images";
 import { connectAnnouncer } from "./selection-announcer";
 
 /** The readout's offset from the pointer, CSS px, so that the pointer does not cover it. */
@@ -78,6 +79,8 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       },
     });
     const disconnectCursor = connectCursor(element, client.viewModels.tool);
+    const disconnectPlacement = connectPlacement(element, client, ui);
+    const disconnectNotices = connectPlacementNotices(client);
     const region = live.current;
     const disconnectAnnouncer =
       region === null
@@ -90,6 +93,8 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
           );
     return () => {
       disconnectAnnouncer();
+      disconnectNotices();
+      disconnectPlacement();
       disconnectCursor();
       disconnectInput();
       disconnectCanvas();

@@ -58,10 +58,10 @@ flowchart LR
 - **Testing:** headless input-script tests for the lifecycle, including cancel mid-drag and loss of pointer capture; end-to-end test that keyboard focus in a text field does not trigger tool shortcuts.
 - **Performance:** input handling adds under 1 ms per event in the engine.
 - **Acceptance criteria:**
-  - [ ] Tools are registered through the registry; none is hard-coded in the session.
-  - [ ] Cancelling an interaction leaves the document and history exactly as before it began.
-  - [ ] Recorded input scripts replay deterministically in native tests.
-  - [ ] The cursor changes according to the active tool and hover target.
+  - [x] Tools are registered through the registry; none is hard-coded in the session.
+  - [x] Cancelling an interaction leaves the document and history exactly as before it began.
+  - [x] Recorded input scripts replay deterministically in native tests.
+  - [x] The cursor changes according to the active tool and hover target.
 - **Complexity:** Medium
 
 ## M3.3 — Selection

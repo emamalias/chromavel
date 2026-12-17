@@ -1,12 +1,21 @@
-// The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, FR-11, TR-2, TR-3): wheel,
-// pinch and pan drags over the canvas become normalized `input` messages, which the engine
-// interprets; the panning keys on the focused canvas become `PanBy` commands.
-// Listeners sit directly on the canvas's container, outside React. The browser's own page
-// zoom, scrolling, overscroll and swipe gestures are suppressed over the canvas. In M3.1
-// the host decides that a drag pans (Space held, the middle button, two touch points); from
-// M3.2 the tool pipeline receives the pointer events (SPEC-EDT-003).
+// The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, FR-11, TR-2, TR-3; SPEC-EDT-003
+// FR-1 – FR-6, TR-2): wheel, pinch and two-finger pans over the canvas become normalized
+// `input` messages; pointer and key events are forwarded raw, and the engine's gesture
+// recognizer and tools interpret them (the hand tool pans with Space and the middle
+// button); the panning keys on the focused canvas become `PanBy` commands; the canvas
+// shows the cursor the engine reports. Listeners sit directly on the canvas's container,
+// outside React. The browser's own page zoom, scrolling, overscroll and swipe gestures are
+// suppressed over the canvas.
 
-import type { EngineClient, InputEvent } from "@chromavel/engine-client";
+import type {
+  Cursor,
+  EngineClient,
+  InputEvent,
+  Modifiers,
+  PointerButton,
+  PointerType,
+  ToolState,
+} from "@chromavel/engine-client";
 
 import { isTextField } from "../commands/shortcuts";
 
@@ -63,6 +72,24 @@ function activatesControl(target: EventTarget | null): boolean {
   );
 }
 
+/** Keys that are only modifiers (SPEC-EDT-003 FR-4, FR-11). */
+const MODIFIER_KEYS = new Set(["Shift", "Alt", "Control", "Meta"]);
+
+/** A DOM `PointerEvent.button` as the engine's button. */
+function pointerButton(button: number): PointerButton {
+  if (button === 0) return "Primary";
+  if (button === 1) return "Middle";
+  if (button === 2) return "Secondary";
+  return "Other";
+}
+
+/** A DOM `PointerEvent.pointerType` as the engine's; unknown types count as a mouse. */
+function pointerType(type: string): PointerType {
+  if (type === "touch") return "Touch";
+  if (type === "pen") return "Pen";
+  return "Mouse";
+}
+
 /** An event's time on the clock the engine's host uses (SPEC-EDT-001 section 6). */
 function at(event: Event): number {
   return performance.timeOrigin + event.timeStamp;
@@ -108,11 +135,10 @@ export function keyPan(
 }
 
 /**
- * Forwards wheel, pinch, pan-drag and panning-key input over `layer` to the engine and
- * suppresses the browser's gestures there; `layer` is the canvas's container and the
- * focusable canvas element. `selectionEmpty` tells whether arrows pan. Sets `data-pan` on it to
- * `ready` while Space is held and `active` during a pan drag, for the hand cursors.
- * Returns a function that removes every listener.
+ * Forwards wheel, pinch, pointer and key input over `layer` to the engine and suppresses
+ * the browser's gestures there; `layer` is the canvas's container and the focusable canvas
+ * element. `selectionEmpty` tells whether arrows pan. Returns a function that removes
+ * every listener.
  */
 export function connectInput(
   layer: HTMLElement,
@@ -209,39 +235,56 @@ export function connectInput(
     event.preventDefault();
   });
 
-  // Space held: the next primary-button drag pans. A pan drag follows one pointer.
-  let spaceHeld = false;
-  let drag: { pointerId: number; x: number; y: number } | null = null;
-  const setPan = (state: "ready" | "active" | null) => {
-    if (state === null) delete layer.dataset.pan;
-    else layer.dataset.pan = state;
+  // The pointers whose press the engine has seen and whose release it has not.
+  const forwarded = new Set<number>();
+  const modifiers = (event: MouseEvent | KeyboardEvent): Modifiers => ({
+    shift: event.shiftKey,
+    alt: event.altKey,
+    mod: event.ctrlKey || (options.applePlatform && event.metaKey),
+  });
+
+  // Keys the engine's tools interpret (SPEC-EDT-003 FR-4). This listener is on the window,
+  // after the shortcut handler on the document, so a key a shortcut handled arrives with
+  // its default prevented. Releases of Space and modifiers always reach the engine, so that
+  // it never keeps a key held that the user let go of in a text field.
+  const forwardKey = (event: KeyboardEvent, down: boolean) => {
+    const typing = isTextField(event.target);
+    const space = event.code === "Space";
+    const modifier = MODIFIER_KEYS.has(event.key);
+    let forward: boolean;
+    if (space) forward = !down || (!typing && !activatesControl(event.target));
+    else if (modifier) forward = !down || !typing;
+    else if (event.key === "Escape" && forwarded.size > 0) forward = true;
+    else forward = event.target === layer && !event.defaultPrevented;
+    if (!forward) return;
+    // Holding Space must not scroll whatever has focus; Escape mid-drag belongs to the tool.
+    if (down && (space || event.key === "Escape")) event.preventDefault();
+    const keyFields = { key: event.key, code: event.code, modifiers: modifiers(event) };
+    client.sendInput(
+      down
+        ? { type: "KeyDown", ...keyFields, repeat: event.repeat }
+        : { type: "KeyUp", ...keyFields },
+      at(event),
+    );
   };
   listen(
     view,
     "keydown",
     (event) => {
-      if (event.code !== "Space" || isTextField(event.target) || activatesControl(event.target)) {
-        return;
-      }
-      // Holding Space must not scroll whatever has focus.
-      event.preventDefault();
-      if (spaceHeld) return;
-      spaceHeld = true;
-      if (drag === null) setPan("ready");
+      forwardKey(event, true);
     },
     false,
   );
-  const releaseSpace = () => {
-    spaceHeld = false;
-    // A drag that started with Space pans until the pointer is released.
-    if (drag === null) setPan(null);
-  };
   listen(view, "keyup", (event) => {
-    if (event.code === "Space") releaseSpace();
+    forwardKey(event, false);
   });
-  listen(view, "blur", releaseSpace);
+  // FR-5: the engine releases every held key.
+  listen(view, "blur", (event) => {
+    client.sendInput({ type: "Blur" }, at(event));
+  });
 
-  // Pan drags: one pointer with Space or the middle button; two touch points pan and pinch.
+  // Pointers (FR-1 – FR-3): a second touch point cancels the first one's gesture, and two
+  // touch points pan and pinch (SPEC-EDT-001 FR-5).
   const touches = new Map<number, [number, number]>();
   const touchFrame = (): { center: [number, number]; distance: number } | null => {
     const points = [...touches.values()];
@@ -256,67 +299,111 @@ export function connectInput(
     try {
       layer.setPointerCapture(pointerId);
     } catch {
-      // The pointer is already gone; its `pointerup` ends the drag.
+      // The pointer is already gone; its `pointerup` ends the gesture.
     }
+  };
+  const fields = (event: PointerEvent) => ({
+    pointerId: event.pointerId,
+    position: local(event.clientX, event.clientY),
+    buttons: event.buttons,
+    modifiers: modifiers(event),
+    pointerType: pointerType(event.pointerType),
+  });
+  const cancel = (pointerId: number, event: Event) => {
+    if (!forwarded.delete(pointerId)) return;
+    client.sendInput({ type: "PointerCancel", pointerId }, at(event));
   };
   listen(
     layer,
     "pointerdown",
     (event) => {
+      // Stops the middle button's autoscroll and text selection.
+      if (event.button === 1) event.preventDefault();
+      // Escape and tool keys reach the engine after a press on the canvas.
+      if (document.activeElement !== layer) layer.focus({ preventScroll: true });
+      capture(event.pointerId);
       if (event.pointerType === "touch") {
         touches.set(event.pointerId, local(event.clientX, event.clientY));
-        capture(event.pointerId);
-        return;
+        if (touches.size > 1) {
+          for (const pointerId of [...forwarded]) cancel(pointerId, event);
+          return;
+        }
       }
-      const panButton = event.button === 1 || (event.button === 0 && spaceHeld);
-      if (!panButton || drag !== null) return;
-      // Stops the middle button's autoscroll and text selection.
-      event.preventDefault();
-      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-      capture(event.pointerId);
-      setPan("active");
+      forwarded.add(event.pointerId);
+      client.sendInput(
+        {
+          type: "PointerDown",
+          ...fields(event),
+          button: pointerButton(event.button),
+          pressure: event.pressure,
+        },
+        at(event),
+      );
     },
     false,
   );
   listen(layer, "pointermove", (event) => {
-    if (event.pointerType === "touch" && touches.has(event.pointerId)) {
+    if (event.pointerType === "touch") {
+      if (!touches.has(event.pointerId)) return;
       const before = touchFrame();
       touches.set(event.pointerId, local(event.clientX, event.clientY));
       const after = touchFrame();
-      if (before === null || after === null) return;
-      client.sendInput(
-        {
-          type: "Pan",
-          delta: [after.center[0] - before.center[0], after.center[1] - before.center[1]],
-        },
-        at(event),
-      );
-      if (before.distance > 0 && after.distance > 0 && after.distance !== before.distance) {
+      if (before !== null && after !== null) {
         client.sendInput(
           {
-            type: "Pinch",
-            scale: after.distance / before.distance,
-            center: after.center,
+            type: "Pan",
+            delta: [after.center[0] - before.center[0], after.center[1] - before.center[1]],
           },
           at(event),
         );
+        if (before.distance > 0 && after.distance > 0 && after.distance !== before.distance) {
+          client.sendInput(
+            { type: "Pinch", scale: after.distance / before.distance, center: after.center },
+            at(event),
+          );
+        }
+        return;
       }
-      return;
+      if (!forwarded.has(event.pointerId)) return;
     }
-    if (drag?.pointerId !== event.pointerId) return;
-    const delta: [number, number] = [event.clientX - drag.x, event.clientY - drag.y];
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-    if (delta[0] !== 0 || delta[1] !== 0) client.sendInput({ type: "Pan", delta }, at(event));
+    // One message per browser event, with the positions it folds in (TR-2).
+    // Browsers without coalesced events (and jsdom) lack the method.
+    const coalesced = ("getCoalescedEvents" in event ? event.getCoalescedEvents() : [])
+      .slice(0, -1)
+      .map((earlier) => local(earlier.clientX, earlier.clientY));
+    client.sendInput(
+      {
+        type: "PointerMove",
+        ...fields(event),
+        pressure: event.pressure,
+        ...(coalesced.length > 0 ? { coalesced } : {}),
+      },
+      at(event),
+    );
   });
-  const end = (event: PointerEvent) => {
+  listen(layer, "pointerup", (event) => {
     touches.delete(event.pointerId);
-    if (drag?.pointerId !== event.pointerId) return;
-    drag = null;
-    setPan(spaceHeld ? "ready" : null);
-  };
-  listen(layer, "pointerup", end);
-  listen(layer, "pointercancel", end);
+    const pressed = forwarded.delete(event.pointerId);
+    if (!pressed && event.pointerType === "touch") return;
+    client.sendInput(
+      { type: "PointerUp", ...fields(event), button: pointerButton(event.button) },
+      at(event),
+    );
+  });
+  listen(layer, "pointercancel", (event) => {
+    touches.delete(event.pointerId);
+    cancel(event.pointerId, event);
+  });
+  // Capture lost while the pointer is down (a window switch, the element removed): after a
+  // release, `pointerup` has already ended it.
+  listen(layer, "lostpointercapture", (event) => {
+    touches.delete(event.pointerId);
+    cancel(event.pointerId, event);
+  });
+  listen(layer, "pointerleave", (event) => {
+    if (event.pointerType === "touch") return;
+    client.sendInput({ type: "PointerLeave", pointerId: event.pointerId }, at(event));
+  });
   // Firefox and Chromium on Windows start autoscroll on the middle button's mousedown.
   listen(
     layer,
@@ -331,6 +418,29 @@ export function connectInput(
     for (const [target, type, listener, settings] of listeners) {
       target.removeEventListener(type, listener, settings);
     }
-    setPan(null);
+  };
+}
+
+/** The parts of a view-model store the cursor reads. */
+export interface ToolStore {
+  getState: () => { state: ToolState };
+  subscribe: (listener: (value: { state: ToolState }) => void) => () => void;
+}
+
+/**
+ * Shows the cursor of the engine's tool in charge on `layer` (SPEC-EDT-003 FR-6); the
+ * names are CSS cursor values. Returns a function that stops following it.
+ */
+export function connectCursor(layer: HTMLElement, tool: ToolStore): () => void {
+  const apply = (cursor: Cursor) => {
+    layer.style.cursor = cursor;
+  };
+  apply(tool.getState().state.cursor);
+  const unsubscribe = tool.subscribe((value) => {
+    apply(value.state.cursor);
+  });
+  return () => {
+    unsubscribe();
+    layer.style.removeProperty("cursor");
   };
 }

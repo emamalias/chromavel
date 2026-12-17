@@ -1,5 +1,6 @@
-// The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), and the zoom
-// commands of SPEC-EDT-001 (FR-6, section 8), which the engine carries out.
+// The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), the zoom commands
+// of SPEC-EDT-001 (FR-6, section 8) and the tool commands of SPEC-EDT-003 (FR-22), which the
+// engine carries out.
 
 import type { Command } from "@chromavel/engine-client";
 
@@ -7,7 +8,7 @@ import type { ThemeChoice } from "../stores/theme";
 import type { PanelSide } from "../stores/ui";
 import type { CommandContext } from "./context";
 import { moveToRegion } from "./regions";
-import type { CommandRegistry, CommandSpec, MenuSpec } from "./registry";
+import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registry";
 
 const always = () => true;
 
@@ -121,6 +122,35 @@ export const zoomMenu: MenuSpec = {
   ],
 };
 
+/** The hand tool's ID in the engine's tool registry (SPEC-EDT-003 FR-13). */
+export const HAND_TOOL = "chromavel.tool.hand";
+
+/** A command that makes the engine's tool `tool` active; checked while it is. */
+function toolCommand(
+  id: CommandSpec["id"],
+  titleKey: CommandSpec["titleKey"],
+  tool: string,
+  shortcut: Shortcut,
+): CommandSpec {
+  return {
+    id,
+    titleKey,
+    scope: "editor",
+    defaultShortcut: [shortcut],
+    suspendInTextFields: true,
+    isEnabled: (ctx) => ctx.services.client?.status === "ready",
+    isChecked: (ctx) => ctx.services.client?.viewModels.tool.getState().state.active === tool,
+    run: (ctx) => {
+      ctx.services.client?.dispatch({ type: "SetTool", tool }).catch(() => undefined);
+    },
+  };
+}
+
+/** The tool commands (SPEC-EDT-003 FR-22), by the engine's tool ID. */
+export const toolCommands: Record<string, CommandSpec> = {
+  [HAND_TOOL]: toolCommand("tool.hand", "command.tool.hand", HAND_TOOL, { key: "h" }),
+};
+
 const commands: CommandSpec[] = [
   {
     id: "file.newDesign",
@@ -168,7 +198,9 @@ const commands: CommandSpec[] = [
 ];
 
 export function registerAppCommands(registry: CommandRegistry) {
-  for (const spec of [...commands, ...zoomCommands]) registry.registerCommand(spec);
+  for (const spec of [...commands, ...zoomCommands, ...Object.values(toolCommands)]) {
+    registry.registerCommand(spec);
+  }
 }
 
 export const appMenus: MenuSpec[] = [

@@ -73,14 +73,16 @@ test("t17 unsupported-device screen", async ({ page }) => {
 test("t17 editor, menus and About", async ({ page }) => {
   await openEditor(page, PSEUDO);
   await expectTranslated(page, "editor");
-  for (const menu of await page.getByRole("toolbar").getByRole("button").all()) {
+  // The menu bar; the tool rail is a toolbar too.
+  const menuBar = page.getByRole("banner").getByRole("toolbar");
+  for (const menu of await menuBar.getByRole("button").all()) {
     await menu.click();
     await expect(page.getByRole("menu")).toBeVisible();
     await expectTranslated(page, `menu ${String(await menu.textContent())}`);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   }
-  await page.getByRole("toolbar").getByRole("button").nth(1).click();
+  await menuBar.getByRole("button").nth(1).click();
   await page
     .getByRole("menuitem")
     .filter({ has: page.locator("svg") })
@@ -91,7 +93,7 @@ test("t17 editor, menus and About", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  await page.getByRole("toolbar").getByRole("button").last().click();
+  await menuBar.getByRole("button").last().click();
   await page.getByRole("menuitem").first().click();
   await expect(page.getByRole("dialog").filter({ has: page.locator("h2") })).toBeVisible();
   await expectTranslated(page, "About dialog");

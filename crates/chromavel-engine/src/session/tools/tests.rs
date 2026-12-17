@@ -759,3 +759,56 @@ fn t8_the_same_input_gives_the_same_overlays() {
     assert_eq!(first, run());
     assert_ne!(first.first(), first.last(), "the drag moved the overlay");
 }
+
+/// A transaction from another replica, encoded for `apply_remote`.
+fn remote(ops: Vec<Op>) -> String {
+    use chromavel_core::{ActorId, Origin, OriginKind, SessionId, Transaction, TransactionId};
+    serde_json::to_string(&Transaction {
+        id: TransactionId::from_raw(0xfeed),
+        origin: Origin {
+            actor: ActorId::from_raw(0xa),
+            session: SessionId::from_raw(0xb),
+            kind: OriginKind::Remote,
+        },
+        base_revision: chromavel_core::Revision(0),
+        ops,
+        label: Label::new("remote"),
+        undoable: true,
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_remote_transaction_mid_drag_keeps_the_preview_or_ends_the_gesture() {
+    // SPEC-COL-001 T-7 (FR-12) with a tool's interaction.
+    let (mut session, shape, log) = session();
+    set_tool(&mut session, MOVE);
+    drag_shape(&mut session);
+    let mut patch = PropPatch::default();
+    patch.common.name = Some("Renamed elsewhere".to_owned());
+    session.apply_remote(&remote(vec![Op::SetProps { id: shape, patch }]));
+    let node = session.document().unwrap().node(shape).unwrap();
+    assert_eq!(node.name(), "Renamed elsewhere");
+    assert_eq!(translation(&session, shape), Vec2::new(120.0, 110.0));
+    up(&mut session, PointerButton::Primary, [170.0, 160.0]);
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(translation(&session, shape), Vec2::new(100.0, 100.0));
+    let node = session.document().unwrap().node(shape).unwrap();
+    assert_eq!(node.name(), "Renamed elsewhere");
+
+    // The dragged node deleted elsewhere: the gesture ends, nothing stays.
+    let history = session.history().clone();
+    drag_shape(&mut session);
+    log.borrow_mut().clear();
+    session.apply_remote(&remote(vec![Op::RemoveNode { id: shape }]));
+    assert_eq!(*log.borrow(), ["cancel"]);
+    move_to(&mut session, [200.0, 200.0]);
+    up(&mut session, PointerButton::Primary, [200.0, 200.0]);
+    assert_eq!(
+        *log.borrow(),
+        ["cancel"],
+        "the rest of the gesture is ignored"
+    );
+    assert!(session.document().unwrap().node(shape).is_none());
+    assert_eq!(session.history(), &history);
+}

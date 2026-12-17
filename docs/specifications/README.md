@@ -58,7 +58,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | SPEC-TYP-001 | [Text foundation](typography/text-foundation.md) | M2.7 | Approved |
 | SPEC-ENG-005 | [Hit testing](engine/hit-testing.md) | M2.9 | Implemented |
 | SPEC-EDT-001 | [Viewport navigation](editor/viewport-navigation.md) | M3.1 | Implemented |
-| SPEC-EDT-003 | [Tool system and input pipeline](editor/tool-system.md) | M3.2 | Approved |
+| SPEC-EDT-003 | [Tool system and input pipeline](editor/tool-system.md) | M3.2 | Implemented |
 | SPEC-EDT-002 | [Selection and transform](editor/selection-and-transform.md) | M3.3, M3.4 | Draft |
 | SPEC-EDT-010 | [Application shell and design system](editor/application-shell.md) | M1.5 | Implemented |
 | SPEC-EXP-001 | [Raster export](export/raster-export.md) | M3.12 | Draft |

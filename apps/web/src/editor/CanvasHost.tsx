@@ -2,8 +2,8 @@
 // named "Canvas", holding one focusable `application` element of the same name, with a
 // description pointing to the Layers panel, in which the engine's canvas is drawn (hidden
 // from assistive technology), and a polite live region. While the engine starts, it says so
-// visually, and the status bar announces it. Wheel, pinch, pan drags and the panning keys
-// over the canvas go to the engine (`canvas-input.ts`). Without an engine client (component
+// visually, and the status bar announces it. Wheel, pinch, pointer and key input over the
+// canvas go to the engine, and the canvas shows the engine's cursor (`canvas-input.ts`). Without an engine client (component
 // tests) it draws nothing. The forwarded ref is the focusable element.
 
 import { Region } from "@chromavel/ui";
@@ -14,7 +14,7 @@ import { RegionBoundary } from "../app/RegionBoundary";
 import { useServices } from "../app/services";
 import { t } from "../i18n/messages";
 import { connectCanvas } from "./canvas-host";
-import { connectInput } from "./canvas-input";
+import { connectCursor, connectInput } from "./canvas-input";
 import styles from "./Editor.module.css";
 
 export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
@@ -34,7 +34,9 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       applePlatform,
       selectionEmpty: () => client.viewModels.selection.getState().state.ids.length === 0,
     });
+    const disconnectCursor = connectCursor(element, client.viewModels.tool);
     return () => {
+      disconnectCursor();
       disconnectInput();
       disconnectCanvas();
     };

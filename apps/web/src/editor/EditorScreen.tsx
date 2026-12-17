@@ -22,6 +22,7 @@ import { openNewDesign } from "./canvas-host";
 import { CanvasHost } from "./CanvasHost";
 import styles from "./Editor.module.css";
 import { Panel } from "./Panel";
+import { ToolRail } from "./ToolRail";
 import { ZoomControl } from "./ZoomControl";
 
 export function EditorScreen() {
@@ -59,6 +60,8 @@ export function EditorScreen() {
         <div className={styles.row}>
           <Region role="region" label={t("editor.region.tools")} className={styles.toolRail}>
             <RegionBoundary>
+              {client !== null && <ToolRail ctx={ctx} client={client} />}
+              <hr className={styles.railDivider} />
               <CommandToggle
                 id="view.toggleLayersPanel"
                 icon={Layers}

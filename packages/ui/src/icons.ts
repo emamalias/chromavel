@@ -4,6 +4,7 @@
 export type { LucideIcon as Icon } from "lucide-react";
 export {
   ChevronDown,
+  Hand,
   Layers,
   PanelLeft,
   PanelRight,

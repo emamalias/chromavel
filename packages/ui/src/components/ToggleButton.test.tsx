@@ -52,3 +52,13 @@ test("t5 a rail toggle button shows its caption under the icon, named by its lab
   expect(screen.queryByRole("tooltip")).toBeNull();
   await expectNoAxeViolations();
 });
+
+test("a rail toggle button can have a tooltip that adds to its name", async () => {
+  // The tool rail (SPEC-EDT-003 section 8): "Hand (H)" for the item captioned "Hand".
+  const user = userEvent.setup();
+  render(<ToggleButton label="Hand" caption="Hand" tooltip="Hand (H)" icon={PanelLeft} />);
+  screen.getByRole("button", { name: "Hand" });
+  await user.tab();
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Hand (H)");
+  await expectNoAxeViolations();
+});

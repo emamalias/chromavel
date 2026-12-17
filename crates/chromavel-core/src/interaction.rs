@@ -109,6 +109,42 @@ impl<S: Clone + HeapSize> Interaction<S> {
         Some(reported)
     }
 
+    /// Re-evaluates the preview over a transaction from elsewhere
+    /// (SPEC-COL-001 FR-12): reverts the preview, runs `apply` (which applies
+    /// that transaction) and applies the same preview again, so the state
+    /// after `apply` becomes the state at begin. Returns what `apply`
+    /// returned and everything that changed.
+    ///
+    /// # Errors
+    ///
+    /// The error of the op of the preview that no longer applies, such as one
+    /// whose node was deleted; the interaction then has no preview applied,
+    /// and the caller cancels it. The changes are returned with the error.
+    pub fn rebase<R>(
+        &mut self,
+        doc: &mut Document,
+        ids: &mut dyn IdGenerator,
+        apply: impl FnOnce(&mut Document, &mut dyn IdGenerator) -> R,
+    ) -> (R, ChangeSet, Result<(), OpError>) {
+        let Some(preview) = self.preview.take() else {
+            return (apply(doc, ids), ChangeSet::new(), Ok(()));
+        };
+        let mut changes = doc.apply_tolerant(&preview.inverse, ids).changes;
+        let result = apply(doc, ids);
+        match doc.apply_transaction(&preview.forward, ApplyMode::Strict, ids) {
+            Ok(applied) => {
+                changes.merge(&applied.changes);
+                self.changes.merge(&applied.changes);
+                self.preview = Some(Preview {
+                    forward: preview.forward,
+                    inverse: applied.inverse,
+                });
+                (result, changes, Ok(()))
+            }
+            Err(error) => (result, changes, Err(error)),
+        }
+    }
+
     /// Ends the interaction, reverting the preview, and returns what changed.
     /// Nothing is recorded.
     pub fn cancel(self, doc: &mut Document, ids: &mut dyn IdGenerator) -> ChangeSet {
@@ -204,6 +240,72 @@ mod tests {
         let redone = history.redo(&mut doc, &mut ids).expect("one step");
         assert_eq!(doc, end);
         assert_eq!(redone.selection, vec![group]);
+    }
+
+    /// A transaction from elsewhere that renames `id`.
+    fn rename(id: NodeId) -> Transaction {
+        let mut patch = PropPatch::default();
+        patch.common.name = Some("Renamed elsewhere".to_owned());
+        tx(vec![Op::SetProps { id, patch }])
+    }
+
+    // SPEC-COL-001 T-7 (FR-12): a remote transaction mid-interaction keeps
+    // the preview, now over the new state, which undo restores.
+    #[test]
+    fn rebase_reapplies_the_preview_over_the_new_state() {
+        let (mut doc, group) = fixture();
+        let mut ids = FreshIds::default();
+        let mut history = History::<Sel>::new();
+        let mut interaction = Interaction::<Sel>::begin(vec![]);
+        interaction
+            .update(&mut doc, drag(group, 10), &mut ids)
+            .expect("valid preview");
+        let mut remote_state = None;
+        let (outcome, changes, result) = interaction.rebase(&mut doc, &mut ids, |doc, ids| {
+            let applied = doc.apply_tolerant(&rename(group), ids);
+            remote_state = Some(doc.clone());
+            applied.outcome
+        });
+        assert_eq!(outcome, ApplyOutcome::Applied);
+        result.expect("the preview still applies");
+        assert!(!changes.is_empty());
+        let node = doc.node(group).expect("kept");
+        assert_eq!(node.name(), "Renamed elsewhere");
+        assert_eq!(node.transform(), Affine::translate((10.0, 0.0)));
+        // Later previews resolve against the new state too.
+        interaction
+            .update(&mut doc, drag(group, 20), &mut ids)
+            .expect("valid preview");
+        interaction.commit(&mut history, vec![group]);
+        history.undo(&mut doc, &mut ids).expect("one step");
+        assert_eq!(
+            Some(&doc),
+            remote_state.as_ref(),
+            "undo keeps the remote change"
+        );
+    }
+
+    // SPEC-COL-001 T-7 (FR-12): a preview whose node was deleted elsewhere
+    // no longer applies; nothing of it stays.
+    #[test]
+    fn rebase_fails_when_the_preview_target_was_deleted() {
+        let (mut doc, group) = fixture();
+        let mut ids = FreshIds::default();
+        let mut interaction = Interaction::<Sel>::begin(vec![]);
+        interaction
+            .update(&mut doc, drag(group, 10), &mut ids)
+            .expect("valid preview");
+        let (_, _, result) = interaction.rebase(&mut doc, &mut ids, |doc, ids| {
+            doc.apply_tolerant(&tx(vec![Op::RemoveNode { id: group }]), ids)
+        });
+        assert_eq!(
+            result.expect_err("the node is gone").code(),
+            OpErrorCode::NodeNotFound
+        );
+        assert!(doc.node(group).is_none());
+        let after = doc.clone();
+        assert!(interaction.cancel(&mut doc, &mut ids).is_empty());
+        assert_eq!(doc, after);
     }
 
     // T-6: cancel after 500 updates restores the state at begin and records

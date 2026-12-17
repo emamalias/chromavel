@@ -32,7 +32,9 @@ impl fmt::Debug for Observers {
 impl Session {
     /// Applies a transaction that did not come from this session, encoded in
     /// op format version 1: in tolerant mode, without a history entry. An
-    /// active interaction is cancelled first (open question 7); deleted nodes
+    /// active interaction keeps its preview, applied again over the new state,
+    /// unless it no longer applies: then the interaction is cancelled, with
+    /// the tool's gesture (SPEC-COL-001 FR-12); deleted nodes
     /// leave the selection; the view-model patches are queued for
     /// [`Session::drain_events`]. Allowed in read-only sessions.
     ///
@@ -46,13 +48,28 @@ impl Session {
         let Some(doc) = self.document.as_mut() else {
             return ApplyOutcome::Rejected(RejectReason::NoDocument);
         };
-        let cancelled = self
-            .interaction
-            .take()
-            .map(|active| active.cancel(doc, &mut self.ids));
-        let applied = doc.apply_remote(&tx, &mut self.ids);
-        if let Some(changes) = cancelled {
+        // An active interaction's preview is re-evaluated over the
+        // transaction (SPEC-COL-001 FR-12); one that no longer applies, its
+        // node deleted, ends, and so does the tool's gesture.
+        let (applied, rebased) = match self.interaction.as_mut() {
+            Some(active) => {
+                let (applied, changes, kept) =
+                    active.rebase(doc, &mut self.ids, |doc, ids| doc.apply_remote(&tx, ids));
+                (applied, Some((changes, kept)))
+            }
+            None => (doc.apply_remote(&tx, &mut self.ids), None),
+        };
+        if let Some((changes, kept)) = rebased {
             self.render_changes(&changes);
+            if !kept && let Some(active) = self.interaction.take() {
+                if active.tool_owned() {
+                    self.interrupt_gesture();
+                }
+                if let Some(doc) = self.document.as_mut() {
+                    let changes = active.cancel(doc, &mut self.ids);
+                    self.render_changes(&changes);
+                }
+            }
         }
         self.render_changes(&applied.changes);
         self.filter_selection();

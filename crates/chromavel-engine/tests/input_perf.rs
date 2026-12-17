@@ -180,6 +180,11 @@ fn mean_ms(session: &mut Session, moves: u32) -> f64 {
 #[ignore = "release only; run by just test-rust"]
 fn t10_input_takes_under_one_millisecond_per_event() {
     let mut session = document();
+    session
+        .dispatch(Command::SetTool {
+            tool: "chromavel.tool.hand".to_owned(),
+        })
+        .unwrap();
     let hand = mean_ms(&mut session, 1_000);
     session
         .dispatch(Command::SetTool {

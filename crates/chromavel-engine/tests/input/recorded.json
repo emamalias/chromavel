@@ -1,5 +1,5 @@
 {
-  "description": "SPEC-EDT-003 T-8: hand drags, a click series, the middle button, Space released mid-drag, Escape and a cancelled pointer mid-drag, a modifier wheel zoom and a coalesced drag, through the bridge.",
+  "description": "SPEC-EDT-003 T-8: the hand tool selected, hand drags, a click series, the middle button, Space released mid-drag, Escape and a cancelled pointer mid-drag, a modifier wheel zoom and a coalesced drag, through the bridge.",
   "messages": [
     {
       "kind": "init",
@@ -25,6 +25,14 @@
         "size": [800, 600],
         "devicePixelRatio": 1,
         "pixelSize": [800, 600]
+      }
+    },
+    {
+      "kind": "command",
+      "id": 3,
+      "command": {
+        "type": "SetTool",
+        "tool": "chromavel.tool.hand"
       }
     },
     {
@@ -475,7 +483,7 @@
       "canvasSize": [800.0, 600.0]
     },
     "tool": {
-      "tools": ["chromavel.tool.hand"],
+      "tools": ["chromavel.tool.select", "chromavel.tool.hand"],
       "active": "chromavel.tool.hand",
       "current": "chromavel.tool.hand",
       "cursor": "grab"

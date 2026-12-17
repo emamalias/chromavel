@@ -206,6 +206,7 @@ export type Command =
        */
       mode: SelectMode;
     }
+  | { type: "SelectAll" }
   | {
       type: "BeginInteraction";
       /**

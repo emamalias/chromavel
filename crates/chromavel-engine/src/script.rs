@@ -417,6 +417,7 @@ mod tests {
                 "type": "SetCanvasSize", "size": [800, 600],
                 "devicePixelRatio": 1, "pixelSize": [800, 600]
             } }),
+            serde_json::json!({ "command": { "type": "SetTool", "tool": "chromavel.tool.hand" } }),
         ];
         steps.extend(gestures::drag(
             [100.0, 100.0],
@@ -436,7 +437,7 @@ mod tests {
                 });
             format!("{state:?}")
         };
-        let without = serde_json::json!({ "steps": steps[..2] }).to_string();
+        let without = serde_json::json!({ "steps": steps[..3] }).to_string();
         assert_ne!(origin(&script), origin(&without), "the drag pans");
         assert_eq!(origin(&script), origin(&script));
         let malformed = r#"{ "steps": [{ "input": { "type": "PointerDown" } }] }"#;

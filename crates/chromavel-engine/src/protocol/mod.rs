@@ -205,6 +205,9 @@ pub enum Command {
         /// How they combine with the current selection.
         mode: SelectMode,
     },
+    /// Selects every visible, unlocked node at the selection's scope on the
+    /// shown page (SPEC-EDT-002 FR-13); not a document change.
+    SelectAll,
     /// Starts an interaction, first committing the active one.
     BeginInteraction {
         /// Chosen by the client.

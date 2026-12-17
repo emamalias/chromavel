@@ -122,6 +122,8 @@ export const zoomMenu: MenuSpec = {
   ],
 };
 
+/** The select tool's ID in the engine's tool registry (SPEC-EDT-002 FR-17). */
+export const SELECT_TOOL = "chromavel.tool.select";
 /** The hand tool's ID in the engine's tool registry (SPEC-EDT-003 FR-13). */
 export const HAND_TOOL = "chromavel.tool.hand";
 
@@ -146,8 +148,9 @@ function toolCommand(
   };
 }
 
-/** The tool commands (SPEC-EDT-003 FR-22), by the engine's tool ID. */
+/** The tool commands (SPEC-EDT-003 FR-22, SPEC-EDT-002 section 8), by the engine's tool ID. */
 export const toolCommands: Record<string, CommandSpec> = {
+  [SELECT_TOOL]: toolCommand("tool.select", "command.tool.select", SELECT_TOOL, { key: "v" }),
   [HAND_TOOL]: toolCommand("tool.hand", "command.tool.hand", HAND_TOOL, { key: "h" }),
 };
 

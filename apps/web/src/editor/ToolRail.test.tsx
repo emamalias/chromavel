@@ -9,7 +9,7 @@ import { expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
 import { ServicesContext } from "../app/services";
-import { HAND_TOOL, registerAppCommands } from "../commands/app-commands";
+import { HAND_TOOL, registerAppCommands, SELECT_TOOL } from "../commands/app-commands";
 import { handleShortcut } from "../commands/shortcuts";
 import { testContext, testServices } from "../test/services";
 import { ToolRail } from "./ToolRail";
@@ -118,4 +118,15 @@ test("before the engine reports its tools, the rail holds an invisible stand-in"
   );
   expect(screen.queryByRole("toolbar")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("V selects the select tool (SPEC-EDT-002 section 8)", () => {
+  const { dispatched, ctx, services } = setup();
+  expect(services.commands.getCommand("tool.select")?.defaultShortcut).toEqual([{ key: "v" }]);
+  const event = new KeyboardEvent("keydown", { key: "v", code: "KeyV", bubbles: true });
+  act(() => {
+    document.body.dispatchEvent(event);
+    handleShortcut(event, services.commands, ctx, false, document);
+  });
+  expect(dispatched).toEqual([{ type: "SetTool", tool: SELECT_TOOL }]);
 });

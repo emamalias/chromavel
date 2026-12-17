@@ -1,4 +1,5 @@
-// SPEC-EDT-003 in the browser, against the test-hooks build. T-12: the hand tool, selected
+// SPEC-EDT-003 in the browser, against the test-hooks build (with SPEC-EDT-002 FR-17: the select
+// tool is the default and `V` selects it). T-12: the hand tool, selected
 // from the tool rail and by H, pans with a primary drag, with Space held and with the middle
 // button, through the engine's gesture recognizer; the canvas shows its open and closed
 // hand. T-13: with focus in the zoom field, h and Space type into it and act on neither the
@@ -47,13 +48,18 @@ test("t12 the hand tool from the rail and H pans with a drag, Space and the midd
   page,
 }) => {
   const { x, y, fitted } = await openEditor(page);
-  const hand = page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Hand" });
+  const rail = page.getByRole("toolbar", { name: "Tools" });
+  const hand = rail.getByRole("button", { name: "Hand" });
+  const select = rail.getByRole("button", { name: "Select" });
   const canvas = page.getByRole("application", { name: "Canvas" });
-  // The hand is the only tool, so it is active from the start (SPEC-EDT-003 FR-13).
-  await expect(hand).toHaveAttribute("aria-pressed", "true");
+  // The select tool is registered first, so it is active from the start (SPEC-EDT-002 FR-17).
+  await expect(select).toHaveAttribute("aria-pressed", "true");
+  await expect(hand).toHaveAttribute("aria-pressed", "false");
   await hand.click();
   await expect(hand).toHaveAttribute("aria-pressed", "true");
   await canvas.focus();
+  await page.keyboard.press("v");
+  await expect(select).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("h");
   await expect(hand).toHaveAttribute("aria-pressed", "true");
 
@@ -99,7 +105,7 @@ test("t13 with focus in the zoom field, h and Space type and leave the canvas al
   // The keys moved nothing and switched nothing.
   expect(await view(page)).toEqual(fitted);
   await expect(
-    page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Hand" }),
+    page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: "Select" }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await page.mouse.move(x, y);
@@ -110,13 +116,16 @@ test("t14 the tool rail is a vertical toolbar operated by keyboard", async ({ pa
   await openEditor(page);
   const rail = page.getByRole("toolbar", { name: "Tools" });
   await expect(rail).toHaveAttribute("aria-orientation", "vertical");
+  const select = rail.getByRole("button", { name: "Select" });
   const hand = rail.getByRole("button", { name: "Hand" });
-  await hand.focus();
-  await expect(page.getByRole("tooltip")).toHaveText("Hand (H)");
+  await select.focus();
+  await expect(page.getByRole("tooltip")).toHaveText("Select (V)");
   await page.keyboard.press("ArrowDown");
   await expect(hand).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(hand).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(select).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(hand).toHaveAttribute("aria-pressed", "true");
+  await expect(select).toHaveAttribute("aria-pressed", "true");
 });

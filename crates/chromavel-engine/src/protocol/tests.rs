@@ -134,6 +134,7 @@ fn t1_to_engine_variants_round_trip() {
         }
     );
     round_trip(&InputEvent::Blur, json!({ "type": "Blur" }));
+    round_trip(&Command::SelectAll, json!({ "type": "SelectAll" }));
     round_trip(
         &Command::SetTool {
             tool: "chromavel.tool.hand".to_owned(),

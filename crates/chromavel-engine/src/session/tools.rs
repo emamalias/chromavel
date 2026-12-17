@@ -305,6 +305,46 @@ impl ToolContext<'_> {
         }
     }
 
+    /// Ends a text creation (SPEC-TYP-002 FR-6): selects the new node `id`
+    /// and starts editing it with the creation as the first burst, so that it
+    /// is recorded with the first edit; activates the first registered tool
+    /// unless the tool lock is on.
+    pub fn finish_text_creation(&mut self, id: NodeId) {
+        self.session.change_selection(&[id], SelectMode::Replace);
+        if self.session.start_text_edit(id, 0, 0, true).is_err() {
+            self.session.commit_tool_interaction();
+        }
+        if !self.session.tools.locked {
+            self.activate_default_tool();
+        }
+    }
+
+    /// Whether `id` is a text node that can be edited (SPEC-TYP-002 FR-3).
+    #[must_use]
+    pub fn text_editable(&self, id: NodeId) -> bool {
+        !self.session.config.read_only
+            && self
+                .session
+                .document
+                .as_ref()
+                .is_some_and(|doc| super::text_edit::editable(doc, id))
+    }
+
+    /// Starts editing the text node `id` with the UTF-8 offsets `anchor` to
+    /// `focus` selected (SPEC-TYP-002 FR-5); `false` if it cannot be edited.
+    pub fn begin_text_edit(&mut self, id: NodeId, anchor: usize, focus: usize) -> bool {
+        self.session
+            .start_text_edit(id, anchor, focus, false)
+            .is_ok()
+    }
+
+    /// Starts editing the text node `id` as a press with `clicks` at the
+    /// canvas point `position` inside it would (SPEC-TYP-002 FR-4, FR-7,
+    /// FR-14); `false` if it cannot be edited.
+    pub fn begin_text_edit_at(&mut self, id: NodeId, position: Point, clicks: u32) -> bool {
+        self.session.begin_text_edit_at(id, position, clicks)
+    }
+
     /// Activates the first registered tool (SPEC-EDT-004 FR-9); takes effect
     /// for the next input.
     pub fn activate_default_tool(&mut self) {

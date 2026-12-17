@@ -317,6 +317,32 @@ impl Session {
         Ok(())
     }
 
+    /// Starts editing `id` with the selection a press with `clicks` at the
+    /// canvas point `position` makes (FR-4, FR-7, FR-14); the press goes on
+    /// selecting until its release.
+    pub(super) fn begin_text_edit_at(&mut self, id: NodeId, position: Point, clicks: u32) -> bool {
+        if self.start_text_edit(id, 0, 0, false).is_err() {
+            return false;
+        }
+        let local = self
+            .text_hit(position)
+            .or_else(|| self.screen_to_local(id, position));
+        if let Some(local) = local {
+            self.text_press(local, false, clicks);
+        }
+        true
+    }
+
+    /// A canvas point in `id`'s local space.
+    fn screen_to_local(&self, id: NodeId, position: Point) -> Option<Point> {
+        let to_page = self
+            .document
+            .as_ref()?
+            .local_to_page(id)
+            .filter(|to_page| to_page.determinant().abs() >= 1e-12)?;
+        Some(to_page.inverse() * self.navigation.view().screen_to_page(position))
+    }
+
     /// The op that inserts `id` as it is now: what a creation's burst
     /// previews before its first edit (FR-22).
     fn creation_ops(&self, id: NodeId) -> Vec<Op> {

@@ -546,13 +546,25 @@ fn t7_a_text_click_places_auto_width_text_at_the_click() {
     assert_eq!(transform, Affine::translate((120.0, 80.0)));
     assert_eq!(text.box_mode(), TextBoxMode::AutoWidth);
     assert_eq!(text, creation::default_text(TextBoxMode::AutoWidth));
-    assert_eq!(text.content(), "Text");
+    assert_eq!(text.content(), "");
     assert_eq!(text.style().size(), 32.0_f64);
     assert_eq!(text.style().weight(), 400);
     assert_eq!(text.align(), chromavel_core::TextAlign::Start);
     assert_eq!(f.created().name(), "Text 1");
     assert_eq!(f.active(), SELECT);
+    // Edited at once; recorded with the first edit (SPEC-TYP-002 FR-6, FR-22).
+    let id = f.created().id();
+    assert_eq!(f.session.text_editing(), Some(id));
+    assert_eq!(f.undo_steps(), 0);
+    f.input(InputEvent::TextInput {
+        text: "Hi".to_owned(),
+    });
+    f.session.dispatch(Command::EndTextEdit).unwrap();
     assert_eq!(f.undo_steps(), 1);
+    assert_eq!(
+        f.session.history().state().undo_label.map(|l| l.code),
+        Some("command.insert_node".to_owned())
+    );
 }
 
 #[test]
@@ -564,6 +576,9 @@ fn t7_a_text_drag_places_fixed_width_text_at_the_dragged_corner() {
     let (transform, text) = text_of(&f);
     assert_eq!(transform, Affine::translate((150.0, 250.0)));
     assert_eq!(text.box_mode(), TextBoxMode::FixedWidth { width: 250.0 });
+    f.input(InputEvent::TextInput {
+        text: "a".to_owned(),
+    });
     // A vertical drag keeps a width of 1.
     f.tool(CreationKind::Text);
     f.drag([100.0, 100.0], [100.0, 300.0], none());
@@ -571,6 +586,10 @@ fn t7_a_text_drag_places_fixed_width_text_at_the_dragged_corner() {
         text_of(&f).1.box_mode(),
         TextBoxMode::FixedWidth { width: 1.0 }
     );
+    f.input(InputEvent::TextInput {
+        text: "b".to_owned(),
+    });
+    f.session.dispatch(Command::EndTextEdit).unwrap();
     assert_eq!(f.undo_steps(), 2);
 }
 

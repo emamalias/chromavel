@@ -8,8 +8,8 @@
 //! goes is `session::creation`'s rule, shared with `ImportImage`.
 
 use chromavel_core::{
-    Affine, BlendMode, ExtensionMap, Label, NodeId, NodeKind, Op, ParentRef, Point, ShapeGeometry,
-    Size, TextBoxMode, Vec2,
+    Affine, BlendMode, ExtensionMap, HitScope, Label, Node, NodeId, NodeKind, Op, ParentRef, Point,
+    ShapeGeometry, Size, TextBoxMode, Vec2,
 };
 
 use super::{Tool, ToolContext, ToolInput};
@@ -314,7 +314,30 @@ impl CreationTool {
                 self.preview(ctx, &planned, Placed { frame, ..placed });
             }
         }
-        ctx.finish_creation(planned.id);
+        self.finish(ctx, planned.id);
+    }
+
+    /// Ends the creation of `id`: a text node is edited at once
+    /// (SPEC-TYP-002 FR-6).
+    fn finish(&self, ctx: &mut ToolContext<'_>, id: NodeId) {
+        if self.kind == CreationKind::Text {
+            ctx.finish_text_creation(id);
+        } else {
+            ctx.finish_creation(id);
+        }
+    }
+
+    /// SPEC-TYP-002 FR-7: the editable text node under the canvas point
+    /// `position`, which a text tool click edits instead of creating.
+    fn text_at(&self, ctx: &ToolContext<'_>, position: Point) -> Option<NodeId> {
+        if self.kind != CreationKind::Text {
+            return None;
+        }
+        let doc = ctx.view().document?;
+        ctx.hit(position, HitScope::Deep)
+            .into_iter()
+            .find(|&id| matches!(doc.node(id).map(Node::kind), Some(NodeKind::Text(_))))
+            .filter(|&id| ctx.text_editable(id))
     }
 
     /// Follows the drag to the canvas point `position` with `modifiers`.
@@ -403,13 +426,18 @@ impl Tool for CreationTool {
             } => {
                 self.draw(ctx, *position, *modifiers);
                 if let Some(planned) = self.pressed.take().and_then(|pressed| pressed.planned) {
-                    ctx.finish_creation(planned.id);
+                    self.finish(ctx, planned.id);
                 }
                 self.readout = None;
             }
             ToolInput::Click { position, .. } => {
                 if self.pressed.take().is_some() {
-                    self.place(ctx, *position, self.kind != CreationKind::Text);
+                    match self.text_at(ctx, *position) {
+                        Some(text) => {
+                            ctx.begin_text_edit_at(text, *position, 1);
+                        }
+                        None => self.place(ctx, *position, self.kind != CreationKind::Text),
+                    }
                 }
             }
             ToolInput::Key {

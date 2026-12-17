@@ -871,3 +871,276 @@ fn t9_a_style_change_applies_to_the_node_and_keeps_editing() {
     assert!((data.style().size() - 48.0).abs() < 1e-9);
     assert!(f.state().caret[3] > 40.0, "the caret grows with the text");
 }
+
+// T-7: entering and the pointer, through recorded input.
+
+impl Fixture {
+    fn tool(&mut self, tool: &str) {
+        self.session
+            .dispatch(Command::SetTool {
+                tool: tool.to_owned(),
+            })
+            .unwrap();
+    }
+
+    fn active(&self) -> String {
+        self.session.tool_state().active
+    }
+
+    fn select(&mut self, ids: &[NodeId]) {
+        self.session
+            .dispatch(Command::Select {
+                ids: ids.to_vec(),
+                mode: SelectMode::Replace,
+            })
+            .unwrap();
+    }
+
+    fn down(&mut self, at: [f64; 2], modifiers: Modifiers) {
+        self.input(InputEvent::PointerDown {
+            pointer_id: 1,
+            position: at,
+            button: PointerButton::Primary,
+            buttons: 1,
+            modifiers,
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+        });
+    }
+
+    fn move_to(&mut self, at: [f64; 2]) {
+        self.input(InputEvent::PointerMove {
+            pointer_id: 1,
+            position: at,
+            buttons: 1,
+            modifiers: none(),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            coalesced: Vec::new(),
+        });
+    }
+
+    fn up(&mut self, at: [f64; 2], modifiers: Modifiers) {
+        self.input(InputEvent::PointerUp {
+            pointer_id: 1,
+            position: at,
+            button: PointerButton::Primary,
+            buttons: 0,
+            modifiers,
+            pointer_type: PointerType::Mouse,
+        });
+    }
+
+    /// A click that does not continue the previous click sequence.
+    fn click(&mut self, at: [f64; 2]) {
+        self.click_with(at, none());
+    }
+
+    fn click_with(&mut self, at: [f64; 2], modifiers: Modifiers) {
+        self.pause();
+        self.down(at, modifiers);
+        self.up(at, modifiers);
+    }
+
+    /// `count` clicks in one sequence.
+    fn clicks(&mut self, at: [f64; 2], count: u32) {
+        self.pause();
+        for _ in 0..count {
+            self.down(at, none());
+            self.up(at, none());
+        }
+    }
+
+    fn drag(&mut self, from: [f64; 2], to: [f64; 2]) {
+        self.pause();
+        self.down(from, none());
+        self.move_to([f64::midpoint(from[0], to[0]), f64::midpoint(from[1], to[1])]);
+        self.move_to(to);
+        self.up(to, none());
+    }
+
+    /// The canvas point of the caret before the UTF-8 `offset` of an
+    /// unrotated node at (10, 20), halfway down its first line.
+    fn at_offset(&self, id: NodeId, offset: usize) -> [f64; 2] {
+        let (_, layout) = self.session.edited(id).unwrap();
+        let caret = layout.caret_rect(offset, Affinity::Downstream).unwrap();
+        [10.0 + caret.x0, 20.0 + f64::midpoint(caret.y0, caret.y1)]
+    }
+}
+
+const SELECT: &str = "chromavel.tool.select";
+const TEXT: &str = "chromavel.tool.text";
+
+#[test]
+fn t7_double_click_edits_a_selected_text_node_at_the_word() {
+    let mut f = fixture();
+    let id = f.insert("Hello world");
+    let other = f.insert_with(plain("Other"), [1.0, 0.0, 0.0, 1.0, 10.0, 300.0]);
+    let world = f.at_offset(id, 8);
+    // Not selected before: the double-click only selects it.
+    f.select(&[other]);
+    f.clicks(world, 2);
+    assert_eq!(f.session.text_editing(), None);
+    assert_eq!(f.session.selection(), [id]);
+    // The next double-click edits it, with the word selected.
+    f.clicks(world, 2);
+    assert_eq!(f.session.text_editing(), Some(id));
+    assert_eq!(f.selection(), [6, 11]);
+}
+
+#[test]
+fn t7_grouped_text_takes_a_double_click_to_enter_and_another_to_edit() {
+    let mut f = fixture();
+    let id = f.insert("Hello world");
+    let other = f.insert_with(plain("Other"), [1.0, 0.0, 0.0, 1.0, 10.0, 300.0]);
+    let group = f
+        .session
+        .dispatch(Command::Group {
+            ids: Some(vec![id, other]),
+            name: "Group".to_owned(),
+        })
+        .unwrap()
+        .created[0];
+    let hello = f.at_offset(id, 2);
+    f.select(&[group]);
+    f.clicks(hello, 2);
+    assert_eq!(f.session.selection(), [id], "entered the group");
+    assert_eq!(f.session.text_editing(), None);
+    f.clicks(hello, 2);
+    assert_eq!(f.session.text_editing(), Some(id));
+    assert_eq!(f.selection(), [0, 5]);
+}
+
+#[test]
+fn t7_enter_edits_one_selected_text_node_with_everything_selected() {
+    let mut f = fixture();
+    let id = f.insert("Hello");
+    let other = f.insert("Other");
+    f.select(&[id, other]);
+    f.key("Enter", none());
+    assert_eq!(f.session.text_editing(), None, "two nodes");
+    f.select(&[id]);
+    f.key("Enter", none());
+    assert_eq!(f.session.text_editing(), Some(id));
+    assert_eq!(f.selection(), [0, 5]);
+    // Enter while editing is the proxy's line break, not a key for tools.
+    f.key("Enter", none());
+    assert_eq!(f.session.text_editing(), Some(id));
+}
+
+#[test]
+fn t7_placement_by_click_drag_and_enter_edits_empty_text() {
+    let mut f = fixture();
+    for place in 0..3 {
+        f.tool(TEXT);
+        match place {
+            0 => f.click([300.0, 300.0]),
+            1 => f.drag([300.0, 400.0], [500.0, 450.0]),
+            _ => f.key("Enter", none()),
+        }
+        let id = f.session.text_editing().unwrap();
+        assert_eq!(f.content(id), "");
+        assert_eq!(f.active(), SELECT, "back to select");
+        f.type_text("New");
+        f.key("Escape", none());
+        assert_eq!(f.content(id), "New");
+    }
+    assert_eq!(f.undo_steps(), 3);
+    // With the tool lock, the text tool stays; an empty placement leaves
+    // nothing behind.
+    f.tool(TEXT);
+    f.session
+        .dispatch(Command::SetToolLock { locked: true })
+        .unwrap();
+    let before = f.undo_steps();
+    f.click([600.0, 100.0]);
+    let id = f.session.text_editing().unwrap();
+    assert_eq!(f.active(), TEXT);
+    f.key("Escape", none());
+    assert!(!f.exists(id));
+    assert_eq!(f.undo_steps(), before);
+}
+
+#[test]
+fn t7_the_text_tool_edits_text_it_clicks_and_creates_by_drag() {
+    let mut f = fixture();
+    let id = f.insert("Hello world");
+    f.select(&[]);
+    f.tool(TEXT);
+    let children = f
+        .session
+        .document()
+        .unwrap()
+        .children(ParentRef::Node(f.artboard))
+        .len();
+    f.click(f.at_offset(id, 6));
+    assert_eq!(f.session.text_editing(), Some(id));
+    assert_eq!(f.selection(), [6, 6], "the caret at the click");
+    assert_eq!(
+        f.session
+            .document()
+            .unwrap()
+            .children(ParentRef::Node(f.artboard))
+            .len(),
+        children,
+        "nothing created"
+    );
+    f.key("Escape", none());
+    f.tool(TEXT);
+    f.drag(f.at_offset(id, 1), [400.0, 200.0]);
+    let created = f.session.text_editing().unwrap();
+    assert_ne!(created, id, "a drag creates");
+}
+
+#[test]
+fn t7_the_pointer_places_the_caret_and_selects() {
+    let mut f = fixture();
+    let id = f.insert("one two three");
+    f.begin(id, Some([0, 0]));
+    f.click(f.at_offset(id, 4));
+    assert_eq!(f.selection(), [4, 4]);
+    f.click_with(f.at_offset(id, 7), shift());
+    assert_eq!(f.selection(), [4, 7], "Shift extends");
+    f.drag(f.at_offset(id, 8), f.at_offset(id, 2));
+    assert_eq!(f.selection(), [8, 2], "a drag selects");
+    f.clicks(f.at_offset(id, 5), 2);
+    assert_eq!(f.selection(), [4, 7], "a double-click selects the word");
+    f.clicks(f.at_offset(id, 5), 3);
+    assert_eq!(f.selection(), [0, 13], "a triple-click the paragraph");
+    // Presses inside never reached the select tool's marquee or move.
+    assert_eq!(f.content(id), "one two three");
+    let transform = f.session.document().unwrap().node(id).unwrap().transform();
+    assert_eq!(transform, chromavel_core::Affine::translate((10.0, 20.0)));
+}
+
+#[test]
+fn t7_a_press_outside_ends_editing_and_reaches_the_tool() {
+    let mut f = fixture();
+    let id = f.insert("Hello");
+    let other = f.insert_with(plain("Other"), [1.0, 0.0, 0.0, 1.0, 10.0, 300.0]);
+    f.begin(id, None);
+    let target = [30.0, 320.0];
+    f.click(target);
+    assert_eq!(f.session.text_editing(), None);
+    assert_eq!(
+        f.session.selection(),
+        [other],
+        "the select tool got the press"
+    );
+}
+
+#[test]
+fn t7_a_click_in_a_rotated_node_places_the_caret() {
+    let mut f = fixture();
+    let (sin, cos) = 90f64.to_radians().sin_cos();
+    let id = f.insert_with(plain("Upright"), [cos, sin, -sin, cos, 300.0, 100.0]);
+    f.begin(id, Some([0, 0]));
+    let (_, layout) = f.session.edited(id).unwrap();
+    let caret = layout.caret_rect(3, Affinity::Downstream).unwrap();
+    let local = Point::new(caret.x0, f64::midpoint(caret.y0, caret.y1));
+    let to_page = f.session.document().unwrap().local_to_page(id).unwrap();
+    let page = to_page * local;
+    f.click([page.x, page.y]);
+    assert_eq!(f.session.text_editing(), Some(id));
+    assert_eq!(f.selection(), [3, 3]);
+}

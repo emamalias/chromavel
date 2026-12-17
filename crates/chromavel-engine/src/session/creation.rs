@@ -15,9 +15,6 @@ pub const DEFAULT_SIZE: f64 = 100.0;
 /// The smallest side of a drawn box and the shortest drawn line (FR-13, FR-15).
 pub const MIN_SIZE: f64 = 1.0;
 
-/// The placeholder content of a new text node (FR-19, KL-29).
-pub const PLACEHOLDER_TEXT: &str = "Text";
-
 /// FR-2, FR-3: the parent and child index for a node created at the page
 /// point `at` of `page`: the frontmost visible, unlocked artboard containing
 /// it, else the page; directly above the frontmost selected child of that
@@ -97,11 +94,11 @@ pub fn default_shape(geometry: ShapeGeometry, size: Size) -> ShapeData {
     }
 }
 
-/// FR-19: placeholder text in the default family, regular, 32 units, black,
+/// FR-19: empty text (SPEC-TYP-002 FR-6) in the default family, regular, 32 units, black,
 /// start-aligned, in `box_mode`.
 #[must_use]
 pub fn default_text(box_mode: TextBoxMode) -> TextData {
-    TextData::new(PLACEHOLDER_TEXT, TextStyle::new(DEFAULT_FAMILY)).with_box_mode(box_mode)
+    TextData::new("", TextStyle::new(DEFAULT_FAMILY)).with_box_mode(box_mode)
 }
 
 /// A new node `id` named `name` in `parent`, with `kind`, its box placed on the

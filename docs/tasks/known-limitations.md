@@ -43,7 +43,6 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-26 | Files added to a project archive by other tools are dropped when Chromavel saves it | v0.1 | Undecided |
 | KL-27 | When the canvas cannot draw, the editor shows an empty canvas without saying why | v0.1 | M3.11 (T-0176) |
 | KL-28 | Artboards cannot be selected by clicking the canvas | v0.1 | v0.2 (artboard labels, M3.14) |
-| KL-29 | A text box placed with the text tool holds the word "Text", in English, until it can be edited | v0.1 | v0.1 (M3.6) |
 | KL-30 | Caret movement and selection in right-to-left and complex scripts are not verified | v0.1 | v0.3 (M5.5) |
 | KL-31 | While you edit a text, the caret does not follow edits other people make to it | v0.1 | M9.1 |
 
@@ -289,16 +288,6 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **Planned.** Artboard labels arrive with multiple artboards in M3.14.
 
-### KL-29 — Placed text holds placeholder text
-
-**What you experience.** A text box placed with the text tool shows the word "Text", in English whatever the interface language, and you cannot type into it yet.
-
-**Why.** Typing on the canvas is the next milestone (M3.6, SPEC-TYP-002); until then a new text box needs content to be visible and selectable ([SPEC-EDT-004](../specifications/editor/creation-tools.md) FR-19). The content is part of the document, so it is not translated like the interface.
-
-**What to do.** Nothing yet: place text boxes where you want them, and type into them once in-canvas editing arrives.
-
-**Planned.** M3.6 starts editing a placed text box at once, so it begins empty.
-
 ### KL-30 — Caret movement in right-to-left text is not verified
 
 **What you experience.** In Arabic, Hebrew or mixed-direction text, and in scripts such as Devanagari or Thai, the caret may move or select in an unexpected order with the arrow keys, though typing and deleting work.
@@ -341,4 +330,6 @@ Recorded to save discussion; reasons are in [vision.md](../product/vision.md) an
 
 ## Lifted
 
-None yet.
+| ID | Limitation | Lifted by |
+| --- | --- | --- |
+| KL-29 | A text box placed with the text tool held the word "Text", in English, until it could be edited | M3.6 (T-0208): a placed text box starts empty and is edited at once ([SPEC-TYP-002](../specifications/typography/text-editing.md) FR-6) |

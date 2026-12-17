@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.2 (tool system and input pipeline): SPEC-EDT-003 is to be written (T-0060), then implemented (T-0071). M3.1 (viewport navigation) is done: the editor draws in the engine's worker, zooms and pans by wheel, pinch, drag, keyboard, menus and the status bar, and input reaches the screen within NFR-02 through the worker, so ADR-005 is accepted ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md)).
+**Next milestone:** M3.2 (tool system and input pipeline): [SPEC-EDT-003](../specifications/editor/tool-system.md) is approved (T-0060) and is implemented in T-0178 – T-0180, beside T-0177. M3.1 (viewport navigation) is done: the editor draws in the engine's worker, zooms and pans by wheel, pinch, drag, keyboard, menus and the status bar, and input reaches the screen within NFR-02 through the worker, so ADR-005 is accepted ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md)).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -60,7 +60,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Done |
-| M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | SPEC-EDT-003 (planned) | Not started |
+| M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | Spec ready |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.2 | Spec ready: SPEC-EDT-003 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0060): gestures recognized in the engine (4 px threshold, 8 px for touch, click series); tools registered as instances with temporary triggers (Space, middle button); Escape and cancelled pointers revert in the session; the hand tool replaces the host's pan drag; the cursor in a `Tool` view model; overlay rectangles and lines on the quad pipeline; input scripts; the text-input proxy approach for OQ-23; checklist mapped to T-0178 – T-0180. |
 | 2026-12-17 | M3.1 | Done: golden scenes at 37% and 333% (T-0175); every acceptance criterion verified. The compositor's browser goldens through the session and the removal of the rendering spike and its harness moved to T-0177 (TD-24, TD-35, TD-37, TD-42). |
 | 2026-12-17 | M3.1 | OQ-04 resolved: input reaches the screen in 40 ms (Chromium) and 34 ms (Firefox) at the 95th percentile through the worker, within NFR-02; ADR-005 accepted (T-0023). |
 | 2026-12-17 | M3.1 | Zoom from the keyboard, the View menu and the status bar's zoom field and menu; the arrow and page keys pan the focused canvas, which is a described `application` for assistive technology (T-0174, SPEC-EDT-001 T-7, T-11). |

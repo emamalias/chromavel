@@ -146,15 +146,16 @@ A tool is a state machine implementing:
 
 ```rust
 pub trait Tool {
-    fn id(&self) -> ToolId;
-    fn on_input(&mut self, ctx: &mut ToolContext, event: &InputEvent) -> ToolResponse;
-    fn cursor(&self, ctx: &ToolContext) -> Cursor;
-    fn overlay(&self, ctx: &ToolContext, out: &mut OverlayList);
-    fn cancel(&mut self, ctx: &mut ToolContext);
+    fn id(&self) -> &str;
+    fn triggers(&self) -> &[Trigger] { &[] }   // temporary switching: Space, middle button
+    fn on_input(&mut self, ctx: &mut ToolContext<'_>, input: &ToolInput);
+    fn cursor(&self) -> Cursor;
+    fn overlay(&self, view: &ToolView<'_>, out: &mut OverlayList) {}
+    fn cancel(&mut self);
 }
 ```
 
-`InputEvent` is platform-neutral: pointer down, move, up, cancel (with position in canvas pixels, pressure, tilt, pointer type, buttons, modifiers), wheel, pinch, key down and up, and text input events.
+`InputEvent` is platform-neutral: pointer down, move, up, cancel and leave (with position in canvas CSS pixels, pressure, pointer type, buttons, modifiers), wheel, pinch, key down and up, focus loss, and (from M3.6) text input and composition events. The session's gesture recognizer turns pointer events into `ToolInput` (hover, press, drag start, drag, drag end, click with a click count, modifier changes, keys) for the tool in charge, and handles Escape and cancelled pointers itself by reverting the tool's interaction. Details: [SPEC-EDT-003](../specifications/editor/tool-system.md).
 
 **Interactions** make continuous gestures both smooth and undoable:
 
@@ -217,7 +218,7 @@ Features plug into the engine through registries created at session start:
 
 ```rust
 pub struct Registries {
-    pub tools: Registry<ToolId, Box<dyn ToolFactory>>,
+    pub tools: Registry<ToolId, Box<dyn Tool>>, // one instance per session (SPEC-EDT-003)
     pub adjustments: Registry<AdjustmentId, Box<dyn AdjustmentDef>>,
     pub effects: Registry<EffectId, Box<dyn EffectDef>>,
     pub importers: Registry<FormatId, Box<dyn Importer>>,

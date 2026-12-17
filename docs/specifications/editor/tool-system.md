@@ -298,7 +298,7 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 | --- | --- | --- | --- |
 | 1 | Default tool before the select tool exists | Step 2 | Resolved (2026-12-17): the first registered tool, the hand, until M3.3 registers the select tool first |
 | 2 | Cursor as an event (`CursorChanged`) or in a view model? | Step 1 | Resolved (2026-12-17): the `cursor` field of the `Tool` view model, which already skips unchanged values |
-| 3 | Text-input approach (OQ-23) | M3.6 | Hidden `textarea` proxy at the caret (section 5); confirmed or revised by the SPEC-TYP-002 prototype |
+| 3 | Text-input approach (OQ-23) | M3.6 | Hidden `textarea` proxy at the caret (section 5), specified by [SPEC-TYP-002](../typography/text-editing.md) and recorded as [ADR-025](../../architecture/technical-decisions.md#adr-025-text-input-through-a-hidden-textarea-proxy); the input events are `TextInput`, `TextDelete`, `Composition` and `CompositionEnd` |
 | 4 | Custom cursor images (rotation, resize at an angle) | M3.4 | Open; CSS cursor names until then |
 
 ## Change log

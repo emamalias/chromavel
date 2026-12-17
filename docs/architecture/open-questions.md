@@ -11,7 +11,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | [OQ-01](#oq-01-project-license) | Project license | **Resolved: MIT** | — |
 | [OQ-02](#oq-02-vector-rasterizer) | Vector rasterizer | **Resolved: `vello_cpu`** | — |
 | [OQ-03](#oq-03-text-stack) | Text stack | **Resolved: Parley and Skrifa** | — |
-| [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | M3.1 | Editor feel |
+| [OQ-04](#oq-04-input-latency-through-the-worker) | Input latency through the worker | **Resolved: the worker stands** | — |
 | [OQ-05](#oq-05-webassembly-binary-size) | WebAssembly binary size | Measured in M1.4; tracked on every pull request | Load time |
 | [OQ-06](#oq-06-float-render-targets-on-webgl2) | Float render targets on WebGL2 | **Resolved: float where renderable, 8-bit with dithering otherwise** | — |
 | [OQ-07](#oq-07-type-generation-for-the-bridge) | Type generation for the bridge | **Resolved: ts-rs, structured clone** | — |
@@ -77,6 +77,8 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 **Related unknown:** color emoji fonts (bitmap and layered color glyph formats) need explicit support in the glyph renderer; scope it during the spike and record unsupported formats in [known-limitations.md](../tasks/known-limitations.md).
 
 ## OQ-04: Input latency through the worker
+
+**Resolved 2026-12-17:** input to screen within 40 ms at the 95th percentile in Chromium and 34 ms in Firefox on Linux (NFR-02: 50 ms), measured in T-0023 under the maintainer's standing instruction of 2026-12-16. ADR-005 is accepted ([latency report](technical-decisions.md#latency-report-m31-2026-12-17)); Safari and the reference laptop follow in T-0107 and T-0091. The question as planned is kept below for the record.
 
 **Why it matters:** [ADR-005](technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded) adds a message hop between pointer events and rendering.
 

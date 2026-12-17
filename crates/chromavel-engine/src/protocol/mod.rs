@@ -30,7 +30,7 @@ pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
 };
-pub use viewport::{FitTarget, InputEvent, ViewportState, WheelUnit, ZoomDirection};
+pub use viewport::{DrawnFrame, FitTarget, InputEvent, ViewportState, WheelUnit, ZoomDirection};
 
 /// Version of the protocol. Increases on any incompatible change to the envelope or
 /// an existing message; additive variants and defaulted fields do not change it.
@@ -80,6 +80,11 @@ pub enum ToEngine {
     Input {
         /// The event.
         event: InputEvent,
+        /// The event's time on the host clock ([`crate::session::Host::now_ms`]),
+        /// for latency statistics.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        time: Option<f64>,
     },
     /// Ends the session. Later requests are rejected with [`codes::SESSION_POISONED`].
     Dispose,
@@ -860,6 +865,22 @@ pub enum EngineEvent {
     Notice {
         /// What happened.
         notice: EngineError,
+    },
+    /// A drawn frame, in debug sessions only (SPEC-EDT-001 section 6).
+    #[serde(rename_all = "camelCase")]
+    FrameStats {
+        /// The renderer's frame number.
+        #[cfg_attr(test, ts(type = "number"))]
+        frame: u64,
+        /// How it ended.
+        outcome: DrawnFrame,
+        /// From the oldest `input` time drawn by this frame to its submission, on
+        /// the host clock; absent when it drew no timed input or the host has no clock.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        latency_ms: Option<f64>,
+        /// Draw calls of the frame.
+        draw_calls: u32,
     },
 }
 

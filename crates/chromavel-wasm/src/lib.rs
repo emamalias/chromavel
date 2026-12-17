@@ -86,13 +86,17 @@ pub fn set_panic_reporter(
 type FrameRequester = Rc<RefCell<Option<Function>>>;
 
 /// The browser host (SPEC-ENG-003 section 5): IDs come from `crypto.getRandomValues`
-/// of the global scope, the worker's or Node's; frames from the worker's requester.
+/// of the global scope, the worker's or Node's; frames from the worker's requester; the
+/// clock is `performance.timeOrigin + performance.now()`, the same in the window and the
+/// worker (SPEC-EDT-001 section 6).
 #[derive(Debug)]
 struct BrowserHost {
     crypto: JsValue,
     get_random_values: Function,
     buffer: Uint8Array,
     frames: FrameRequester,
+    /// `performance`, its `now` and its `timeOrigin`; `None` without one.
+    clock: Option<(JsValue, Function, f64)>,
 }
 
 impl BrowserHost {
@@ -104,11 +108,25 @@ impl BrowserHost {
             .ok()
             .and_then(|value| value.dyn_into::<Function>().ok())
             .ok_or_else(|| JsError::new("no crypto.getRandomValues"))?;
+        let clock = Reflect::get(&js_sys::global(), &JsValue::from_str("performance"))
+            .ok()
+            .filter(JsValue::is_object)
+            .and_then(|performance| {
+                let now = Reflect::get(&performance, &JsValue::from_str("now"))
+                    .ok()?
+                    .dyn_into::<Function>()
+                    .ok()?;
+                let origin = Reflect::get(&performance, &JsValue::from_str("timeOrigin"))
+                    .ok()?
+                    .as_f64()?;
+                Some((performance, now, origin))
+            });
         Ok(Self {
             crypto,
             get_random_values,
             buffer: Uint8Array::new_with_length(16),
             frames,
+            clock,
         })
     }
 }
@@ -134,6 +152,11 @@ impl Host for BrowserHost {
 
     /// Calls the worker's frame requester, if one is registered. It only schedules
     /// a callback; one that throws loses this request, and the next change asks again.
+    fn now_ms(&self) -> Option<f64> {
+        let (performance, now, origin) = self.clock.as_ref()?;
+        Some(origin + now.call0(performance).ok()?.as_f64()?)
+    }
+
     fn request_frame(&mut self) {
         if let Ok(frames) = self.frames.try_borrow()
             && let Some(callback) = frames.as_ref()

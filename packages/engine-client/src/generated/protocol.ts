@@ -72,6 +72,11 @@ export type ToEngine =
        * The event.
        */
       event: InputEvent;
+      /**
+       * The event's time on the host clock ([`crate::session::Host::now_ms`]),
+       * for latency statistics.
+       */
+      time?: number;
     }
   | { kind: "dispose" };
 
@@ -688,6 +693,26 @@ export type EngineEvent =
        * What happened.
        */
       notice: EngineError;
+    }
+  | {
+      type: "FrameStats";
+      /**
+       * The renderer's frame number.
+       */
+      frame: number;
+      /**
+       * How it ended.
+       */
+      outcome: DrawnFrame;
+      /**
+       * From the oldest `input` time drawn by this frame to its submission, on
+       * the host clock; absent when it drew no timed input or the host has no clock.
+       */
+      latencyMs?: number;
+      /**
+       * Draw calls of the frame.
+       */
+      drawCalls: number;
     };
 
 /**
@@ -1328,6 +1353,11 @@ export type InputEvent =
  * How a wheel delta is measured.
  */
 export type WheelUnit = "Pixels" | "Lines";
+
+/**
+ * How a drawn frame ended ([`super::EngineEvent::FrameStats`]).
+ */
+export type DrawnFrame = "Complete" | "Refining";
 
 /**
  * One element of the design tree.

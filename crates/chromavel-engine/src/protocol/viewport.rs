@@ -108,3 +108,13 @@ impl Default for ViewportState {
         }
     }
 }
+
+/// How a drawn frame ended ([`super::EngineEvent::FrameStats`]).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DrawnFrame {
+    /// Everything drawn with final content.
+    Complete,
+    /// Some content pending; another frame follows.
+    Refining,
+}

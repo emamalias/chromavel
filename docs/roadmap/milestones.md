@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.1 | OQ-04 resolved: input reaches the screen in 40 ms (Chromium) and 34 ms (Firefox) at the 95th percentile through the worker, within NFR-02; ADR-005 accepted (T-0023). |
 | 2026-12-17 | M3.1 | Zoom from the keyboard, the View menu and the status bar's zoom field and menu; the arrow and page keys pan the focused canvas, which is a described `application` for assistive technology (T-0174, SPEC-EDT-001 T-7, T-11). |
 | 2026-12-17 | M3.1 | Wheel, trackpad pinch, Space-drag, middle-button and two-finger touch zoom and pan the canvas, without zooming or scrolling the page (T-0173, SPEC-EDT-001 T-12). |
 | 2026-12-17 | M3.1 | The editor draws: its canvas moves to the engine's worker, which draws on animation frames and recovers from a lost device; canvas size, pixel ratio and the theme's pasteboard reach the engine; the editor opens a new design fitted to the canvas (T-0172, SPEC-EDT-001 T-8). |

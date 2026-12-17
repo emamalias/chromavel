@@ -543,10 +543,20 @@ test("attachCanvas moves the canvas, queued until ready like the other messages"
   const canvas = { width: 1, height: 1 } as unknown as OffscreenCanvas;
   client.attachCanvas(canvas);
   client.sendInput({ type: "Pan", delta: [1, 2] });
+  client.sendInput({ type: "Pan", delta: [3, 4] }, 1234.5);
   expect(transport.sent.map((message) => message.kind)).toEqual(["init"]);
 
   transport.ready();
-  expect(transport.sent.map((message) => message.kind)).toEqual(["init", "attach_canvas", "input"]);
+  expect(transport.sent.map((message) => message.kind)).toEqual([
+    "init",
+    "attach_canvas",
+    "input",
+    "input",
+  ]);
+  expect(transport.sent.slice(2)).toEqual([
+    { kind: "input", event: { type: "Pan", delta: [1, 2] } },
+    { kind: "input", event: { type: "Pan", delta: [3, 4] }, time: 1234.5 },
+  ]);
   expect(transport.sent[1]).toEqual({ kind: "attach_canvas", canvas });
   expect(transport.transfers[1]).toEqual([canvas]);
 

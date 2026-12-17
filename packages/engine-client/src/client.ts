@@ -101,7 +101,11 @@ export class EngineClient {
   #queue: [ToWorker, Transferable[]][] = [];
   readonly #pending = new Map<number, Pending>();
   readonly #statusListeners = new Set<() => void>();
-  readonly #eventHandlers: EventHandlers = { Notice: new Set(), ViewModel: new Set() };
+  readonly #eventHandlers: EventHandlers = {
+    Notice: new Set(),
+    ViewModel: new Set(),
+    FrameStats: new Set(),
+  };
   #readyTimer: ReturnType<typeof setTimeout> | undefined;
   #resolveReady: () => void = () => undefined;
   #rejectReady: (reason: EngineRequestError) => void = () => undefined;
@@ -213,10 +217,14 @@ export class EngineClient {
     return value;
   }
 
-  /** Sends a normalized input event (SPEC-EDT-001); dropped once the client failed or was disposed. */
-  sendInput(event: InputEvent): void {
+  /**
+   * Sends a normalized input event (SPEC-EDT-001), with the time it happened as
+   * `performance.timeOrigin + event.timeStamp` for latency statistics; dropped once the
+   * client failed or was disposed.
+   */
+  sendInput(event: InputEvent, time?: number): void {
     if (this.#status === "failed" || this.#status === "disposed") return;
-    this.#send({ kind: "input", event });
+    this.#send(time === undefined ? { kind: "input", event } : { kind: "input", event, time });
   }
 
   /**

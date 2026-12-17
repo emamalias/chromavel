@@ -13,7 +13,7 @@ use chromavel_render::{
     AssetImage, FrameOutcome, RenderError, RenderMode, RenderRequest, Renderer,
 };
 
-use crate::protocol::{CommandOutcome, EngineError, EngineEvent, Severity, codes};
+use crate::protocol::{CommandOutcome, DrawnFrame, EngineError, EngineEvent, Severity, codes};
 
 use super::Session;
 
@@ -24,6 +24,15 @@ pub(super) struct Attached {
     /// The theme's pasteboard from `SetPasteboard`, for renderers attached
     /// later; `None`: the renderer's own.
     pasteboard: Option<Color>,
+    /// The oldest `input` time not drawn yet, on the host clock.
+    input_since: Option<f64>,
+}
+
+impl Attached {
+    /// An input at `time` waits for the next drawn frame.
+    pub(super) fn input_at(&mut self, time: f64) {
+        self.input_since = Some(self.input_since.map_or(time, |since| since.min(time)));
+    }
 }
 
 impl fmt::Debug for Attached {
@@ -31,6 +40,7 @@ impl fmt::Debug for Attached {
         f.debug_struct("Attached")
             .field("renderer", &self.renderer.as_ref().map(Renderer::info))
             .field("pasteboard", &self.pasteboard)
+            .field("input_since", &self.input_since)
             .finish()
     }
 }
@@ -120,6 +130,28 @@ impl Session {
         let wanted = renderer.take_wanted_assets();
         if matches!(result, Ok(FrameOutcome::Refining)) {
             self.ids.0.request_frame();
+        }
+        if let Ok(outcome) = &result {
+            let stats = renderer.stats();
+            let since = self.renderer.input_since.take();
+            let drawn = match outcome {
+                FrameOutcome::Complete => Some(DrawnFrame::Complete),
+                FrameOutcome::Refining => Some(DrawnFrame::Refining),
+                FrameOutcome::Skipped => None,
+            };
+            if let Some(outcome) = drawn
+                && self.config.debug
+            {
+                let latency_ms = since
+                    .zip(self.ids.0.now_ms())
+                    .map(|(since, now)| (now - since).max(0.0));
+                self.events.push(EngineEvent::FrameStats {
+                    frame: stats.frame,
+                    outcome,
+                    latency_ms,
+                    draw_calls: stats.draw_calls,
+                });
+            }
         }
         self.request_decodes(wanted);
         Some(result)

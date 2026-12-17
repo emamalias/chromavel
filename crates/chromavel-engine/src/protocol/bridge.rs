@@ -62,9 +62,9 @@ impl Bridge {
                 }
                 None
             }
-            ToEngine::Input { event } => {
+            ToEngine::Input { event, time } => {
                 if let State::Ready(session) = &mut self.state {
-                    session.handle_input(event);
+                    session.handle_input_at(event, time);
                 }
                 None
             }

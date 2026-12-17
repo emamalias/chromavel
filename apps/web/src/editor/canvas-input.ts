@@ -63,6 +63,11 @@ function activatesControl(target: EventTarget | null): boolean {
   );
 }
 
+/** An event's time on the clock the engine's host uses (SPEC-EDT-001 section 6). */
+function at(event: Event): number {
+  return performance.timeOrigin + event.timeStamp;
+}
+
 /** Safari's gesture event (`gesturestart`, `gesturechange`), not in the DOM typings. */
 interface GestureEventLike extends UIEvent {
   scale: number;
@@ -157,7 +162,10 @@ export function connectInput(
     "wheel",
     (event) => {
       event.preventDefault();
-      client.sendInput(normalizeWheel(event, layer.getBoundingClientRect(), options.applePlatform));
+      client.sendInput(
+        normalizeWheel(event, layer.getBoundingClientRect(), options.applePlatform),
+        at(event),
+      );
     },
     false,
   );
@@ -187,11 +195,14 @@ export function connectInput(
   gesture("gesturechange", (event) => {
     event.preventDefault();
     if (!(event.scale > 0) || !(gestureScale > 0)) return;
-    client.sendInput({
-      type: "Pinch",
-      scale: event.scale / gestureScale,
-      center: local(event.clientX, event.clientY),
-    });
+    client.sendInput(
+      {
+        type: "Pinch",
+        scale: event.scale / gestureScale,
+        center: local(event.clientX, event.clientY),
+      },
+      at(event),
+    );
     gestureScale = event.scale;
   });
   gesture("gestureend", (event) => {
@@ -273,16 +284,22 @@ export function connectInput(
       touches.set(event.pointerId, local(event.clientX, event.clientY));
       const after = touchFrame();
       if (before === null || after === null) return;
-      client.sendInput({
-        type: "Pan",
-        delta: [after.center[0] - before.center[0], after.center[1] - before.center[1]],
-      });
+      client.sendInput(
+        {
+          type: "Pan",
+          delta: [after.center[0] - before.center[0], after.center[1] - before.center[1]],
+        },
+        at(event),
+      );
       if (before.distance > 0 && after.distance > 0 && after.distance !== before.distance) {
-        client.sendInput({
-          type: "Pinch",
-          scale: after.distance / before.distance,
-          center: after.center,
-        });
+        client.sendInput(
+          {
+            type: "Pinch",
+            scale: after.distance / before.distance,
+            center: after.center,
+          },
+          at(event),
+        );
       }
       return;
     }
@@ -290,7 +307,7 @@ export function connectInput(
     const delta: [number, number] = [event.clientX - drag.x, event.clientY - drag.y];
     drag.x = event.clientX;
     drag.y = event.clientY;
-    if (delta[0] !== 0 || delta[1] !== 0) client.sendInput({ type: "Pan", delta });
+    if (delta[0] !== 0 || delta[1] !== 0) client.sendInput({ type: "Pan", delta }, at(event));
   });
   const end = (event: PointerEvent) => {
     touches.delete(event.pointerId);

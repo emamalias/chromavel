@@ -19,7 +19,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [002](#adr-002-single-repository-with-cargo-and-pnpm-workspaces) | Monorepo with Cargo and pnpm workspaces | Accepted | — |
 | [003](#adr-003-wgpu-as-the-rendering-backend) | `wgpu` rendering, WebGPU with WebGL2 fallback | Proposed | M1.4 |
 | [004](#adr-004-vector-and-text-content-rasterized-into-cached-textures) | Vector and text rasterized into cached textures behind a trait | Accepted | M2.6 ([ADR-024](#adr-024-vello_cpu-as-the-vector-rasterizer)) |
-| [005](#adr-005-engine-in-a-dedicated-worker-single-threaded) | Engine in a dedicated worker, single-threaded | Proposed | M1.4, M3.1 |
+| [005](#adr-005-engine-in-a-dedicated-worker-single-threaded) | Engine in a dedicated worker, single-threaded | Accepted | M1.4, M3.1 (T-0023) |
 | [006](#adr-006-typed-message-bridge-between-ui-and-engine) | Typed message bridge; UI holds no document truth | Accepted | — |
 | [007](#adr-007-node-tree-with-stable-ids-mutated-only-by-reversible-ops) | Node tree, stable IDs, reversible ops | Accepted | — |
 | [008](#adr-008-project-file-is-a-zip-container-with-json-and-content-addressed-assets) | ZIP container with JSON document and content-addressed assets | Accepted | — |
@@ -148,13 +148,30 @@ Every configuration started, rendered, recovered from two device losses without 
 
 ## ADR-005: Engine in a dedicated worker, single-threaded
 
-**Status:** Proposed — rendering in a worker accepted with ADR-003 on the M1.4 [spike report](#spike-report-m14-2026-12-15), subject to the same device runs (T-0107); input latency confirmed in [M3.1](../roadmap/phase-03-editor.md#m31--viewport-navigation) · **Date:** 2026-12-15
+**Status:** Accepted — rendering in a worker with ADR-003 on the M1.4 [spike report](#spike-report-m14-2026-12-15); input latency on the M3.1 [latency report](#latency-report-m31-2026-12-17), under the maintainer's standing instruction of 2026-12-16. Both were measured on Linux in Chromium and Firefox; the Safari and second-OS runs (T-0107) reopen this decision if they contradict it · **Date:** 2026-12-15, accepted 2026-12-17
 
 **Decision:** The engine and renderer run in one dedicated worker with an `OffscreenCanvas`. The engine is single-threaded. CPU-heavy jobs (decode, encode) run in additional workers with separate WebAssembly instances and transferable buffers. `SharedArrayBuffer` and WebAssembly threads are not used.
 
 **Alternatives:** Engine on the main thread (synchronous queries and lowest input latency, as Figma does; but any slow engine operation freezes the whole UI). WebAssembly threads with `rayon` (requires cross-origin isolation, which complicates embedding third-party fonts, images and identity providers).
 
 **Consequences:** The UI stays responsive regardless of engine load. All engine queries are asynchronous. Pointer events take one message hop; latency must be measured ([OQ-04](open-questions.md#oq-04-input-latency-through-the-worker)). Editor overlays are drawn by the engine so they cannot lag behind content. Text input needs a main-thread proxy element for IME.
+
+### Latency report (M3.1, 2026-12-17)
+
+Task T-0023, [OQ-04](open-questions.md#oq-04-input-latency-through-the-worker), SPEC-EDT-001 T-10 (`apps/web/e2e/viewport.spec.ts`, "t10 input latency while panning").
+
+**Method.** The canvas host sends each input with its event time (`performance.timeOrigin + event.timeStamp`). The worker's host reads the same clock (`Host::now_ms`). A debug session reports `FrameStats` after each drawn frame, with the time from the oldest input the frame drew to its submission. The display shows that frame at the next vertical blank, so one refresh interval, measured with `requestAnimationFrame`, is added. The test sends 120 wheel pans over the canvas, 8 ms apart, on the editor's new 1,920 × 1,080 design in a 1,280 × 800 window. The test-hooks build was used, with an optimized engine.
+
+**Machine.** A Linux desktop (AMD Radeon RX 9060 XT, Mesa) under Playwright 1.65: headless Chromium on its default adapter, and Firefox with WebGL2. It is not the reference laptop; [T-0091](../tasks/backlog.md) repeats the scenario there.
+
+| Browser | Median, input to frame | 95th percentile | Maximum | Refresh | 95th percentile on screen |
+| --- | --- | --- | --- | --- | --- |
+| Chromium | 21.5 – 22.0 ms | 22.8 – 23.6 ms | 25 – 34 ms | 16.7 ms | 39.5 – 40.3 ms |
+| Firefox | 15 – 17 ms | 17 – 18 ms | 18 ms | 16.1 ms | 33.1 – 34.1 ms |
+
+The ranges cover three runs. Firefox rounds times to whole milliseconds.
+
+**Finding.** Input reaches the screen within NFR-02's 50 ms with 10 – 17 ms to spare. Most of the time is the wait for the worker's next animation frame, which the worker requests when an input changes the view. The message hop itself is not visible in these numbers. The fallback (engine on the main thread) is not needed. Coalesced pointer events and delivering events more directly to the worker were not needed either; they stay options if drags with tools (M3.2) cost more per frame. T-10 keeps the measurement in CI and fails above 50 ms. Frame times on the reference document wait for T-0091, which builds that document.
 
 ## ADR-006: Typed message bridge between UI and engine
 

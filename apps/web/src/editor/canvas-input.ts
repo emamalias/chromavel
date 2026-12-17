@@ -90,18 +90,35 @@ export function connectInput(
 ): () => void {
   const view = options.window ?? window;
   const listeners: [EventTarget, string, EventListener, AddEventListenerOptions][] = [];
-  const listen = <E extends Event>(
-    target: EventTarget,
-    type: string,
-    listener: (event: E) => void,
-    passive = true,
-  ) => {
-    const entry: EventListener = (event) => {
-      listener(event as E);
-    };
+  const add = (target: EventTarget, type: string, entry: EventListener, passive: boolean) => {
     const settings = { passive };
     target.addEventListener(type, entry, settings);
     listeners.push([target, type, entry, settings]);
+  };
+  const listen = <K extends keyof HTMLElementEventMap>(
+    target: EventTarget,
+    type: K,
+    listener: (event: HTMLElementEventMap[K]) => void,
+    passive = true,
+  ) => {
+    add(
+      target,
+      type,
+      (event) => {
+        listener(event as HTMLElementEventMap[K]);
+      },
+      passive,
+    );
+  };
+  const gesture = (type: string, listener: (event: GestureEventLike) => void) => {
+    add(
+      layer,
+      type,
+      (event) => {
+        listener(event as GestureEventLike);
+      },
+      false,
+    );
   };
   const local = (clientX: number, clientY: number): [number, number] => {
     const rect = layer.getBoundingClientRect();
@@ -109,7 +126,7 @@ export function connectInput(
   };
 
   // Wheel: never scrolls or zooms the page over the canvas (TR-2).
-  listen<WheelEvent>(
+  listen(
     layer,
     "wheel",
     (event) => {
@@ -122,38 +139,23 @@ export function connectInput(
   // Safari's trackpad pinch: scales relative to the gesture's start, sent relative to the
   // previous event.
   let gestureScale = 1;
-  listen<GestureEventLike>(
-    layer,
-    "gesturestart",
-    (event) => {
-      event.preventDefault();
-      gestureScale = 1;
-    },
-    false,
-  );
-  listen<GestureEventLike>(
-    layer,
-    "gesturechange",
-    (event) => {
-      event.preventDefault();
-      if (!(event.scale > 0) || !(gestureScale > 0)) return;
-      client.sendInput({
-        type: "Pinch",
-        scale: event.scale / gestureScale,
-        center: local(event.clientX, event.clientY),
-      });
-      gestureScale = event.scale;
-    },
-    false,
-  );
-  listen<GestureEventLike>(
-    layer,
-    "gestureend",
-    (event) => {
-      event.preventDefault();
-    },
-    false,
-  );
+  gesture("gesturestart", (event) => {
+    event.preventDefault();
+    gestureScale = 1;
+  });
+  gesture("gesturechange", (event) => {
+    event.preventDefault();
+    if (!(event.scale > 0) || !(gestureScale > 0)) return;
+    client.sendInput({
+      type: "Pinch",
+      scale: event.scale / gestureScale,
+      center: local(event.clientX, event.clientY),
+    });
+    gestureScale = event.scale;
+  });
+  gesture("gestureend", (event) => {
+    event.preventDefault();
+  });
 
   // Space held: the next primary-button drag pans. A pan drag follows one pointer.
   let spaceHeld = false;
@@ -162,7 +164,7 @@ export function connectInput(
     if (state === null) delete layer.dataset.pan;
     else layer.dataset.pan = state;
   };
-  listen<KeyboardEvent>(
+  listen(
     view,
     "keydown",
     (event) => {
@@ -182,7 +184,7 @@ export function connectInput(
     // A drag that started with Space pans until the pointer is released.
     if (drag === null) setPan(null);
   };
-  listen<KeyboardEvent>(view, "keyup", (event) => {
+  listen(view, "keyup", (event) => {
     if (event.code === "Space") releaseSpace();
   });
   listen(view, "blur", releaseSpace);
@@ -205,7 +207,7 @@ export function connectInput(
       // The pointer is already gone; its `pointerup` ends the drag.
     }
   };
-  listen<PointerEvent>(
+  listen(
     layer,
     "pointerdown",
     (event) => {
@@ -224,7 +226,7 @@ export function connectInput(
     },
     false,
   );
-  listen<PointerEvent>(layer, "pointermove", (event) => {
+  listen(layer, "pointermove", (event) => {
     if (event.pointerType === "touch" && touches.has(event.pointerId)) {
       const before = touchFrame();
       touches.set(event.pointerId, local(event.clientX, event.clientY));
@@ -258,7 +260,7 @@ export function connectInput(
   listen(layer, "pointerup", end);
   listen(layer, "pointercancel", end);
   // Firefox and Chromium on Windows start autoscroll on the middle button's mousedown.
-  listen<MouseEvent>(
+  listen(
     layer,
     "mousedown",
     (event) => {

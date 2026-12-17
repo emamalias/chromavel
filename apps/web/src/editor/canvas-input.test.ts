@@ -61,12 +61,14 @@ test("the zoom modifier is Ctrl, and Cmd on Apple platforms", () => {
 let layer: HTMLElement;
 let sent: InputEvent[];
 let stop: () => void;
+let capture: ReturnType<typeof vi.fn<(pointerId: number) => void>>;
 
 beforeEach(() => {
   layer = document.createElement("div");
   document.body.append(layer);
   vi.spyOn(layer, "getBoundingClientRect").mockReturnValue({ left: 10, top: 20 } as DOMRect);
-  layer.setPointerCapture = vi.fn();
+  capture = vi.fn<(pointerId: number) => void>();
+  layer.setPointerCapture = capture;
   sent = [];
   stop = connectInput(
     layer,
@@ -175,7 +177,7 @@ test("Space-drag pans with the hand cursors; Space in a text field types", () =>
   expect(key("keydown").defaultPrevented).toBe(true);
   expect(layer.dataset.pan).toBe("ready");
   pointer("pointerdown", { x: 10, y: 10 });
-  expect(layer.setPointerCapture).toHaveBeenCalledWith(1);
+  expect(capture).toHaveBeenCalledWith(1);
   expect(layer.dataset.pan).toBe("active");
   pointer("pointermove", { x: 15, y: 13 });
   // Releasing Space mid-drag keeps panning until the pointer is released.

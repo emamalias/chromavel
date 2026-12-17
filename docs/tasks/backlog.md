@@ -40,20 +40,25 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0061 | Write SPEC-EDT-004 (creation tools) | spec | M3.5 | [specification index](../specifications/README.md) | S | T-0060 | Not started |
 | T-0062 | Write SPEC-TYP-002 (text editing); includes an IME prototype across browsers | spec | M3.6 | [OQ-23](../architecture/open-questions.md#oq-23-text-input-and-ime-proxy) | L | T-0060, T-0051 | Not started |
 | T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
 | T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.5 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
-| T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split) | T-0061, T-0073 | Not started |
+| T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split: T-0201 – T-0204) | T-0061, T-0073 | In progress |
+| T-0201 | SPEC-EDT-004 steps 1 – 3: `session::creation` (target, order, defaults), `SetToolLock`, `ToolContext::finish_creation`, the five shape tools with drag, click, `Enter`, `Escape`, modifiers, readouts and cursors; recorded creation script natively and in WebAssembly; drawing performance (T-1 – T-6, T-9, T-10) | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | L | T-0061 | Not started |
+| T-0202 | SPEC-EDT-004 steps 4 – 5: the text tool; `ImportImage` with `canvas` and the target and order rule (T-7, T-8) | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0201 | Not started |
+| T-0203 | SPEC-EDT-004 step 6: the rail's creation tools with icons and shortcuts, the tool lock toggle, cursors, the `length` readout; end-to-end and accessibility tests (T-11, T-12, T-14) | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0202 | Not started |
+| T-0204 | SPEC-EDT-004 steps 7 – 8: "Place image…", drop with cascade, paste, import messages and the busy indicator; end-to-end tests (T-11, T-13); acceptance criteria and M3.5 statuses | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0203 | Not started |
 | T-0075 | Implement in-canvas text editing | build | M3.6 | SPEC-TYP-002 | L (split) | T-0062, T-0074 | Not started |
 | T-0076 | Implement the layers panel | build | M3.7 | SPEC-EDT-005 | L (split) | T-0063, T-0195 | Not started |
 | T-0077 | Implement the properties panel (schema-driven) | build | M3.8 | SPEC-EDT-006 | L (split) | T-0063, T-0073 | Not started |
+| T-0205 | Last-used style per creation tool (editor state): a style changed in the properties panel becomes the default for the next node of that tool (SPEC-EDT-004 open question 1) | build | M3.8 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) | S | T-0077, T-0204 | Not started |
 | T-0078 | Implement alignment and distribution | build | M3.9 | SPEC-EDT-007 | M | T-0064, T-0073 | Not started |
 | T-0079 | Implement clipboard, shortcuts and context menus | build | M3.10 | SPEC-EDT-008 | L (split) | T-0064, T-0076 | Not started |
 | T-0176 | Show engine notices to the user (SPEC-EDT-010 toasts or the status bar): `gpu.unavailable` and render errors on the canvas, `font.unavailable`, asset and storage notices; lifts KL-27 | build | M3.11 | [KL-27](known-limitations.md#kl-27--no-message-when-the-canvas-cannot-draw) | S | — | Not started |
+| T-0206 | An icon on missing images' placeholders, so that a missing file looks different from one still loading (SPEC-AST-001 section 8; lifts KL-21) | build | M3.11 | [KL-21](known-limitations.md#kl-21--missing-images-show-as-a-plain-box) | S | — | Not started |
 | T-0080 | Implement project lifecycle: dashboard, autosave, open and save, recovery, storage warnings | build | M3.11 | SPEC-EDT-009 | L (split) | T-0065, T-0052 | Not started |
 | T-0081 | Approve and implement SPEC-EXP-001 (PNG and JPEG export) | build | M3.12 | [SPEC-EXP-001](../specifications/export/raster-export.md) §13 | L (split) | T-0046, T-0049, T-0051 | Not started |
 | T-0082 | Approve SPEC-IMG-001; implement the adjustment pipeline (steps 1 – 9) | build | M4.1 | [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) §13 | L (split) | T-0047, T-0027 | Not started |
@@ -105,6 +110,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0061 | SPEC-EDT-004 (creation tools) written and approved under the maintainer's standing instruction of 2026-12-16; T-0074 split into T-0201 – T-0204; T-0205 and T-0206 added | 2026-12-17 |
 | T-0200 | SPEC-EDT-002 step 16: the Arrange menu, arrow keys to nudging, the readout in the editor, announcements after keyboard transforms; T-25 (`overlay-resize`), T-26 – T-28; M3.4 done | 2026-12-17 |
 | T-0199 | SPEC-EDT-002 steps 14 – 15: nudges with burst coalescing; `Flip`, `RotateBy`, `MoveBy`, `ResizeTo`, `ResizeBy`, `SetTransform`; the readout in the `Tool` view model; the snapping hook; T-24 | 2026-12-17 |
 | T-0198 | SPEC-EDT-002 steps 11 – 13: resize by handles with `Shift`, `Alt`, flipping and minimum sizes; text and image rules; rotation with 15° snap; T-22 (resize, rotate), T-23 | 2026-12-17 |

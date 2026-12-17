@@ -35,7 +35,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-18 | Opening a project in two tabs at once is restricted | v0.1 | v1.x |
 | KL-19 | Notifications (toasts) cannot be reached with F6 | v0.1 | When React Aria's toast region joins landmark navigation |
 | KL-20 | Ungrouping drops the group's own opacity, blend mode and visibility | v0.1 | Undecided |
-| KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.5 |
+| KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.11 (T-0206) |
 | KL-22 | Images cannot be imported in Safari's private windows | v0.1 | Undecided |
 | KL-23 | Emoji are drawn in one color, the text's fill, not in their own colors | v0.1 | Undecided |
 | KL-24 | A tab in text is as wide as a space | v0.1 | M5.5 |
@@ -43,6 +43,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-26 | Files added to a project archive by other tools are dropped when Chromavel saves it | v0.1 | Undecided |
 | KL-27 | When the canvas cannot draw, the editor shows an empty canvas without saying why | v0.1 | M3.11 (T-0176) |
 | KL-28 | Artboards cannot be selected by clicking the canvas | v0.1 | v0.2 (artboard labels, M3.14) |
+| KL-29 | A text box placed with the text tool holds the word "Text", in English, until it can be edited | v0.1 | v0.1 (M3.6) |
 
 ## Details
 
@@ -210,11 +211,11 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **What you experience.** While an image is loading, and when its file is no longer available on this device, the canvas shows a plain gray box of the image's size. The box carries no icon yet, so a missing image looks like one still loading.
 
-**Why.** The placeholder of [SPEC-AST-001](../specifications/assets/local-asset-store.md) is drawn by the renderer as a flat fill in M2.5; the icon and the document-information list of missing images arrive with the import interface (M3.5).
+**Why.** The placeholder of [SPEC-AST-001](../specifications/assets/local-asset-store.md) is drawn by the renderer as a flat fill in M2.5; the icon arrives with the project lifecycle (M3.11, T-0206), where reopened projects first meet missing files.
 
 **What to do.** If the box stays gray, the image's file is not on this device: import the image again.
 
-**Planned.** M3.5.
+**Planned.** M3.11 (T-0206).
 
 ### KL-22 — No image imports in Safari's private windows
 
@@ -285,6 +286,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Select an element inside the artboard and press `Shift`+`Enter` to select its parent artboard, or use the layers panel (M3.7).
 
 **Planned.** Artboard labels arrive with multiple artboards in M3.14.
+
+### KL-29 — Placed text holds placeholder text
+
+**What you experience.** A text box placed with the text tool shows the word "Text", in English whatever the interface language, and you cannot type into it yet.
+
+**Why.** Typing on the canvas is the next milestone (M3.6, SPEC-TYP-002); until then a new text box needs content to be visible and selectable ([SPEC-EDT-004](../specifications/editor/creation-tools.md) FR-19). The content is part of the document, so it is not translated like the interface.
+
+**What to do.** Nothing yet: place text boxes where you want them, and type into them once in-canvas editing arrives.
+
+**Planned.** M3.6 starts editing a placed text box at once, so it begins empty.
 
 ## Limitations for self-hosters and integrators
 

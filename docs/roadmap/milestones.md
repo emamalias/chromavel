@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.5 (creation tools: shapes, images, text placement), which needs SPEC-EDT-004 written first (T-0061), then T-0074. M3.4 (transform) is done: moving by drag with `Shift` and `Alt`-duplicate; resizing by eight handles with `Shift`, `Alt`, flipping and minimum sizes, and the text and image rules; rotating with 15° steps; the selection box with handles that hide by size; the resize and rotate cursors; nudges with the arrow keys; the Arrange menu (flips, quarter turns); the transform commands for numeric input; and the readout. NFR-01 on the reference document waits for T-0091.
+**Next milestone:** M3.5 (creation tools: shapes, images, text placement) is in progress: SPEC-EDT-004 is approved (T-0061), and T-0074 is split into T-0201 – T-0204. M3.4 (transform) is done: moving by drag with `Shift` and `Alt`-duplicate; resizing by eight handles with `Shift`, `Alt`, flipping and minimum sizes, and the text and image rules; rotating with 15° steps; the selection box with handles that hide by size; the resize and rotate cursors; nudges with the arrow keys; the Arrange menu (flips, quarter turns); the transform commands for numeric input; and the readout. NFR-01 on the reference document waits for T-0091.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -63,7 +63,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | Done |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
-| M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
+| M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | [SPEC-EDT-004](../specifications/editor/creation-tools.md), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | In progress |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | SPEC-TYP-002 (planned) | Not started |
 | M3.7 | Layers panel | v0.1 | M | M3.3 | SPEC-EDT-005 (planned) | Not started |
 | M3.8 | Properties panel | v0.1 | M | M3.3 | SPEC-EDT-006 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.5 | In progress: SPEC-EDT-004 written and approved under the maintainer's standing instruction of 2026-12-16 (T-0061): six creation tools, one target and order rule shared with `ImportImage`, the tool lock, `Enter` placement, images by picker, drop and paste; last-used styles per tool moved to M3.8 (T-0205) and the missing-image icon to M3.11 (T-0206); T-0074 split into T-0201 – T-0204. |
 | 2026-12-17 | M3.3 | In progress: SPEC-EDT-002 completed for selection and approved under the maintainer's standing instruction of 2026-12-16 (T-0192): the scope derived from the selection, `Alt`-click select-behind, keyboard selection through the select tool, `SelectAll`; the selection's common and mixed values moved to M3.8; artboards not clickable on the canvas until M3.14 (KL-28). |
 | 2026-12-17 | M3.3 | Done (T-0193 – T-0195): every M3.3 acceptance criterion of SPEC-EDT-002 verified; the Edit menu with Select all and Deselect all, `Tab` kept on the canvas only with a selection, selection announcements; the next milestone is M3.4. |
 | 2026-12-17 | M3.2 | Done (T-0177): the compositor's golden scenes run in Chromium and Firefox through the editor's live session (scene scripts replayed as commands, exact views, the frame read back by a test-hooks capture), within the cross-backend tolerance; a lost WebGL2 context is recovered by the engine worker; the M1.4 rendering spike and the compositor harness are removed (TD-24, TD-35, TD-37, TD-42), which takes 32 kB Brotli from the release engine. Every M3.2 acceptance criterion was verified in T-0178 – T-0180. |

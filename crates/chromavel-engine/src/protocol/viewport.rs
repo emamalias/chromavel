@@ -1,10 +1,12 @@
 //! Viewport messages on the wire (SPEC-EDT-001 sections 6 and 7): the parameters of
-//! the viewport commands, the normalized input events and the `Viewport` view model.
+//! the viewport commands, the normalized input events (with the pointer and key events
+//! of SPEC-EDT-003) and the `Viewport` view model.
 
 use chromavel_core::NodeId;
 use serde::{Deserialize, Serialize};
 
 use super::ViewRect;
+use super::input::{Modifiers, PointerButton, PointerType};
 
 /// Direction of `ZoomStep`.
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -45,10 +47,11 @@ pub enum WheelUnit {
     Lines,
 }
 
-/// A normalized input event from the canvas host (SPEC-EDT-001 section 7).
-/// Positions are CSS pixels from the canvas's top-left corner.
+/// A normalized input event from the canvas host (SPEC-EDT-001 section 7,
+/// SPEC-EDT-003 section 7). Positions are CSS pixels from the canvas's top-left
+/// corner.
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum InputEvent {
     /// A wheel or two-finger scroll: zooms with `zoomModifier`, pans otherwise.
@@ -71,11 +74,110 @@ pub enum InputEvent {
         /// The gesture's center.
         center: [f64; 2],
     },
-    /// A pan drag's movement: the page moves by `delta`.
+    /// A two-finger touch pan's movement: the page moves by `delta`.
     Pan {
         /// The movement.
         delta: [f64; 2],
     },
+    /// A pointer pressed a button (SPEC-EDT-003 FR-1).
+    PointerDown {
+        /// The browser's pointer ID.
+        pointer_id: u32,
+        /// The pointer.
+        position: [f64; 2],
+        /// The button pressed.
+        button: PointerButton,
+        /// The buttons held after the press, as the browser's bit mask.
+        buttons: u16,
+        /// Modifier keys.
+        #[serde(default)]
+        #[cfg_attr(test, ts(as = "Option<Modifiers>", optional))]
+        modifiers: Modifiers,
+        /// The device.
+        pointer_type: PointerType,
+        /// 0 – 1; absent: 0.5.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        pressure: Option<f64>,
+    },
+    /// A pointer moved.
+    PointerMove {
+        /// The browser's pointer ID.
+        pointer_id: u32,
+        /// The pointer.
+        position: [f64; 2],
+        /// The buttons held, as the browser's bit mask.
+        buttons: u16,
+        /// Modifier keys.
+        #[serde(default)]
+        #[cfg_attr(test, ts(as = "Option<Modifiers>", optional))]
+        modifiers: Modifiers,
+        /// The device.
+        pointer_type: PointerType,
+        /// 0 – 1; absent: 0.5.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        pressure: Option<f64>,
+        /// Earlier positions folded into this event, oldest first.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(test, ts(as = "Option<Vec<[f64; 2]>>", optional))]
+        coalesced: Vec<[f64; 2]>,
+    },
+    /// A pointer released a button.
+    PointerUp {
+        /// The browser's pointer ID.
+        pointer_id: u32,
+        /// The pointer.
+        position: [f64; 2],
+        /// The button released.
+        button: PointerButton,
+        /// The buttons still held, as the browser's bit mask.
+        buttons: u16,
+        /// Modifier keys.
+        #[serde(default)]
+        #[cfg_attr(test, ts(as = "Option<Modifiers>", optional))]
+        modifiers: Modifiers,
+        /// The device.
+        pointer_type: PointerType,
+    },
+    /// The browser cancelled the pointer, or capture was lost while it was down.
+    PointerCancel {
+        /// The browser's pointer ID.
+        pointer_id: u32,
+    },
+    /// A pointer with no button held left the canvas.
+    PointerLeave {
+        /// The browser's pointer ID.
+        pointer_id: u32,
+    },
+    /// A key was pressed (SPEC-EDT-003 FR-4).
+    KeyDown {
+        /// `KeyboardEvent.key`.
+        key: String,
+        /// `KeyboardEvent.code`.
+        code: String,
+        /// Modifier keys, after the press.
+        #[serde(default)]
+        #[cfg_attr(test, ts(as = "Option<Modifiers>", optional))]
+        modifiers: Modifiers,
+        /// An auto-repeat of a held key.
+        #[serde(default)]
+        #[cfg_attr(test, ts(as = "Option<bool>", optional))]
+        repeat: bool,
+    },
+    /// A key was released.
+    KeyUp {
+        /// `KeyboardEvent.key`.
+        key: String,
+        /// `KeyboardEvent.code`.
+        code: String,
+        /// Modifier keys, after the release.
+        #[serde(default)]
+        #[cfg_attr(test, ts(as = "Option<Modifiers>", optional))]
+        modifiers: Modifiers,
+    },
+    /// The window lost focus: every held key counts as released (FR-5).
+    Blur,
 }
 
 /// The `Viewport` view model.

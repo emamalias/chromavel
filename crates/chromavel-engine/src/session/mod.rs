@@ -8,6 +8,7 @@
 mod errors;
 mod files;
 mod fonts;
+mod gestures;
 mod host;
 mod imports;
 mod interactions;
@@ -17,6 +18,7 @@ mod remote;
 mod rendering;
 mod resolvers;
 mod structure;
+pub mod tools;
 mod view_models;
 pub mod viewport;
 
@@ -34,6 +36,7 @@ pub use host::{Host, SequentialHost};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
 pub use remote::TransactionObserver;
 pub use resolvers::LABELS;
+pub use tools::{HandTool, Tool, ToolContext, ToolInput, ToolView, Trigger};
 
 use self::errors::{no_document, op_error, read_only, unknown};
 use self::host::HostIds;
@@ -62,6 +65,8 @@ pub struct Session {
     renderer: rendering::Attached,
     /// The view of the canvas (SPEC-EDT-001).
     navigation: viewport::Navigation,
+    /// The tools and the input pipeline (SPEC-EDT-003).
+    tools: tools::Tools,
     imports: imports::Imports,
     /// Fonts and text layouts (SPEC-TYP-001 section 5).
     typesetter: Typesetter,
@@ -81,6 +86,8 @@ impl Session {
         let id = SessionId::generate(&mut ids);
         let mut registry = Registry::default();
         resolvers::register_builtin(&mut registry);
+        let mut tools = tools::Tools::default();
+        tools::register_builtin(&mut tools);
         Self {
             config,
             ids,
@@ -90,12 +97,13 @@ impl Session {
             history: History::new(),
             selection: Vec::new(),
             registry,
-            view_models: view_models::ViewModels::default(),
+            view_models: view_models::ViewModels::new(tools.state()),
             interaction: None,
             events: Vec::new(),
             observers: remote::Observers::default(),
             renderer: rendering::Attached::default(),
             navigation: viewport::Navigation::default(),
+            tools,
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
             format_version: chromavel_io::FORMAT_VERSION,
@@ -173,9 +181,16 @@ impl Session {
                 | Command::ZoomToFit { .. }
                 | Command::PanBy { .. }
                 | Command::SetPasteboard { .. }
+                | Command::SetTool { .. }
                 | Command::Unregistered
         ) {
+            // A gesture in progress ends with its interaction (SPEC-EDT-003 FR-18).
+            self.interrupt_gesture();
             self.commit_active();
+        }
+        if reset {
+            // The interaction is discarded with the old document.
+            self.interrupt_gesture();
         }
         let result = self.execute(command);
         if reset && result.is_ok() {
@@ -208,6 +223,7 @@ impl Session {
             text: &self.typesetter,
             format_version: self.format_version,
             viewport: self.navigation.view().state(),
+            tool: self.tools.state(),
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -253,6 +269,7 @@ impl Session {
             Command::ZoomToFit { target } => self.zoom_to_fit(target),
             Command::PanBy { delta } => self.pan_command(delta),
             Command::SetPasteboard { color } => Ok(self.set_pasteboard(color)),
+            Command::SetTool { tool } => self.set_tool(&tool).map(|()| CommandOutcome::default()),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),

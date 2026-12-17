@@ -97,6 +97,49 @@ fn t1_to_engine_variants_round_trip() {
         },
         json!({ "kind": "input", "event": { "type": "Pan", "delta": [1.0, 2.0] } }),
     );
+    // SPEC-EDT-003 section 7: pointer and key input; absent modifiers are false.
+    round_trip(
+        &ToEngine::Input {
+            event: InputEvent::PointerDown {
+                pointer_id: 3,
+                position: [10.0, 20.0],
+                button: PointerButton::Middle,
+                buttons: 4,
+                modifiers: Modifiers {
+                    shift: false,
+                    alt: true,
+                    command: true,
+                },
+                pointer_type: PointerType::Pen,
+                pressure: Some(0.25),
+            },
+            time: Some(5.0),
+        },
+        json!({ "kind": "input", "time": 5.0, "event": {
+            "type": "PointerDown", "pointerId": 3, "position": [10.0, 20.0], "button": "Middle",
+            "buttons": 4, "modifiers": { "alt": true, "mod": true }, "pointerType": "Pen",
+            "pressure": 0.25
+        } }),
+    );
+    let parsed: InputEvent = decode(json!({
+        "type": "KeyDown", "key": " ", "code": "Space"
+    }));
+    assert_eq!(
+        parsed,
+        InputEvent::KeyDown {
+            key: " ".to_owned(),
+            code: "Space".to_owned(),
+            modifiers: Modifiers::default(),
+            repeat: false,
+        }
+    );
+    round_trip(&InputEvent::Blur, json!({ "type": "Blur" }));
+    round_trip(
+        &Command::SetTool {
+            tool: "chromavel.tool.hand".to_owned(),
+        },
+        json!({ "type": "SetTool", "tool": "chromavel.tool.hand" }),
+    );
     round_trip(
         &EngineEvent::FrameStats {
             frame: 7,
@@ -766,7 +809,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             ))[0];
     // The view-model patches of `NewDocument` come first, then the result (FR-4).
     let (result, events) = replies.split_last().unwrap();
-    assert_eq!(events.len(), 5);
+    assert_eq!(events.len(), 6);
     assert!(events.iter().all(|reply| matches!(
         reply,
         FromEngine::Event {

@@ -27,7 +27,10 @@ use super::{
     QueryResult, ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity,
     ToEngine,
 };
-use super::{DrawnFrame, FitTarget, InputEvent, ViewportState, WheelUnit, ZoomDirection};
+use super::{
+    Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, ToolState,
+    ViewportState, WheelUnit, ZoomDirection,
+};
 
 #[cfg(feature = "test-hooks")]
 const OUTPUT: &str = concat!(
@@ -114,6 +117,12 @@ fn generate() -> String {
     declare::<InputEvent>(&mut out, &cfg);
     declare::<WheelUnit>(&mut out, &cfg);
     declare::<DrawnFrame>(&mut out, &cfg);
+    // Tool input and the tool view model (SPEC-EDT-003).
+    declare::<Modifiers>(&mut out, &cfg);
+    declare::<PointerButton>(&mut out, &cfg);
+    declare::<PointerType>(&mut out, &cfg);
+    declare::<Cursor>(&mut out, &cfg);
+    declare::<ToolState>(&mut out, &cfg);
     // Document data, in op format (section 5, "Document data on the wire").
     declare::<Node>(&mut out, &cfg);
     declare::<Label>(&mut out, &cfg);

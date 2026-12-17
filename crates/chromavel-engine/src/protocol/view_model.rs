@@ -61,6 +61,8 @@ pub enum ViewModelKind {
     DocumentInfo,
     /// The view of the canvas (SPEC-EDT-001).
     Viewport,
+    /// The tools and the cursor (SPEC-EDT-003).
+    Tool,
 }
 
 /// A change to one view model, or a full snapshot of it.
@@ -118,6 +120,13 @@ pub enum ViewModelPatch {
         revision: u32,
         /// The full state.
         state: super::ViewportState,
+    },
+    /// The tools and the cursor (SPEC-EDT-003): always the full state.
+    Tool {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: super::ToolState,
     },
 }
 

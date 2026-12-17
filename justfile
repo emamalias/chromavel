@@ -107,6 +107,7 @@ test-rust:
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-io --release --test fuzz
     cargo test -p chromavel-io --release --test perf
     cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
+    cargo test -p chromavel-engine --release --test input_perf -- --ignored
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:

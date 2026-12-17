@@ -294,7 +294,7 @@ fn malformed(detail: &str) -> EngineError {
     EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error).with_debug(detail.to_owned())
 }
 
-fn finite_point(value: [f64; 2], what: &str) -> Result<Point, EngineError> {
+pub(super) fn finite_point(value: [f64; 2], what: &str) -> Result<Point, EngineError> {
     if value.iter().all(|v| v.is_finite()) {
         Ok(Point::new(value[0], value[1]))
     } else {
@@ -439,7 +439,7 @@ impl Session {
         Ok(CommandOutcome::default())
     }
 
-    fn pan(&mut self, delta: Vec2) {
+    pub(super) fn pan(&mut self, delta: Vec2) {
         if self.document.is_none() || delta == Vec2::ZERO {
             return;
         }
@@ -530,14 +530,14 @@ impl Session {
         if let Some(time) = time.filter(|time| time.is_finite()) {
             self.renderer.input_at(time);
         }
-        if let Err(error) = self.interpret(event) {
+        if let Err(error) = self.interpret(event, time.filter(|time| time.is_finite())) {
             self.events
                 .push(crate::protocol::EngineEvent::Notice { notice: error });
         }
         self.publish(false);
     }
 
-    fn interpret(&mut self, event: InputEvent) -> Result<(), EngineError> {
+    fn interpret(&mut self, event: InputEvent, time: Option<f64>) -> Result<(), EngineError> {
         match event {
             InputEvent::Wheel {
                 delta,
@@ -576,12 +576,13 @@ impl Session {
                 let delta = finite_point(delta, "delta")?.to_vec2();
                 self.pan(delta);
             }
+            other => self.tool_event(other, time)?,
         }
         Ok(())
     }
 
     /// Multiplies the zoom by `factor` about `anchor`, with a document.
-    fn zoom_at(&mut self, anchor: Point, factor: f64) {
+    pub(super) fn zoom_at(&mut self, anchor: Point, factor: f64) {
         if self.document.is_some() {
             let zoom = self.navigation.view.zoom * factor;
             self.navigation.view.zoom_about(anchor, zoom);

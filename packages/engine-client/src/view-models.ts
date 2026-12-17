@@ -10,6 +10,7 @@ import type {
   LayerRow,
   NodeId,
   SelectionState,
+  ToolState,
   ViewModelKind,
   ViewModelPatch,
   ViewportState,
@@ -34,6 +35,7 @@ export interface ViewModelStores {
   history: StoreApi<ModelState<HistoryState>>;
   documentInfo: StoreApi<ModelState<DocumentInfo | null>>;
   viewport: StoreApi<ModelState<ViewportState>>;
+  tool: StoreApi<ModelState<ToolState>>;
 }
 
 /** The state of every model when a session starts: empty, at revision 0. */
@@ -60,6 +62,10 @@ export function createViewModelStores(): ViewModelStores {
         visible: { x: 0, y: 0, width: 0, height: 0 },
         canvasSize: [0, 0],
       },
+    })),
+    tool: createStore<ModelState<ToolState>>(() => ({
+      revision: 0,
+      state: { tools: [], active: "", current: "", cursor: "default" },
     })),
   };
 }
@@ -117,6 +123,8 @@ export class ViewModelSync {
         return this.stores.documentInfo.getState().revision;
       case "Viewport":
         return this.stores.viewport.getState().revision;
+      case "Tool":
+        return this.stores.tool.getState().revision;
     }
   }
 
@@ -136,6 +144,9 @@ export class ViewModelSync {
         return;
       case "Viewport":
         this.stores.viewport.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "Tool":
+        this.stores.tool.setState({ revision: patch.revision, state: patch.state });
         return;
     }
   }

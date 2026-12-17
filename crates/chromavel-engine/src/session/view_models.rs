@@ -12,7 +12,7 @@ use chromavel_render::chromavel_text::Typesetter;
 
 use crate::protocol::{
     ArtboardInfo, DocumentInfo, EngineEvent, HistoryView, LayerRow, NodeKindTag, PageInfo,
-    SelectionState, ViewModelKind, ViewModelPatch, ViewRect, ViewportState,
+    SelectionState, ToolState, ViewModelKind, ViewModelPatch, ViewRect, ViewportState,
 };
 
 /// The view models last sent, with their revisions.
@@ -29,6 +29,8 @@ pub(crate) struct ViewModels {
     info: Option<DocumentInfo>,
     viewport_revision: u32,
     viewport: ViewportState,
+    tool_revision: u32,
+    tool: ToolState,
 }
 
 /// What the view models are built from.
@@ -44,11 +46,22 @@ pub(crate) struct Sources<'a> {
     pub(crate) format_version: u32,
     /// The view of the canvas.
     pub(crate) viewport: ViewportState,
+    /// The tools and the cursor.
+    pub(crate) tool: ToolState,
 }
 
 impl ViewModels {
+    /// Models at revision 0, with the tools registered at session start, so that
+    /// the first change sends no `Tool` patch.
+    pub(crate) fn new(tool: ToolState) -> Self {
+        Self {
+            tool,
+            ..Self::default()
+        }
+    }
+
     /// Patches for every model that changed, in the order `DocumentInfo`,
-    /// `LayerTree`, `Selection`, `History`, `Viewport`. With `reset`, every model sends
+    /// `LayerTree`, `Selection`, `History`, `Viewport`, `Tool`. With `reset`, every model sends
     /// its full state and the layer tree a `reset`.
     pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
         let mut patches = Vec::new();
@@ -89,6 +102,12 @@ impl ViewModels {
             self.viewport = sources.viewport;
             self.viewport_revision += 1;
             patches.push(self.snapshot(ViewModelKind::Viewport));
+        }
+
+        if reset || sources.tool != self.tool {
+            self.tool = sources.tool.clone();
+            self.tool_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::Tool));
         }
 
         patches
@@ -160,6 +179,10 @@ impl ViewModels {
             ViewModelKind::DocumentInfo => ViewModelPatch::DocumentInfo {
                 revision: self.info_revision,
                 state: self.info.clone(),
+            },
+            ViewModelKind::Tool => ViewModelPatch::Tool {
+                revision: self.tool_revision,
+                state: self.tool.clone(),
             },
             ViewModelKind::Viewport => ViewModelPatch::Viewport {
                 revision: self.viewport_revision,

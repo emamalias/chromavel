@@ -365,6 +365,13 @@ export type Command =
        * The color around artboards on the canvas.
        */
       color: Color;
+    }
+  | {
+      type: "SetTool";
+      /**
+       * The tool's ID, such as `chromavel.tool.hand`.
+       */
+      tool: string;
     };
 
 /**
@@ -994,7 +1001,8 @@ export type ImageMeta = {
 /**
  * The view models a client can ask a snapshot of.
  */
-export type ViewModelKind = "LayerTree" | "Selection" | "History" | "DocumentInfo" | "Viewport";
+export type ViewModelKind =
+  "LayerTree" | "Selection" | "History" | "DocumentInfo" | "Viewport" | "Tool";
 
 /**
  * A change to one view model, or a full snapshot of it.
@@ -1066,6 +1074,17 @@ export type ViewModelPatch =
        * The full state.
        */
       state: ViewportState;
+    }
+  | {
+      model: "Tool";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: ToolState;
     };
 
 /**
@@ -1303,8 +1322,9 @@ export type FitTarget =
   | { type: "All" };
 
 /**
- * A normalized input event from the canvas host (SPEC-EDT-001 section 7).
- * Positions are CSS pixels from the canvas's top-left corner.
+ * A normalized input event from the canvas host (SPEC-EDT-001 section 7,
+ * SPEC-EDT-003 section 7). Positions are CSS pixels from the canvas's top-left
+ * corner.
  */
 export type InputEvent =
   | {
@@ -1347,7 +1367,145 @@ export type InputEvent =
        * The movement.
        */
       delta: [number, number];
-    };
+    }
+  | {
+      type: "PointerDown";
+      /**
+       * The browser's pointer ID.
+       */
+      pointerId: number;
+      /**
+       * The pointer.
+       */
+      position: [number, number];
+      /**
+       * The button pressed.
+       */
+      button: PointerButton;
+      /**
+       * The buttons held after the press, as the browser's bit mask.
+       */
+      buttons: number;
+      /**
+       * Modifier keys.
+       */
+      modifiers?: Modifiers;
+      /**
+       * The device.
+       */
+      pointerType: PointerType;
+      /**
+       * 0 – 1; absent: 0.5.
+       */
+      pressure?: number;
+    }
+  | {
+      type: "PointerMove";
+      /**
+       * The browser's pointer ID.
+       */
+      pointerId: number;
+      /**
+       * The pointer.
+       */
+      position: [number, number];
+      /**
+       * The buttons held, as the browser's bit mask.
+       */
+      buttons: number;
+      /**
+       * Modifier keys.
+       */
+      modifiers?: Modifiers;
+      /**
+       * The device.
+       */
+      pointerType: PointerType;
+      /**
+       * 0 – 1; absent: 0.5.
+       */
+      pressure?: number;
+      /**
+       * Earlier positions folded into this event, oldest first.
+       */
+      coalesced?: Array<[number, number]>;
+    }
+  | {
+      type: "PointerUp";
+      /**
+       * The browser's pointer ID.
+       */
+      pointerId: number;
+      /**
+       * The pointer.
+       */
+      position: [number, number];
+      /**
+       * The button released.
+       */
+      button: PointerButton;
+      /**
+       * The buttons still held, as the browser's bit mask.
+       */
+      buttons: number;
+      /**
+       * Modifier keys.
+       */
+      modifiers?: Modifiers;
+      /**
+       * The device.
+       */
+      pointerType: PointerType;
+    }
+  | {
+      type: "PointerCancel";
+      /**
+       * The browser's pointer ID.
+       */
+      pointerId: number;
+    }
+  | {
+      type: "PointerLeave";
+      /**
+       * The browser's pointer ID.
+       */
+      pointerId: number;
+    }
+  | {
+      type: "KeyDown";
+      /**
+       * `KeyboardEvent.key`.
+       */
+      key: string;
+      /**
+       * `KeyboardEvent.code`.
+       */
+      code: string;
+      /**
+       * Modifier keys, after the press.
+       */
+      modifiers?: Modifiers;
+      /**
+       * An auto-repeat of a held key.
+       */
+      repeat?: boolean;
+    }
+  | {
+      type: "KeyUp";
+      /**
+       * `KeyboardEvent.key`.
+       */
+      key: string;
+      /**
+       * `KeyboardEvent.code`.
+       */
+      code: string;
+      /**
+       * Modifier keys, after the release.
+       */
+      modifiers?: Modifiers;
+    }
+  | { type: "Blur" };
 
 /**
  * How a wheel delta is measured.
@@ -1358,6 +1516,62 @@ export type WheelUnit = "Pixels" | "Lines";
  * How a drawn frame ended ([`super::EngineEvent::FrameStats`]).
  */
 export type DrawnFrame = "Complete" | "Refining";
+
+/**
+ * Modifier keys held during an input event. Absent fields are `false`.
+ */
+export type Modifiers = {
+  /**
+   * Shift.
+   */
+  shift?: boolean;
+  /**
+   * Alt (Option on Apple platforms).
+   */
+  alt?: boolean;
+  /**
+   * The platform's command modifier: Ctrl, or Cmd on Apple platforms.
+   */
+  mod?: boolean;
+};
+
+/**
+ * The button a pointer event is about.
+ */
+export type PointerButton = "Primary" | "Middle" | "Secondary" | "Other";
+
+/**
+ * The kind of device a pointer event comes from.
+ */
+export type PointerType = "Mouse" | "Pen" | "Touch";
+
+/**
+ * The pointer's cursor over the canvas; serialized as the CSS cursor name.
+ */
+export type Cursor =
+  "default" | "pointer" | "grab" | "grabbing" | "crosshair" | "move" | "text" | "not-allowed";
+
+/**
+ * The `Tool` view model (SPEC-EDT-003 section 6).
+ */
+export type ToolState = {
+  /**
+   * The registered tools' IDs, in registration order.
+   */
+  tools: Array<string>;
+  /**
+   * The active tool.
+   */
+  active: string;
+  /**
+   * The tool in charge: the temporary tool while one applies, else `active`.
+   */
+  current: string;
+  /**
+   * The cursor over the canvas.
+   */
+  cursor: Cursor;
+};
 
 /**
  * One element of the design tree.

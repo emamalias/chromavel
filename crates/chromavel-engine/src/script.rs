@@ -21,7 +21,9 @@
 //! stands for that ID, and `"@page"` for the document's first page once it exists. `view`
 //! is optional: the screen-mode viewport golden tests and the browser use.
 //!
-//! In an `ImportImage` command, `bytes` may be a base64 string (RFC 4648, with
+//! A step may hold `input` instead of `command`: an input event (SPEC-EDT-003
+//! FR-23), with an optional `time` on the host clock, handled as an `input`
+//! message; [`gestures`] builds such steps. In an `ImportImage` command, `bytes` may be a base64 string (RFC 4648, with
 //! padding); the import runs to completion through an in-memory
 //! [`LocalHost`], which [`Scripted::host`] keeps for the decodes rendering asks
 //! for. The fonts text needs load through the same host at the end of the script.
@@ -30,7 +32,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use crate::host::LocalHost;
-use crate::protocol::{Command, SessionConfig};
+use crate::protocol::{Command, InputEvent, SessionConfig};
 use crate::render::Viewport;
 use crate::session::{SequentialHost, Session};
 use serde_json::Value;
@@ -115,6 +117,14 @@ pub fn run_with(json: &str, mut host: LocalHost) -> Result<Scripted, ScriptError
             .and_then(|document| document.pages().first())
         {
             bindings.insert("page".to_owned(), page.to_string());
+        }
+        if let Some(input) = step.get("input") {
+            let mut input = input.clone();
+            substitute(&mut input, &bindings)?;
+            let event: InputEvent = serde_json::from_value(input)
+                .map_err(|error| ScriptError::Format(format!("step {index}: {error}")))?;
+            session.handle_input_at(event, step.get("time").and_then(Value::as_f64));
+            continue;
         }
         let mut command = step
             .get("command")
@@ -230,6 +240,79 @@ fn base64(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Input steps for scripts and tests (SPEC-EDT-003 FR-23): pointer gestures
+/// as `{ "input": …, "time": … }` steps of one mouse pointer, 8 ms apart.
+pub mod gestures {
+    use serde_json::{Value, json};
+
+    use crate::protocol::PointerButton;
+
+    /// Milliseconds between the events of a gesture.
+    pub const INTERVAL_MS: f64 = 8.0;
+
+    fn step(event: &Value, time: f64) -> Value {
+        json!({ "input": event, "time": time })
+    }
+
+    fn mask(button: PointerButton) -> u16 {
+        match button {
+            PointerButton::Primary => 1,
+            PointerButton::Secondary => 2,
+            PointerButton::Middle => 4,
+            PointerButton::Other => 8,
+        }
+    }
+
+    /// A press at `from`, `moves` evenly spaced moves to `to`, and a release
+    /// there, starting at `time`.
+    #[must_use]
+    pub fn drag(
+        from: [f64; 2],
+        to: [f64; 2],
+        moves: u32,
+        button: PointerButton,
+        time: f64,
+    ) -> Vec<Value> {
+        let held = mask(button);
+        let pointer = |kind: &str, position: [f64; 2], buttons: u16| {
+            let mut event = json!({
+                "type": kind, "pointerId": 1, "position": position,
+                "buttons": buttons, "pointerType": "Mouse"
+            });
+            if kind != "PointerMove" {
+                event["button"] = json!(button);
+            }
+            event
+        };
+        let mut steps = vec![step(&pointer("PointerDown", from, held), time)];
+        let mut now = time;
+        for index in 1..=moves {
+            let share = f64::from(index) / f64::from(moves.max(1));
+            let position = [
+                from[0] + (to[0] - from[0]) * share,
+                from[1] + (to[1] - from[1]) * share,
+            ];
+            now += INTERVAL_MS;
+            steps.push(step(&pointer("PointerMove", position, held), now));
+        }
+        steps.push(step(&pointer("PointerUp", to, 0), now + INTERVAL_MS));
+        steps
+    }
+
+    /// A primary-button press and release at `at`.
+    #[must_use]
+    pub fn click(at: [f64; 2], time: f64) -> Vec<Value> {
+        drag(at, at, 0, PointerButton::Primary, time)
+    }
+
+    /// A key press or release.
+    #[must_use]
+    pub fn key(code: &str, key: &str, down: bool, time: f64) -> Value {
+        let kind = if down { "KeyDown" } else { "KeyUp" };
+        step(&json!({ "type": kind, "key": key, "code": code }), time)
+    }
+}
+
 /// Replaces `"@name"` strings by bound IDs.
 fn substitute(value: &mut Value, bindings: &HashMap<String, String>) -> Result<(), ScriptError> {
     match value {
@@ -320,6 +403,43 @@ mod tests {
         assert!(scripted.bindings.contains_key("image"));
         let hash = document.assets().next().unwrap().hash();
         assert_eq!(scripted.host.store.contains(hash), Ok(true));
+    }
+
+    #[test]
+    fn input_steps_drive_the_tools_deterministically() {
+        let mut steps = vec![
+            serde_json::json!({ "command": {
+                "type": "NewDocument", "name": "T", "pageName": "P",
+                "artboardName": "A", "artboardSize": [1000, 1000]
+            } }),
+            serde_json::json!({ "command": {
+                "type": "SetCanvasSize", "size": [800, 600],
+                "devicePixelRatio": 1, "pixelSize": [800, 600]
+            } }),
+        ];
+        steps.extend(gestures::drag(
+            [100.0, 100.0],
+            [160.0, 130.0],
+            3,
+            crate::protocol::PointerButton::Primary,
+            0.0,
+        ));
+        steps.extend(gestures::click([10.0, 10.0], 100.0));
+        let script = serde_json::json!({ "steps": steps }).to_string();
+        let origin = |script: &str| {
+            let scripted = run(script).unwrap();
+            let state = scripted
+                .session
+                .query(&crate::protocol::Query::GetViewModel {
+                    model: crate::protocol::ViewModelKind::Viewport,
+                });
+            format!("{state:?}")
+        };
+        let without = serde_json::json!({ "steps": steps[..2] }).to_string();
+        assert_ne!(origin(&script), origin(&without), "the drag pans");
+        assert_eq!(origin(&script), origin(&script));
+        let malformed = r#"{ "steps": [{ "input": { "type": "PointerDown" } }] }"#;
+        assert_eq!(run(malformed).unwrap_err().code(), "script.invalid");
     }
 
     #[test]

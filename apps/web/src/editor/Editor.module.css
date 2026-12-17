@@ -100,6 +100,20 @@
     position: absolute;
     inset: 0;
     background: var(--color-surface-sunken);
+    /* The engine pans and zooms; the browser does not scroll, zoom or swipe here
+       (SPEC-EDT-001 TR-2). */
+    touch-action: none;
+    overscroll-behavior: contain;
+    user-select: none;
+  }
+
+  /* Space held over the canvas, and a pan drag (SPEC-EDT-001 section 8). */
+  .canvasLayer[data-pan="ready"] {
+    cursor: grab;
+  }
+
+  .canvasLayer[data-pan="active"] {
+    cursor: grabbing;
   }
 
   .canvas {

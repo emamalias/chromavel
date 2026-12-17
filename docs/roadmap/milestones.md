@@ -62,7 +62,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Done |
 | M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | Done |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
-| M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
+| M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | In progress |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | SPEC-TYP-002 (planned) | Not started |
 | M3.7 | Layers panel | v0.1 | M | M3.3 | SPEC-EDT-005 (planned) | Not started |

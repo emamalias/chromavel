@@ -49,7 +49,7 @@ Positions are canvas CSS pixels unless stated otherwise. `Mod` is Ctrl, or Cmd o
 | FR-12 | **Keyboard.** With the select tool in charge and focus on the canvas: `Tab` and `Shift`+`Tab` must select the next or previous visible, unlocked sibling of the frontmost (for `Tab`) or backmost (for `Shift`+`Tab`) selected node, in document order, wrapping round; `Enter` must replace each selected container (group, artboard, unknown kind) by its visible, unlocked children, leaving other selected nodes selected; `Shift`+`Enter` must replace each selected node by its parent, unless the parent is a page; `Escape` as FR-5. With an empty selection these keys do nothing, and `Tab` moves focus out of the canvas. |
 | FR-13 | `SelectAll` (`Mod`+`A`, Edit menu) must select every visible, unlocked node at the scope: the scope's children, or at the top level the page's direct children that are not artboards and the direct children of its artboards. With no document it selects nothing. |
 | FR-14 | Hovering with the select tool and no gesture in progress must outline the node a click at that position would select (with the modifiers held), unless it is already selected. |
-| FR-15 | The overlay must outline each selected node along its oriented box: its geometry bounds in its own space (SPEC-ENG-001 `geometry_bounds`) mapped through its local-to-page transform and the viewport, so that the outline follows rotation, zoom and pan. When more than one node is selected it must also draw the selection's bounding box: the axis-aligned union of their visual bounds. When more than 200 nodes are selected, only the bounding box is drawn. |
+| FR-15 | The overlay must outline each selected node along its oriented box: its geometry bounds in its own space (SPEC-ENG-001 `geometry_bounds`) mapped through its local-to-page transform and the viewport, so that the outline follows rotation, zoom and pan. When more than one node is selected it must also draw the selection's bounding box: from M3.4, the selection box of FR-22 (in M3.3, the axis-aligned union of their visual bounds). When more than 200 nodes are selected, only the bounding box is drawn. |
 | FR-16 | Selection changes must be announced to assistive technology through the canvas's polite live region: the count and up to three names ("3 selected: Rectangle 1, Ellipse 2, Title"; "5 selected: Rectangle 1, Ellipse 2, Title and 2 more"; "Selection cleared"). Changes within 300 ms are announced once, with the final state. |
 | FR-17 | The select tool must be the first registered tool, and so the active tool at session start (SPEC-EDT-003 FR-13). Its cursor in M3.3 is the default arrow. |
 
@@ -57,21 +57,21 @@ Positions are canvas CSS pixels unless stated otherwise. `Mod` is Ctrl, or Cmd o
 
 | ID | Requirement |
 | --- | --- |
-| FR-20 | Dragging a selected node (or any hit node, which first becomes selected by FR-8) past the drag threshold moves the selection. `Shift` constrains to horizontal, vertical or 45° from the start point. `Alt`-drag duplicates and moves the copies. |
-| FR-21 | The selection box has eight resize handles. Dragging a handle resizes with the opposite handle (or edge) as the fixed anchor. `Shift` preserves aspect ratio; `Alt` resizes about the center; both combine. |
-| FR-22 | For a single node, the selection box is aligned with the node's rotation and resizing happens in the node's local axes. For multiple nodes, the box is axis-aligned in page space unless all share the same rotation, in which case it is aligned with them. |
-| FR-23 | Resizing a box-like node changes its `size` and position, not its scale (strokes, radii and font sizes unchanged). Resizing a group or a multi-selection scales each member's position and size about the anchor; rotated members under non-uniform scaling receive the closest size-and-transform result that keeps them undistorted when possible, and otherwise acquire scale in their transform. |
-| FR-24 | Text nodes: side handles change the wrap width (auto-width converts to fixed-width); corner handles scale the font size proportionally. |
-| FR-25 | Image nodes and nodes flagged aspect-locked resize proportionally by default; `Shift` inverts this for them. |
+| FR-20 | Dragging a selected node (or any hit node, which first becomes selected by FR-8) past the drag threshold moves the selection's transformable nodes (FR-33) by the pointer's page-space displacement. `Shift` constrains the displacement to horizontal, vertical or 45° from the start point, and can be pressed or released during the drag. `Alt` held when the drag starts duplicates the nodes (as `Duplicate`) and moves the copies, which become the selection; an `Alt`-press that does not become a drag stays select-behind (FR-9). |
+| FR-21 | The selection box has eight resize handles: four corners and the middles of the four edges. Dragging a handle resizes with the opposite handle (or edge) as the fixed anchor; the pointer's offset from the handle at the press is kept, so the box does not jump. `Shift` preserves the aspect ratio: on a corner, by the larger of the two factors; on an edge, by scaling the other axis by the same factor about the box's center line. `Alt` resizes about the center; both combine. Modifiers can change during the drag. |
+| FR-22 | The selection box is built from geometry bounds (without stroke). For a single node, it is the node's oriented box (FR-15), aligned with the node's rotation, and resizing happens in the node's local axes. For multiple nodes, it is the smallest box around their oriented boxes, axis-aligned in page space unless all share the same rotation (within 1e-9 rad), in which case it is aligned with them. |
+| FR-23 | Resizing a box-like node (shape, image, artboard) changes its `size` and position, not its scale (strokes, radii and font sizes unchanged). Resizing a group or a multi-selection scales each member's position and size about the anchor; a group's own transform is unchanged. A member that the scaling would shear (a rotated member under non-uniform scaling) becomes the rectangle closest to its sheared image, by least squares over its corners, centered where the scaling puts its center (open question 1); members never acquire shear or scale in their transform. Resizing an artboard leaves its children where they are on the page. |
+| FR-24 | Text nodes: side handles change the wrap width (auto-width converts to fixed-width); corner handles scale the font size proportionally (and a fixed width with it), clamped to 1 – 2000. A single selected text node has no top and bottom handles, its height following from its content. Inside a group or multi-selection, a text member whose share of the scaling is proportional scales its font size, and otherwise changes its wrap width. |
+| FR-25 | A selection made only of image nodes resizes proportionally by default; `Shift` inverts this for it. (The project format has no aspect-lock flag; one arrives with the properties panel or later, and joins this rule then.) |
 | FR-26 | Dragging a handle across the anchor flips the node (negative scale). |
-| FR-27 | Minimum size during resize is 1 unit for box-like nodes, 0 for lines' height. |
-| FR-28 | A rotation zone extends 4 – 20 CSS px outside each corner. Dragging there rotates the selection about its bounding-box center. `Shift` snaps to 15° steps. |
-| FR-29 | Arrow keys nudge the selection by 1 unit, by 10 with `Shift`. A burst of nudges within 500 ms is one undo step. |
-| FR-30 | Commands: flip horizontal, flip vertical (about the selection center), rotate 90° clockwise and counter-clockwise, and numeric `MoveBy`, `ResizeTo`, `RotateBy`, `SetTransform`. |
-| FR-31 | During a gesture the overlay shows a readout: position delta while moving, size while resizing, angle while rotating. |
+| FR-27 | During a resize the selection box keeps at least 1 unit along each axis it changes, 0 along the height of a single selected line. Past the anchor it flips (FR-26) and grows again from the minimum. |
+| FR-28 | A rotation zone extends 4 – 20 CSS px from each corner, outside the box. Dragging there rotates the selection about its selection box's center by the angle the pointer turns about that center. `Shift` snaps the box's resulting rotation to 15° steps. |
+| FR-29 | With the select tool in charge, focus on the canvas and a selection, arrow keys nudge the selection by 1 page unit, by 10 with `Shift`, whatever the zoom. A burst of nudges, each within 500 ms of the previous one, is one undo step: the nudges extend one tool interaction, committed by the next nudge after the pause, or by any other input or command. |
+| FR-30 | Commands (section 7): `Flip` horizontally or vertically in page space about the selection box's center; `RotateBy` (the Arrange menu's rotate 90° clockwise and counter-clockwise); and numeric `MoveBy`, `ResizeTo`, `ResizeBy`, `SetTransform`. Each is one undo step, applies to the selection's transformable nodes and goes through the same gesture function as the pointer and keys. |
+| FR-31 | During a gesture a readout shows the position delta while moving, the selection box's size while resizing, and its rotation while rotating, next to the pointer. The engine reports it in the `Tool` view model (`readout`); the UI draws it, since the overlay has no text. |
 | FR-32 | Each gesture is one interaction: live preview, one history entry on release, full revert on Escape or pointer cancel. |
 | FR-33 | Nodes that are locked or whose ancestors are locked cannot be transformed. Transforming nodes in different parents is allowed; each stays in its parent. |
-| FR-34 | Handles keep a constant screen size. When the selection box is smaller than 24 CSS px in a dimension, edge handles on that axis are hidden and only corner handles remain; below 8 CSS px only moving is offered on canvas. |
+| FR-34 | Handles are 8 CSS px squares (white, with an accent border) and keep that size at every zoom. When the selection box is shorter than 24 CSS px along an axis, the edge handles that move that axis are hidden; when it is shorter than 8 CSS px along either axis, no handle and no rotation zone is offered, only moving. A handle is hit within 6 CSS px of its center with a mouse and 12 CSS px with touch or a pen; handles take precedence over the rotation zone, which takes precedence over nodes. |
 
 ## 4. Technical requirements
 
@@ -79,7 +79,7 @@ Positions are canvas CSS pixels unless stated otherwise. `Mod` is Ctrl, or Cmd o
 | --- | --- |
 | TR-1 | [NFR-01](../../product/non-functional-requirements.md#interaction) while dragging 20 nodes in the reference document. A marquee over 1,000 nodes updates at 60 fps: handling one marquee move, with the selection's view model and overlay, takes under 2 ms on average in a native release build. |
 | TR-2 | Transform math is performed in page space with `f64` and converted to each node's parent space; resize followed by the inverse resize restores geometry within 1e-6. |
-| TR-3 | Hit tolerances (4 CSS px for nodes, SPEC-EDT-003 `HIT_TOLERANCE`; handles and the rotation zone in M3.4) are screen-space and independent of zoom. |
+| TR-3 | Hit tolerances (4 CSS px for nodes, SPEC-EDT-003 `HIT_TOLERANCE`; handles and the rotation zone, FR-28 and FR-34) are screen-space and independent of zoom. |
 | TR-4 | Overlay lines are 1 device pixel wide and aligned to device pixels (SPEC-EDT-003 TR-3). |
 | TR-5 | All gestures are replayable from recorded input scripts in native tests, deterministically (SPEC-EDT-003 FR-23). |
 | TR-6 | Selection functions never panic on any document, including corrupt trees and IDs that no longer exist. |
@@ -93,7 +93,9 @@ Positions are canvas CSS pixels unless stated otherwise. `Mod` is Ctrl, or Cmd o
 - Keys: `Tab`, `Enter`, `Shift`+`Enter` and `Escape` reach the select tool as `ToolInput::Key` (SPEC-EDT-003 FR-4). `Mod`+`A` and the Edit menu's entries are UI commands dispatching `SelectAll` and `Select { ids: [], mode: "Replace" }`, so they follow the command registry's rules in text fields. The canvas host keeps `Tab` from moving focus only when the selection is not empty (FR-12), so the canvas never traps focus: Escape clears the selection, and `Tab` leaves.
 - The overlay uses the existing `OverlayItem::Line` and `OverlayItem::Rect` primitives (SPEC-EDT-003 section 6): an oriented outline is four lines; the bounding box, hover outline and marquee are rectangles. Colors are the accent of `apps/web/DESIGN.md` (`#b5179e`), the marquee filled with it at 10 % alpha.
 - Announcements are made by the UI from the `Selection` view model and the names in the `LayerTree` view model; the engine sends no text.
-- M3.4: the transform gesture computes a page-space affine `G` from the pointer state, then for each selected node derives new `size` and `transform` through a single function `apply_gesture(node, G, mode)`. Pointer gestures, keyboard nudges and numeric commands all call the same function, so they cannot diverge. The gesture emits `SetProps` patches inside the tool's interaction ([SPEC-ENG-002](../engine/operations-and-history.md#interaction-semantics)). A snapping hook (`fn adjust(&self, proposed: G) -> G`) is called in the gesture pipeline and is the identity until M3.13.
+- M3.4: the transform gesture computes a page-space affine `G` from the pointer state, then for each selected node derives new `size` and `transform` through a single function, `Plan::ops(G)` in `session::transform` (the `apply_gesture` of the first draft). A `Plan` is a snapshot of the transformable nodes taken when the gesture begins, so that each preview is computed from the state at begin, as interactions require. Pointer gestures, keyboard nudges and numeric commands all build a plan and call the same function, so they cannot diverge; how a node takes `G` follows from `G` and the node (rigid `G`: the transform only; scaling: FR-23, FR-24), so no mode is passed. The gesture emits `SetProps` ops inside the tool's interaction ([SPEC-ENG-002](../engine/operations-and-history.md#interaction-semantics)); the numeric commands are registered resolvers that emit the same ops as one transaction. A snapping hook (`fn adjust(proposed: G) -> G`) is called in the gesture pipeline and is the identity until M3.13.
+- M3.4: the `Alt`-drag duplicate takes its ops from the registered `Duplicate` resolver once, when the drag starts (`ToolContext::resolve`), and puts them before the move in every preview, so that the copies keep their IDs across previews.
+- M3.4: resolvers get the session's text extents in `ResolveContext`, since the selection box of text nodes needs their laid-out size.
 - **Decisions forced:** none. The protocol additions are additive; the protocol version does not change.
 
 ## 6. Data structures
@@ -121,12 +123,29 @@ enum State {
     Pressed { hit: NodeId, shift: bool, was_selected: bool },
     /// Dragging a marquee (FR-10); `base` is the selection at the press.
     Marquee { start: Point, current: Point, base: Vec<NodeId>, add: bool },
-    // M3.4: Moving, Resizing, Rotating.
+    // M3.4: Moving, Resizing, Rotating, each holding its `Plan` and the
+    // selection box at the drag's start.
 }
 
-// M3.4
+// M3.4: chromavel_engine::session::transform
 pub enum Handle { N, NE, E, SE, S, SW, W, NW }
-pub struct OrientedBox { center: Point, size: Size, rotation: f64 }
+/// The box `(0, 0) – size` of its own space, placed on the page by `frame`
+/// (a rotation, possibly with a reflection, and a translation).
+pub struct OrientedBox { pub frame: Affine, pub size: Size }
+pub fn transformable(doc: &Document, selection: &[NodeId]) -> Vec<NodeId>;       // FR-33
+pub fn selection_box(doc: &Document, ids: &[NodeId], text: &dyn TextExtents) -> Option<OrientedBox>; // FR-22
+pub fn scale_about(bounds: &OrientedBox, anchor: Point, sx: f64, sy: f64) -> Affine; // FR-21
+/// The transformable nodes as they were when the gesture began.
+pub struct Plan { /* per node: parent-to-page, transform, size or text or members */ }
+impl Plan {
+    pub fn new(doc: &Document, ids: &[NodeId], text: &dyn TextExtents) -> Plan;
+    /// `SetProps` ops applying the page-space gesture to every planned node.
+    pub fn ops(&self, gesture: Affine) -> Vec<Op>;
+}
+
+// M3.4: the `Tool` view model gains the readout of FR-31.
+pub struct Readout { pub kind: ReadoutKind, pub value: [f64; 2], pub at: [f64; 2] }
+pub enum ReadoutKind { Move, Size, Angle }   // `value`: delta; width and height; degrees and 0
 ```
 
 The `Selection` view model keeps its shape (`ids`, `bounds`); the common and mixed property values move to SPEC-EDT-006 (M3.8), whose panel is their only consumer.
@@ -146,27 +165,31 @@ All additive to SPEC-ENG-003; the protocol version does not change.
 | `chromavel.tool.select` | Tool | Registered first; the default tool (FR-17) |
 | `ViewModel Selection` | Event (existing) | `ids` and `bounds` |
 | Overlay primitives | Render (existing) | Oriented outlines, bounding box, hover, marquee |
-| M3.4: `MoveBy { delta }` | Command | Page-space delta applied to the selection |
-| M3.4: `ResizeTo { size, anchor }` / `ResizeBy { scale, anchor }` | Command | Numeric resize of the selection box |
-| M3.4: `RotateBy { angle, center: Option<Point> }` | Command | |
-| M3.4: `Flip { axis }` | Command | About the selection center |
-| M3.4: `SetTransform { id, position, size, rotation }` | Command | Used by the properties panel |
+| M3.4: `MoveBy { delta }` | Command | Page-space delta `[x, y]` applied to the selection |
+| M3.4: `ResizeTo { size, anchor }` / `ResizeBy { scale, anchor }` | Command | The selection box resized to `[width, height]` (positive) or by `[sx, sy]` (non-zero; negative flips) about `anchor`, one of `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom`, `bottomRight` of the box; absent: `topLeft` |
+| M3.4: `RotateBy { angle, center }` | Command | Degrees, clockwise on screen; about the page point `center`, absent: the selection box's center |
+| M3.4: `Flip { axis }` | Command | `horizontal` or `vertical`, in page space about the selection box's center |
+| M3.4: `SetTransform { id, position, size, rotation }` | Command | Each field optional: the node's box (FR-22) moved so that its top left corner is at the page point `position`, resized to `size`, turned to `rotation` degrees; for the properties panel |
+| M3.4: `Tool` view model `readout` | Event (additive field) | FR-31; absent outside gestures |
+| M3.4: `Cursor` values `ns-resize`, `ew-resize`, `nesw-resize`, `nwse-resize`, `rotate` | Event (additive values) | Resize cursors chosen by the handle's screen direction; `rotate` is drawn by the UI |
+| M3.4: `ToolContext::resolve(command)` | Rust | A registered resolver's resolution without applying it, for the duplicate of FR-20 |
 
 *Error codes introduced (M3.4):*
 
 | Code | When |
 | --- | --- |
 | `selection.empty` | A transform command is issued with nothing selected (reported as not applicable, not as an error toast) |
-| `selection.locked` | A transform command targets only locked nodes |
+| `selection.locked` | A transform command targets only locked or hidden nodes (none is transformable, FR-33) |
+| `selection.invalid` | A numeric transform's values are not finite, a size is not positive, a scale is zero, or `SetTransform` names a node that does not exist |
 
 ## 8. UI requirements
 
 - **Tool rail:** the select tool first, named "Select", with a pointer-arrow icon, tooltip "Select (V)"; shortcut `V` through the command registry. It is the default tool and, from M3.5, the tool the editor returns to after creation tools.
-- **Menus:** an Edit menu with "Select all" (`Mod`+`A`) and "Deselect all", generated from the command registry; neither applies while focus is in a text field. M3.4 adds the Arrange entries (flip, rotate 90°).
+- **Menus:** an Edit menu with "Select all" (`Mod`+`A`) and "Deselect all", generated from the command registry; neither applies while focus is in a text field. M3.4 adds an Arrange menu: "Flip horizontal" (`Shift`+`H`), "Flip vertical" (`Shift`+`V`), "Rotate 90° clockwise" and "Rotate 90° counter-clockwise", which apply only with a selection.
 - **Keyboard:** FR-12 on the focused canvas. The canvas host forwards `Tab` and `Shift`+`Tab` to the engine and prevents the browser's focus move only when the selection is not empty. Arrow keys pan the canvas with an empty selection (SPEC-EDT-001) and are left to nudging with a selection (M3.4).
-- **Announcements:** FR-16, in the message catalog with plural forms; after a keyboard transform (M3.4), the new position or size is announced.
-- **Cursors:** M3.3: the default arrow. M3.4: move cursor over a selected node; directional resize cursors rotated to match the selection box angle; rotation cursor in the rotation zone.
-- **Touch and pen:** taps select like clicks; handles have a larger hit area for coarse pointers (M3.4).
+- **Announcements:** FR-16, in the message catalog with plural forms; after a keyboard transform (M3.4) the new position of the selection's bounds is announced after a nudge, and the Arrange commands announce what they did ("Flipped horizontally", "Rotated 90° clockwise"), debounced as FR-16.
+- **Cursors:** M3.3: the default arrow. M3.4: the move cursor over a selected node; over a handle, the CSS resize cursor (`ns-resize`, `ew-resize`, `nesw-resize`, `nwse-resize`) nearest to the handle's direction on screen, so that it follows the box's rotation in 45° steps; in the rotation zone, a rotation cursor the UI draws.
+- **Touch and pen:** taps select like clicks; handles have a larger hit area with touch and pens (FR-34).
 - **Localization:** the tool name, menu entries and announcements are in the message catalog.
 
 ## 9. Edge cases
@@ -225,7 +248,7 @@ M3.4:
 | T-22 | Input script | Each modifier: constrain, proportional, from center, duplicate, angle snap | FR-20, FR-21, FR-28 |
 | T-23 | Input script | Text node side versus corner resize; image proportional default | FR-24, FR-25 |
 | T-24 | Input script | Escape mid-gesture reverts; one history entry per gesture; nudge burst coalescing | FR-29, FR-32 |
-| T-25 | Golden | Overlay: single rotated node, multi-selection, small selection handle reduction | FR-15, FR-34 |
+| T-25 | Golden | Overlay: single rotated node, multi-selection, small selection handle reduction; a non-proportional resize of a multi-selection with a rotated member | FR-15, FR-23, FR-34 |
 | T-26 | End-to-end | Keyboard-only: select, move, flip, rotate through commands | US-4 |
 | T-27 | Accessibility | Announcements after keyboard transforms | Section 8 |
 | T-28 | Performance | Drag 20 nodes | TR-1 |
@@ -259,7 +282,7 @@ M3.4:
 
 ## 13. Implementation checklist
 
-Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0192; steps 1 – 2 are T-0193 (with the rail item and `V`); 3 – 5 are T-0194; 6 is T-0195; M3.4's steps 7 – 16 are T-0073.
+Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0192; steps 1 – 2 are T-0193 (with the rail item and `V`); 3 – 5 are T-0194; 6 is T-0195. M3.4's steps 7 – 16 (T-0073) are T-0196 (the M3.4 part of this specification, steps 7 – 8), T-0197 (steps 9 – 10), T-0198 (steps 11 – 13), T-0199 (steps 14 – 15) and T-0200 (step 16 with the UI).
 
 M3.3:
 
@@ -272,8 +295,8 @@ M3.3:
 
 M3.4:
 
-- [ ] 7. `OrientedBox` computation for single and multiple selections (FR-22).
-- [ ] 8. `apply_gesture` with unit and property tests (T-20, T-21).
+- [x] 7. `OrientedBox` computation for single and multiple selections (FR-22).
+- [x] 8. `apply_gesture` with unit and property tests (T-20, T-21).
 - [ ] 9. Move interaction with constraint and duplicate (T-22).
 - [ ] 10. Handles in the overlay with adaptive visibility; handle hit testing; cursors (T-25).
 - [ ] 11. Resize interaction with modifiers, flipping, minimum sizes (T-22).
@@ -287,7 +310,7 @@ M3.4:
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Exact rule for non-proportional scaling of rotated members in a multi-selection (FR-23) | M3.4 step 8 | Prototype the two common approaches and choose by golden comparison |
+| 1 | Exact rule for non-proportional scaling of rotated members in a multi-selection (FR-23) | M3.4 step 8 | Resolved (2026-12-17) by prototype: three fits compared on 85 rotated members (5° – 85°) under five non-uniform scalings, by the root mean square distance of their corners from the exact, sheared result. The least-squares rectangle (its axes from the principal eigenvector of the sheared edges) is closest in every case, mean 14.1 page units for a 100 × 40 box, against 20.8 for the polar decomposition of the new linear part and 15.5 for keeping the transformed horizontal axis; it alone gives the same result for the same rectangle described by other axes. Measured by numbers rather than a golden comparison, since the measure is exact; a golden scene of the result is T-25. `session::transform` test `oq1_…` |
 | 2 | Should rotation be about the selection center or a movable pivot? | After MVP | Center only in the MVP |
 | 3 | Alpha-aware hit testing for images | v0.2 | Deferred |
 | 4 | Is the scope stored or derived? | M3.3 step 1 | Resolved (2026-12-17): derived from the selection (section 5), so undo, redo and remote changes cannot leave it stale |
@@ -302,3 +325,4 @@ M3.4:
 | 2026-12-17 | Steps 1 – 2 done (T-0193): `session::selection` (`scope`, `hit_scope`, `normalize`, `select_all`, `sibling`, `children`, `parents`, `escape`, `behind`, `selectable`, `is_artboard`); `Select` normalizes by FR-2 (Toggle: removed nodes leave, added ones are named); `SelectAll`; `ToolContext::select` and `ToolContext::query_rect`; `SelectTool` (`chromavel.tool.select`) registered before the hand, with the rail item, its icon and `V` (moved here from step 6, since registering the tool changes the rail). T-1 – T-4, T-6 and T-7 are in `session/selection/tests.rs`; the SPEC-EDT-003 tests and the recorded input select the hand explicitly |
 | 2026-12-17 | Steps 3 – 5 done (T-0194): the select tool's overlay (oriented outlines from `geometry_bounds` through `local_to_page`, the bounding box above one node, only the box above `OUTLINE_LIMIT` = 200, the hover outline, the marquee in the accent at 10 % alpha), `ToolView::text` for text bounds; the marquee with intersect, `Alt` contain, Shift add, `Mod` deep and the scope of the selection at the press. The session keeps the selection of a gesture's press and restores it when the gesture is cancelled by Escape or a cancelled pointer (FR-10), for every tool; an interrupted gesture keeps the selection. T-5 and T-8 are in `session/selection/tests.rs`; T-9 is `tests/input/selection.json` replayed by `tests/input.rs` and `chromavel-wasm/tests/input.rs` (the replay helper gained `bind` for IDs created by commands, and compares the `Selection` model by count and bounds); T-10 in `tests/input_perf.rs` measured 0.18 ms per marquee move over 999 nodes in release |
 | 2026-12-17 | Step 6 done (T-0195): the Edit menu (`edit.selectAll` on `Mod`+`A`, `edit.deselectAll`), shown in the editor only; the canvas keeps `Tab` only with a selection; the announcer in the canvas's polite live region, debounced 300 ms; `selection.spec.ts` (T-12, T-13). The M3.3 acceptance criteria verified; the M3.3 part is implemented, and the specification stays Approved until M3.4. |
+| 2026-12-17 | M3.4 part completed under the maintainer's standing instruction of 2026-12-16 (T-0196), with T-0073 split into T-0196 – T-0200: FR-20 – FR-34 made precise (the box from geometry bounds, handle sizes and hit areas, the rotation zone's precedence, `Alt` at drag start, text without top and bottom handles, images-only proportional default since the format has no aspect-lock flag, minimum sizes at the selection box, nudges in page units with bursts as one open interaction); FR-15's bounding box becomes the selection box from M3.4; resizing an artboard keeps its children on the page; open question 1 resolved by prototype (least-squares rectangle); `apply_gesture` is `Plan::ops`, with no mode; the commands' fields, `selection.invalid`, the `readout` of the `Tool` view model, the resize and rotate cursors, `ToolContext::resolve`, text extents in `ResolveContext`, the Arrange menu and its announcements. Steps 7 – 8 done: `session::transform` (`Handle`, `OrientedBox`, `transformable`, `node_box`, `selection_box`, `scale_about`, `Plan`) with T-20 and T-21 (256 cases each) in `session/transform/tests.rs` |

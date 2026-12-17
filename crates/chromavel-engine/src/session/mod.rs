@@ -22,6 +22,7 @@ mod resolvers;
 pub mod selection;
 mod structure;
 pub mod tools;
+pub mod transform;
 mod view_models;
 pub mod viewport;
 

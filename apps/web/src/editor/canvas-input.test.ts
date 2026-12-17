@@ -66,6 +66,7 @@ let sent: InputEvent[];
 let times: number[];
 let dispatched: Command[];
 let selectionEmpty: boolean;
+let nudges: number;
 let stop: () => void;
 let capture: ReturnType<typeof vi.fn<(pointerId: number) => void>>;
 
@@ -85,6 +86,7 @@ beforeEach(() => {
   times = [];
   dispatched = [];
   selectionEmpty = true;
+  nudges = 0;
   stop = connectInput(
     layer,
     {
@@ -97,7 +99,13 @@ beforeEach(() => {
         return Promise.resolve({ type: "CommandOutcome", created: [] } as CommandOutcome);
       },
     },
-    { applePlatform: false, selectionEmpty: () => selectionEmpty },
+    {
+      applePlatform: false,
+      selectionEmpty: () => selectionEmpty,
+      onNudge: () => {
+        nudges += 1;
+      },
+    },
   );
 });
 
@@ -463,7 +471,12 @@ test("t7 arrows and Page Up and Down on the focused canvas pan it", () => {
 
 test("arrows do not pan with a selection, with modifiers, or outside the canvas", () => {
   selectionEmpty = false;
-  expect(press("ArrowRight")).toBe(true);
+  // With a selection they nudge it (SPEC-EDT-002 FR-29): sent to the engine, nothing scrolls.
+  expect(press("ArrowRight")).toBe(false);
+  expect(sent.map((event) => event.type)).toEqual(["KeyDown"]);
+  expect(nudges).toBe(1);
+  press("ArrowRight", { ctrlKey: true });
+  expect(nudges).toBe(1);
   // Page keys pan whatever is selected.
   press("PageDown");
   selectionEmpty = true;

@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 18 |
+| v0.1 (MVP) | 29 | 19 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.4 (transform: move, resize, rotate), the transform part of [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) (T-0073). M3.3 (selection) is done: the select tool is the default, with clicks, Shift, `Mod` deep select, double-click into groups, `Alt`-click select-behind, the marquee and keyboard selection; hover and selection outlines; Select all and Deselect all in the Edit menu; selection announcements; undo and redo restore the selection.
+**Next milestone:** M3.5 (creation tools: shapes, images, text placement), which needs SPEC-EDT-004 written first (T-0061), then T-0074. M3.4 (transform) is done: moving by drag with `Shift` and `Alt`-duplicate; resizing by eight handles with `Shift`, `Alt`, flipping and minimum sizes, and the text and image rules; rotating with 15° steps; the selection box with handles that hide by size; the resize and rotate cursors; nudges with the arrow keys; the Arrange menu (flips, quarter turns); the transform commands for numeric input; and the readout. NFR-01 on the reference document waits for T-0091.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -62,7 +62,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Done |
 | M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | Done |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
-| M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | In progress |
+| M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | SPEC-TYP-002 (planned) | Not started |
 | M3.7 | Layers panel | v0.1 | M | M3.3 | SPEC-EDT-005 (planned) | Not started |

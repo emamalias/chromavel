@@ -134,16 +134,24 @@ export function keyPan(
   return key.shiftKey ? [sign * PAGE_SHARE * size.width, 0] : [0, sign * PAGE_SHARE * size.height];
 }
 
+/** Arrow keys, which nudge the selection when it is not empty (SPEC-EDT-002 FR-29). */
+const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
 /**
  * Forwards wheel, pinch, pointer and key input over `layer` to the engine and suppresses
  * the browser's gestures there; `layer` is the canvas's container and the focusable canvas
- * element. `selectionEmpty` tells whether arrows pan. Returns a function that removes
- * every listener.
+ * element. `selectionEmpty` tells whether arrows pan; `onNudge` hears each arrow key sent
+ * to the engine to nudge the selection. Returns a function that removes every listener.
  */
 export function connectInput(
   layer: HTMLElement,
   client: Pick<EngineClient, "sendInput" | "dispatch">,
-  options: { applePlatform: boolean; selectionEmpty: () => boolean; window?: Window },
+  options: {
+    applePlatform: boolean;
+    selectionEmpty: () => boolean;
+    onNudge?: () => void;
+    window?: Window;
+  },
 ): () => void {
   const view = options.window ?? window;
   const listeners: [EventTarget, string, EventListener, AddEventListenerOptions][] = [];
@@ -262,6 +270,16 @@ export function connectInput(
       if (options.selectionEmpty()) return;
       event.preventDefault();
     }
+    // With a selection, arrows nudge it (SPEC-EDT-002 FR-29) rather than scroll anything.
+    const nudge =
+      forward &&
+      down &&
+      ARROWS.has(event.key) &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !options.selectionEmpty();
+    if (nudge) event.preventDefault();
     if (!forward) return;
     // Holding Space must not scroll whatever has focus; Escape mid-drag belongs to the tool.
     if (down && (space || event.key === "Escape")) event.preventDefault();
@@ -272,6 +290,7 @@ export function connectInput(
         : { type: "KeyUp", ...keyFields },
       at(event),
     );
+    if (nudge) options.onNudge?.();
   };
   listen(
     view,

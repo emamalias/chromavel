@@ -1,11 +1,11 @@
 // The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), the zoom commands
-// of SPEC-EDT-001 (FR-6, section 8) and the tool commands of SPEC-EDT-003 (FR-22), which the
-// engine carries out.
+// of SPEC-EDT-001 (FR-6, section 8), the tool commands of SPEC-EDT-003 (FR-22) and the
+// Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out.
 
 import type { Command } from "@chromavel/engine-client";
 
 import type { ThemeChoice } from "../stores/theme";
-import type { PanelSide } from "../stores/ui";
+import type { PanelSide, TransformKind } from "../stores/ui";
 import type { CommandContext } from "./context";
 import { moveToRegion } from "./regions";
 import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registry";
@@ -83,6 +83,65 @@ const selectionCommands: CommandSpec[] = [
     }),
     isEnabled: (ctx) => hasDocument(ctx) && hasSelection(ctx),
   },
+];
+
+/** An Arrange command (SPEC-EDT-002 FR-30): sends `command` with a selection, and announces
+ * what it did once the engine has done it (section 8). */
+function arrangeCommand(
+  id: CommandSpec["id"],
+  titleKey: CommandSpec["titleKey"],
+  shortcuts: Shortcut[],
+  command: Command,
+  announce: TransformKind,
+): CommandSpec {
+  return {
+    id,
+    titleKey,
+    scope: "editor",
+    defaultShortcut: shortcuts,
+    suspendInTextFields: true,
+    isEnabled: (ctx) => hasDocument(ctx) && hasSelection(ctx),
+    run: (ctx) => {
+      ctx.services.client
+        ?.dispatch(command)
+        .then(() => {
+          ctx.services.ui.getState().announceTransform(announce);
+        })
+        .catch(() => undefined);
+    },
+  };
+}
+
+/** The Arrange menu's commands (SPEC-EDT-002 section 8). */
+const arrangeCommands: CommandSpec[] = [
+  arrangeCommand(
+    "arrange.flipHorizontal",
+    "command.arrange.flipHorizontal",
+    [{ key: "h", shift: true }],
+    { type: "Flip", axis: "horizontal" },
+    "flipHorizontal",
+  ),
+  arrangeCommand(
+    "arrange.flipVertical",
+    "command.arrange.flipVertical",
+    [{ key: "v", shift: true }],
+    { type: "Flip", axis: "vertical" },
+    "flipVertical",
+  ),
+  arrangeCommand(
+    "arrange.rotateClockwise",
+    "command.arrange.rotateClockwise",
+    [],
+    { type: "RotateBy", angle: 90 },
+    "rotateClockwise",
+  ),
+  arrangeCommand(
+    "arrange.rotateCounterClockwise",
+    "command.arrange.rotateCounterClockwise",
+    [],
+    { type: "RotateBy", angle: -90 },
+    "rotateCounterClockwise",
+  ),
 ];
 
 /** The zoom commands (SPEC-EDT-001 FR-6). Browsers reserve Mod + digits, so fits use Shift. */
@@ -225,6 +284,7 @@ export function registerAppCommands(registry: CommandRegistry) {
   for (const spec of [
     ...commands,
     ...selectionCommands,
+    ...arrangeCommands,
     ...zoomCommands,
     ...Object.values(toolCommands),
   ]) {
@@ -235,6 +295,17 @@ export function registerAppCommands(registry: CommandRegistry) {
 export const appMenus: MenuSpec[] = [
   { id: "file", titleKey: "menu.file", items: ["file.newDesign"] },
   { id: "edit", titleKey: "menu.edit", items: ["edit.selectAll", "edit.deselectAll"] },
+  {
+    id: "arrange",
+    titleKey: "menu.arrange",
+    items: [
+      "arrange.flipHorizontal",
+      "arrange.flipVertical",
+      "separator",
+      "arrange.rotateClockwise",
+      "arrange.rotateCounterClockwise",
+    ],
+  },
   {
     id: "view",
     titleKey: "menu.view",

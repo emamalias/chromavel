@@ -1,0 +1,106 @@
+{
+  "description": "SPEC-EDT-002 T-25: the scene of overlay-multi resized non-proportionally, 1.2 wide and 0.8 high from the top left corner of the selection box: the turned rectangle stays a rectangle (FR-23), and the overlay follows.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Left",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [50, 40],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.45, 0.85, 1]
+          },
+          "transform": [1, 0, 0, 1, 20, 20]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["left"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Right",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [40, 60],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "transform": [1, 0, 0, 1, 120, 30]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["right"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Turned",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [60, 30],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.45, 0.85, 1]
+          },
+          "transform": [0.866025403784, 0.5, -0.5, 0.866025403784, 60, 120]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["turned"]
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": ["@left", "@right", "@turned"],
+        "mode": "Replace"
+      }
+    },
+    {
+      "command": {
+        "type": "ResizeBy",
+        "scale": [1.2, 0.8],
+        "anchor": "topLeft"
+      }
+    }
+  ]
+}

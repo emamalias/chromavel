@@ -5,6 +5,8 @@
   .editor {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
+    /* The window's width, not the header's: the document title shrinks first. */
+    grid-template-columns: minmax(0, 1fr);
     block-size: 100dvh;
     overflow: hidden;
   }
@@ -197,6 +199,21 @@
     place-content: center;
     margin: 0;
     color: var(--color-text-muted);
+  }
+
+  /* The transform readout next to the pointer (SPEC-EDT-002 FR-31), styled as a tooltip. */
+  .readout {
+    position: absolute;
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-s);
+    font-size: var(--font-size-s);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--color-bg);
+    background: var(--color-text);
+    box-shadow: var(--shadow-raised);
+    pointer-events: none;
   }
 
   .liveRegion {

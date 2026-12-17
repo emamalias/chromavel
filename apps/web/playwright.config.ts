@@ -69,6 +69,7 @@ export default defineConfig({
         "tools.spec.ts",
         "selection.spec.ts",
         "creation.spec.ts",
+        "text-editing.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

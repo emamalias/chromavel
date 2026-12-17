@@ -95,7 +95,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
-| TY-01 | Text editor | P0 | v0.1 | M3.6 | In-canvas editing, one style per text node in the MVP |
+| TY-01 | Text editor | P0 | v0.1 | M3.6 | In-canvas editing, one style per text node in the MVP. Shipped in M3.6: entering by double-click, `Enter` and placement; caret and selection by pointer and keys (characters, words, lines, all); typing, deletion, line breaks and the clipboard; IME composition in place through the text-input proxy; undo in bursts; empty text removed on leaving |
 | TY-02 | Font management | P1 | v0.3 | M5.6 | MVP ships a bundled font set (M2.7) |
 | TY-03 | Font uploads | P1 | v0.3 | M5.6 | |
 | TY-04 | Google Fonts integration | P1 | v0.3 | M5.6 | Self-hosted catalog, see [OQ-16](../architecture/open-questions.md#oq-16-font-catalog-hosting) |

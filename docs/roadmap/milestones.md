@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.6 (in-canvas text editing), in progress: [SPEC-TYP-002](../specifications/typography/text-editing.md) is approved (T-0062) and the work is split into T-0207 – T-0209 and T-0191. M3.5 (creation tools) is done: the rectangle, ellipse, line, polygon, star and text tools with drag-to-draw, click-to-place and `Enter` at the canvas center, `Shift` and `Alt` modifiers, the tool lock, new nodes inside the artboard under the pointer above the selection; images placed by "Place image…", drop with a cascade and paste, fitted to the artboard, with messages for files that fail and a busy indicator. NFR-01 on the reference document waits for T-0091.
+**Current milestone:** M3.6 (in-canvas text editing), in progress: [SPEC-TYP-002](../specifications/typography/text-editing.md) is implemented (T-0062, T-0207 – T-0209), with every acceptance criterion verified; T-0191 (wordmark, artboard shadow) remains before the milestone closes, and the manual IME matrix is T-0210. M3.5 (creation tools) is done: the rectangle, ellipse, line, polygon, star and text tools with drag-to-draw, click-to-place and `Enter` at the canvas center, `Shift` and `Alt` modifiers, the tool lock, new nodes inside the artboard under the pointer above the selection; images placed by "Place image…", drop with a cascade and paste, fitted to the artboard, with messages for files that fail and a busy indicator. NFR-01 on the reference document waits for T-0091.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 

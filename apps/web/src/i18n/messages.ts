@@ -15,6 +15,7 @@ const en = {
   "editor.untitled": "Untitled design",
   "editor.newDesign.page": "Page 1",
   "editor.newDesign.artboard": "Artboard",
+  "editor.text.proxy": "Text of {name}",
   "editor.canvas.description":
     "The design canvas. Pan with the arrow keys; select and inspect layers in the Layers panel.",
   "editor.zoom.label": "Zoom",

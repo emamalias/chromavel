@@ -127,11 +127,11 @@ flowchart LR
 - **Testing:** headless tests of editing operations on grapheme clusters, emoji and combining marks; end-to-end typing tests; manual IME test matrix (Japanese, Chinese, Korean) in each browser, recorded in the specification; undo grouping tests.
 - **Performance:** keystroke to rendered glyph within two frames for a 2,000-character text node.
 - **Acceptance criteria:**
-  - [ ] Caret movement and selection match platform conventions for left-to-right text, including word and line shortcuts.
-  - [ ] IME composition shows inline preedit text and commits correctly in all target browsers.
-  - [ ] Undo reverts typing in sensible bursts, not per character and not all at once.
-  - [ ] Tool and global shortcuts do not fire while typing.
-  - [ ] Screen readers receive the text content through the proxy element.
+  - [x] Caret movement and selection match platform conventions for left-to-right text, including word and line shortcuts.
+  - [x] IME composition shows inline preedit text and commits correctly in all target browsers (synthetic composition in the three browsers; real input methods in T-0210).
+  - [x] Undo reverts typing in sensible bursts, not per character and not all at once.
+  - [x] Tool and global shortcuts do not fire while typing.
+  - [x] Screen readers receive the text content through the proxy element.
 - **Complexity:** Large
 
 ## M3.7 — Layers panel

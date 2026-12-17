@@ -258,9 +258,11 @@ test("t13 images dropped, picked and pasted are placed; failures and the busy st
   expect(ax + aw).toBeLessThanOrEqual(artX + artW);
   expect(ay + ah).toBeLessThanOrEqual(artY + artH);
   // Centered at the drop point.
-  const origin = await page.evaluate(() => window.chromavelTestHooks?.viewport().origin ?? [0, 0]);
-  expect(ax + aw / 2).toBeCloseTo(origin[0] + (at.clientX - box.x) / zoom, 1);
-  expect(ay + ah / 2).toBeCloseTo(origin[1] + (at.clientY - box.y) / zoom, 1);
+  const [originX, originY] = await page.evaluate(
+    () => window.chromavelTestHooks?.viewport().origin ?? [0, 0],
+  );
+  expect(ax + aw / 2).toBeCloseTo(originX + (at.clientX - box.x) / zoom, 1);
+  expect(ay + ah / 2).toBeCloseTo(originY + (at.clientY - box.y) / zoom, 1);
 
   // The picker, from the rail's Image item.
   const [picked] = await fileBytes(page, [

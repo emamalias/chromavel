@@ -50,6 +50,7 @@ impl Session {
     /// and with the pasteboard set before, and asks for a frame.
     pub fn attach_renderer(&mut self, mut renderer: Renderer) {
         renderer.invalidate();
+        renderer.set_overlay(self.overlay().clone());
         if let Some(color) = self.renderer.pasteboard {
             renderer.set_pasteboard(color);
         }
@@ -86,6 +87,18 @@ impl Session {
             }
         }
         CommandOutcome::default()
+    }
+
+    /// The tool's overlay changed: the attached renderer draws it on the next
+    /// frame, without new content (SPEC-EDT-003 TR-4).
+    pub(super) fn overlay_changed(&mut self) {
+        let overlay = self.overlay().clone();
+        if let Some(renderer) = &mut self.renderer.renderer {
+            renderer.set_overlay(overlay);
+            if renderer.needs_frame() {
+                self.ids.0.request_frame();
+            }
+        }
     }
 
     /// Asks the host for a frame if a renderer is attached.

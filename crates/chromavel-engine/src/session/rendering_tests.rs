@@ -14,11 +14,13 @@ use std::rc::Rc;
 use chromavel_core::{BlendMode, ExtensionMap, NodeKind, PropPatch, ShapeData, ShapeGeometry};
 use chromavel_render::{
     AdapterPreference, Content, ContentKey, ContentProducer, FrameOutcome, NodeKindTag,
-    ProduceContext, ProduceRequest, ProduceResult, Renderer, RendererConfig, Viewport,
+    OverlayItem, OverlayList, ProduceContext, ProduceRequest, ProduceResult, Renderer,
+    RendererConfig, Viewport,
 };
 
 use super::*;
 use crate::protocol::{DrawnFrame, InputEvent, NewNode};
+use crate::session::ToolInput;
 
 /// A sequential host that counts frame requests.
 #[derive(Debug)]
@@ -565,4 +567,83 @@ fn session_with_input() -> (Session, Rc<Cell<u32>>, NodeId) {
     session.handle_input_at(InputEvent::Pan { delta: [4.0, 0.0] }, Some(1.0));
     assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
     (session, frames, artboard)
+}
+
+/// Draws a fixed line after every other input, as the tool in charge.
+#[derive(Debug)]
+struct LineTool {
+    shown: Rc<Cell<bool>>,
+}
+
+impl crate::session::Tool for LineTool {
+    fn id(&self) -> &str {
+        "test.tool.line"
+    }
+
+    fn on_input(&mut self, _ctx: &mut crate::session::ToolContext<'_>, _input: &ToolInput) {
+        self.shown.set(!self.shown.get());
+    }
+
+    fn cursor(&self) -> crate::protocol::Cursor {
+        crate::protocol::Cursor::Crosshair
+    }
+
+    fn overlay(&self, _view: &crate::session::ToolView<'_>, out: &mut OverlayList) {
+        if self.shown.get() {
+            out.push(OverlayItem::Line {
+                from: chromavel_core::Point::new(0.0, 40.5),
+                to: chromavel_core::Point::new(64.0, 40.5),
+                color: chromavel_core::Color::new(0.0, 0.0, 1.0, 1.0),
+            });
+        }
+    }
+
+    fn cancel(&mut self) {}
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn the_tools_overlay_reaches_the_renderer_and_asks_for_a_frame() {
+    // SPEC-EDT-003 FR-20 and TR-4 through the session.
+    let (mut session, frames, _artboard) = session();
+    let shown = Rc::new(Cell::new(false));
+    session
+        .register_tool(Box::new(LineTool {
+            shown: Rc::clone(&shown),
+        }))
+        .unwrap();
+    session
+        .dispatch(Command::SetTool {
+            tool: "test.tool.line".to_owned(),
+        })
+        .unwrap();
+    session.attach_renderer(renderer());
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    let before = frames.get();
+    let hover = InputEvent::PointerMove {
+        pointer_id: 1,
+        position: [10.0, 10.0],
+        buttons: 0,
+        modifiers: crate::protocol::Modifiers::default(),
+        pointer_type: crate::protocol::PointerType::Mouse,
+        pressure: None,
+        coalesced: Vec::new(),
+    };
+    session.handle_input(hover.clone());
+    assert!(shown.get());
+    assert_eq!(frames.get(), before + 1, "a new overlay asks for a frame");
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    let expected = session.overlay().clone();
+    assert!(!expected.is_empty());
+    assert_eq!(
+        session.renderer_mut().unwrap().overlay(),
+        &expected,
+        "the renderer draws the session's overlay"
+    );
+    // Hidden again: one more frame, which draws without it.
+    session.handle_input(hover);
+    assert_eq!(frames.get(), before + 2);
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert!(session.overlay().is_empty());
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Skipped)));
 }

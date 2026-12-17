@@ -227,6 +227,7 @@ impl Session {
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
+        self.refresh_overlay();
     }
 
     fn execute(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {

@@ -16,6 +16,8 @@ use chromavel_core::{
 
 pub use hand::HandTool;
 
+use chromavel_render::OverlayList;
+
 use super::Session;
 use super::gestures::{Gesture, Gestures, Press};
 use super::viewport::{Viewport, finite_point};
@@ -137,6 +139,9 @@ pub trait Tool: std::fmt::Debug {
     /// The cursor for the tool's state and hover target.
     fn cursor(&self) -> Cursor;
 
+    /// Overlay primitives in canvas CSS pixels (FR-20); none by default.
+    fn overlay(&self, _view: &ToolView<'_>, _out: &mut OverlayList) {}
+
     /// The gesture ended without the tool: cancelled (the session reverted the
     /// interaction) or interrupted (the session committed it). Drop gesture state.
     fn cancel(&mut self);
@@ -246,6 +251,8 @@ pub(crate) struct Tools {
     gesture_tool: Option<usize>,
     /// Space is held.
     space: bool,
+    /// The overlay of the tool in charge, as last built.
+    overlay: OverlayList,
 }
 
 impl Tools {
@@ -318,6 +325,30 @@ impl Session {
     #[must_use]
     pub fn tool_state(&self) -> ToolState {
         self.tools.state()
+    }
+
+    /// The overlay of the tool in charge (FR-20), as drawn on the next frame.
+    #[must_use]
+    pub fn overlay(&self) -> &OverlayList {
+        &self.tools.overlay
+    }
+
+    /// Rebuilds the overlay of the tool in charge after an input, a command or
+    /// a viewport change, and hands it to the attached renderer when it
+    /// changed. Kept as it is while the tool is lent to its own call.
+    pub(super) fn refresh_overlay(&mut self) {
+        let Some(index) = self.tools.current() else {
+            return;
+        };
+        let Some(Some(tool)) = self.tools.entries.get(index) else {
+            return;
+        };
+        let mut overlay = OverlayList::default();
+        tool.overlay(&self.tool_view(), &mut overlay);
+        if overlay != self.tools.overlay {
+            self.tools.overlay = overlay;
+            self.overlay_changed();
+        }
     }
 
     /// What a tool may read.

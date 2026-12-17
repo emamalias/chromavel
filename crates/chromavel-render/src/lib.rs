@@ -20,6 +20,7 @@ mod gpu_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod image_tests;
 mod invalidation;
+pub mod overlay;
 mod pipeline;
 pub mod raster;
 mod readback;
@@ -46,6 +47,7 @@ pub use content::{
 };
 pub use error::RenderError;
 pub use gpu::{AdapterPreference, BackendPreference, GpuInfo, create_instance};
+pub use overlay::{OverlayItem, OverlayList};
 pub use readback::{Image, PendingReadback};
 pub use renderer::{MemoryStats, RenderStats, RenderTarget, Renderer, RendererConfig};
 pub use scene::{ExportArea, FrameOutcome, RenderMode, RenderRequest, Viewport};

@@ -68,7 +68,7 @@ Blend modes other than normal cannot use fixed-function blending. The compositor
 
 ### 4. Overlay
 
-Editor chrome is produced by tools and the selection system as an `OverlayList` of primitives (lines, rectangles, handles, labels) in screen space, drawn after the document at device-pixel precision. Overlays are never part of exports. Drawing them in the engine keeps them perfectly in step with content ([ADR-005](technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded)).
+Editor chrome is produced by tools and the selection system as an `OverlayList` of primitives (lines, rectangles, handles, labels) in screen space, drawn after the document at device-pixel precision. Rectangles and lines exist (SPEC-EDT-003, `chromavel_render::overlay`): they are solid quads from the swatch atlas appended to the root layer, so they need no pipeline of their own, and a changed overlay redraws the frame without new content; handles and labels come with the tools that need them. Overlays are never part of exports. Drawing them in the engine keeps them perfectly in step with content ([ADR-005](technical-decisions.md#adr-005-engine-in-a-dedicated-worker-single-threaded)).
 
 ### 5. Present or read back
 

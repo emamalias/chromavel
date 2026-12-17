@@ -11,6 +11,7 @@ use crate::content::{Content, ContentProducer, ImageProducer};
 use crate::frame::{Frame, Item};
 use crate::gpu::{Gpu, GpuInfo};
 use crate::invalidation::Invalidation;
+use crate::overlay::OverlayList;
 use crate::pipeline::{INSTANCE_BYTES, Instance, QuadPipelines};
 use crate::readback::PendingReadback;
 use crate::scene::{ExportArea, FrameOutcome, FrameSpec, RenderMode, RenderRequest, Viewport};
@@ -171,7 +172,9 @@ pub struct Renderer {
     draws: Vec<Draw>,
     pub(crate) stats: RenderStats,
     /// Whether something changed since `shown` was drawn.
-    dirty: bool,
+    pub(crate) dirty: bool,
+    /// The overlay of screen frames (SPEC-EDT-003 FR-20).
+    pub(crate) overlay: OverlayList,
     shown: Option<Shown>,
     /// Device pixels per page unit of the last screen frame: a frame at another scale is
     /// moving (SPEC-VEC-001 section 5, "Settling").
@@ -260,6 +263,7 @@ impl Renderer {
         };
         let mut fresh = Self::with_gpu(gpu, surface, self.config);
         fresh.producers = std::mem::take(&mut self.producers);
+        fresh.overlay = std::mem::take(&mut self.overlay);
         fresh.stats.frame = self.stats.frame;
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -348,6 +352,7 @@ impl Renderer {
             draws: Vec::new(),
             stats: RenderStats::default(),
             dirty: true,
+            overlay: OverlayList::default(),
             shown: None,
             screen_scale: None,
             offscreen: None,
@@ -691,7 +696,7 @@ impl Renderer {
                 } else {
                     self.config.refine_texel_budget.max(1)
                 };
-                Ok(Some(self.build_frame(
+                let refining = self.build_frame(
                     request.document,
                     request.page,
                     request.text,
@@ -703,7 +708,9 @@ impl Renderer {
                         only: None,
                         refine_texels,
                     },
-                )))
+                );
+                self.push_overlay(device_pixel_ratio, [width_px, height_px]);
+                Ok(Some(refining))
             }
             RenderMode::Export {
                 area,

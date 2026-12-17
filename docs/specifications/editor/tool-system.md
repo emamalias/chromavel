@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved; steps 1 – 4 implemented |
+| **Status** | Approved; steps 1 – 5 implemented |
 | **Milestone** | [M3.2](../../roadmap/phase-03-editor.md#m32--tool-system-and-input-pipeline) |
 | **Features** | Foundation for ED-06 – ED-08 and every later tool; the hand tool of ED-03 |
 | **Priority** | P0 |
@@ -263,7 +263,7 @@ Input without a document goes through the gesture recognizer and the tools, whic
 - [ ] The cursor changes according to the active tool and hover target.
 - [ ] The hand tool pans from the rail, from `H`, with Space held and with the middle button.
 - [ ] Keyboard focus in a text field keeps tool shortcuts and Space from acting on the canvas.
-- [ ] Overlay primitives are drawn at device-pixel precision and never exported.
+- [x] Overlay primitives are drawn at device-pixel precision and never exported.
 - [ ] Input handling takes under 1 ms per event in the engine.
 
 ## 12. Dependencies
@@ -283,7 +283,7 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 - [x] 2. Gesture recognizer with T-1; the `Tool` trait, registry, `ToolContext` and the tool-owned interaction; Escape, cancel and interruptions (T-2, T-3, T-5, T-6, T-7, T-15).
 - [x] 3. Hand tool and temporary triggers; `Pan` input kept for two-finger touch (T-4).
 - [x] 4. Input scripts: `input` steps in command scripts, the gesture helpers, a recorded script and the determinism test (T-8); the performance test in `just test-rust` (T-10).
-- [ ] 5. Overlay list and the overlay pass in `chromavel-render`; the session's overlay plumbing (T-9).
+- [x] 5. Overlay list and the overlay pass in `chromavel-render`; the session's overlay plumbing (T-9).
 - [ ] 6. Canvas host: raw pointer forwarding with capture and coalesced events, key routing, `Blur`, the engine's cursor; the host's own pan drag removed (T-11).
 - [ ] 7. Tool rail, the `H` shortcut and the tool messages (T-12 – T-14).
 - [ ] 8. Update documentation: this specification's status, the milestone, the frontend and engine architecture, limitations and debt.
@@ -303,3 +303,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 | --- | --- |
 | 2026-12-17 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0060): gestures in the engine with a 4 px (8 px touch) threshold and click series; tools as registered instances with temporary triggers; Escape and pointer cancel handled by the session; interruptions commit; the hand tool replaces the host's pan drag; the cursor in a `Tool` view model; overlay rectangles and lines drawn with the quad pipeline; input scripts; the text-input proxy approach for OQ-23; checklist mapped to T-0178 – T-0180 |
 | 2026-12-17 | Steps 1 – 4 done (T-0178): `protocol::input` (`Modifiers`, `PointerButton`, `PointerType`, `Cursor`, `ToolState`); the pointer, key and `Blur` variants of `InputEvent`; `SetTool`; the `Tool` view model, seeded at revision 0 with the registered tools so that the first command sends no patch, and its client store; `session::gestures`; `session::tools` with `Tool`, `ToolInput`, `Trigger`, `ToolContext`, `ToolView` and `Session::register_tool`; interactions owned by a client ID or by the tool; the hand tool. `RegisterFont` still commits an active interaction as before. T-1 and T-7 are in `session/gestures.rs`, T-2 – T-7 and T-15 in `session/tools/tests.rs` with a test tool, T-8 is `tests/input.rs` with `tests/input/recorded.json` and its WebAssembly half `chromavel-wasm/tests/input.rs`, and `input` steps with `script::gestures` are tested in `script.rs`; T-10 (`tests/input_perf.rs`) measured 0.09 ms per event for the hand and for a previewing tool on 1,000 nodes in release |
+| 2026-12-17 | Step 5 done (T-0179): `chromavel_render::overlay` with `OverlayList`, `OverlayItem`, `Renderer::set_overlay` and `Renderer::overlay`; the overlay is appended to the root layer of screen frames as swatch quads, kept through device-loss recovery, and never drawn in export mode; axis-aligned lines follow TR-3's row and column rule, other lines are 1-device-pixel rotated quads; a stroked rectangle 2 device pixels or less across is filled; `Tool::overlay`, `Session::overlay`, rebuilt after each publish (input, command, viewport) except while the tool is lent to its own call. T-9 is `gpu_tests::overlay_lands_on_device_pixels_and_is_never_exported` (ratios 1 and 2, exact colors, alpha blending, export, no new content) with the unit tests of `overlay.rs`; through the session, `t9_the_overlay_follows_input_commands_and_the_viewport`, `t8_the_same_input_gives_the_same_overlays` and the GPU test `the_tools_overlay_reaches_the_renderer_and_asks_for_a_frame` |

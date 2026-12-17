@@ -8,11 +8,12 @@ use chromavel_core::{
     ParentRef, Point, PropPatch, ShapeData, ShapeGeometry, Size, Vec2,
 };
 
-use super::{HandTool, Tool, ToolContext, ToolInput};
+use super::{HandTool, Tool, ToolContext, ToolInput, ToolView};
 use crate::protocol::{
     Command, Cursor, EngineEvent, InputEvent, Modifiers, NewNode, PointerButton, PointerType,
     Query, QueryResult, SelectMode, SessionConfig, ViewModelKind, ViewModelPatch, codes,
 };
+use crate::render::{OverlayItem, OverlayList};
 use crate::session::{SequentialHost, Session};
 
 const MOVE: &str = "test.tool.move";
@@ -113,6 +114,24 @@ impl Tool for MoveTool {
             Cursor::Pointer
         } else {
             Cursor::Crosshair
+        }
+    }
+
+    /// A frame around each selected 100 × 100 shape, in canvas CSS pixels.
+    fn overlay(&self, view: &ToolView<'_>, out: &mut OverlayList) {
+        let Some(doc) = view.document else { return };
+        for &id in view.selection {
+            let Some(node) = doc.node(id) else { continue };
+            let at = (node.transform().translation() - view.viewport.origin.to_vec2())
+                * view.viewport.zoom;
+            out.push(OverlayItem::Rect {
+                rect: chromavel_core::Rect::from_origin_size(
+                    at.to_point(),
+                    (100.0 * view.viewport.zoom, 100.0 * view.viewport.zoom),
+                ),
+                fill: None,
+                stroke: Some(chromavel_core::Color::new(0.0, 0.5, 1.0, 1.0)),
+            });
         }
     }
 
@@ -665,4 +684,78 @@ fn t15_malformed_pointer_input_is_a_notice_and_changes_nothing() {
     assert_eq!(notices, 2);
     assert_eq!(snapshot(&session), before);
     assert!(log.borrow().is_empty());
+}
+
+/// The screen rectangles of the overlay.
+fn overlay_rects(session: &Session) -> Vec<chromavel_core::Rect> {
+    session
+        .overlay()
+        .items
+        .iter()
+        .map(|item| match item {
+            OverlayItem::Rect { rect, .. } => *rect,
+            OverlayItem::Line { .. } => panic!("the test tool draws rectangles"),
+        })
+        .collect()
+}
+
+#[test]
+fn t9_the_overlay_follows_input_commands_and_the_viewport() {
+    // FR-20: rebuilt after each input, command and viewport change.
+    let rect = |x, y, size| chromavel_core::Rect::from_origin_size((x, y), (size, size));
+    let (mut session, _shape, _log) = session();
+    set_tool(&mut session, MOVE);
+    assert_eq!(overlay_rects(&session), [rect(100.0, 100.0, 100.0)]);
+    // Input: the drag's preview moves it.
+    drag_shape(&mut session);
+    assert_eq!(overlay_rects(&session), [rect(120.0, 110.0, 100.0)]);
+    // Escape reverts the preview and the overlay.
+    key(&mut session, "Escape", "Escape", true);
+    assert_eq!(overlay_rects(&session), [rect(100.0, 100.0, 100.0)]);
+    // A viewport change.
+    session
+        .dispatch(Command::ZoomTo {
+            zoom: 2.0,
+            anchor: Some([0.0, 0.0]),
+        })
+        .unwrap();
+    assert_eq!(overlay_rects(&session), [rect(200.0, 200.0, 200.0)]);
+    // A command: an empty selection draws nothing.
+    session
+        .dispatch(Command::Select {
+            ids: Vec::new(),
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    assert!(session.overlay().is_empty());
+    // Another tool in charge draws its own overlay: the hand draws none.
+    let (mut session, _shape, _log) = self::session();
+    set_tool(&mut session, MOVE);
+    assert!(!session.overlay().is_empty());
+    key(&mut session, "Space", " ", true);
+    assert!(session.overlay().is_empty());
+    key(&mut session, "Space", " ", false);
+    assert!(!session.overlay().is_empty());
+}
+
+#[test]
+fn t8_the_same_input_gives_the_same_overlays() {
+    // FR-23: overlays are part of the deterministic replay.
+    let run = || {
+        let (mut session, _shape, _log) = session();
+        set_tool(&mut session, MOVE);
+        let mut overlays = vec![session.overlay().clone()];
+        down(&mut session, PointerButton::Primary, [150.0, 150.0], 0.0);
+        for step in 1..=8 {
+            let step = f64::from(step);
+            move_to(&mut session, [150.0 + 3.0 * step, 150.0 + 2.0 * step]);
+            overlays.push(session.overlay().clone());
+        }
+        up(&mut session, PointerButton::Primary, [180.0, 170.0]);
+        overlays.push(session.overlay().clone());
+        overlays
+    };
+    let first = run();
+    assert_eq!(first, run());
+    assert_ne!(first.first(), first.last(), "the drag moved the overlay");
 }

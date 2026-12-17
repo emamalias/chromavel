@@ -82,6 +82,20 @@
     background: var(--color-surface);
   }
 
+  /* The tool rail's stand-in while the engine starts. */
+  .toolsPending {
+    display: flex;
+    flex-direction: column;
+    visibility: hidden;
+  }
+
+  /* Between the tools and the panel items of the rail. */
+  .railDivider {
+    margin: 0 var(--space-2);
+    border: 0;
+    border-block-start: 1px solid var(--color-border);
+  }
+
   .panel {
     display: grid;
     align-content: start;
@@ -156,15 +170,6 @@
     content: "";
     outline: var(--focus-ring-width) solid var(--color-focus);
     outline-offset: calc(-1 * var(--focus-ring-width));
-  }
-
-  /* Space held over the canvas, and a pan drag (SPEC-EDT-001 section 8). */
-  .canvasLayer[data-pan="ready"] {
-    cursor: grab;
-  }
-
-  .canvasLayer[data-pan="active"] {
-    cursor: grabbing;
   }
 
   .canvas {

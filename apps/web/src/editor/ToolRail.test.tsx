@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// SPEC-EDT-003 T-14 (unit half) and FR-22: the tool rail is a vertical toolbar named
+// "Tools" with a labeled toggle button per registered tool, the active one pressed; it is
+// operated by keyboard, and `H` selects the hand tool except while typing.
+import type { Command, EngineClient } from "@chromavel/engine-client";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
+
+import { ServicesContext } from "../app/services";
+import { HAND_TOOL, registerAppCommands } from "../commands/app-commands";
+import { handleShortcut } from "../commands/shortcuts";
+import { testContext, testServices } from "../test/services";
+import { ToolRail } from "./ToolRail";
+
+function setup(active = "test.tool.other") {
+  const dispatched: Command[] = [];
+  const tool = createStore(() => ({
+    revision: 0,
+    state: {
+      tools: [HAND_TOOL, "test.tool.other"],
+      active,
+      current: active,
+      cursor: "default",
+    },
+  }));
+  const client = {
+    status: "ready",
+    viewModels: { tool },
+    dispatch: vi.fn((command: Command) => {
+      dispatched.push(command);
+      if (command.type === "SetTool") {
+        tool.setState({
+          revision: tool.getState().revision + 1,
+          state: { ...tool.getState().state, active: command.tool, current: command.tool },
+        });
+      }
+      return Promise.resolve({ type: "CommandOutcome", created: [] });
+    }),
+  } as unknown as EngineClient;
+  const services = { ...testServices(), client };
+  registerAppCommands(services.commands);
+  const ctx = testContext("editor", services);
+  render(
+    <ServicesContext value={services}>
+      <button>Before</button>
+      <ToolRail ctx={ctx} client={client} />
+      <input aria-label="Field" />
+    </ServicesContext>,
+  );
+  return { dispatched, ctx, services, user: userEvent.setup() };
+}
+
+test("t14 the rail is a vertical toolbar of labeled toggle buttons, the active one pressed", async () => {
+  const { user } = setup();
+  const toolbar = screen.getByRole("toolbar", { name: "Tools" });
+  expect(toolbar.getAttribute("aria-orientation")).toBe("vertical");
+  const hand = screen.getByRole("button", { name: "Hand" });
+  // A tool without a message is labeled with its ID.
+  const other = screen.getByRole("button", { name: "test.tool.other" });
+  expect(hand.getAttribute("aria-pressed")).toBe("false");
+  expect(other.getAttribute("aria-pressed")).toBe("true");
+  await user.click(screen.getByRole("button", { name: "Before" }));
+  await user.tab();
+  expect(document.activeElement).toBe(hand);
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Hand (H)");
+});
+
+test("t14 arrows move between tools and Enter or Space selects one", async () => {
+  const { dispatched, user } = setup();
+  await user.click(screen.getByRole("button", { name: "Before" }));
+  await user.tab();
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "test.tool.other" }));
+  await user.keyboard("{ArrowUp}{Enter}");
+  expect(dispatched).toEqual([{ type: "SetTool", tool: HAND_TOOL }]);
+  expect(screen.getByRole("button", { name: "Hand" }).getAttribute("aria-pressed")).toBe("true");
+  await user.keyboard("{ArrowDown} ");
+  expect(dispatched.at(-1)).toEqual({ type: "SetTool", tool: "test.tool.other" });
+});
+
+test("t12 H selects the hand tool, but types in a text field", () => {
+  const { dispatched, ctx, services } = setup();
+  const press = (target: Element) => {
+    const event = new KeyboardEvent("keydown", { key: "h", code: "KeyH", bubbles: true });
+    act(() => {
+      target.dispatchEvent(event);
+      handleShortcut(event, services.commands, ctx, false, document);
+    });
+  };
+  const field = screen.getByRole("textbox", { name: "Field" });
+  field.focus();
+  press(field);
+  expect(dispatched).toEqual([]);
+  field.blur();
+  press(document.body);
+  expect(dispatched).toEqual([{ type: "SetTool", tool: HAND_TOOL }]);
+  expect(services.commands.getCommand("tool.hand")?.isChecked?.(ctx)).toBe(true);
+});
+
+test("before the engine reports its tools, the rail holds an invisible stand-in", () => {
+  const client = {
+    status: "starting",
+    viewModels: {
+      tool: createStore(() => ({
+        revision: 0,
+        state: { tools: [] as string[], active: "", current: "", cursor: "default" as const },
+      })),
+    },
+  } as unknown as EngineClient;
+  const services = { ...testServices(), client };
+  registerAppCommands(services.commands);
+  render(
+    <ServicesContext value={services}>
+      <ToolRail ctx={testContext("editor", services)} client={client} />
+    </ServicesContext>,
+  );
+  expect(screen.queryByRole("toolbar")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});

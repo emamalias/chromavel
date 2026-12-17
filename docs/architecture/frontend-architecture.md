@@ -122,11 +122,11 @@ flowchart TB
 
 ## Input handling
 
-- The canvas host listens for pointer, wheel, gesture and keyboard events and forwards normalized events to the engine. It uses pointer capture during drags and coalesced events where available.
+- The canvas host listens for pointer, wheel, gesture and keyboard events and forwards normalized events to the engine. It uses pointer capture during drags and coalesced events where available. Pointer events go to the engine raw (press, move, release, cancel, leave); the engine's gesture recognizer and tools decide what a drag does ([SPEC-EDT-003](../specifications/editor/tool-system.md)). A browser cancel, or a capture lost while the pointer is down, is sent as a cancel; a second touch point cancels the first one's gesture, and two touch points pan and pinch.
 - Coordinates are sent in CSS pixels from the canvas's top-left corner; the engine applies the viewport transform and the device-pixel ratio ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md) FR-1).
 - Browser default gestures on the canvas (page zoom, scroll, context menu, drag selection) are suppressed.
-- Keyboard events go first to the focused DOM control. Only when focus is on the canvas host, or the event is a global shortcut, is it mapped to a command.
-- The engine reports the cursor; the UI applies it as a CSS cursor.
+- Keyboard events go first to the focused DOM control. Only when focus is on the canvas host, or the event is a global shortcut, is it mapped to a command. Keys reach the engine's tools only by SPEC-EDT-003 FR-4: on the focused canvas when no shortcut handled them; Space and modifiers unless focus is in a text field (Space also not on a control it activates); Escape while a pointer is down on the canvas. Losing window focus sends `Blur`. Pressing on the canvas focuses it.
+- The engine reports the cursor in the `Tool` view model; the UI applies it as a CSS cursor.
 - A context-menu request is sent to the engine as a query ("what is under this point and which commands apply"); the UI renders the menu.
 
 ## Commands, shortcuts and menus

@@ -34,6 +34,23 @@ pub(super) struct Active {
 }
 
 impl Active {
+    /// Re-evaluates the preview over a remote transaction (SPEC-COL-001
+    /// FR-12): see [`Interaction::rebase`].
+    pub(super) fn rebase<R>(
+        &mut self,
+        doc: &mut chromavel_core::Document,
+        ids: &mut dyn chromavel_core::IdGenerator,
+        apply: impl FnOnce(&mut chromavel_core::Document, &mut dyn chromavel_core::IdGenerator) -> R,
+    ) -> (R, chromavel_core::ChangeSet, bool) {
+        let (result, changes, rebased) = self.interaction.rebase(doc, ids, apply);
+        (result, changes, rebased.is_ok())
+    }
+
+    /// Whether the tool driving the gesture owns it.
+    pub(super) fn tool_owned(&self) -> bool {
+        self.owner == Owner::Tool
+    }
+
     /// Reverts the preview; records nothing. Returns what changed.
     pub(super) fn cancel(
         self,

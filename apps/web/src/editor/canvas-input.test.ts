@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-// The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, TR-2): wheel normalization,
-// Safari's gesture events, Space-drag, middle-button and two-finger touch pans, the hand
-// cursors, and the suppressed browser defaults. The real browsers are exercised by T-12.
-import type { Command, CommandOutcome, InputEvent } from "@chromavel/engine-client";
+// The canvas host's input (SPEC-EDT-001 section 5, FR-4, FR-5, TR-2; SPEC-EDT-003 T-11):
+// wheel normalization, Safari's gesture events, pointer forwarding with capture, coalesced
+// events, cancels and the second touch, two-finger pans, the key routing, `Blur`, the
+// engine's cursor, and the suppressed browser defaults. The real browsers are exercised by
+// SPEC-EDT-001 T-12 and SPEC-EDT-003 T-12.
+import type { Command, CommandOutcome, InputEvent, ToolState } from "@chromavel/engine-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 
-import { connectInput, normalizeWheel, type WheelLike } from "./canvas-input";
+import { connectCursor, connectInput, normalizeWheel, type WheelLike } from "./canvas-input";
 
 function wheel(fields: Partial<WheelLike>): WheelLike {
   return {
@@ -60,6 +63,7 @@ test("the zoom modifier is Ctrl, and Cmd on Apple platforms", () => {
 
 let layer: HTMLElement;
 let sent: InputEvent[];
+let times: number[];
 let dispatched: Command[];
 let selectionEmpty: boolean;
 let stop: () => void;
@@ -76,14 +80,17 @@ beforeEach(() => {
   } as DOMRect);
   capture = vi.fn<(pointerId: number) => void>();
   layer.setPointerCapture = capture;
+  layer.tabIndex = 0;
   sent = [];
+  times = [];
   dispatched = [];
   selectionEmpty = true;
   stop = connectInput(
     layer,
     {
-      sendInput: (event) => {
+      sendInput: (event, time) => {
         sent.push(event);
+        if (time !== undefined) times.push(time);
       },
       dispatch: (command) => {
         dispatched.push(command);
@@ -103,31 +110,38 @@ afterEach(() => {
 /** A pointer event; jsdom has no `PointerEvent`, so a mouse event with its fields. */
 function pointer(
   type: string,
-  fields: { pointerId?: number; pointerType?: string; button?: number; x: number; y: number },
+  fields: {
+    pointerId?: number;
+    pointerType?: string;
+    button?: number;
+    buttons?: number;
+    shiftKey?: boolean;
+    coalesced?: [number, number][];
+    x: number;
+    y: number;
+  },
 ): Event {
   const event = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
     button: fields.button ?? 0,
+    buttons: fields.buttons ?? 0,
+    shiftKey: fields.shiftKey ?? false,
     clientX: fields.x,
     clientY: fields.y,
   });
   Object.defineProperties(event, {
     pointerId: { value: fields.pointerId ?? 1 },
     pointerType: { value: fields.pointerType ?? "mouse" },
+    pressure: { value: 0.5 },
   });
+  const coalesced = fields.coalesced;
+  if (coalesced !== undefined) {
+    Object.defineProperty(event, "getCoalescedEvents", {
+      value: () => coalesced.map(([clientX, clientY]) => ({ clientX, clientY })),
+    });
+  }
   layer.dispatchEvent(event);
-  return event;
-}
-
-function key(type: "keydown" | "keyup", target: EventTarget = document.body): Event {
-  const event = new KeyboardEvent(type, {
-    code: "Space",
-    key: " ",
-    bubbles: true,
-    cancelable: true,
-  });
-  target.dispatchEvent(event);
   return event;
 }
 
@@ -174,79 +188,238 @@ test("Safari's pinch gesture is sent as relative scales", () => {
   ]);
 });
 
-test("Space-drag pans with the hand cursors; Space in a text field types", () => {
-  const field = document.createElement("input");
-  document.body.append(field);
-  expect(key("keydown", field).defaultPrevented).toBe(false);
-  expect(layer.dataset.pan).toBeUndefined();
-  field.remove();
-
-  // A plain drag does not pan.
-  pointer("pointerdown", { x: 0, y: 0 });
-  pointer("pointermove", { x: 5, y: 5 });
-  pointer("pointerup", { x: 5, y: 5 });
-  expect(sent).toEqual([]);
-
-  expect(key("keydown").defaultPrevented).toBe(true);
-  expect(layer.dataset.pan).toBe("ready");
-  pointer("pointerdown", { x: 10, y: 10 });
+test("t11 pointer events are forwarded with capture, focus and their fields", () => {
+  // SPEC-EDT-003 FR-1, FR-2, TR-2.
+  const down = pointer("pointerdown", { x: 30, y: 40, buttons: 1, shiftKey: true });
+  expect(down.defaultPrevented).toBe(false);
   expect(capture).toHaveBeenCalledWith(1);
-  expect(layer.dataset.pan).toBe("active");
-  pointer("pointermove", { x: 15, y: 13 });
-  // Releasing Space mid-drag keeps panning until the pointer is released.
-  key("keyup");
-  pointer("pointermove", { x: 20, y: 13 });
-  expect(layer.dataset.pan).toBe("active");
-  pointer("pointerup", { x: 20, y: 13 });
-  expect(layer.dataset.pan).toBeUndefined();
+  expect(document.activeElement).toBe(layer);
+  pointer("pointermove", {
+    x: 35,
+    y: 44,
+    buttons: 1,
+    coalesced: [
+      [32, 41],
+      [34, 43],
+      [35, 44],
+    ],
+  });
+  pointer("pointerup", { x: 35, y: 44 });
+  // Hover with no button, and leaving the canvas.
+  pointer("pointermove", { x: 50, y: 50 });
+  pointer("pointerleave", { x: 600, y: 50 });
+  const modifiers = { shift: false, alt: false, mod: false };
   expect(sent).toEqual([
-    { type: "Pan", delta: [5, 3] },
-    { type: "Pan", delta: [5, 0] },
+    {
+      type: "PointerDown",
+      pointerId: 1,
+      position: [20, 20],
+      button: "Primary",
+      buttons: 1,
+      modifiers: { ...modifiers, shift: true },
+      pointerType: "Mouse",
+      pressure: 0.5,
+    },
+    {
+      type: "PointerMove",
+      pointerId: 1,
+      position: [25, 24],
+      buttons: 1,
+      modifiers,
+      pointerType: "Mouse",
+      pressure: 0.5,
+      coalesced: [
+        [22, 21],
+        [24, 23],
+      ],
+    },
+    {
+      type: "PointerUp",
+      pointerId: 1,
+      position: [25, 24],
+      button: "Primary",
+      buttons: 0,
+      modifiers,
+      pointerType: "Mouse",
+    },
+    {
+      type: "PointerMove",
+      pointerId: 1,
+      position: [40, 30],
+      buttons: 0,
+      modifiers,
+      pointerType: "Mouse",
+      pressure: 0.5,
+    },
+    { type: "PointerLeave", pointerId: 1 },
   ]);
+  expect(times.every((time) => Number.isFinite(time))).toBe(true);
 });
 
-test("Space on a button activates it rather than starting a pan", () => {
-  const button = document.createElement("button");
-  document.body.append(button);
-  expect(key("keydown", button).defaultPrevented).toBe(false);
-  expect(layer.dataset.pan).toBeUndefined();
-  button.remove();
-});
-
-test("the middle button pans without autoscroll", () => {
-  const down = pointer("pointerdown", { button: 1, x: 0, y: 0 });
-  expect(down.defaultPrevented).toBe(true);
+test("t11 buttons and pointer types are mapped; the middle button never autoscrolls", () => {
+  const middle = pointer("pointerdown", { button: 1, x: 0, y: 0, pointerType: "pen" });
+  expect(middle.defaultPrevented).toBe(true);
   const mouse = new MouseEvent("mousedown", { button: 1, cancelable: true });
   layer.dispatchEvent(mouse);
   expect(mouse.defaultPrevented).toBe(true);
-  pointer("pointermove", { x: -4, y: 6 });
-  pointer("pointercancel", { x: -4, y: 6 });
-  pointer("pointermove", { x: 0, y: 0 });
-  expect(sent).toEqual([{ type: "Pan", delta: [-4, 6] }]);
+  pointer("pointerdown", { pointerId: 2, button: 2, x: 0, y: 0 });
+  pointer("pointerdown", { pointerId: 3, button: 4, x: 0, y: 0, pointerType: "other" });
+  expect(sent.map((event) => (event.type === "PointerDown" ? event.button : null))).toEqual([
+    "Middle",
+    "Secondary",
+    "Other",
+  ]);
+  expect(sent.map((event) => (event.type === "PointerDown" ? event.pointerType : null))).toEqual([
+    "Pen",
+    "Mouse",
+    "Mouse",
+  ]);
 });
 
-test("two touch points pan by their center and pinch by their distance", () => {
+test("t11 a browser cancel and a lost capture while down are sent as PointerCancel", () => {
+  // FR-2.
+  pointer("pointerdown", { x: 0, y: 0 });
+  pointer("pointercancel", { x: 0, y: 0 });
+  pointer("pointerdown", { pointerId: 2, x: 0, y: 0 });
+  pointer("lostpointercapture", { pointerId: 2, x: 0, y: 0 });
+  // After a release, the capture's loss cancels nothing.
+  pointer("pointerdown", { pointerId: 3, x: 0, y: 0 });
+  pointer("pointerup", { pointerId: 3, x: 0, y: 0 });
+  pointer("lostpointercapture", { pointerId: 3, x: 0, y: 0 });
+  expect(sent.map((event) => event.type)).toEqual([
+    "PointerDown",
+    "PointerCancel",
+    "PointerDown",
+    "PointerCancel",
+    "PointerDown",
+    "PointerUp",
+  ]);
+  expect(sent[1]).toEqual({ type: "PointerCancel", pointerId: 1 });
+  expect(sent[3]).toEqual({ type: "PointerCancel", pointerId: 2 });
+});
+
+test("t11 a second touch point cancels the first one's gesture, then two points pan and pinch", () => {
+  // FR-3; SPEC-EDT-001 FR-5.
   pointer("pointerdown", { pointerId: 1, pointerType: "touch", x: 10, y: 20 });
-  // One finger belongs to the active tool (M3.2).
   pointer("pointermove", { pointerId: 1, pointerType: "touch", x: 12, y: 20 });
-  expect(sent).toEqual([]);
+  expect(sent.map((event) => event.type)).toEqual(["PointerDown", "PointerMove"]);
+  sent = [];
   pointer("pointerdown", { pointerId: 2, pointerType: "touch", x: 112, y: 20 });
   pointer("pointermove", { pointerId: 2, pointerType: "touch", x: 212, y: 20 });
   expect(sent).toEqual([
+    { type: "PointerCancel", pointerId: 1 },
     { type: "Pan", delta: [50, 0] },
     { type: "Pinch", scale: 2, center: [102, 0] },
   ]);
+  // The remaining point of the pair is not a new gesture.
   pointer("pointerup", { pointerId: 2, pointerType: "touch", x: 212, y: 20 });
   pointer("pointermove", { pointerId: 1, pointerType: "touch", x: 0, y: 0 });
-  expect(sent).toHaveLength(2);
+  pointer("pointerup", { pointerId: 1, pointerType: "touch", x: 0, y: 0 });
+  pointer("pointerleave", { pointerId: 1, pointerType: "touch", x: 0, y: 0 });
+  expect(sent).toHaveLength(3);
+});
+
+/** A key event of `code` and `key` on `target`; returns it. */
+function keyEvent(
+  type: "keydown" | "keyup",
+  code: string,
+  keyName: string,
+  target: EventTarget = document.body,
+  init: KeyboardEventInit = {},
+): Event {
+  const event = new KeyboardEvent(type, {
+    code,
+    key: keyName,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+test("t11 keys reach the engine by the routing rules", () => {
+  // FR-4.
+  const field = document.createElement("input");
+  const button = document.createElement("button");
+  document.body.append(field, button);
+  const keys = () =>
+    sent.map((event) =>
+      event.type === "KeyDown" || event.type === "KeyUp" ? `${event.type} ${event.code}` : null,
+    );
+
+  // Space: not in a text field or on a control it activates; held, it scrolls nothing.
+  expect(keyEvent("keydown", "Space", " ", field).defaultPrevented).toBe(false);
+  expect(keyEvent("keydown", "Space", " ", button).defaultPrevented).toBe(false);
+  expect(sent).toEqual([]);
+  expect(keyEvent("keydown", "Space", " ").defaultPrevented).toBe(true);
+  // Released anywhere, so the engine never keeps it held.
+  keyEvent("keyup", "Space", " ", field);
+  expect(keys()).toEqual(["KeyDown Space", "KeyUp Space"]);
+  sent = [];
+
+  // Modifiers: not while typing.
+  keyEvent("keydown", "ShiftLeft", "Shift", field, { shiftKey: true });
+  keyEvent("keydown", "ShiftLeft", "Shift", document.body, { shiftKey: true });
+  keyEvent("keyup", "ShiftLeft", "Shift", field);
+  expect(sent[0]).toEqual({
+    type: "KeyDown",
+    key: "Shift",
+    code: "ShiftLeft",
+    modifiers: { shift: true, alt: false, mod: false },
+    repeat: false,
+  });
+  expect(keys()).toEqual(["KeyDown ShiftLeft", "KeyUp ShiftLeft"]);
+  sent = [];
+
+  // Other keys: only on the focused canvas, and not those a shortcut handled.
+  keyEvent("keydown", "KeyX", "x", button);
+  keyEvent("keydown", "KeyX", "x", layer);
+  const handled = (event: Event) => {
+    event.preventDefault();
+  };
+  document.addEventListener("keydown", handled);
+  keyEvent("keydown", "KeyH", "h", layer);
+  document.removeEventListener("keydown", handled);
+  expect(keys()).toEqual(["KeyDown KeyX"]);
+  sent = [];
+
+  // Escape: anywhere while a pointer is down on the canvas.
+  keyEvent("keydown", "Escape", "Escape", button);
+  expect(sent).toEqual([]);
+  pointer("pointerdown", { x: 0, y: 0 });
+  expect(keyEvent("keydown", "Escape", "Escape", button).defaultPrevented).toBe(true);
+  expect(keys().at(-1)).toBe("KeyDown Escape");
+  field.remove();
+  button.remove();
+});
+
+test("t11 the window losing focus is sent as Blur", () => {
+  // FR-5.
+  window.dispatchEvent(new FocusEvent("blur"));
+  expect(sent).toEqual([{ type: "Blur" }]);
+});
+
+test("t11 the canvas shows the engine's cursor", () => {
+  // FR-6.
+  const initial: ToolState = { tools: [], active: "", current: "", cursor: "grab" };
+  const tool = createStore(() => ({ revision: 0, state: initial }));
+  const stopCursor = connectCursor(layer, tool);
+  expect(layer.style.cursor).toBe("grab");
+  tool.setState({ revision: 1, state: { ...tool.getState().state, cursor: "grabbing" } });
+  expect(layer.style.cursor).toBe("grabbing");
+  stopCursor();
+  expect(layer.style.cursor).toBe("");
+  tool.setState({ revision: 2, state: { ...tool.getState().state, cursor: "grab" } });
+  expect(layer.style.cursor).toBe("");
 });
 
 test("disconnecting removes the listeners", () => {
   stop();
   layer.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true }));
-  key("keydown");
+  keyEvent("keydown", "Space", " ");
+  pointer("pointerdown", { x: 0, y: 0 });
   expect(sent).toEqual([]);
-  expect(layer.dataset.pan).toBeUndefined();
   stop = () => undefined;
 });
 

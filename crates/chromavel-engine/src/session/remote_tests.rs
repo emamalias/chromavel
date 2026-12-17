@@ -250,7 +250,9 @@ fn t15_view_models_match_those_of_the_same_ops_applied_locally() {
 }
 
 #[test]
-fn t15_a_remote_transaction_cancels_the_active_interaction() {
+fn t15_a_remote_transaction_keeps_the_active_interactions_preview() {
+    // SPEC-COL-001 T-7 (FR-12): the preview is applied again over the new
+    // state, and committing it gives one step that undo reverts to that state.
     let (mut session, _, [a, b]) = session();
     let steps = undo_steps(&session);
     session
@@ -268,8 +270,41 @@ fn t15_a_remote_transaction_cancels_the_active_interaction() {
         patch: opacity(0.75),
     }]));
     let doc = session.document().unwrap();
-    assert_eq!(doc.node(a).unwrap().opacity(), 1.0);
+    assert_eq!(doc.node(a).unwrap().opacity(), 0.5);
     assert_eq!(doc.node(b).unwrap().opacity(), 0.75);
+    session
+        .dispatch(Command::CommitInteraction { interaction: 4 })
+        .unwrap();
+    assert_eq!(undo_steps(&session), steps + 1);
+    session.dispatch(Command::Undo).unwrap();
+    let doc = session.document().unwrap();
+    assert_eq!(doc.node(a).unwrap().opacity(), 1.0);
+    assert_eq!(
+        doc.node(b).unwrap().opacity(),
+        0.75,
+        "the remote change stays"
+    );
+}
+
+#[test]
+fn t15_a_remote_deletion_of_the_previewed_node_cancels_the_interaction() {
+    // SPEC-COL-001 T-7 (FR-12).
+    let (mut session, _, [a, b]) = session();
+    let steps = undo_steps(&session);
+    session
+        .dispatch(Command::BeginInteraction { interaction: 4 })
+        .unwrap();
+    session
+        .dispatch(Command::UpdateInteraction {
+            interaction: 4,
+            ids: Some(vec![a]),
+            patch: opacity(0.5),
+        })
+        .unwrap();
+    session.apply_remote(&remote(vec![Op::RemoveNode { id: a }]));
+    let doc = session.document().unwrap();
+    assert!(doc.node(a).is_none());
+    assert_eq!(doc.node(b).unwrap().opacity(), 1.0);
     let error = session
         .dispatch(Command::CommitInteraction { interaction: 4 })
         .unwrap_err();

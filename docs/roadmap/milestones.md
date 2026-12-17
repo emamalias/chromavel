@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.2 (tool system and input pipeline): [SPEC-EDT-003](../specifications/editor/tool-system.md) is approved (T-0060) and is implemented in T-0178 – T-0180, beside T-0177. M3.1 (viewport navigation) is done: the editor draws in the engine's worker, zooms and pans by wheel, pinch, drag, keyboard, menus and the status bar, and input reaches the screen within NFR-02 through the worker, so ADR-005 is accepted ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md)).
+**Next milestone:** M3.2 (tool system and input pipeline): [SPEC-EDT-003](../specifications/editor/tool-system.md) is implemented (T-0060, T-0178 – T-0180); T-0177 (the compositor's browser goldens through the session, removal of the M1.4 spike and the compositor harness, and a lost WebGL2 context) remains. M3.1 (viewport navigation) is done: the editor draws in the engine's worker, zooms and pans by wheel, pinch, drag, keyboard, menus and the status bar, and input reaches the screen within NFR-02 through the worker, so ADR-005 is accepted ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md)).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.2 | In progress: SPEC-EDT-003 implemented (T-0180): the canvas forwards raw pointer and key input to the engine's tools and shows their cursor; the tool rail and `H` select the hand, which pans with a drag, Space and the middle button; focus in a text field keeps keys from the canvas; remote transactions keep an active interaction's preview (SPEC-COL-001 step 8). All eight acceptance criteria verified. T-0177 remains. |
 | 2026-12-17 | M3.2 | In progress: the overlay pass (T-0179): tools draw rectangles and lines over the document at device-pixel precision, never exported, and an overlay change redraws without new content. |
 | 2026-12-17 | M3.2 | In progress: the engine's tool system (T-0178): input reaches registered tools through the gesture recognizer; Escape and cancelled pointers restore the document; the hand tool pans with Space and the middle button; recorded input replays identically natively and in WebAssembly; 0.09 ms per event on 1,000 nodes. |
 | 2026-12-17 | M3.2 | Spec ready: SPEC-EDT-003 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0060): gestures recognized in the engine (4 px threshold, 8 px for touch, click series); tools registered as instances with temporary triggers (Space, middle button); Escape and cancelled pointers revert in the session; the hand tool replaces the host's pan drag; the cursor in a `Tool` view model; overlay rectangles and lines on the quad pipeline; input scripts; the text-input proxy approach for OQ-23; checklist mapped to T-0178 – T-0180. |

@@ -67,6 +67,7 @@ export default defineConfig({
         "snapshots.spec.ts",
         "pseudo-locale.spec.ts",
         "viewport.spec.ts",
+        "tools.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

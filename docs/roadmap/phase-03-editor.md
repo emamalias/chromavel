@@ -52,7 +52,7 @@ flowchart LR
 - **Objective:** input events reach engine tools, and tools can be switched, cancelled and tested headlessly.
 - **Scope:** `InputEvent` definitions and normalization in the canvas host (pointer capture, coalesced events, modifiers, keyboard routing); `Tool` trait, tool registry, active-tool state and view model; interaction lifecycle (begin, update, commit, cancel); cursor reporting; overlay list plumbing and the overlay render pass; a hand (pan) tool as the first tool; input-script test helper. Out of scope: specific editing tools.
 - **Features:** foundation for ED-06 – ED-08 and all later tools.
-- **Technical considerations:** write SPEC-EDT-003 first; drag threshold; Escape cancels any interaction and restores the document; temporary tool switching (space for hand); keyboard events go to DOM controls first; overlay primitives are resolution-independent and drawn at device-pixel precision.
+- **Technical considerations:** follow [SPEC-EDT-003](../specifications/editor/tool-system.md); drag threshold; Escape cancels any interaction and restores the document; temporary tool switching (space for hand); keyboard events go to DOM controls first; overlay primitives are resolution-independent and drawn at device-pixel precision.
 - **Dependencies:** M3.1.
 - **Deliverables:** tool infrastructure in `chromavel-engine`; overlay pass in `chromavel-render`; tool rail UI; input replay helper for tests.
 - **Testing:** headless input-script tests for the lifecycle, including cancel mid-drag and loss of pointer capture; end-to-end test that keyboard focus in a text field does not trigger tool shortcuts.

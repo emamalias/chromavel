@@ -15,7 +15,7 @@ Defines how a host drives the engine: the `Session` API in Rust and the message 
 
 Out of scope: input events and tools (SPEC-EDT-003, M3.2), commands added by later features (each feature specification adds its own rows to the protocol).
 
-Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): the `DocumentDirty` event (M3.11, autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `CursorChanged` (M3.2); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `missingAssets` (M2.5) and `missingFonts` (M2.7).
+Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): the `DocumentDirty` event (M3.11, autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `missingAssets` (M2.5) and `missingFonts` (M2.7).
 
 ## 2. User stories
 
@@ -166,7 +166,6 @@ type EngineEvent =
   | { type: "DocumentDirty"; revision: number }
   | { type: "Notice"; notice: EngineError }        // non-fatal, not tied to a request
   | { type: "Progress"; task: number; fraction: number; stage: string }
-  | { type: "CursorChanged"; cursor: Cursor }      // from M3.2
   | { type: "FrameStats"; stats: FrameStats };     // development builds only
 ```
 
@@ -507,3 +506,4 @@ M2.3:
 | 2026-12-16 | M3.1 (SPEC-EDT-001, T-0070): planned additions, all additive: the viewport commands (`SetCanvasSize`, `ZoomBy`, `ZoomTo`, `ZoomStep`, `ZoomToFit`, `PanBy`, `SetPasteboard`), the `input` message with `Wheel`, `Pinch` and `Pan` (the pointer events of SPEC-EDT-003 join it in M3.2), the `Viewport` view model, `FrameStats` in debug sessions, `Host::now_ms`; the canvas reaches the worker in an `attach_canvas` message handled by the worker adapter rather than in `init` |
 | 2026-12-16 | M3.1 (SPEC-EDT-001, T-0171): the viewport commands `SetCanvasSize`, `ZoomBy`, `ZoomTo`, `ZoomStep`, `ZoomToFit` and `PanBy`; `{ kind: "input"; event }` with `Wheel`, `Pinch` and `Pan`, without a reply; the `Viewport` view model, sent after `DocumentInfo`, `LayerTree`, `Selection` and `History`; `EngineClient.sendInput` |
 | 2026-12-17 | M3.1 (SPEC-EDT-001, T-0172): the `SetPasteboard` command; the worker message `{ kind: "attach_canvas"; canvas }`, outside `ToEngine` and taken by the worker's adapter (`ToWorker` in `engine-client`), with `EngineClient.attachCanvas`; `EngineBridge.attachCanvas`, `renderFrame` and `setFrameRequester`; `Bridge::with_session` for host calls that are not messages |
+| 2026-12-17 | M3.2 (SPEC-EDT-003, T-0060): planned additions, all additive: pointer, key and `Blur` input; the `SetTool` command; the `Tool` view model, whose `cursor` field replaces the planned `CursorChanged` event; codes `tool.not_found` and `tool.duplicate` |

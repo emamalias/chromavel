@@ -276,6 +276,8 @@ The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL-to-GLSL tra
 
 **Investigation (M3.6):** composition events for Japanese, Chinese and Korean input in each browser; mobile keyboards; caret position reporting for IME candidate windows. **Default:** hidden `textarea` positioned at the caret.
 
+**Approach chosen (2026-12-17):** the default, as specified in [SPEC-EDT-003](../specifications/editor/tool-system.md#5-architecture-considerations) section 5: a hidden `textarea` proxy at the caret rectangle the engine reports, forwarding `TextInput`, `Composition` and `CompositionEnd` input; EditContext may replace it later behind the same events. The question stays open until the SPEC-TYP-002 prototype (M3.6) confirms it across browsers.
+
 ## OQ-24: Layout constraints for resize
 
 **Why it matters:** resizing a design to another format (a headline Canva feature) and responsive templates need constraints or layout rules in the document model.

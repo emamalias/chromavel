@@ -40,7 +40,6 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0060 | Write SPEC-EDT-003 (tool system and input pipeline), including the text-input and IME approach | spec | M3.2 | [OQ-23](../architecture/open-questions.md#oq-23-text-input-and-ime-proxy) | M | T-0023 | Not started |
 | T-0061 | Write SPEC-EDT-004 (creation tools) | spec | M3.5 | [specification index](../specifications/README.md) | S | T-0060 | Not started |
 | T-0062 | Write SPEC-TYP-002 (text editing); includes an IME prototype across browsers | spec | M3.6 | [OQ-23](../architecture/open-questions.md#oq-23-text-input-and-ime-proxy) | L | T-0060, T-0051 | Not started |
 | T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
@@ -48,8 +47,10 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
 | T-0177 | The compositor's browser goldens (SPEC-RND-001 T-13) through the session on the editor's canvas: scene scripts in the live session of the test-hooks build, exact views, a read-back of the canvas; then remove the M1.4 rendering spike and the compositor harness (TD-24, TD-35, TD-37) and handle a lost WebGL2 context (TD-42) | build | M3.2 | [TD-35](technical-debt.md), [TD-37](technical-debt.md) | M | T-0175 | Not started |
 | T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.5 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
-| T-0071 | Implement the tool system and input pipeline | build | M3.2 | SPEC-EDT-003 | L (split) | T-0060, T-0175, T-0054 | Not started |
-| T-0072 | Approve and implement SPEC-EDT-002, selection part (steps 1 – 6) | build | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | L (split) | T-0071 | Not started |
+| T-0178 | SPEC-EDT-003 steps 1 – 4: pointer, key and `Blur` input; `Modifiers`, `Cursor`, `SetTool` and the `Tool` view model with its client store; the gesture recognizer; the `Tool` trait, registry, `ToolContext` and tool-owned interactions; Escape, cancel and interruptions; the hand tool with temporary triggers; `input` steps in scripts, a recorded script, the determinism and performance tests (T-1 – T-8, T-10, T-15) | build | M3.2 | [SPEC-EDT-003](../specifications/editor/tool-system.md) §13 | L | T-0060, T-0175, T-0054 | Not started |
+| T-0179 | SPEC-EDT-003 step 5: `OverlayList` and the overlay pass in `chromavel-render`, the session's overlay plumbing (T-9) | build | M3.2 | [SPEC-EDT-003](../specifications/editor/tool-system.md) §13 | M | T-0178 | Not started |
+| T-0180 | SPEC-EDT-003 steps 6 – 8: the canvas host forwards pointer and key input with capture, coalesced events and `Blur` and applies the engine's cursor; the host's pan drag removed; the tool rail and `H`; statuses (T-11 – T-14) | build | M3.2 | [SPEC-EDT-003](../specifications/editor/tool-system.md) §13 | M | T-0179 | Not started |
+| T-0072 | Approve and implement SPEC-EDT-002, selection part (steps 1 – 6) | build | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | L (split) | T-0180 | Not started |
 | T-0073 | Implement SPEC-EDT-002, transform part (steps 7 – 16); resolve its open question 1 by prototype | build | M3.4 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | L (split) | T-0072 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split) | T-0061, T-0073 | Not started |
@@ -111,6 +112,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | ID | Task | Completed |
 | --- | --- | --- |
 | T-0190 | Editor visual redesign in the arrangement of common design editors: palette and tokens, plum header with the mark, category rail, Layers flyout, Properties card, bottom bar, start screen; SPEC-EDT-010 FR-8 and FR-10 revised; `apps/web/DESIGN.md` | 2026-12-17 |
+| T-0060 | SPEC-EDT-003 (tool system and input pipeline) written, completed and approved under the maintainer's standing instruction of 2026-12-16, with the text-input proxy approach for OQ-23; T-0071 split into T-0178 – T-0180 | 2026-12-17 |
+| T-0071 | Split into T-0178 – T-0180 (SPEC-EDT-003 §13) | 2026-12-17 |
 | T-0175 | SPEC-EDT-001 step 11: golden scenes `viewport-37` and `viewport-333` (T-9); acceptance criteria verified, statuses updated; the browser goldens through the session and the spike's removal moved to T-0177 | 2026-12-17 |
 | T-0023 | Input latency through the worker (OQ-04): `Host::now_ms`, input times, `FrameStats` in debug sessions, T-10 in Chromium and Firefox (p95 on screen 40 ms and 34 ms; NFR-02: 50 ms); ADR-005 accepted with the latency report | 2026-12-17 |
 | T-0174 | SPEC-EDT-001 steps 6 and 7: zoom commands with shortcuts (Mod + = / - / 0, Shift + 1 / 2 / 3 by physical key, suspended in text fields) in the registry and the View menu; the panning keys on the focused canvas; the canvas host as a described, focusable `application`; the status bar's zoom field and "Zoom options" menu; `TextField` in `packages/ui`; T-7, T-11 | 2026-12-17 |

@@ -18,6 +18,7 @@ import { openNewDesign } from "./canvas-host";
 import { CanvasHost } from "./CanvasHost";
 import styles from "./Editor.module.css";
 import { Panel } from "./Panel";
+import { ZoomControl } from "./ZoomControl";
 
 export function EditorScreen() {
   const title = t("editor.untitled");
@@ -74,6 +75,7 @@ export function EditorScreen() {
       <Region role="contentinfo" label={t("region.statusBar")} className={styles.statusBar}>
         <RegionBoundary>
           <EngineStatus />
+          {client !== null && <ZoomControl ctx={ctx} client={client} />}
         </RegionBoundary>
       </Region>
     </div>

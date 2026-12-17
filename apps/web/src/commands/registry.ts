@@ -15,6 +15,11 @@ export type Scope = "app" | "editor";
  */
 export interface Shortcut {
   key: string;
+  /**
+   * A `KeyboardEvent.code` to match instead of `key`, for a key whose character depends on
+   * Shift or the layout, such as Shift+1 (`!` on a US layout); `key` is then what menus show.
+   */
+  code?: string;
   mod?: boolean;
   shift?: boolean;
   alt?: boolean;
@@ -28,6 +33,8 @@ export interface CommandSpec {
   titleKey: MessageId;
   scope: Scope;
   defaultShortcut?: Shortcut[];
+  /** Its shortcuts do nothing while focus is in a text field, where the keys type or edit. */
+  suspendInTextFields?: boolean;
   isEnabled: (ctx: CommandContext) => boolean;
   /** Marks toggles and members of a choice, such as the selected theme, in menus. */
   isChecked?: (ctx: CommandContext) => boolean;

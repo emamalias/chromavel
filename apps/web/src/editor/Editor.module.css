@@ -107,6 +107,21 @@
     user-select: none;
   }
 
+  /* The focus ring, inside the canvas host and over the canvas, which covers the
+     container (SPEC-EDT-001 section 8). */
+  .canvasLayer:focus-visible {
+    outline: none;
+  }
+
+  .canvasLayer:focus-visible::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: "";
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
   /* Space held over the canvas, and a pan drag (SPEC-EDT-001 section 8). */
   .canvasLayer[data-pan="ready"] {
     cursor: grab;
@@ -154,6 +169,19 @@
 
   .statusBar p {
     margin: 0;
+  }
+
+  /* The zoom field and its menu, at the end of the status bar (SPEC-EDT-001 section 8). */
+  .zoomControl {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+  }
+
+  .zoomControl input {
+    inline-size: 4.5em;
+    text-align: end;
   }
 
   @container middle (inline-size < 800px) {

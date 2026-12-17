@@ -1,7 +1,11 @@
-// The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7).
+// The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), and the zoom
+// commands of SPEC-EDT-001 (FR-6, section 8), which the engine carries out.
+
+import type { Command } from "@chromavel/engine-client";
 
 import type { ThemeChoice } from "../stores/theme";
 import type { PanelSide } from "../stores/ui";
+import type { CommandContext } from "./context";
 import { moveToRegion } from "./regions";
 import type { CommandRegistry, CommandSpec, MenuSpec } from "./registry";
 
@@ -32,6 +36,90 @@ function panelCommand(side: PanelSide, id: CommandSpec["id"], titleKey: CommandS
     },
   } satisfies CommandSpec;
 }
+
+/** Whether the editor has a document to zoom. */
+function hasDocument(ctx: CommandContext): boolean {
+  const client = ctx.services.client;
+  return client?.status === "ready" && client.viewModels.documentInfo.getState().state !== null;
+}
+
+/** A command that sends `command` to the engine; a rejection is reported by the client. */
+function zoomCommand(
+  id: CommandSpec["id"],
+  titleKey: CommandSpec["titleKey"],
+  shortcuts: CommandSpec["defaultShortcut"],
+  command: Command,
+): CommandSpec {
+  return {
+    id,
+    titleKey,
+    scope: "editor",
+    defaultShortcut: shortcuts ?? [],
+    suspendInTextFields: true,
+    isEnabled: hasDocument,
+    run: (ctx) => {
+      ctx.services.client?.dispatch(command).catch(() => undefined);
+    },
+  };
+}
+
+/** The zoom commands (SPEC-EDT-001 FR-6). Browsers reserve Mod + digits, so fits use Shift. */
+const zoomCommands: CommandSpec[] = [
+  zoomCommand(
+    "view.zoomIn",
+    "command.view.zoomIn",
+    [
+      { key: "=", mod: true },
+      { key: "+", mod: true },
+      { key: "+", mod: true, shift: true },
+    ],
+    { type: "ZoomStep", direction: "In" },
+  ),
+  zoomCommand(
+    "view.zoomOut",
+    "command.view.zoomOut",
+    [
+      { key: "-", mod: true },
+      { key: "_", mod: true, shift: true },
+    ],
+    { type: "ZoomStep", direction: "Out" },
+  ),
+  zoomCommand("view.zoomTo100", "command.view.zoomTo100", [{ key: "0", mod: true }], {
+    type: "ZoomTo",
+    zoom: 1,
+  }),
+  zoomCommand("view.fitAll", "command.view.fitAll", [{ key: "1", code: "Digit1", shift: true }], {
+    type: "ZoomToFit",
+    target: { type: "All" },
+  }),
+  zoomCommand(
+    "view.fitSelection",
+    "command.view.fitSelection",
+    [{ key: "2", code: "Digit2", shift: true }],
+    { type: "ZoomToFit", target: { type: "Selection" } },
+  ),
+  zoomCommand(
+    "view.fitArtboard",
+    "command.view.fitArtboard",
+    [{ key: "3", code: "Digit3", shift: true }],
+    { type: "ZoomToFit", target: { type: "Artboard" } },
+  ),
+];
+
+/** The zoom commands in menu order: the View menu and the status bar's zoom menu. */
+export const zoomMenu: MenuSpec = {
+  id: "view.zoom",
+  titleKey: "menu.view.zoom",
+  items: [
+    "view.zoomIn",
+    "view.zoomOut",
+    "view.zoomTo100",
+    "separator",
+    "view.fitAll",
+    "view.fitSelection",
+    "view.fitArtboard",
+  ],
+};
 
 const commands: CommandSpec[] = [
   {
@@ -80,7 +168,7 @@ const commands: CommandSpec[] = [
 ];
 
 export function registerAppCommands(registry: CommandRegistry) {
-  for (const spec of commands) registry.registerCommand(spec);
+  for (const spec of [...commands, ...zoomCommands]) registry.registerCommand(spec);
 }
 
 export const appMenus: MenuSpec[] = [
@@ -100,6 +188,8 @@ export const appMenus: MenuSpec[] = [
           items: ["view.theme.system", "view.theme.light", "view.theme.dark"],
         },
       },
+      "separator",
+      ...zoomMenu.items,
       "separator",
       "view.nextRegion",
       "view.previousRegion",

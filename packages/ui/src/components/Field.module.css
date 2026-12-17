@@ -1,4 +1,4 @@
-/* Labeled fields: slider, number field and select (SPEC-EDT-010 FR-32). */
+/* Labeled fields: slider, number field, select and text field (SPEC-EDT-010 FR-32). */
 @layer components {
   .field {
     display: grid;
@@ -178,5 +178,49 @@
       color: HighlightText;
       background: Highlight;
     }
+  }
+
+  /* Text field: the input is the bordered control. */
+  .textInput {
+    min-block-size: var(--control-height);
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-m);
+    font: inherit;
+    color: var(--color-text);
+    background: var(--color-surface);
+  }
+
+  .textInput[data-focused] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: 0;
+  }
+
+  .textInput[data-disabled] {
+    border-color: var(--color-border);
+    color: var(--color-text-disabled);
+  }
+
+  .compact {
+    min-inline-size: 0;
+    gap: 0;
+  }
+
+  .compact .textInput {
+    inline-size: 4.5rem;
+    min-block-size: var(--target-size-min);
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-s);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  .visuallyHidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

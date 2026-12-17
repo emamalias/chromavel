@@ -12,15 +12,28 @@ export function isApplePlatform(platform: string): boolean {
   return /mac|iphone|ipad/i.test(platform);
 }
 
-type KeyEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
+type KeyEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & {
+  code?: string;
+};
+
+/** Whether `element` takes typed text: a text input, a text area, an editable element. */
+export function isTextField(element: EventTarget | null): boolean {
+  if (!(element instanceof Element)) return false;
+  return (
+    element.closest(
+      "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']",
+    ) !== null
+  );
+}
 
 export function matchesShortcut(event: KeyEvent, shortcut: Shortcut, apple: boolean): boolean {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const expected = shortcut.key.length === 1 ? shortcut.key.toLowerCase() : shortcut.key;
+  const keyMatches = shortcut.code === undefined ? key === expected : event.code === shortcut.code;
   const mod = apple ? event.metaKey : event.ctrlKey;
   const otherMod = apple ? event.ctrlKey : event.metaKey;
   return (
-    key === expected &&
+    keyMatches &&
     mod === (shortcut.mod ?? false) &&
     !otherMod &&
     event.shiftKey === (shortcut.shift ?? false) &&
@@ -72,7 +85,9 @@ export function handleShortcut(
   document: Document,
 ): boolean {
   if (isOwnEvent(event) || event.defaultPrevented || shortcutsSuspended(document)) return false;
+  const typing = isTextField(document.activeElement);
   for (const spec of registry.getCommands(ctx.scope)) {
+    if (spec.suspendInTextFields === true && typing) continue;
     if (!(spec.defaultShortcut ?? []).some((shortcut) => matchesShortcut(event, shortcut, apple))) {
       continue;
     }

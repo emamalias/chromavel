@@ -44,10 +44,9 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
-| T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.5 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
+| T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.6 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split: T-0201 – T-0204) | T-0061, T-0073 | In progress |
-| T-0204 | SPEC-EDT-004 steps 7 – 8: "Place image…", drop with cascade, paste, import messages and the busy indicator; end-to-end tests (T-11, T-13); acceptance criteria and M3.5 statuses | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0203 | Not started |
 | T-0075 | Implement in-canvas text editing | build | M3.6 | SPEC-TYP-002 | L (split) | T-0062, T-0074 | Not started |
 | T-0076 | Implement the layers panel | build | M3.7 | SPEC-EDT-005 | L (split) | T-0063, T-0195 | Not started |
 | T-0077 | Implement the properties panel (schema-driven) | build | M3.8 | SPEC-EDT-006 | L (split) | T-0063, T-0073 | Not started |
@@ -107,6 +106,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0204 | SPEC-EDT-004 steps 7 – 8: "Place image…" and the rail's Image item, drop with the cascade, paste, a toast per failed or downscaled file, the busy indicator; T-11, T-13; acceptance criteria verified, M3.5 done | 2026-12-18 |
 | T-0203 | SPEC-EDT-004 step 6: the rail's creation tools with icons and shortcuts, the "Keep tool active" toggle, a rail that scrolls in a short window, the `length` readout; end-to-end and accessibility tests (T-11, T-12, T-14) | 2026-12-17 |
 | T-0202 | SPEC-EDT-004 steps 4 – 5: the text tool (click auto-width, drag fixed width, `Enter` centered); `ImportImage.canvas` and the target and order rule for imports (T-7, T-8) | 2026-12-17 |
 | T-0201 | SPEC-EDT-004 steps 1 – 3: `session::creation`, `SetToolLock`, `ToolContext::finish_creation`, the five shape tools; the creation recording natively and in WebAssembly; drawing time 0.09 ms per move (T-1 – T-6, T-9, T-10) | 2026-12-17 |

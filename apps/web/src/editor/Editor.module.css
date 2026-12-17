@@ -244,6 +244,28 @@
     margin: 0;
   }
 
+  /* "Placing images…" with a spinning ring (SPEC-EDT-004 FR-25). */
+  .placing {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .busy {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border: 2px solid currentcolor;
+    border-block-start-color: transparent;
+    border-radius: 50%;
+    animation: busy-spin 0.8s linear infinite;
+  }
+
+  @keyframes busy-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
   /* The zoom field and its menu, a pill at the end of the bottom bar (SPEC-EDT-001
      section 8). */
   .zoomControl {

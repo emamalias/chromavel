@@ -1,9 +1,11 @@
 // The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), the zoom commands
 // of SPEC-EDT-001 (FR-6, section 8), the tool commands of SPEC-EDT-003 (FR-22) and the
-// Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out.
+// Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out, and
+// "Place image…" of SPEC-EDT-004 (FR-20).
 
 import type { Command } from "@chromavel/engine-client";
 
+import { canPlace, pickImages } from "../editor/place-images";
 import type { ThemeChoice } from "../stores/theme";
 import type { PanelSide, TransformKind } from "../stores/ui";
 import type { CommandContext } from "./context";
@@ -260,6 +262,17 @@ const commands: CommandSpec[] = [
       ctx.openNewDesign();
     },
   },
+  {
+    id: "file.placeImage",
+    titleKey: "command.file.placeImage",
+    scope: "editor",
+    defaultShortcut: [{ key: "k", mod: true, shift: true }],
+    isEnabled: (ctx) => canPlace(ctx.services.client),
+    run: (ctx) => {
+      const { client, ui } = ctx.services;
+      if (canPlace(client)) pickImages(client, ui);
+    },
+  },
   panelCommand("left", "view.toggleLayersPanel", "command.view.toggleLayersPanel"),
   panelCommand("right", "view.togglePropertiesPanel", "command.view.togglePropertiesPanel"),
   themeCommand("system", "command.view.theme.system"),
@@ -309,7 +322,7 @@ export function registerAppCommands(registry: CommandRegistry) {
 }
 
 export const appMenus: MenuSpec[] = [
-  { id: "file", titleKey: "menu.file", items: ["file.newDesign"] },
+  { id: "file", titleKey: "menu.file", items: ["file.newDesign", "separator", "file.placeImage"] },
   { id: "edit", titleKey: "menu.edit", items: ["edit.selectAll", "edit.deselectAll"] },
   {
     id: "arrange",

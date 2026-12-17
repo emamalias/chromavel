@@ -9,12 +9,15 @@
 //! the gesture (FR-18).
 
 mod hand;
+mod select;
 
 use chromavel_core::{
-    Document, HitOptions, HitScope, Label, NodeId, Op, PageId, Point, Vec2, tolerance_from_screen,
+    Document, HitOptions, HitScope, Label, NodeId, Op, PageId, Point, Rect, RectMode, Vec2,
+    tolerance_from_screen,
 };
 
 pub use hand::HandTool;
+pub use select::SelectTool;
 
 use chromavel_render::OverlayList;
 
@@ -22,8 +25,8 @@ use super::Session;
 use super::gestures::{Gesture, Gestures, Press};
 use super::viewport::{Viewport, finite_point};
 use crate::protocol::{
-    Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, Severity, ToolState,
-    codes,
+    Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, SelectMode, Severity,
+    ToolState, codes,
 };
 
 /// Hit-test tolerance of [`ToolContext::hit`], CSS px.
@@ -197,6 +200,30 @@ impl ToolContext<'_> {
         doc.hit_point(page, view.screen_to_page(position), options, &extents)
     }
 
+    /// The candidate nodes of the shown page at `scope` that the rectangle
+    /// between the canvas points `a` and `b` selects in `mode`, front to back
+    /// (SPEC-ENG-005 FR-20 – FR-24).
+    #[must_use]
+    pub fn query_rect(&self, a: Point, b: Point, mode: RectMode, scope: HitScope) -> Vec<NodeId> {
+        let session = &*self.session;
+        let Some(doc) = session.document.as_ref() else {
+            return Vec::new();
+        };
+        let Some(&page) = doc.pages().first() else {
+            return Vec::new();
+        };
+        let view = session.navigation.view();
+        let rect = Rect::from_points(view.screen_to_page(a), view.screen_to_page(b));
+        let extents = session.typesetter.extents(doc);
+        doc.query_rect(page, rect, mode, scope, &extents)
+    }
+
+    /// Changes the selection as `Select` does (SPEC-EDT-002 FR-2); unknown IDs
+    /// are dropped.
+    pub fn select(&mut self, ids: &[NodeId], mode: SelectMode) {
+        self.session.change_selection(ids, mode);
+    }
+
     /// Moves the page by `delta` CSS px, within the pan limit (SPEC-EDT-001 FR-8).
     pub fn pan_by(&mut self, delta: Vec2) {
         self.session.pan(delta);
@@ -297,7 +324,10 @@ impl Tools {
 
 /// The built-in tools, in registration order.
 pub(crate) fn register_builtin(tools: &mut Tools) {
-    let builtin: Vec<Box<dyn Tool>> = vec![Box::new(HandTool::default())];
+    let builtin: Vec<Box<dyn Tool>> = vec![
+        Box::new(SelectTool::default()),
+        Box::new(HandTool::default()),
+    ];
     for tool in builtin {
         tools.ids.push(tool.id().to_owned());
         tools.entries.push(Some(tool));

@@ -19,6 +19,7 @@ mod registry;
 mod remote;
 mod rendering;
 mod resolvers;
+pub mod selection;
 mod structure;
 pub mod tools;
 mod view_models;
@@ -40,7 +41,7 @@ pub use host::{Host, SequentialHost};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
 pub use remote::TransactionObserver;
 pub use resolvers::LABELS;
-pub use tools::{HandTool, Tool, ToolContext, ToolInput, ToolView, Trigger};
+pub use tools::{HandTool, SelectTool, Tool, ToolContext, ToolInput, ToolView, Trigger};
 
 use self::errors::{no_document, op_error, read_only, unknown};
 use self::host::HostIds;
@@ -175,6 +176,7 @@ impl Session {
             Command::NewDocument { .. }
                 | Command::LoadDocument { .. }
                 | Command::Select { .. }
+                | Command::SelectAll
                 | Command::UpdateInteraction { .. }
                 | Command::CommitInteraction { .. }
                 | Command::CancelInteraction { .. }
@@ -250,6 +252,10 @@ impl Session {
                 background,
             ),
             Command::Select { ids, mode } => self.select(&ids, mode),
+            Command::SelectAll => {
+                self.select_all();
+                Ok(CommandOutcome::default())
+            }
             Command::BeginInteraction { interaction } => self.begin_interaction(interaction),
             Command::UpdateInteraction {
                 interaction,
@@ -385,23 +391,56 @@ impl Session {
                 missing,
             ));
         }
-        let given: BTreeSet<NodeId> = ids.iter().copied().collect();
-        let mut selected: BTreeSet<NodeId> = self.selection.iter().copied().collect();
-        match mode {
-            SelectMode::Replace => selected = given,
-            SelectMode::Add => selected.extend(given),
-            SelectMode::Remove => selected.retain(|id| !given.contains(id)),
-            SelectMode::Toggle => {
-                for id in given {
-                    if !selected.remove(&id) {
-                        selected.insert(id);
-                    }
-                }
-            }
-        }
-        self.selection = selected.into_iter().collect();
-        self.filter_selection();
+        self.change_selection(ids, mode);
         Ok(CommandOutcome::default())
+    }
+
+    /// Changes the selection by `mode` (SPEC-EDT-002 FR-2): a node and its
+    /// ancestor are never both selected, the nodes given winning. Unknown IDs
+    /// are dropped.
+    pub(super) fn change_selection(&mut self, ids: &[NodeId], mode: SelectMode) {
+        let Some(doc) = self.document.as_ref() else {
+            self.selection.clear();
+            return;
+        };
+        let given: BTreeSet<NodeId> = ids.iter().copied().collect();
+        self.selection = match mode {
+            SelectMode::Replace => selection::normalize(doc, &[], ids),
+            SelectMode::Add => selection::normalize(doc, &self.selection, ids),
+            SelectMode::Remove => self
+                .selection
+                .iter()
+                .copied()
+                .filter(|id| !given.contains(id))
+                .collect(),
+            SelectMode::Toggle => {
+                let (removed, added): (Vec<NodeId>, Vec<NodeId>) = given
+                    .iter()
+                    .copied()
+                    .partition(|id| self.selection.contains(id));
+                let kept: Vec<NodeId> = self
+                    .selection
+                    .iter()
+                    .copied()
+                    .filter(|id| !removed.contains(id))
+                    .collect();
+                selection::normalize(doc, &kept, &added)
+            }
+        };
+        self.filter_selection();
+    }
+
+    /// `SelectAll` (SPEC-EDT-002 FR-13): every selectable node at the scope
+    /// on the shown page.
+    fn select_all(&mut self) {
+        let Some(doc) = self.document.as_ref() else {
+            return;
+        };
+        let Some(&page) = doc.pages().first() else {
+            return;
+        };
+        let all = selection::select_all(doc, page, &self.selection);
+        self.change_selection(&all, SelectMode::Replace);
     }
 
     /// Drops selected IDs that no longer exist and puts the rest in document

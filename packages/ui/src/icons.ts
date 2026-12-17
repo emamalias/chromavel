@@ -6,6 +6,7 @@ export {
   ChevronDown,
   Hand,
   Layers,
+  MousePointer2,
   PanelLeft,
   PanelRight,
   Plus,

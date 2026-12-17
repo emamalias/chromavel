@@ -8,7 +8,7 @@ use chromavel_core::{
     ParentRef, Point, PropPatch, ShapeData, ShapeGeometry, Size, Vec2,
 };
 
-use super::{HandTool, Tool, ToolContext, ToolInput, ToolView};
+use super::{HandTool, SelectTool, Tool, ToolContext, ToolInput, ToolView};
 use crate::protocol::{
     Command, Cursor, EngineEvent, InputEvent, Modifiers, NewNode, PointerButton, PointerType,
     Query, QueryResult, SelectMode, SessionConfig, ViewModelKind, ViewModelPatch, codes,
@@ -431,7 +431,7 @@ fn t3_new_document_mid_drag_discards_the_gesture() {
 #[test]
 fn t4_hand_drag_pans_by_the_pointer_movement_from_the_press() {
     let (mut session, _, _) = session();
-    assert_eq!(session.tool_state().active, HandTool::ID);
+    set_tool(&mut session, HandTool::ID);
     let start = origin(&session);
     down(&mut session, PointerButton::Primary, [100.0, 100.0], 0.0);
     move_to(&mut session, [103.0, 100.0]);
@@ -522,8 +522,9 @@ fn t4_blur_releases_space() {
 fn t5_registry_order_default_tool_and_errors() {
     let (mut session, _, log) = session();
     let state = session.tool_state();
-    assert_eq!(state.tools, [HandTool::ID, MOVE]);
-    assert_eq!(state.active, HandTool::ID);
+    // The select tool is registered first, so it is the default (SPEC-EDT-002 FR-17).
+    assert_eq!(state.tools, [SelectTool::ID, HandTool::ID, MOVE]);
+    assert_eq!(state.active, SelectTool::ID);
     let error = session.register_tool(MoveTool::boxed(&log)).unwrap_err();
     assert_eq!(error.code, codes::TOOL_DUPLICATE);
     let error = session
@@ -532,7 +533,7 @@ fn t5_registry_order_default_tool_and_errors() {
         })
         .unwrap_err();
     assert_eq!(error.code, codes::TOOL_NOT_FOUND);
-    assert_eq!(session.tool_state().active, HandTool::ID);
+    assert_eq!(session.tool_state().active, SelectTool::ID);
 }
 
 #[test]
@@ -606,6 +607,8 @@ fn t5_read_only_sessions_switch_tools_and_pan_but_do_not_edit() {
 #[test]
 fn t6_cursor_follows_the_tool_and_the_hover_target() {
     let (mut session, _, _) = session();
+    assert_eq!(session.tool_state().cursor, Cursor::Default);
+    set_tool(&mut session, HandTool::ID);
     assert_eq!(session.tool_state().cursor, Cursor::Grab);
     down(&mut session, PointerButton::Primary, [10.0, 10.0], 0.0);
     assert_eq!(session.tool_state().cursor, Cursor::Grabbing);

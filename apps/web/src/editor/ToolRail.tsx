@@ -5,10 +5,10 @@
 // with its ID and selected directly.
 
 import type { EngineClient } from "@chromavel/engine-client";
-import { Hand, type Icon, ToggleButton, Toolbar } from "@chromavel/ui";
+import { Hand, type Icon, MousePointer2, ToggleButton, Toolbar } from "@chromavel/ui";
 import { useStore } from "zustand";
 
-import { HAND_TOOL, toolCommands } from "../commands/app-commands";
+import { HAND_TOOL, SELECT_TOOL, toolCommands } from "../commands/app-commands";
 import type { CommandContext } from "../commands/context";
 import { formatShortcut } from "../commands/shortcuts";
 import { type MessageId, t } from "../i18n/messages";
@@ -16,6 +16,7 @@ import styles from "./Editor.module.css";
 
 /** The tools the rail knows by name and icon. */
 const KNOWN_TOOLS: Record<string, { name: MessageId; icon: Icon }> = {
+  [SELECT_TOOL]: { name: "tool.select", icon: MousePointer2 },
   [HAND_TOOL]: { name: "tool.hand", icon: Hand },
 };
 
@@ -27,6 +28,12 @@ export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineC
     // rail does not shift when they arrive (SPEC-EDT-010 TR-2).
     return (
       <div aria-hidden className={styles.toolsPending}>
+        <ToggleButton
+          label={t("tool.select")}
+          caption={t("tool.select")}
+          icon={MousePointer2}
+          isDisabled
+        />
         <ToggleButton label={t("tool.hand")} caption={t("tool.hand")} icon={Hand} isDisabled />
       </div>
     );

@@ -41,6 +41,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-24 | A tab in text is as wide as a space | v0.1 | M5.5 |
 | KL-25 | Thai, Khmer, Lao and Myanmar text wraps between any two characters, not between words | v0.1 | Undecided |
 | KL-26 | Files added to a project archive by other tools are dropped when Chromavel saves it | v0.1 | Undecided |
+| KL-27 | When the canvas cannot draw, the editor shows an empty canvas without saying why | v0.1 | M3.11 (T-0176) |
 
 ## Details
 
@@ -263,6 +264,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Keep other files next to the project, not inside it. Unknown data inside `document.json` (members and node kinds from newer versions) is kept.
 
 **Planned.** Undecided.
+
+### KL-27 — No message when the canvas cannot draw
+
+**What you experience.** On a device where the browser offers neither WebGPU nor WebGL2 to the engine's worker, or when drawing fails, the editor opens with an empty canvas in the pasteboard color and no explanation. Editing commands still work.
+
+**Why.** The engine reports these failures as notices (`gpu.unavailable`, `gpu.error`), and the editor does not show notices yet. Browsers without either API in the page are stopped earlier by the unsupported-device screen ([SPEC-EDT-010](../specifications/editor/application-shell.md)).
+
+**What to do.** Use a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.
+
+**Planned.** Engine notices are shown in M3.11 (T-0176).
 
 ## Limitations for self-hosters and integrators
 

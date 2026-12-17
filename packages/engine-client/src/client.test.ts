@@ -12,6 +12,7 @@ import {
   type EngineTransport,
   READY_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
+  type ToWorker,
 } from "./client";
 import {
   type EngineError,
@@ -21,7 +22,6 @@ import {
   type HostRequest,
   type LayerRow,
   PROTOCOL_VERSION,
-  type ToEngine,
   type ViewModelPatch,
 } from "./generated/protocol";
 
@@ -35,13 +35,13 @@ const info: EngineInfo = {
 const options: EngineClientOptions = { config: { locale: "en", debug: false, readOnly: false } };
 
 class FakeTransport implements EngineTransport {
-  readonly sent: ToEngine[] = [];
+  readonly sent: ToWorker[] = [];
   readonly transfers: Transferable[][] = [];
   terminated = false;
   #onMessage: (message: FromEngine) => void = () => undefined;
   #onError: (detail: string) => void = () => undefined;
 
-  send(message: ToEngine, transfer: Transferable[] = []): void {
+  send(message: ToWorker, transfer: Transferable[] = []): void {
     this.sent.push(message);
     this.transfers.push(transfer);
   }
@@ -534,4 +534,23 @@ describe("host requests (SPEC-AST-001, ADR-023)", () => {
     expect(transport.sent.filter((message) => message.kind === "host_reply")).toHaveLength(1);
     expect(transport.sent.length).toBe(sent + 1);
   });
+});
+
+test("attachCanvas moves the canvas, queued until ready like the other messages", () => {
+  // SPEC-EDT-001 section 5: the canvas is transferred, not copied.
+  const transport = new FakeTransport();
+  const client = EngineClient.start(transport, options);
+  const canvas = { width: 1, height: 1 } as unknown as OffscreenCanvas;
+  client.attachCanvas(canvas);
+  client.sendInput({ type: "Pan", delta: [1, 2] });
+  expect(transport.sent.map((message) => message.kind)).toEqual(["init"]);
+
+  transport.ready();
+  expect(transport.sent.map((message) => message.kind)).toEqual(["init", "attach_canvas", "input"]);
+  expect(transport.sent[1]).toEqual({ kind: "attach_canvas", canvas });
+  expect(transport.transfers[1]).toEqual([canvas]);
+
+  client.dispose();
+  client.attachCanvas(canvas);
+  expect(transport.sent.at(-1)?.kind).toBe("dispose");
 });

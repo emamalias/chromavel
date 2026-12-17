@@ -333,6 +333,12 @@ pub enum Command {
         /// Screen-space movement.
         delta: [f64; 2],
     },
+    /// The pasteboard color of the UI theme (SPEC-EDT-001 section 5): editor
+    /// state, kept for renderers attached later.
+    SetPasteboard {
+        /// The color around artboards on the canvas.
+        color: Color,
+    },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]

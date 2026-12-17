@@ -23,6 +23,10 @@ mod compositor;
 #[cfg(target_arch = "wasm32")]
 pub use compositor::{CompositorHarness, CompositorReadback};
 
+// The editor canvas: the session's renderer and its frames (SPEC-EDT-001).
+#[cfg(target_arch = "wasm32")]
+mod canvas;
+
 // The job worker's hashing, probing and decoding (SPEC-AST-001).
 mod jobs;
 pub use jobs::{decode_job, import_job};
@@ -30,6 +34,7 @@ pub use jobs::{decode_job, import_job};
 pub use render_spike::{RenderSpike, RenderSpikeReadback};
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use chromavel_engine::protocol::{Bridge, FromEngine, RequestId, ToEngine};
 use chromavel_engine::session::Host;
@@ -76,18 +81,23 @@ pub fn set_panic_reporter(
     });
 }
 
+/// The worker's frame requester (`EngineBridge.setFrameRequester`), shared by the
+/// bridge and its host.
+type FrameRequester = Rc<RefCell<Option<Function>>>;
+
 /// The browser host (SPEC-ENG-003 section 5): IDs come from `crypto.getRandomValues`
-/// of the global scope, the worker's or Node's.
+/// of the global scope, the worker's or Node's; frames from the worker's requester.
 #[derive(Debug)]
 struct BrowserHost {
     crypto: JsValue,
     get_random_values: Function,
     buffer: Uint8Array,
+    frames: FrameRequester,
 }
 
 impl BrowserHost {
     /// Fails if the global scope has no `crypto.getRandomValues`.
-    fn new() -> Result<Self, JsError> {
+    fn new(frames: FrameRequester) -> Result<Self, JsError> {
         let crypto = Reflect::get(&js_sys::global(), &JsValue::from_str("crypto"))
             .map_err(|_| JsError::new("no crypto in the global scope"))?;
         let get_random_values = Reflect::get(&crypto, &JsValue::from_str("getRandomValues"))
@@ -98,6 +108,7 @@ impl BrowserHost {
             crypto,
             get_random_values,
             buffer: Uint8Array::new_with_length(16),
+            frames,
         })
     }
 }
@@ -120,12 +131,32 @@ impl Host for BrowserHost {
         self.buffer.copy_to(&mut bytes);
         u128::from_le_bytes(bytes)
     }
+
+    /// Calls the worker's frame requester, if one is registered. It only schedules
+    /// a callback; one that throws loses this request, and the next change asks again.
+    fn request_frame(&mut self) {
+        if let Ok(frames) = self.frames.try_borrow()
+            && let Some(callback) = frames.as_ref()
+        {
+            let _ = callback.call0(&JsValue::NULL);
+        }
+    }
 }
 
 /// One engine session, driven by protocol messages.
 #[wasm_bindgen]
 pub struct EngineBridge {
-    bridge: Bridge,
+    // Shared with the futures of `attachCanvas` and `renderFrame`, which the worker
+    // runs one at a time with the other messages.
+    bridge: Rc<RefCell<Bridge>>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        expect(
+            dead_code,
+            reason = "frames are drawn only on a canvas, in the browser"
+        )
+    )]
+    frames: FrameRequester,
 }
 
 #[wasm_bindgen]
@@ -137,8 +168,12 @@ impl EngineBridge {
     /// If the global scope has no `crypto.getRandomValues`, the random source for IDs.
     #[wasm_bindgen(constructor)]
     pub fn new() -> Result<Self, JsError> {
+        let frames = FrameRequester::default();
         Ok(Self {
-            bridge: Bridge::new(Box::new(BrowserHost::new()?)),
+            bridge: Rc::new(RefCell::new(Bridge::new(Box::new(BrowserHost::new(
+                Rc::clone(&frames),
+            )?)))),
+            frames,
         })
     }
 
@@ -157,7 +192,7 @@ impl EngineBridge {
         #[wasm_bindgen(unchecked_param_type = "unknown")] message: &JsValue,
     ) -> Result<js_sys::Array, JsError> {
         let replies = match serde_wasm_bindgen::from_value::<ToEngine>(message.clone()) {
-            Ok(message) => self.bridge.handle(message),
+            Ok(message) => self.bridge.borrow_mut().handle(message),
             Err(error) => vec![Bridge::malformed(request_id(message), error.to_string())],
         };
         encode(&replies)

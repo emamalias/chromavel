@@ -172,6 +172,7 @@ impl Session {
                 | Command::ZoomStep { .. }
                 | Command::ZoomToFit { .. }
                 | Command::PanBy { .. }
+                | Command::SetPasteboard { .. }
                 | Command::Unregistered
         ) {
             self.commit_active();
@@ -251,6 +252,7 @@ impl Session {
             Command::ZoomStep { direction, anchor } => self.zoom_step(direction, anchor),
             Command::ZoomToFit { target } => self.zoom_to_fit(target),
             Command::PanBy { delta } => self.pan_command(delta),
+            Command::SetPasteboard { color } => Ok(self.set_pasteboard(color)),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),

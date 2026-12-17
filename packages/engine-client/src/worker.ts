@@ -13,6 +13,12 @@ serveEngine(
     addEventListener: (type, listener) => {
       self.addEventListener(type, listener);
     },
+    // Dedicated workers have animation frames in current browsers; elsewhere a frame is
+    // a 16 ms timer.
+    requestAnimationFrame: (callback) => {
+      if (typeof self.requestAnimationFrame === "function") self.requestAnimationFrame(callback);
+      else setTimeout(callback, 16);
+    },
   },
   async () => {
     // Streaming instantiation of the module next to the glue code (TR-7).

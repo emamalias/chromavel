@@ -8,12 +8,12 @@
 
 use std::fmt;
 
-use chromavel_core::ChangeSet;
+use chromavel_core::{ChangeSet, Color};
 use chromavel_render::{
     AssetImage, FrameOutcome, RenderError, RenderMode, RenderRequest, Renderer,
 };
 
-use crate::protocol::{EngineError, EngineEvent, Severity, codes};
+use crate::protocol::{CommandOutcome, EngineError, EngineEvent, Severity, codes};
 
 use super::Session;
 
@@ -21,25 +21,61 @@ use super::Session;
 #[derive(Default)]
 pub(super) struct Attached {
     renderer: Option<Renderer>,
+    /// The theme's pasteboard from `SetPasteboard`, for renderers attached
+    /// later; `None`: the renderer's own.
+    pasteboard: Option<Color>,
 }
 
 impl fmt::Debug for Attached {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Attached")
             .field("renderer", &self.renderer.as_ref().map(Renderer::info))
+            .field("pasteboard", &self.pasteboard)
             .finish()
     }
 }
 
 impl Session {
-    /// Attaches `renderer`, replacing any attached before, and asks for a
-    /// frame.
+    /// Attaches `renderer`, replacing any attached before, at the canvas size
+    /// and with the pasteboard set before, and asks for a frame.
     pub fn attach_renderer(&mut self, mut renderer: Renderer) {
         renderer.invalidate();
+        if let Some(color) = self.renderer.pasteboard {
+            renderer.set_pasteboard(color);
+        }
+        // A renderer attached after `SetCanvasSize` draws at the canvas's size.
+        let view = self.navigation.view();
+        if view.pixel_size.0 > 0 && view.pixel_size.1 > 0 {
+            renderer.resize(
+                view.pixel_size.0,
+                view.pixel_size.1,
+                view.device_pixel_ratio,
+            );
+        }
         self.renderer.renderer = Some(renderer);
         self.reset_decodes();
         self.publish(false);
         self.ids.0.request_frame();
+    }
+
+    /// Takes the attached renderer away, for a host that recovers it from a
+    /// device loss without borrowing the session (the browser's worker) and
+    /// attaches it again. `None` without a renderer.
+    pub fn detach_renderer(&mut self) -> Option<Renderer> {
+        self.renderer.renderer.take()
+    }
+
+    /// `SetPasteboard`: the theme's pasteboard, now and for renderers
+    /// attached later.
+    pub(super) fn set_pasteboard(&mut self, color: Color) -> CommandOutcome {
+        self.renderer.pasteboard = Some(color);
+        if let Some(renderer) = &mut self.renderer.renderer {
+            renderer.set_pasteboard(color);
+            if renderer.needs_frame() {
+                self.ids.0.request_frame();
+            }
+        }
+        CommandOutcome::default()
     }
 
     /// Asks the host for a frame if a renderer is attached.
@@ -52,13 +88,19 @@ impl Session {
     /// Draws the document's first page with the attached renderer, on the
     /// host's frame callback. Asks for another frame while content is
     /// pending, and for a decode job of each image asset without a texture
-    /// (SPEC-AST-001 section 5). `None` without a renderer or a document.
+    /// (SPEC-AST-001 section 5). `None` without a renderer or a document, and
+    /// while the canvas has no area (SPEC-EDT-001 section 9): the next
+    /// `SetCanvasSize` with one asks for a frame.
     ///
     /// After [`RenderError::DeviceLost`], call [`Self::recover_renderer`].
     pub fn render_frame(&mut self) -> Option<Result<FrameOutcome, RenderError>> {
         let renderer = self.renderer.renderer.as_mut()?;
         let view = *self.navigation.view();
-        if self.navigation.take_resized() {
+        if view.pixel_size.0 == 0 || view.pixel_size.1 == 0 {
+            if self.navigation.resized() {
+                return None;
+            }
+        } else if self.navigation.take_resized() {
             renderer.resize(
                 view.pixel_size.0,
                 view.pixel_size.1,

@@ -1,9 +1,9 @@
 // The editor, `/edit/:projectId` (SPEC-EDT-010 FR-3, FR-7 – FR-14). Any identifier shows
-// the same empty editor until stored projects arrive (M3.11). Each region is a landmark
-// that F6 and Shift+F6 reach (FR-12).
+// the same new design until stored projects arrive (M3.11; SPEC-EDT-001 step 8). Each
+// region is a landmark that F6 and Shift+F6 reach (FR-12).
 
 import { PanelLeft, PanelRight, Region } from "@chromavel/ui";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useStore } from "zustand";
 
 import { CommandToggle } from "../app/CommandToggle";
@@ -14,6 +14,7 @@ import { useScreen } from "../app/useScreen";
 import { appMenus } from "../commands/app-commands";
 import { useCommandContext } from "../commands/useCommands";
 import { t } from "../i18n/messages";
+import { openNewDesign } from "./canvas-host";
 import { CanvasHost } from "./CanvasHost";
 import styles from "./Editor.module.css";
 import { Panel } from "./Panel";
@@ -25,6 +26,15 @@ export function EditorScreen() {
   const panels = useStore(ctx.services.ui, (state) => state.panels);
   const canvasHost = useRef<HTMLElement>(null);
   const focusCanvas = () => canvasHost.current?.focus();
+  const { client } = ctx.services;
+  useEffect(() => {
+    if (client === null) return;
+    openNewDesign(client, {
+      name: title,
+      pageName: t("editor.newDesign.page"),
+      artboardName: t("editor.newDesign.artboard"),
+    });
+  }, [client, title]);
   return (
     <div className={styles.editor}>
       <Region role="banner" label={t("region.menuBar")} className={styles.menuBar}>

@@ -6,6 +6,7 @@ export {
   type EngineTransport,
   READY_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
+  type ToWorker,
 } from "./client";
 export { CompositorClient, CompositorError, type CompositorWorker } from "./compositor/client";
 export type * from "./compositor/messages";

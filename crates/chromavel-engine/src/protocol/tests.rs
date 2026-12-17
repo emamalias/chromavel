@@ -860,3 +860,45 @@ fn an_import_through_the_bridge_answers_after_the_host_reply() {
     };
     assert_eq!((*id, outcome.created.len()), (RequestId(2), 1));
 }
+
+#[test]
+fn set_pasteboard_round_trips_and_host_calls_get_the_session_replies() {
+    // SPEC-EDT-001 section 5 (T-0172): the theme's pasteboard, and the bridge's
+    // session calls for attaching a renderer and drawing frames.
+    round_trip(
+        &Command::SetPasteboard {
+            color: Color::new(0.25, 0.5, 1.0, 1.0),
+        },
+        json!({ "type": "SetPasteboard", "color": [0.25, 0.5, 1.0, 1.0] }),
+    );
+
+    let mut waiting = Bridge::new(Box::new(crate::session::SequentialHost::new()));
+    assert!(
+        waiting.with_session(|_| ()).is_none(),
+        "no session before init"
+    );
+
+    let mut bridge = ready_bridge();
+    let (value, replies) = bridge
+        .with_session(|session| {
+            session
+                .dispatch(new_document(None))
+                .map(|outcome| outcome.created.len())
+        })
+        .expect("a session after init");
+    assert_eq!(value.ok(), Some(1));
+    // The command's view models are sent with the call's replies.
+    assert!(!replies.is_empty());
+    assert!(replies.iter().all(|reply| matches!(
+        reply,
+        FromEngine::Event {
+            event: EngineEvent::ViewModel { .. }
+        }
+    )));
+
+    bridge.handle(ToEngine::Dispose);
+    assert!(
+        bridge.with_session(|_| ()).is_none(),
+        "no session after dispose"
+    );
+}

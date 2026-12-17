@@ -18,6 +18,7 @@ import {
 } from "@chromavel/engine-client";
 import { useEffect, useReducer, useRef } from "react";
 
+import { measureCanvas } from "../editor/canvas-host";
 import { activeLocale } from "../i18n/catalog";
 import { errorMessage } from "../i18n/messages";
 import { type DevMessageId, t } from "./messages";
@@ -63,33 +64,18 @@ function option<T extends string>(name: string, allowed: readonly T[], fallback:
   return allowed.find((candidate) => candidate === value) ?? fallback;
 }
 
-/**
- * The canvas size in device pixels. `devicePixelContentBoxSize` is exact (it accounts
- * for pixel snapping) but Safari lacks it, and Playwright's device-scale emulation
- * reports it in CSS pixels; when it disagrees with the CSS size times the ratio by more
- * than snapping can explain, the product is used instead.
- */
+/** The canvas size in device pixels, measured as the editor's canvas host does. */
 function measure(canvas: HTMLCanvasElement, entry?: ResizeObserverEntry): SpikeSize {
-  const devicePixelRatio = window.devicePixelRatio;
-  const rect = canvas.getBoundingClientRect();
-  const widthPx = Math.round(rect.width * devicePixelRatio);
-  const heightPx = Math.round(rect.height * devicePixelRatio);
   const box =
     entry !== undefined && "devicePixelContentBoxSize" in entry
       ? entry.devicePixelContentBoxSize[0]
       : undefined;
-  if (
-    box !== undefined &&
-    Math.abs(box.inlineSize - widthPx) <= SNAPPING_TOLERANCE_PX &&
-    Math.abs(box.blockSize - heightPx) <= SNAPPING_TOLERANCE_PX
-  ) {
-    return { widthPx: box.inlineSize, heightPx: box.blockSize, devicePixelRatio };
-  }
+  const {
+    devicePixelRatio,
+    pixelSize: [widthPx, heightPx],
+  } = measureCanvas(canvas.getBoundingClientRect(), window.devicePixelRatio, box);
   return { widthPx, heightPx, devicePixelRatio };
 }
-
-/** How far pixel snapping can move a device-pixel edge from CSS size × ratio. */
-const SNAPPING_TOLERANCE_PX = 2;
 
 export function RenderSpikeRoute() {
   const stage = useRef<HTMLDivElement>(null);

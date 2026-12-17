@@ -2,6 +2,7 @@
 // handshake, sends commands and queries and correlates their results, queues requests
 // made before `ready`, and reports load failures, timeouts and fatal errors.
 // `sendInput` forwards the canvas host's normalized input (SPEC-EDT-001); it has no reply.
+// `attachCanvas` moves the editor's canvas to the engine, which draws on it.
 
 import {
   type Capabilities,
@@ -24,12 +25,19 @@ import {
 import { createViewModelStores, type ViewModelStores, ViewModelSync } from "./view-models";
 
 /**
+ * A message to the engine's worker: a protocol message, or the canvas the engine
+ * draws on (SPEC-EDT-001 section 5), which the worker's adapter takes itself because
+ * an `OffscreenCanvas` is not data the bridge decodes.
+ */
+export type ToWorker = ToEngine | { kind: "attach_canvas"; canvas: OffscreenCanvas };
+
+/**
  * A channel to one engine: a worker in the browser, a fake in unit tests (TR-5).
  * `listen` is called once, before the first `send`.
  */
 export interface EngineTransport {
-  /** `transfer` lists buffers of `message` that may be moved rather than copied. */
-  send(message: ToEngine, transfer?: Transferable[]): void;
+  /** `transfer` lists objects of `message` that are moved rather than copied. */
+  send(message: ToWorker, transfer?: Transferable[]): void;
   /** `onError` reports a transport failure, such as a worker script that did not load. */
   listen(onMessage: (message: FromEngine) => void, onError: (detail: string) => void): void;
   terminate(): void;
@@ -90,7 +98,7 @@ export class EngineClient {
   #capabilities: Capabilities | null = null;
   #failure: EngineError | null = null;
   #nextId = 1;
-  #queue: ToEngine[] = [];
+  #queue: [ToWorker, Transferable[]][] = [];
   readonly #pending = new Map<number, Pending>();
   readonly #statusListeners = new Set<() => void>();
   readonly #eventHandlers: EventHandlers = { Notice: new Set(), ViewModel: new Set() };
@@ -211,6 +219,17 @@ export class EngineClient {
     this.#send({ kind: "input", event });
   }
 
+  /**
+   * Moves `canvas` to the engine, which creates its renderer on it and draws the
+   * document there (SPEC-EDT-001 section 5). Call it once per engine, with a canvas
+   * from `transferControlToOffscreen`. A renderer that cannot be created is reported
+   * as a `gpu.unavailable` notice. Dropped once the client failed or was disposed.
+   */
+  attachCanvas(canvas: OffscreenCanvas): void {
+    if (this.#status === "failed" || this.#status === "disposed") return;
+    this.#send({ kind: "attach_canvas", canvas }, [canvas]);
+  }
+
   #request(message: (id: number) => ToEngine): Promise<ResultValue> {
     if (this.#status === "failed" || this.#status === "disposed") {
       return Promise.reject(new EngineRequestError(poisoned()));
@@ -236,11 +255,11 @@ export class EngineClient {
     this.#setStatus("disposed");
   }
 
-  #send(message: ToEngine): void {
+  #send(message: ToWorker, transfer: Transferable[] = []): void {
     if (this.#status === "starting") {
-      this.#queue.push(message);
+      this.#queue.push([message, transfer]);
     } else {
-      this.#transport.send(message);
+      this.#transport.send(message, transfer);
     }
   }
 
@@ -310,7 +329,7 @@ export class EngineClient {
     this.#setStatus("ready");
     const queued = this.#queue;
     this.#queue = [];
-    for (const message of queued) this.#transport.send(message);
+    for (const [message, transfer] of queued) this.#transport.send(message, transfer);
     this.#resolveReady();
   }
 

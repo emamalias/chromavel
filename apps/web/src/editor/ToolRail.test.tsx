@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // SPEC-EDT-003 T-14 (unit half) and FR-22: the tool rail is a vertical toolbar named
 // "Tools" with a labeled toggle button per registered tool, the active one pressed; it is
-// operated by keyboard, and `H` selects the hand tool except while typing.
+// operated by keyboard, and `H` selects the hand tool except while typing. SPEC-EDT-004 T-11
+// (rail half): the creation tools' items, shortcuts and tooltips, and the tool lock toggle.
 import type { Command, EngineClient } from "@chromavel/engine-client";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,20 +10,31 @@ import { expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
 import { ServicesContext } from "../app/services";
-import { HAND_TOOL, registerAppCommands, SELECT_TOOL } from "../commands/app-commands";
+import {
+  ELLIPSE_TOOL,
+  HAND_TOOL,
+  LINE_TOOL,
+  POLYGON_TOOL,
+  RECTANGLE_TOOL,
+  registerAppCommands,
+  SELECT_TOOL,
+  STAR_TOOL,
+  TEXT_TOOL,
+} from "../commands/app-commands";
 import { handleShortcut } from "../commands/shortcuts";
 import { testContext, testServices } from "../test/services";
 import { ToolRail } from "./ToolRail";
 
-function setup(active = "test.tool.other") {
+function setup(active = "test.tool.other", tools = [HAND_TOOL, "test.tool.other"]) {
   const dispatched: Command[] = [];
   const tool = createStore(() => ({
     revision: 0,
     state: {
-      tools: [HAND_TOOL, "test.tool.other"],
+      tools,
       active,
       current: active,
       cursor: "default",
+      locked: false,
     },
   }));
   const client = {
@@ -34,6 +46,12 @@ function setup(active = "test.tool.other") {
         tool.setState({
           revision: tool.getState().revision + 1,
           state: { ...tool.getState().state, active: command.tool, current: command.tool },
+        });
+      }
+      if (command.type === "SetToolLock") {
+        tool.setState({
+          revision: tool.getState().revision + 1,
+          state: { ...tool.getState().state, locked: command.locked },
         });
       }
       return Promise.resolve({ type: "CommandOutcome", created: [] });
@@ -105,7 +123,13 @@ test("before the engine reports its tools, the rail holds an invisible stand-in"
     viewModels: {
       tool: createStore(() => ({
         revision: 0,
-        state: { tools: [] as string[], active: "", current: "", cursor: "default" as const },
+        state: {
+          tools: [] as string[],
+          active: "",
+          current: "",
+          cursor: "default" as const,
+          locked: false,
+        },
       })),
     },
   } as unknown as EngineClient;
@@ -129,4 +153,52 @@ test("V selects the select tool (SPEC-EDT-002 section 8)", () => {
     handleShortcut(event, services.commands, ctx, false, document);
   });
   expect(dispatched).toEqual([{ type: "SetTool", tool: SELECT_TOOL }]);
+});
+
+const CREATION_TOOLS: [string, string, string, string][] = [
+  [RECTANGLE_TOOL, "Rectangle", "Rectangle (R)", "r"],
+  [ELLIPSE_TOOL, "Ellipse", "Ellipse (O)", "o"],
+  [LINE_TOOL, "Line", "Line (L)", "l"],
+  [POLYGON_TOOL, "Polygon", "Polygon (Y)", "y"],
+  [STAR_TOOL, "Star", "Star (Shift+Y)", "Y"],
+  [TEXT_TOOL, "Text", "Text (T)", "t"],
+];
+
+test("spec-edt-004 t11 the creation tools have rail items and shortcuts", async () => {
+  const { dispatched, ctx, services, user } = setup(
+    SELECT_TOOL,
+    CREATION_TOOLS.map(([id]) => id),
+  );
+  await user.click(screen.getByRole("button", { name: "Before" }));
+  await user.tab();
+  for (const [index, [, name, tooltip]] of CREATION_TOOLS.entries()) {
+    if (index > 0) await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name }));
+    expect((await screen.findByRole("tooltip")).textContent).toBe(tooltip);
+  }
+  for (const [id, name, , key] of CREATION_TOOLS) {
+    const button = screen.getByRole("button", { name });
+    const event = new KeyboardEvent("keydown", {
+      key,
+      shiftKey: key === "Y",
+      bubbles: true,
+    });
+    act(() => {
+      document.body.dispatchEvent(event);
+      handleShortcut(event, services.commands, ctx, false, document);
+    });
+    expect(dispatched.at(-1)).toEqual({ type: "SetTool", tool: id });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+  }
+});
+
+test("spec-edt-004 t11 the keep-tool-active toggle sets the tool lock", async () => {
+  const { dispatched, user } = setup();
+  const lock = screen.getByRole("button", { name: "Keep tool active" });
+  expect(lock.getAttribute("aria-pressed")).toBe("false");
+  await user.click(lock);
+  expect(dispatched).toEqual([{ type: "SetToolLock", locked: true }]);
+  expect(lock.getAttribute("aria-pressed")).toBe("true");
+  await user.click(lock);
+  expect(dispatched.at(-1)).toEqual({ type: "SetToolLock", locked: false });
 });

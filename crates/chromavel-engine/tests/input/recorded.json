@@ -483,10 +483,20 @@
       "canvasSize": [800.0, 600.0]
     },
     "tool": {
-      "tools": ["chromavel.tool.select", "chromavel.tool.hand"],
+      "tools": [
+        "chromavel.tool.select",
+        "chromavel.tool.hand",
+        "chromavel.tool.rectangle",
+        "chromavel.tool.ellipse",
+        "chromavel.tool.line",
+        "chromavel.tool.polygon",
+        "chromavel.tool.star",
+        "chromavel.tool.text"
+      ],
       "active": "chromavel.tool.hand",
       "current": "chromavel.tool.hand",
-      "cursor": "grab"
+      "cursor": "grab",
+      "locked": false
     }
   }
 }

@@ -7,6 +7,7 @@
 
 #[cfg(feature = "test-hooks")]
 mod capture;
+pub mod creation;
 mod errors;
 mod files;
 mod fonts;
@@ -190,6 +191,7 @@ impl Session {
                 | Command::PanBy { .. }
                 | Command::SetPasteboard { .. }
                 | Command::SetTool { .. }
+                | Command::SetToolLock { .. }
                 | Command::Unregistered
         ) {
             // A gesture in progress ends with its interaction (SPEC-EDT-003 FR-18).
@@ -283,6 +285,10 @@ impl Session {
             Command::PanBy { delta } => self.pan_command(delta),
             Command::SetPasteboard { color } => Ok(self.set_pasteboard(color)),
             Command::SetTool { tool } => self.set_tool(&tool).map(|()| CommandOutcome::default()),
+            Command::SetToolLock { locked } => {
+                self.tools.locked = locked;
+                Ok(CommandOutcome::default())
+            }
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),

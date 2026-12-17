@@ -1,6 +1,7 @@
-//! SPEC-EDT-003 T-8 and SPEC-EDT-002 T-9, WebAssembly half: the recorded input
-//! and the selection recording replay through the WebAssembly adapter to the
-//! view-model states the native tests check. Runs in Node (`just test-wasm`).
+//! SPEC-EDT-003 T-8, SPEC-EDT-002 T-9 and SPEC-EDT-004 T-9, WebAssembly half:
+//! the recorded input, the selection recording and the creation recording
+//! replay through the WebAssembly adapter to the view-model states the native
+//! tests check. Runs in Node (`just test-wasm`).
 
 #![cfg(target_arch = "wasm32")]
 #![allow(
@@ -41,4 +42,9 @@ fn t8_recorded_input_replays_in_webassembly() {
 #[wasm_bindgen_test]
 fn t9_recorded_selection_replays_in_webassembly() {
     replay_in_webassembly(replay::SELECTION);
+}
+
+#[wasm_bindgen_test]
+fn t9_recorded_creation_replays_in_webassembly() {
+    replay_in_webassembly(replay::CREATION);
 }

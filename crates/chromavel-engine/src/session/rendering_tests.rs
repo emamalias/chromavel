@@ -283,6 +283,7 @@ fn t8_image_shows_a_placeholder_while_its_decode_is_withheld() {
                     name: "red.png".to_owned(),
                     target: None,
                     at: None,
+                    canvas: None,
                 },
             )
             .is_none()

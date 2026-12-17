@@ -2,13 +2,37 @@
 // of the editor's category rail, with one rail item (icon over caption, apps/web/DESIGN.md)
 // per tool the engine registered, in its order; the active tool's item is pressed. A button is named by the tool's message, with a tooltip that adds its shortcut,
 // and pressing it runs the tool's command; a tool without a message or command is labeled
-// with its ID and selected directly.
+// with its ID and selected directly. After the tools, the "Keep tool active" toggle sets the
+// engine's tool lock (SPEC-EDT-004 FR-7, section 8).
 
 import type { EngineClient } from "@chromavel/engine-client";
-import { Hand, type Icon, MousePointer2, ToggleButton, Toolbar } from "@chromavel/ui";
+import {
+  Circle,
+  Hand,
+  type Icon,
+  MousePointer2,
+  Pin,
+  Slash,
+  Square,
+  Star,
+  ToggleButton,
+  Toolbar,
+  Triangle,
+  Type,
+} from "@chromavel/ui";
 import { useStore } from "zustand";
 
-import { HAND_TOOL, SELECT_TOOL, toolCommands } from "../commands/app-commands";
+import {
+  ELLIPSE_TOOL,
+  HAND_TOOL,
+  LINE_TOOL,
+  POLYGON_TOOL,
+  RECTANGLE_TOOL,
+  SELECT_TOOL,
+  STAR_TOOL,
+  TEXT_TOOL,
+  toolCommands,
+} from "../commands/app-commands";
 import type { CommandContext } from "../commands/context";
 import { formatShortcut } from "../commands/shortcuts";
 import { type MessageId, t } from "../i18n/messages";
@@ -18,23 +42,32 @@ import styles from "./Editor.module.css";
 const KNOWN_TOOLS: Record<string, { name: MessageId; icon: Icon }> = {
   [SELECT_TOOL]: { name: "tool.select", icon: MousePointer2 },
   [HAND_TOOL]: { name: "tool.hand", icon: Hand },
+  [RECTANGLE_TOOL]: { name: "tool.rectangle", icon: Square },
+  [ELLIPSE_TOOL]: { name: "tool.ellipse", icon: Circle },
+  [LINE_TOOL]: { name: "tool.line", icon: Slash },
+  [POLYGON_TOOL]: { name: "tool.polygon", icon: Triangle },
+  [STAR_TOOL]: { name: "tool.star", icon: Star },
+  [TEXT_TOOL]: { name: "tool.text", icon: Type },
 };
 
 export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineClient }) {
   const tools = useStore(client.viewModels.tool, (model) => model.state.tools);
   const active = useStore(client.viewModels.tool, (model) => model.state.active);
+  const locked = useStore(client.viewModels.tool, (model) => model.state.locked);
   if (tools.length === 0) {
-    // Until the engine reports its tools: an invisible item of the same size, so that the
-    // rail does not shift when they arrive (SPEC-EDT-010 TR-2).
+    // Until the engine reports its tools: invisible items of the same size, one per known tool
+    // and the lock, so that the rail does not shift when they arrive (SPEC-EDT-010 TR-2).
     return (
       <div aria-hidden className={styles.toolsPending}>
+        {Object.entries(KNOWN_TOOLS).map(([id, { name, icon }]) => (
+          <ToggleButton key={id} label={t(name)} caption={t(name)} icon={icon} isDisabled />
+        ))}
         <ToggleButton
-          label={t("tool.select")}
-          caption={t("tool.select")}
-          icon={MousePointer2}
+          label={t("editor.tools.lock")}
+          caption={t("editor.tools.lockCaption")}
+          icon={Pin}
           isDisabled
         />
-        <ToggleButton label={t("tool.hand")} caption={t("tool.hand")} icon={Hand} isDisabled />
       </div>
     );
   }
@@ -67,6 +100,16 @@ export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineC
           />
         );
       })}
+      <ToggleButton
+        icon={Pin}
+        label={t("editor.tools.lock")}
+        caption={t("editor.tools.lockCaption")}
+        tooltip={t("editor.tools.lock")}
+        isSelected={locked}
+        onChange={(selected) => {
+          client.dispatch({ type: "SetToolLock", locked: selected }).catch(() => undefined);
+        }}
+      />
     </Toolbar>
   );
 }

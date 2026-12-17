@@ -4,8 +4,9 @@
 //! a marquee move over the same 1,000 nodes, with the selection's view model and
 //! overlay, takes under 2 ms. SPEC-EDT-002 T-28 (TR-1): dragging 20 selected
 //! nodes of the same document with the select tool, previewing the move with
-//! the view models and overlay, takes under 2 ms per move. Run by
-//! `just test-rust`.
+//! the view models and overlay, takes under 2 ms per move. SPEC-EDT-004 T-10
+//! (TR-1): drawing a rectangle on the same document, previewing it on every
+//! move, takes under 2 ms per move. Run by `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -301,4 +302,43 @@ fn t28_dragging_20_nodes_takes_under_two_milliseconds_per_move() {
         "one step"
     );
     assert!(mean < 2.0, "drag: {mean} ms per move");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_004_t10_drawing_a_shape_takes_under_two_milliseconds_per_move() {
+    let mut session = document();
+    session
+        .dispatch(Command::SetTool {
+            tool: "chromavel.tool.rectangle".to_owned(),
+        })
+        .unwrap();
+    session.set_viewport(chromavel_engine::render::Viewport::new(
+        chromavel_engine::core::Point::ORIGIN,
+        1.0,
+    ));
+    session.drain_events();
+    let steps = session.history().undo_transactions().count();
+    let moves = 1_000_u32;
+    let started = Instant::now();
+    session.handle_input(pointer(0, 0.0));
+    for index in 1..=moves {
+        session.handle_input(pointer(1, f64::from(index % 200)));
+        session.drain_events();
+    }
+    session.handle_input(pointer(2, 100.0));
+    session.drain_events();
+    let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(moves + 2);
+    println!("mean per event drawing a rectangle: {mean:.4} ms");
+    assert_eq!(
+        session.document().unwrap().node_count(),
+        1_001,
+        "one node drawn"
+    );
+    assert_eq!(
+        session.history().undo_transactions().count(),
+        steps + 1,
+        "one step"
+    );
+    assert!(mean < 2.0, "drawing: {mean} ms per move");
 }

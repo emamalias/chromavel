@@ -4,12 +4,19 @@
 export type { LucideIcon as Icon } from "lucide-react";
 export {
   ChevronDown,
+  Circle,
   Hand,
   Layers,
   MousePointer2,
   PanelLeft,
   PanelRight,
+  Pin,
   Plus,
+  Slash,
   SlidersHorizontal,
+  Square,
+  Star,
   Trash2,
+  Triangle,
+  Type,
 } from "lucide-react";

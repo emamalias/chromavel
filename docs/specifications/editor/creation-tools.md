@@ -216,12 +216,12 @@ No new error codes: imports keep SPEC-AST-001's (`asset.*`); a creation tool in 
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-0074 is split into T-0201 (steps 1 – 3), T-0202 (steps 4 – 5), T-0203 (step 6) and T-0204 (steps 7 – 8).
 
-- [ ] 1. `session::creation` with `target` and the defaults (T-1); `SetToolLock`, `Tool.locked`, `ToolContext::finish_creation`, `ReadoutKind::Length`.
-- [ ] 2. The shape tools: drag, click, `Enter`, `Escape`, modifiers, line, readouts, cursors (T-2 – T-6).
-- [ ] 3. Recorded creation script replayed natively and in WebAssembly; drawing performance in `just test-rust` (T-9, T-10).
-- [ ] 4. The text tool (T-7).
-- [ ] 5. `ImportImage` with `canvas` and the placement rule (T-8).
-- [ ] 6. UI: rail items, icons, shortcuts, lock toggle, cursors, the `length` readout; end-to-end and accessibility tests for the tools (T-11, T-12, T-14).
+- [x] 1. `session::creation` with `target` and the defaults (T-1); `SetToolLock`, `Tool.locked`, `ToolContext::finish_creation`, `ReadoutKind::Length`.
+- [x] 2. The shape tools: drag, click, `Enter`, `Escape`, modifiers, line, readouts, cursors (T-2 – T-6).
+- [x] 3. Recorded creation script replayed natively and in WebAssembly; drawing performance in `just test-rust` (T-9, T-10).
+- [x] 4. The text tool (T-7).
+- [x] 5. `ImportImage` with `canvas` and the placement rule (T-8).
+- [x] 6. UI: rail items, icons, shortcuts, lock toggle, cursors, the `length` readout; end-to-end and accessibility tests for the tools (T-11, T-12, T-14).
 - [ ] 7. UI: "Place image…", drop with cascade, paste, messages, busy indicator; end-to-end tests (T-11, T-13).
 - [ ] 8. Verify the acceptance criteria; update statuses, the feature inventory and the limitations.
 
@@ -241,3 +241,6 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-
 | Date | Change |
 | --- | --- |
 | 2026-12-17 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0061): six creation tools, the target and order rules shared with `ImportImage`, tool lock, keyboard placement with `Enter`, image placement by picker, drop with cascade and paste, messages; open questions 1 – 5 resolved; checklist mapped to T-0201 – T-0204 |
+| 2026-12-17 | Steps 1 – 3 done (T-0201): `session::creation` (`target`, `local_transform`, `node`, `default_shape`, `default_text`); `SetToolLock` and the `Tool` view model's `locked`; `ToolContext::finish_creation` and `ToolContext::activate_default_tool`; `ShapeTool` for the five shapes (`session/tools/create.rs`), registered after the hand; `ReadoutKind::Length` (its text in the editor's catalog, so that the readout stays exhaustive). T-1 in `session/creation/tests.rs`, T-2 – T-6 in `session/tools/create/tests.rs`, T-9 as `tests/input/creation.json` natively and in WebAssembly, T-10 in `tests/input_perf.rs`: 0.09 ms per drawing move on 1,000 nodes, natively in release |
+| 2026-12-17 | Steps 4 and 5 done (T-0202): `ShapeTool` becomes `CreationTool` with `CreationKind::Text` (`chromavel.tool.text`, `text` cursor): a click places auto-width text at the click, a drag fixed-width text at the dragged rectangle's top left corner, `Enter` centers the laid-out box at the canvas center; `ImportImage.canvas`, and the target and order of FR-2 and FR-3 for imports with a point (SPEC-AST-001 FR-9 extended). T-7 in `session/tools/create/tests.rs`, T-8 in `session/import_tests.rs` |
+| 2026-12-17 | Step 6 done (T-0203): the rail's creation tools with icons, names and the shortcuts `R`, `O`, `L`, `Y`, `Shift`+`Y` and `T`; the "Keep tool active" toggle after the tools; the rail scrolls in a short window; the `length` readout. T-11 in `ToolRail.test.tsx` and `selection-announcer.test.ts`, T-12 and T-14 in `e2e/creation.spec.ts` |

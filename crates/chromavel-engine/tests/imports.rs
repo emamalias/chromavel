@@ -99,6 +99,7 @@ fn import(bytes: Vec<u8>, name: &str) -> Command {
         name: name.to_owned(),
         target: None,
         at: None,
+        canvas: None,
     }
 }
 

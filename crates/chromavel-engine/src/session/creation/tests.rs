@@ -162,6 +162,6 @@ fn defaults_follow_fr_16_and_fr_19() {
     assert!(line.fill().is_none());
     assert!((line.stroke().unwrap().width() - 1.0).abs() < f64::EPSILON);
     let text = default_text(chromavel_core::TextBoxMode::AutoWidth);
-    assert_eq!(text.content(), PLACEHOLDER_TEXT);
+    assert_eq!(text.content(), "", "edited at once (SPEC-TYP-002 FR-6)");
     assert_eq!(text.style().family(), "Inter");
 }

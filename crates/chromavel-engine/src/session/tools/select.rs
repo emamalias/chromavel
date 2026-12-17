@@ -194,6 +194,9 @@ pub struct SelectTool {
     hover_at: Option<Point>,
     /// The node a click there would select (FR-14).
     hover: Option<NodeId>,
+    /// The selection before the first press of the latest click sequence
+    /// (SPEC-TYP-002 FR-4).
+    before_clicks: Vec<NodeId>,
 }
 
 impl SelectTool {
@@ -234,9 +237,20 @@ impl SelectTool {
         position: Point,
         modifiers: Modifiers,
         clicks: u32,
+        before_clicks: &[NodeId],
     ) -> OnClick {
         let plain = !modifiers.shift && !modifiers.alt && !modifiers.command;
         if plain && clicks >= 2 {
+            // SPEC-TYP-002 FR-4: a double-click on the text node that was the
+            // only one selected before the clicks edits it.
+            if let [text] = *before_clicks
+                && ctx.view().selection == [text]
+                && Self::target(ctx, position, false) == Some(text)
+                && ctx.text_editable(text)
+                && ctx.begin_text_edit_at(text, position, clicks)
+            {
+                return OnClick::Nothing;
+            }
             if let Some(child) = Self::enter(ctx, position) {
                 ctx.select(&[child], SelectMode::Replace);
                 return OnClick::Nothing;
@@ -643,6 +657,16 @@ impl SelectTool {
             "Escape" => selection::escape(doc, view.selection),
             "Tab" => selection::sibling(doc, view.selection, !modifiers.shift),
             "Enter" if modifiers.shift => selection::parents(doc, view.selection),
+            // SPEC-TYP-002 FR-5: a single text node is edited, all selected.
+            "Enter"
+                if !modifiers.alt
+                    && !modifiers.command
+                    && matches!(view.selection, [id] if ctx.text_editable(*id)) =>
+            {
+                let id = view.selection[0];
+                ctx.begin_text_edit(id, 0, usize::MAX);
+                return;
+            }
             "Enter" => selection::children(doc, view.selection),
             _ => return,
         };
@@ -673,6 +697,9 @@ impl Tool for SelectTool {
                 self.hover = None;
                 self.hover_at = None;
                 let base = ctx.view().selection.to_vec();
+                if *click_count <= 1 {
+                    self.before_clicks.clone_from(&base);
+                }
                 let tolerance = if *pointer_type == PointerType::Mouse {
                     HANDLE_HIT.0
                 } else {
@@ -690,7 +717,13 @@ impl Tool for SelectTool {
                     return;
                 }
                 let target = Self::target(ctx, *position, modifiers.command);
-                let action = Self::press(ctx, *position, *modifiers, *click_count);
+                let action = Self::press(
+                    ctx,
+                    *position,
+                    *modifiers,
+                    *click_count,
+                    &self.before_clicks,
+                );
                 self.pressed = Some(Pressed {
                     action,
                     empty: target.is_none(),
@@ -801,7 +834,10 @@ impl Tool for SelectTool {
             } => {
                 if !self.nudge(ctx, key, *modifiers) {
                     self.end_nudge(ctx);
-                    Self::key(ctx, key, *modifiers);
+                    // Selection keys wait for the gesture in progress to end.
+                    if self.gesture.is_none() && self.marquee.is_none() {
+                        Self::key(ctx, key, *modifiers);
+                    }
                 }
             }
             ToolInput::Press { .. } | ToolInput::Key { .. } => {}

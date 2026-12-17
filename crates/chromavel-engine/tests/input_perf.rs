@@ -6,7 +6,9 @@
 //! nodes of the same document with the select tool, previewing the move with
 //! the view models and overlay, takes under 2 ms per move. SPEC-EDT-004 T-10
 //! (TR-1): drawing a rectangle on the same document, previewing it on every
-//! move, takes under 2 ms per move. Run by `just test-rust`.
+//! move, takes under 2 ms per move. SPEC-TYP-002 T-11 (TR-1): typing into a
+//! 2,000-character text node, with layout, view models and overlay, takes
+//! under 8 ms per `TextInput`. Run by `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -341,4 +343,87 @@ fn spec_edt_004_t10_drawing_a_shape_takes_under_two_milliseconds_per_move() {
         "one step"
     );
     assert!(mean < 2.0, "drawing: {mean} ms per move");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_typ_002_t11_typing_into_2000_characters_takes_under_eight_milliseconds() {
+    use chromavel_engine::core::{TextBoxMode, TextData, TextStyle};
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    let artboard = session
+        .dispatch(Command::NewDocument {
+            name: "Typing".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [1000.0, 4000.0],
+            background: None,
+        })
+        .unwrap()
+        .created[0];
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [800.0, 600.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [800, 600],
+        })
+        .unwrap();
+    let words = [
+        "design", "photo", "layer", "text", "canvas", "colour", "shape",
+    ];
+    let mut content = String::new();
+    for word in words.iter().cycle() {
+        if content.len() >= 2_000 {
+            break;
+        }
+        content.push_str(word);
+        content.push(' ');
+    }
+    content.truncate(2_000);
+    let id = session
+        .dispatch(Command::InsertNode {
+            node: NewNode {
+                name: "Body".to_owned(),
+                transform: [1.0, 0.0, 0.0, 1.0, 20.0, 20.0],
+                opacity: 1.0,
+                blend_mode: BlendMode::Normal,
+                visible: true,
+                locked: false,
+                kind: NodeKind::Text(
+                    TextData::new(content, TextStyle::new("Inter").with_size(16.0))
+                        .with_box_mode(TextBoxMode::FixedWidth { width: 600.0 }),
+                ),
+                extensions: ExtensionMap::new(),
+            },
+            parent: ParentRef::Node(artboard),
+            index: None,
+        })
+        .unwrap()
+        .created[0];
+    chromavel_engine::host::LocalHost::default().run(&mut session);
+    session
+        .dispatch(Command::BeginTextEdit {
+            id,
+            range: Some([1_000, 1_000]),
+        })
+        .unwrap();
+    session.drain_events();
+    let keys = 500_u32;
+    let started = Instant::now();
+    for index in 0..keys {
+        let text = if index % 6 == 5 { " " } else { "a" };
+        session.handle_input_at(
+            InputEvent::TextInput {
+                text: text.to_owned(),
+            },
+            Some(f64::from(index) * 80.0),
+        );
+        session.drain_events();
+    }
+    let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(keys);
+    println!("mean per TextInput on 2,000 characters: {mean:.4} ms");
+    let NodeKind::Text(text) = session.document().unwrap().node(id).unwrap().kind() else {
+        unreachable!("a text node");
+    };
+    assert_eq!(text.content().len(), 2_500);
+    assert!(mean < 8.0, "typing: {mean} ms per TextInput");
 }

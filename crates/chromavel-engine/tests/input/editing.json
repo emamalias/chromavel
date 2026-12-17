@@ -1,0 +1,250 @@
+{
+  "description": "SPEC-TYP-002 T-10: text placed with the text tool and typed in bursts, a composition committed, Shift-arrows, a deletion, Home and Shift-End, and Undo while editing, through the bridge.",
+  "messages": [
+    {
+      "kind": "init",
+      "protocol": 1,
+      "config": {}
+    },
+    {
+      "kind": "command",
+      "id": 1,
+      "command": {
+        "type": "NewDocument",
+        "name": "Editing",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [1000, 1000]
+      },
+      "bind": "artboard"
+    },
+    {
+      "kind": "command",
+      "id": 2,
+      "command": {
+        "type": "SetCanvasSize",
+        "size": [800, 600],
+        "devicePixelRatio": 1,
+        "pixelSize": [800, 600]
+      }
+    },
+    {
+      "kind": "command",
+      "id": 3,
+      "command": {
+        "type": "SetTool",
+        "tool": "chromavel.tool.text"
+      }
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [200, 200],
+        "pointerType": "Mouse",
+        "buttons": 0
+      },
+      "time": 2016
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [200, 200],
+        "pointerType": "Mouse",
+        "buttons": 1,
+        "button": "Primary"
+      },
+      "time": 2032
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [200, 200],
+        "pointerType": "Mouse",
+        "buttons": 0,
+        "button": "Primary"
+      },
+      "time": 2048
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": "H"
+      },
+      "time": 2064
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": "e"
+      },
+      "time": 2080
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": "l"
+      },
+      "time": 2096
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": "l"
+      },
+      "time": 2112
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": "o"
+      },
+      "time": 2128
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": " "
+      },
+      "time": 3628
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "Composition",
+        "text": "´"
+      },
+      "time": 3644
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "Composition",
+        "text": "´e"
+      },
+      "time": 3660
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "CompositionEnd",
+        "text": "é"
+      },
+      "time": 3676
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "ArrowLeft",
+        "code": "ArrowLeft",
+        "modifiers": {
+          "shift": true
+        }
+      },
+      "time": 3692
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "ArrowLeft",
+        "code": "ArrowLeft",
+        "modifiers": {
+          "shift": true
+        }
+      },
+      "time": 3708
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextDelete",
+        "unit": "grapheme",
+        "forward": false
+      },
+      "time": 3724
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "TextInput",
+        "text": "world"
+      },
+      "time": 3740
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "Home",
+        "code": "Home"
+      },
+      "time": 3756
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "End",
+        "code": "End",
+        "modifiers": {
+          "shift": true
+        }
+      },
+      "time": 3772
+    },
+    {
+      "kind": "command",
+      "id": 4,
+      "command": {
+        "type": "Undo"
+      }
+    }
+  ],
+  "expect": {
+    "selection": {
+      "bounds": {
+        "height": 32.0,
+        "width": 0.0,
+        "x": 103.17460317460313,
+        "y": 301.58730158730157
+      },
+      "count": 1
+    },
+    "tool": {
+      "active": "chromavel.tool.select",
+      "current": "chromavel.tool.select",
+      "cursor": "default",
+      "locked": false,
+      "textInput": {
+        "anchor": 5,
+        "caret": [200.00000000000003, 200.00000000000003, 1.0, 16.127999999999986],
+        "content": "Hello",
+        "focus": 5,
+        "name": "Text 1"
+      },
+      "tools": [
+        "chromavel.tool.select",
+        "chromavel.tool.hand",
+        "chromavel.tool.rectangle",
+        "chromavel.tool.ellipse",
+        "chromavel.tool.line",
+        "chromavel.tool.polygon",
+        "chromavel.tool.star",
+        "chromavel.tool.text"
+      ]
+    }
+  }
+}

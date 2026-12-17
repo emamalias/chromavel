@@ -48,3 +48,8 @@ fn t9_recorded_selection_replays_in_webassembly() {
 fn t9_recorded_creation_replays_in_webassembly() {
     replay_in_webassembly(replay::CREATION);
 }
+
+#[wasm_bindgen_test]
+fn t10_recorded_editing_replays_in_webassembly() {
+    replay_in_webassembly(replay::EDITING);
+}

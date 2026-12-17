@@ -13,7 +13,7 @@
 
 The tools that add content to the canvas: rectangle, ellipse, line, polygon and star by dragging or clicking; text boxes by clicking (auto-width) or dragging (fixed width); and images from a file picker, by dropping files on the canvas, or by pasting. Each is a [SPEC-EDT-003](tool-system.md) tool or an existing command (`ImportImage`, [SPEC-AST-001](../assets/local-asset-store.md)): the engine decides where a new node goes and what it looks like, and the UI only forwards input and files. Creation is the first step of journey [J1](../../product/user-journeys.md#j1--first-design-from-a-blank-canvas).
 
-Out of scope: typing into the placed text box (SPEC-TYP-002, M3.6; until then a placed text box holds placeholder text, [KL-29](../../tasks/known-limitations.md#kl-29--placed-text-holds-placeholder-text)); changing the style of new nodes and remembering it per tool (the properties panel, SPEC-EDT-006, M3.8; until then new nodes use fixed defaults); paths and the pen tool (M5.2); pasting anything other than image files, and copying (SPEC-EDT-008, M3.10); the asset library panel (M6.4); snapping while drawing (M3.13).
+Out of scope: typing into the placed text box ([SPEC-TYP-002](../typography/text-editing.md), M3.6, which edits a placed text box at once); changing the style of new nodes and remembering it per tool (the properties panel, SPEC-EDT-006, M3.8; until then new nodes use fixed defaults); paths and the pen tool (M5.2); pasting anything other than image files, and copying (SPEC-EDT-008, M3.10); the asset library panel (M6.4); snapping while drawing (M3.13).
 
 ## 2. User stories
 
@@ -62,7 +62,7 @@ Positions are canvas CSS pixels unless stated otherwise; sizes of nodes are page
 | --- | --- |
 | FR-17 | **Click.** A click with the text tool must create an auto-width text node whose box's top left corner is at the click. |
 | FR-18 | **Drag.** A drag with the text tool must create a fixed-width text node whose width is the drag's horizontal extent (at least 1 unit) and whose box's top left corner is the top left corner of the dragged rectangle; its height follows its content. `Shift` and `Alt` have no effect. |
-| FR-19 | **Defaults.** A new text node must hold the placeholder content `Text`, in the bundled default family (Inter), regular, 32 units, black, start-aligned; its base name is "Text". (M3.6 starts editing at once and removes an empty node on exit; the placeholder goes then.) |
+| FR-19 | **Defaults.** A new text node must be empty, in the bundled default family (Inter), regular, 32 units, black, start-aligned; its base name is "Text". Editing starts at once and an empty node is removed when it ends ([SPEC-TYP-002](../typography/text-editing.md) FR-6, FR-10). |
 
 ### Images
 
@@ -146,7 +146,7 @@ No new error codes: imports keep SPEC-AST-001's (`asset.*`); a creation tool in 
 - **Readout:** `length` shown as length and angle ("120 · 45°"), next to the pointer, hidden from assistive technology like the others.
 - **Messages:** import failures and downscaling as toasts in the existing toast region (FR-24); the busy state of FR-25 in the status bar, with a polite live-region text "Placing images…".
 - **Announcements:** creation changes the selection, which the selection announcer already announces (SPEC-EDT-002 FR-16).
-- **Localization:** tool names, menu entries, the lock toggle, the readout format, messages and the busy text are in the message catalog. Node names and the placeholder text are document data and stay as the engine writes them (KL-29).
+- **Localization:** tool names, menu entries, the lock toggle, the readout format, messages and the busy text are in the message catalog. Node names are document data and stay as the engine writes them.
 
 ## 9. Edge cases
 
@@ -245,3 +245,4 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-
 | 2026-12-17 | Steps 4 and 5 done (T-0202): `ShapeTool` becomes `CreationTool` with `CreationKind::Text` (`chromavel.tool.text`, `text` cursor): a click places auto-width text at the click, a drag fixed-width text at the dragged rectangle's top left corner, `Enter` centers the laid-out box at the canvas center; `ImportImage.canvas`, and the target and order of FR-2 and FR-3 for imports with a point (SPEC-AST-001 FR-9 extended). T-7 in `session/tools/create/tests.rs`, T-8 in `session/import_tests.rs` |
 | 2026-12-17 | Step 6 done (T-0203): the rail's creation tools with icons, names and the shortcuts `R`, `O`, `L`, `Y`, `Shift`+`Y` and `T`; the "Keep tool active" toggle after the tools; the rail scrolls in a short window; the `length` readout. T-11 in `ToolRail.test.tsx` and `selection-announcer.test.ts`, T-12 and T-14 in `e2e/creation.spec.ts` |
 | 2026-12-18 | Steps 7 and 8 done (T-0204): "Place image…" in the File menu (`Mod`+`Shift`+`K`) and the rail's "Image" item; drop with the 24 CSS px cascade, counted per file submitted, so a failing file keeps its place; paste of image files outside text fields; a toast per failed file and per downscaled image; "Placing images…" in the status bar after 300 ms. T-11 in `place-images.test.ts` and `ToolRail.test.tsx`, T-13 in `e2e/creation.spec.ts` in Chromium and Firefox (paste in Chromium only: the other browsers do not give a script-made clipboard's files to the page; not in WebKit, whose test sessions have no OPFS, KL-22). Acceptance criteria verified: one undo step (T-4, T-12), selection and return to select (T-5, T-12, T-14), drop position inside the artboard (T-13), shortcuts and `Enter` (T-14), messages (T-11, T-13), drawing time 0.09 ms per move (T-10) and a 9,000 × 2,000 PNG placed with the busy indicator shown while the editor kept rendering (T-13). Status Implemented |
+| 2026-12-18 | FR-19 changed by SPEC-TYP-002 (T-0208): a new text node is empty and edited at once; T-7 expects the empty content, editing after placement, and the creation recorded with the first edit; KL-29 lifted |

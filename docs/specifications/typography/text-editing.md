@@ -291,8 +291,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-
 - [x] 2. Insertion, deletion, keys, words and vertical movement with `TextLayout::line_of` and `SessionConfig.applePlatform` (T-2, T-3).
 - [x] 3. Composition and bursts through the editor's interaction; undo and redo while editing; style changes (T-4, T-5, T-9).
 - [x] 4. The overlay with `OverlayItem::Quad`; the cursor (T-8).
-- [ ] 5. Entering by double-click, `Enter`, placement (empty text nodes, SPEC-EDT-004 FR-19) and the text tool on text; pointer caret and selection; pressing outside (T-7).
-- [ ] 6. A recorded editing script natively and in WebAssembly; the typing time (T-10, T-11).
+- [x] 5. Entering by double-click, `Enter`, placement (empty text nodes, SPEC-EDT-004 FR-19) and the text tool on text; pointer caret and selection; pressing outside (T-7).
+- [x] 6. A recorded editing script natively and in WebAssembly; the typing time (T-10, T-11).
 - [ ] 7. The text-input proxy in the canvas host: mirror, `beforeinput`, composition, keys, clipboard, focus (T-12).
 - [ ] 8. End-to-end, IME, accessibility and latency tests in the three browsers; ADR-025 accepted and OQ-23 closed (T-13 – T-16).
 - [ ] 9. The manual IME matrix (T-17); verify the acceptance criteria; update statuses, the feature inventory and the limitations.
@@ -314,3 +314,4 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-
 | --- | --- |
 | 2026-12-18 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0062): the session's text editor with entering, leaving, typing, deletion, platform keys, composition, bursts and the overlay; the hidden `textarea` proxy (ADR-025, Proposed); open questions 1 – 5 resolved; checklist mapped to T-0207 – T-0209 |
 | 2026-12-18 | Steps 1 – 4 done (T-0207): the editor in `session::text_edit`, `chromavel_text::edit`, `TextLayout::line_of` and `OverlayItem::Quad`, with T-1 – T-6, T-8 and T-9 as session tests |
+| 2026-12-18 | Steps 5 and 6 done (T-0208): `ToolContext::finish_text_creation`, `text_editable`, `begin_text_edit` and `begin_text_edit_at`; the select tool edits on a double-click on the text node selected before the clicks and on `Enter`, and its selection keys wait for a gesture to end; the text tool places empty text edited at once and edits text it clicks; SPEC-EDT-004 FR-19 changed (KL-29 lifted). T-7 in `session/text_edit/tests.rs`, T-10 as `tests/input/editing.json` natively and in WebAssembly, T-11 in `tests/input_perf.rs`: 0.58 ms per `TextInput` on 2,000 characters, natively in release |

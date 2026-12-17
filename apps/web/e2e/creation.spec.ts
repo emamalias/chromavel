@@ -89,6 +89,17 @@ test("t12 each creation tool draws, selects the new node and returns to select",
     await expect.poll(async () => (await rows(page)).length).toBe(count);
   }
 
+  // The placed text box is empty and edited at once (SPEC-TYP-002 FR-6), and an empty box
+  // is removed when editing ends; typing arrives with the text-input proxy (T-0209), so the
+  // test gives it content by command.
+  const [text] = await selected(page);
+  if (text === undefined) throw new Error("no text selected");
+  await page.evaluate(
+    (id) =>
+      window.chromavelTestHooks?.dispatch({ type: "EditText", id, range: [0, 0], insert: "Text" }),
+    text,
+  );
+
   // Enter places at the canvas center; Undo removes it in one step.
   await page.getByRole("application", { name: "Canvas" }).focus();
   await page.keyboard.press("r");

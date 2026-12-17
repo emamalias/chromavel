@@ -80,3 +80,25 @@ fn t9_recorded_creation_replays_identically() {
         "a notice was sent: {first:?}"
     );
 }
+
+/// SPEC-TYP-002 T-10: the editing recording replays identically, natively.
+#[test]
+fn t10_recorded_editing_replays_identically() {
+    let replay_editing = || {
+        let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+        replay::replay_recording(replay::EDITING, &mut |message: Value| {
+            let message: ToEngine = serde_json::from_value(message).unwrap();
+            bridge
+                .handle(message)
+                .into_iter()
+                .map(|reply| serde_json::to_value(reply).unwrap())
+                .collect()
+        })
+    };
+    let first = replay_editing();
+    assert_eq!(first, replay_editing());
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}

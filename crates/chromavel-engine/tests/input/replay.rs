@@ -7,7 +7,7 @@
 //! first node its outcome created is then substituted for the string
 //! `"$<bind>"` in later messages, since node IDs are random in WebAssembly.
 //! The `Selection` model is compared by its count and bounds for the same
-//! reason. [`replay_recording`] sends every message, then asks for each
+//! reason, and the `Tool` model's `textInput` without its node. [`replay_recording`] sends every message, then asks for each
 //! expected model, and returns every reply in order; it panics if a model
 //! differs from `expect`.
 //!
@@ -35,6 +35,9 @@ pub const SELECTION: &str = include_str!("selection.json");
 /// The creation recording of SPEC-EDT-004 T-9.
 pub const CREATION: &str = include_str!("creation.json");
 
+/// The editing recording of SPEC-TYP-002 T-10.
+pub const EDITING: &str = include_str!("editing.json");
+
 /// Replaces every string `"$name"` bound in `bindings`.
 fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
     match value {
@@ -58,6 +61,12 @@ fn comparable(model: &str, state: &Value) -> Value {
             "count": state["ids"].as_array().map_or(0, Vec::len),
             "bounds": state["bounds"],
         })
+    } else if model == "tool" && state["textInput"].is_object() {
+        let mut state = state.clone();
+        if let Some(text_input) = state["textInput"].as_object_mut() {
+            text_input.remove("node");
+        }
+        state
     } else {
         state.clone()
     }

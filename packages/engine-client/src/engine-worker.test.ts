@@ -1,8 +1,8 @@
 // Worker side of the bridge (SPEC-ENG-003 section 5, edge cases): load failure, ordered
 // handling while the module loads, a trap turned into `fatal` `engine.panic`, and a
-// poisoned session that never calls the module again. The real module is exercised
-// in the browser by T-11 and T-12.
-import { expect, test } from "vitest";
+// poisoned session that never calls the module again; and the canvas and frame loop of
+// SPEC-EDT-001 section 5. The real module is exercised in the browser by T-11 and T-12.
+import { afterEach, expect, test, vi } from "vitest";
 
 import { type EngineModule, serveEngine, type WorkerScope } from "./engine-worker";
 import type { FromEngine } from "./generated/protocol";
@@ -10,6 +10,8 @@ import type { FromEngine } from "./generated/protocol";
 class FakeScope implements WorkerScope {
   readonly posted: FromEngine[] = [];
   #listener: (event: MessageEvent) => void = () => undefined;
+  /** Animation-frame callbacks not yet run. */
+  frames: (() => void)[] = [];
 
   postMessage(message: FromEngine): void {
     this.posted.push(message);
@@ -22,10 +24,42 @@ class FakeScope implements WorkerScope {
   deliver(data: unknown): void {
     this.#listener(new MessageEvent("message", { data }));
   }
+
+  requestAnimationFrame(callback: () => void): void {
+    this.frames.push(callback);
+  }
+
+  /** Runs the animation-frame callbacks requested so far. */
+  runFrames(): void {
+    const frames = this.frames;
+    this.frames = [];
+    for (const frame of frames) frame();
+  }
 }
 
+/** What the fake bridge's canvas and frame calls did, and its frame requester. */
+interface FakeCanvasCalls {
+  attached: unknown[];
+  frames: number;
+  requestFrame: () => void;
+  /** When set, `renderFrame` rejects as a trap does. */
+  trapFrame: boolean;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 /** A module whose bridge answers every message and panics on `{ panic: true }`. */
-function fakeModule(calls: unknown[]): EngineModule {
+function fakeModule(
+  calls: unknown[],
+  canvas: FakeCanvasCalls = {
+    attached: [],
+    frames: 0,
+    requestFrame: () => undefined,
+    trapFrame: false,
+  },
+): EngineModule {
   let report: (message: string) => void = () => undefined;
   return {
     setPanicReporter(reporter) {
@@ -47,8 +81,41 @@ function fakeModule(calls: unknown[]): EngineModule {
           },
         ];
       },
+      attachCanvas(offscreen) {
+        canvas.attached.push(offscreen);
+        return Promise.resolve([
+          {
+            kind: "event",
+            event: { type: "Notice", notice: { code: "attached", severity: "info" } },
+          },
+        ]);
+      },
+      renderFrame() {
+        canvas.frames += 1;
+        if (canvas.trapFrame) {
+          report("panicked at canvas.rs");
+          return Promise.reject(new WebAssembly.RuntimeError("unreachable"));
+        }
+        return Promise.resolve([
+          { kind: "event", event: { type: "Notice", notice: { code: "frame", severity: "info" } } },
+        ]);
+      },
+      setFrameRequester(callback) {
+        canvas.requestFrame = callback;
+      },
     }),
   };
+}
+
+function canvasCalls(): FakeCanvasCalls {
+  return { attached: [], frames: 0, requestFrame: () => undefined, trapFrame: false };
+}
+
+/** The notice codes of `posted`, in order. */
+function notices(posted: FromEngine[]): string[] {
+  return posted.flatMap((reply) =>
+    reply.kind === "event" && reply.event.type === "Notice" ? [reply.event.notice.code] : [],
+  );
 }
 
 /** Lets queued promise callbacks run. */
@@ -153,4 +220,64 @@ test("a trap posts fatal engine.panic with the panic message and poisons the ses
       error: { code: "bridge.session_poisoned", severity: "error" },
     },
   ]);
+});
+
+test("frame requests become one animation frame, drawn in the message queue", async () => {
+  const scope = new FakeScope();
+  const canvas = canvasCalls();
+  serveEngine(scope, () => Promise.resolve(fakeModule([], canvas)));
+  await settle();
+  canvas.requestFrame();
+  canvas.requestFrame();
+  expect(scope.frames).toHaveLength(1);
+
+  scope.runFrames();
+  await settle();
+  expect(canvas.frames).toBe(1);
+  expect(notices(scope.posted)).toEqual(["frame"]);
+
+  // A request after the frame ran asks for another.
+  canvas.requestFrame();
+  expect(scope.frames).toHaveLength(1);
+});
+
+test("an attach_canvas message hands its OffscreenCanvas to the bridge", async () => {
+  class FakeOffscreenCanvas {
+    readonly width = 1;
+  }
+  vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
+  const scope = new FakeScope();
+  const calls: unknown[] = [];
+  const canvas = canvasCalls();
+  serveEngine(scope, () => Promise.resolve(fakeModule(calls, canvas)));
+  const offscreen = new FakeOffscreenCanvas();
+  scope.deliver({ kind: "attach_canvas", canvas: offscreen });
+  // Without a canvas the message is the bridge's to answer as malformed.
+  scope.deliver({ kind: "attach_canvas", canvas: {} });
+  await settle();
+  expect(canvas.attached).toEqual([offscreen]);
+  expect(calls).toEqual([{ kind: "attach_canvas", canvas: {} }]);
+  expect(notices(scope.posted)).toEqual(["attached"]);
+});
+
+test("a trap while drawing a frame posts fatal engine.panic", async () => {
+  const scope = new FakeScope();
+  const canvas = canvasCalls();
+  canvas.trapFrame = true;
+  serveEngine(scope, () => Promise.resolve(fakeModule([], canvas)));
+  await settle();
+  canvas.requestFrame();
+  scope.runFrames();
+  await settle();
+  expect(scope.posted).toEqual([
+    {
+      kind: "fatal",
+      error: { code: "engine.panic", severity: "fatal", debug: "panicked at canvas.rs" },
+    },
+  ]);
+  // Nothing is drawn after the session is poisoned.
+  canvas.requestFrame();
+  scope.runFrames();
+  await settle();
+  expect(canvas.frames).toBe(1);
 });

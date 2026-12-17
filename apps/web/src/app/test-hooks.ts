@@ -16,7 +16,10 @@ import {
   type SelectionState,
   type ViewModelPatch,
   ViewModelSync,
+  type ViewportState,
 } from "@chromavel/engine-client";
+
+import { canvasBackingSize } from "../editor/canvas-host";
 
 /** The state of each view-model store, named as in the shared script. */
 export interface StoreStates {
@@ -41,6 +44,10 @@ export interface TestHooks {
   stores(): StoreStates;
   /** The `ViewModel` patches received since the last call. */
   takePatches(): ViewModelPatch[];
+  /** The viewport store (SPEC-EDT-001). */
+  viewport(): ViewportState;
+  /** The canvas's device-pixel size last sent to the engine; `null` before (T-8). */
+  canvasBackingSize(): [number, number] | null;
   timeLayerSnapshot(): Promise<SnapshotTiming>;
   /** The job worker and its OPFS asset store (SPEC-AST-001). */
   assets: {
@@ -100,6 +107,8 @@ export function installTestHooks(client: EngineClient, jobs: JobHost | null): vo
           History: stores.history.getState().state,
           DocumentInfo: stores.documentInfo.getState().state,
         }),
+        viewport: () => stores.viewport.getState().state,
+        canvasBackingSize,
         takePatches: () => {
           const taken = patches;
           patches = [];

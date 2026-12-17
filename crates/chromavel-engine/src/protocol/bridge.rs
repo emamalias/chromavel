@@ -52,7 +52,6 @@ impl Bridge {
     /// Only on `Query::DebugPanic`, which exists with the `test-hooks` feature and
     /// is honoured in sessions started with [`SessionConfig::debug`].
     pub fn handle(&mut self, message: ToEngine) -> Vec<FromEngine> {
-        let mut replies = Vec::new();
         let result = match message {
             ToEngine::Init { protocol, config } => Some(self.init(protocol, config)),
             ToEngine::Command { id, command } => self.command(id, *command),
@@ -74,34 +73,27 @@ impl Bridge {
                 None
             }
         };
-        if let State::Ready(session) = &mut self.state {
-            // Events caused by a command go before its result (FR-4).
-            replies.extend(
-                session
-                    .drain_events()
-                    .into_iter()
-                    .map(|event| FromEngine::Event { event }),
-            );
-            replies.extend(result);
-            replies.extend(
-                session
-                    .take_completed()
-                    .into_iter()
-                    .map(|(ticket, outcome)| match outcome {
-                        Ok(outcome) => FromEngine::ok(RequestId(ticket), outcome),
-                        Err(error) => FromEngine::err(RequestId(ticket), error),
-                    }),
-            );
-            replies.extend(
-                session
-                    .take_host_requests()
-                    .into_iter()
-                    .map(|(id, request)| FromEngine::HostRequest { id, request }),
-            );
-        } else {
-            replies.extend(result);
+        match &mut self.state {
+            State::Ready(session) => outgoing(session, result),
+            State::AwaitingInit(_) | State::Closed => result.into_iter().collect(),
         }
-        replies
+    }
+
+    /// Runs `f` on the session and returns its value with the messages to
+    /// send, as [`Self::handle`] does for a message: for host calls that are
+    /// not protocol messages, such as attaching a renderer and drawing a frame
+    /// (SPEC-EDT-001 section 5). `None` before `init` and after the session ended.
+    pub fn with_session<R>(
+        &mut self,
+        f: impl FnOnce(&mut Session) -> R,
+    ) -> Option<(R, Vec<FromEngine>)> {
+        match &mut self.state {
+            State::Ready(session) => {
+                let value = f(session);
+                Some((value, outgoing(session, None)))
+            }
+            State::AwaitingInit(_) | State::Closed => None,
+        }
     }
 
     /// The answer to a message that failed to decode: a failed result if the host
@@ -164,6 +156,35 @@ impl Bridge {
             State::Closed => FromEngine::err(id, poisoned()),
         }
     }
+}
+
+/// The messages to send after the session handled something: its events,
+/// then `result`, then the results completed by host replies, then its host
+/// requests.
+fn outgoing(session: &mut Session, result: Option<FromEngine>) -> Vec<FromEngine> {
+    let mut replies: Vec<FromEngine> = session
+        .drain_events()
+        .into_iter()
+        .map(|event| FromEngine::Event { event })
+        .collect();
+    // Events caused by a command go before its result (FR-4).
+    replies.extend(result);
+    replies.extend(
+        session
+            .take_completed()
+            .into_iter()
+            .map(|(ticket, outcome)| match outcome {
+                Ok(outcome) => FromEngine::ok(RequestId(ticket), outcome),
+                Err(error) => FromEngine::err(RequestId(ticket), error),
+            }),
+    );
+    replies.extend(
+        session
+            .take_host_requests()
+            .into_iter()
+            .map(|(id, request)| FromEngine::HostRequest { id, request }),
+    );
+    replies
 }
 
 fn poisoned() -> EngineError {

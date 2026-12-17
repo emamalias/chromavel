@@ -431,6 +431,15 @@ impl Renderer {
         self.dirty = true;
     }
 
+    /// Sets the pasteboard color of screen mode, which follows the UI theme
+    /// (SPEC-EDT-001 section 5); the next frame draws with it.
+    pub fn set_pasteboard(&mut self, color: Color) {
+        if self.config.pasteboard != color {
+            self.config.pasteboard = color;
+            self.dirty = true;
+        }
+    }
+
     /// Follows a transaction's changes (FR-10): drops the content they invalidate and
     /// marks the next frame dirty, by the table of SPEC-RND-001 section 6.
     pub fn apply_changes(&mut self, changes: &ChangeSet) {

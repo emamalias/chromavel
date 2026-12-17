@@ -13,6 +13,8 @@ const en = {
   "start.empty.body": "Your designs will appear here. Start one to open the editor.",
   "start.newDesign": "New design",
   "editor.untitled": "Untitled design",
+  "editor.newDesign.page": "Page 1",
+  "editor.newDesign.artboard": "Artboard",
   "region.menuBar": "Menu bar",
   "region.statusBar": "Status bar",
   "region.start": "Designs",

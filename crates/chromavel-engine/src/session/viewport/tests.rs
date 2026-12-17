@@ -497,6 +497,13 @@ fn t6_the_viewport_is_editor_state() {
     session.dispatch(zoom_to(2.0)).unwrap();
     assert_eq!(session.viewport().zoom, 2.0);
     assert!(!session.history().state().can_undo);
+    // So is the theme's pasteboard (T-0172), without a renderer too.
+    session
+        .dispatch(Command::SetPasteboard {
+            color: chromavel_core::Color::BLACK,
+        })
+        .unwrap();
+    assert!(!session.history().state().can_undo);
 
     // An active interaction stays active.
     let mut session = editor();
@@ -511,6 +518,11 @@ fn t6_the_viewport_is_editor_state() {
         .unwrap();
     session
         .dispatch(Command::PanBy { delta: [5.0, 5.0] })
+        .unwrap();
+    session
+        .dispatch(Command::SetPasteboard {
+            color: chromavel_core::Color::WHITE,
+        })
         .unwrap();
     session
         .dispatch(Command::CancelInteraction { interaction: 1 })

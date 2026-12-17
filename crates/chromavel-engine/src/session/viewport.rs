@@ -274,6 +274,11 @@ impl Navigation {
         &self.view
     }
 
+    /// Whether the canvas size changed since the last [`Self::take_resized`].
+    pub(super) fn resized(&self) -> bool {
+        self.resized
+    }
+
     /// The canvas size changed since the last call.
     pub(super) fn take_resized(&mut self) -> bool {
         std::mem::take(&mut self.resized)

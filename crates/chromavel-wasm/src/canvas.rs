@@ -1,0 +1,116 @@
+//! The editor canvas in the worker (SPEC-EDT-001 section 5): the session's
+//! renderer on the `OffscreenCanvas` the canvas host transfers, and its frames.
+//!
+//! The browser host's `Host::request_frame` calls the frame requester the worker
+//! registers, which asks for one animation frame and then calls
+//! [`EngineBridge::render_frame`]. Both calls here are asynchronous (creating a
+//! renderer and recovering one from a device loss wait for the GPU), so the worker
+//! runs them in its message queue: nothing else uses the bridge until they finish.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use chromavel_engine::protocol::{Bridge, EngineError, FromEngine, Severity};
+use chromavel_engine::render::{
+    self, BackendPreference, RenderError, RenderTarget, Renderer, RendererConfig, wgpu,
+};
+use chromavel_engine::session::Session;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::future_to_promise;
+
+use crate::{EngineBridge, encode};
+
+#[wasm_bindgen]
+impl EngineBridge {
+    /// Registers `callback`, called with no arguments whenever the session asks
+    /// for a frame; it should call [`Self::render_frame`] on the next animation
+    /// frame, once however often it was called before then.
+    #[wasm_bindgen(js_name = setFrameRequester)]
+    pub fn set_frame_requester(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "() => void")] callback: js_sys::Function,
+    ) {
+        *self.frames.borrow_mut() = Some(callback);
+    }
+
+    /// Creates the session's renderer on `canvas`, WebGPU where available and
+    /// WebGL2 otherwise, and attaches it. Resolves with the messages to post: the
+    /// view models it published, or a `gpu.unavailable` notice when no renderer
+    /// can be created, which leaves the editor without a canvas.
+    #[wasm_bindgen(js_name = attachCanvas, unchecked_return_type = "Promise<FromEngine[]>")]
+    pub fn attach_canvas(&self, canvas: web_sys::OffscreenCanvas) -> js_sys::Promise {
+        let bridge = Rc::clone(&self.bridge);
+        future_to_promise(async move {
+            let replies = match create_renderer(canvas).await {
+                Ok(renderer) => {
+                    session_call(&bridge, |session| session.attach_renderer(renderer)).1
+                }
+                Err(error) => vec![notice(&error, Severity::Error)],
+            };
+            Ok(encode(&replies)?.into())
+        })
+    }
+
+    /// Draws a frame and resolves with the messages to post. After a device loss
+    /// the renderer is rebuilt (SPEC-RND-001 FR-11) and draws on the frame it then
+    /// asks for; the loss is reported as a warning. Other render errors become
+    /// notices.
+    #[wasm_bindgen(js_name = renderFrame, unchecked_return_type = "Promise<FromEngine[]>")]
+    pub fn render_frame(&self) -> js_sys::Promise {
+        let bridge = Rc::clone(&self.bridge);
+        future_to_promise(async move {
+            let (result, mut replies) = session_call(&bridge, Session::render_frame);
+            match result.flatten() {
+                Some(Err(error @ RenderError::DeviceLost(_))) => {
+                    replies.push(notice(&error, Severity::Warning));
+                    // Recovering waits for the GPU: the renderer leaves the session
+                    // meanwhile, so no borrow of the bridge is held across it.
+                    let (renderer, more) = session_call(&bridge, Session::detach_renderer);
+                    replies.extend(more);
+                    if let Some(mut renderer) = renderer.flatten() {
+                        match renderer.recover().await {
+                            Ok(()) => {
+                                let (_, more) = session_call(&bridge, |session| {
+                                    session.attach_renderer(renderer);
+                                });
+                                replies.extend(more);
+                            }
+                            Err(error) => replies.push(notice(&error, Severity::Error)),
+                        }
+                    }
+                }
+                Some(Err(error)) => replies.push(notice(&error, Severity::Error)),
+                Some(Ok(_)) | None => {}
+            }
+            Ok(encode(&replies)?.into())
+        })
+    }
+}
+
+/// Runs `f` on the bridge's session: its value (`None` without a session) and
+/// the messages to post.
+fn session_call<R>(
+    bridge: &Rc<RefCell<Bridge>>,
+    f: impl FnOnce(&mut Session) -> R,
+) -> (Option<R>, Vec<FromEngine>) {
+    match bridge.borrow_mut().with_session(f) {
+        Some((value, replies)) => (Some(value), replies),
+        None => (None, Vec::new()),
+    }
+}
+
+async fn create_renderer(canvas: web_sys::OffscreenCanvas) -> Result<Renderer, RenderError> {
+    let instance = render::create_instance(BackendPreference::Auto).await;
+    let surface = instance
+        .create_surface(wgpu::SurfaceTarget::OffscreenCanvas(canvas))
+        .map_err(|error| RenderError::Unavailable(error.to_string()))?;
+    Renderer::new(
+        RenderTarget::Surface { instance, surface },
+        RendererConfig::default(),
+    )
+    .await
+}
+
+fn notice(error: &RenderError, severity: Severity) -> FromEngine {
+    FromEngine::notice(EngineError::new(error.code(), severity).with_debug(error.detail()))
+}

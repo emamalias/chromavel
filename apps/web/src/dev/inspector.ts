@@ -4,7 +4,7 @@
 // transport, so the client and the engine are unchanged. Development and test-hooks builds
 // only.
 
-import type { EngineTransport, FromEngine, ToEngine } from "@chromavel/engine-client";
+import type { EngineTransport, FromEngine, ToWorker } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 /** How many messages the inspector keeps. */
@@ -14,7 +14,7 @@ export interface BridgeRecord {
   /** Increases by one per message. */
   seq: number;
   direction: "sent" | "received";
-  kind: (ToEngine | FromEngine)["kind"];
+  kind: (ToWorker | FromEngine)["kind"];
   /** The request ID of a command, query or result. */
   id: number | null;
   /** The command, query, event or result type, or a result's error code. */
@@ -32,7 +32,7 @@ export interface Inspector {
   wrap: (transport: EngineTransport) => EngineTransport;
 }
 
-function sentDetail(message: ToEngine): [number | null, string | null] {
+function sentDetail(message: ToWorker): [number | null, string | null] {
   switch (message.kind) {
     case "command":
       return [message.id, message.command.type];
@@ -44,6 +44,7 @@ function sentDetail(message: ToEngine): [number | null, string | null] {
       return [null, message.event.type];
     case "init":
     case "dispose":
+    case "attach_canvas":
       return [null, null];
   }
 }
@@ -82,11 +83,12 @@ export function createInspector(now: () => number = () => performance.now()): In
   return {
     store,
     wrap: (transport) => ({
-      send(message) {
+      send(message, transfer) {
         const [id, detail] = sentDetail(message);
         if (id !== null) sentAt.set(id, now());
         record({ direction: "sent", kind: message.kind, id, detail, roundTripMs: null });
-        transport.send(message);
+        // The transfer list moves the canvas and pixel buffers rather than copying them.
+        transport.send(message, transfer);
       },
       listen(onMessage, onError) {
         transport.listen((message) => {

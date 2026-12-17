@@ -1,14 +1,18 @@
 // The bridge inspector of the development panel (SPEC-ENG-003 section 8).
-import type { EngineTransport, FromEngine, ToEngine } from "@chromavel/engine-client";
+import type { EngineTransport, FromEngine, ToWorker } from "@chromavel/engine-client";
 import { expect, test } from "vitest";
 
 import { createInspector, INSPECTOR_LIMIT } from "./inspector";
 
 function fakeTransport() {
-  const sent: ToEngine[] = [];
+  const sent: ToWorker[] = [];
+  const transfers: (Transferable[] | undefined)[] = [];
   let deliver: (message: FromEngine) => void = () => undefined;
   const transport: EngineTransport = {
-    send: (message) => sent.push(message),
+    send: (message, transfer) => {
+      sent.push(message);
+      transfers.push(transfer);
+    },
     listen: (onMessage) => {
       deliver = onMessage;
     },
@@ -17,6 +21,7 @@ function fakeTransport() {
   return {
     transport,
     sent,
+    transfers,
     receive: (message: FromEngine) => {
       deliver(message);
     },
@@ -87,4 +92,17 @@ test(`keeps the last ${String(INSPECTOR_LIMIT)} messages`, () => {
   expect(records).toHaveLength(INSPECTOR_LIMIT);
   expect(records[0]?.id).toBe(6);
   expect(records.at(-1)?.id).toBe(INSPECTOR_LIMIT + 5);
+});
+
+test("the transfer list passes through, so the canvas moves rather than being cloned", () => {
+  const inspector = createInspector(() => 0);
+  const fake = fakeTransport();
+  const wrapped = inspector.wrap(fake.transport);
+  const canvas = {} as OffscreenCanvas;
+  wrapped.send({ kind: "attach_canvas", canvas }, [canvas]);
+  expect(fake.transfers).toEqual([[canvas]]);
+  expect(inspector.store.getState().records[0]).toMatchObject({
+    kind: "attach_canvas",
+    detail: null,
+  });
 });

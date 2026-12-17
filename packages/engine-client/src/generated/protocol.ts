@@ -353,6 +353,13 @@ export type Command =
        * Screen-space movement.
        */
       delta: [number, number];
+    }
+  | {
+      type: "SetPasteboard";
+      /**
+       * The color around artboards on the canvas.
+       */
+      color: Color;
     };
 
 /**

@@ -8,7 +8,7 @@
 // `dev-engine.spec.ts` (the development panel of SPEC-ENG-003 section 8),
 // `render-spike.spec.ts` (M1.4), `compositor.spec.ts` (SPEC-RND-001 T-13, SPEC-AST-001 T-5),
 // `assets.spec.ts` (SPEC-AST-001 T-12 and imports through the job worker),
-// `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11),
+// `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11), `viewport.spec.ts` (SPEC-EDT-001 T-8),
 // `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17). Build both first:
 // `just test-e2e` does.
 // The shell suites import `test` from `e2e/fixtures.ts`, which stands in for graphics
@@ -66,6 +66,7 @@ export default defineConfig({
         "a11y.spec.ts",
         "snapshots.spec.ts",
         "pseudo-locale.spec.ts",
+        "viewport.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

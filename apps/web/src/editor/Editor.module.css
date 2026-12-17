@@ -94,6 +94,14 @@
     background: var(--color-surface-sunken);
   }
 
+  /* The canvas's container; its background is the pasteboard the engine draws
+     (SPEC-EDT-001 section 5), and shows until the first frame. */
+  .canvasLayer {
+    position: absolute;
+    inset: 0;
+    background: var(--color-surface-sunken);
+  }
+
   .canvas {
     position: absolute;
     inset: 0;

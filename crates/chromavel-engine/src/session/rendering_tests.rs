@@ -368,3 +368,78 @@ fn shape_changes_redraw_and_undo() {
         ellipse
     );
 }
+
+/// The top-left pixel and the size of the first page drawn with its origin at
+/// (-8, -8), so that the pixel shows the pasteboard.
+fn pasteboard_pixel(session: &mut Session) -> ([u8; 4], (u32, u32)) {
+    let document = session.document().unwrap().clone();
+    let page = document.pages()[0];
+    let image = session
+        .renderer_mut()
+        .unwrap()
+        .render_to_image(&chromavel_render::RenderRequest {
+            document: &document,
+            page,
+            mode: chromavel_render::RenderMode::Screen {
+                viewport: Viewport::new(chromavel_core::Point::new(-8.0, -8.0), 1.0),
+            },
+            text: &chromavel_render::chromavel_text::Typesetter::default(),
+        })
+        .unwrap()
+        .wait()
+        .unwrap();
+    let mut rgba = [0; 4];
+    rgba.copy_from_slice(&image.rgba[..4]);
+    (rgba, (image.width, image.height))
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn canvas_size_and_pasteboard_reach_the_renderer() {
+    // SPEC-EDT-001 FR-10, TR-4 and section 5 (T-0172): the backing size follows
+    // `SetCanvasSize`, a canvas without area draws nothing, and the theme's
+    // pasteboard applies now and to a renderer attached later.
+    let (mut session, frames, _) = session();
+    session.attach_renderer(renderer());
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+
+    let requested = frames.get();
+    session
+        .dispatch(Command::SetPasteboard {
+            color: chromavel_core::Color::new(0.0, 0.0, 1.0, 1.0),
+        })
+        .unwrap();
+    assert_eq!(frames.get(), requested + 1, "a new pasteboard draws");
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert_eq!(pasteboard_pixel(&mut session).0, [0, 0, 255, 255]);
+
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [0.0, 0.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [0, 0],
+        })
+        .unwrap();
+    assert_eq!(session.render_frame(), None, "no area, no frame");
+    let requested = frames.get();
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [40.0, 20.0],
+            device_pixel_ratio: 2.0,
+            pixel_size: [80, 40],
+        })
+        .unwrap();
+    assert!(
+        frames.get() > requested,
+        "a size with area asks for a frame"
+    );
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert_eq!(pasteboard_pixel(&mut session).1, (80, 40));
+
+    // A detached renderer draws nothing; one attached later gets the pasteboard.
+    assert!(session.detach_renderer().is_some());
+    assert_eq!(session.render_frame(), None);
+    session.attach_renderer(renderer());
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert_eq!(pasteboard_pixel(&mut session), ([0, 0, 255, 255], (80, 40)));
+}

@@ -2,7 +2,7 @@
 //!
 //! `chromavel render` exports an artboard of a project file or of a document built by a
 //! command script ([`script`]) to a PNG with native `wgpu`, without a browser
-//! (SPEC-RND-001), or draws the M1.4 spike scene; `validate` and `convert` read and
+//! (SPEC-RND-001); `validate` and `convert` read and
 //! rewrite project files ([`project`], SPEC-ENG-004). The binary in `main.rs`
 //! only parses arguments and prints; everything else lives here so that tests can drive
 //! it.
@@ -20,7 +20,6 @@ use std::fmt;
 use std::path::PathBuf;
 
 use chromavel_engine::core::{Color, NodeKind};
-use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, RenderError, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
@@ -38,8 +37,7 @@ pub struct Cli {
 /// The subcommands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Export an artboard of a project file or a scripted document to a PNG, or render
-    /// the spike scene.
+    /// Export an artboard of a project file or a scripted document to a PNG.
     Render(RenderArgs),
     /// Check that a project file opens, and report what loading noticed.
     Validate(ValidateArgs),
@@ -93,8 +91,6 @@ pub enum ToleranceClass {
     SameBackend,
     /// Another backend, adapter or browser.
     CrossBackend,
-    /// Another backend for the spike scene, whose edges are not anti-aliased (TD-35).
-    UnaliasedEdges,
 }
 
 impl ToleranceClass {
@@ -102,7 +98,6 @@ impl ToleranceClass {
         match self {
             Self::SameBackend => golden::Tolerance::SAME_BACKEND,
             Self::CrossBackend => golden::Tolerance::CROSS_BACKEND,
-            Self::UnaliasedEdges => golden::Tolerance::UNALIASED_EDGES,
         }
     }
 }
@@ -111,8 +106,8 @@ impl ToleranceClass {
 #[derive(Debug, clap::Args)]
 pub struct RenderArgs {
     /// A project file (`.chromavel`) or a command script (JSON) that builds the document
-    /// to export; without it, the built-in `--scene` is rendered.
-    pub script: Option<PathBuf>,
+    /// to export.
+    pub script: PathBuf,
     /// Page to export from, numbered from 0.
     #[arg(long, default_value_t = 0)]
     pub page: usize,
@@ -125,24 +120,9 @@ pub struct RenderArgs {
     /// Background behind the artboard, `RRGGBB` or `RRGGBBAA`; transparent without it.
     #[arg(long, value_parser = parse_hex_color)]
     pub background: Option<Color>,
-    /// The built-in scene to render without a script.
-    #[arg(long, value_enum, default_value_t = Scene::Spike)]
-    pub scene: Scene,
-    /// Scene time in seconds; the spike scene animates (spike only).
-    #[arg(long, default_value_t = 0.0)]
-    pub time: f32,
-    /// Width in pixels (spike only).
-    #[arg(long, default_value_t = 256, value_parser = clap::value_parser!(u32).range(1..))]
-    pub width: u32,
-    /// Height in pixels (spike only).
-    #[arg(long, default_value_t = 256, value_parser = clap::value_parser!(u32).range(1..))]
-    pub height: u32,
     /// Which GPU adapter to use; golden images use `software`.
     #[arg(long, value_enum, default_value_t = Adapter::Any)]
     pub adapter: Adapter,
-    /// Format of the intermediate target (spike only).
-    #[arg(long, value_enum, default_value_t = Intermediate::Auto)]
-    pub intermediate: Intermediate,
     /// The PNG file to write.
     #[arg(long, short)]
     pub output: PathBuf,
@@ -164,13 +144,6 @@ fn parse_hex_color(text: &str) -> Result<Color, String> {
     }
 }
 
-/// Built-in scenes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-pub enum Scene {
-    /// The M1.4 rendering-spike scene: textured, transformed, semi-transparent quads.
-    Spike,
-}
-
 /// The `--adapter` choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Adapter {
@@ -178,15 +151,6 @@ pub enum Adapter {
     Any,
     /// A software adapter only (Lavapipe).
     Software,
-}
-
-/// The `--intermediate` choices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-pub enum Intermediate {
-    /// 16-bit float where the device can render to it, else 8-bit.
-    Auto,
-    /// 8-bit, the fallback (OQ-06).
-    Unorm8,
 }
 
 /// Why a command failed.
@@ -282,10 +246,7 @@ fn compare(args: &CompareArgs) -> Result<String, CliError> {
 }
 
 fn render(args: &RenderArgs) -> Result<String, CliError> {
-    match &args.script {
-        Some(path) => export(args, path),
-        None => render_spike(args),
-    }
+    export(args, &args.script)
 }
 
 /// Exports an artboard of the project file or scripted document (SPEC-RND-001 FR-7).
@@ -362,72 +323,27 @@ fn adapter(adapter: Adapter) -> AdapterPreference {
     }
 }
 
-fn render_spike(args: &RenderArgs) -> Result<String, CliError> {
-    let Scene::Spike = args.scene;
-    let renderer = HeadlessRenderer::new(
-        adapter(args.adapter),
-        match args.intermediate {
-            Intermediate::Auto => IntermediatePreference::Auto,
-            Intermediate::Unorm8 => IntermediatePreference::Unorm8,
-        },
-    )?;
-    let image = renderer.render(args.time, args.width, args.height)?;
-    image_file::write_png(&args.output, &image)?;
-    let info = renderer.info();
-    Ok(format!(
-        "{} ({} × {}) on {} ({:?}, {}), intermediate {:?}",
-        args.output.display(),
-        image.width,
-        image.height,
-        info.adapter,
-        info.backend,
-        info.driver,
-        info.intermediate_format,
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn render_defaults_to_the_spike_scene_at_256_pixels() {
-        let cli = Cli::try_parse_from(["chromavel", "render", "-o", "out.png"]).unwrap();
-        let Command::Render(args) = cli.command else {
-            panic!("not render");
-        };
-        assert_eq!(args.scene, Scene::Spike);
-        assert_eq!((args.width, args.height), (256, 256));
-        assert_eq!(args.adapter, Adapter::Any);
-        assert_eq!(args.intermediate, Intermediate::Auto);
-    }
-
-    #[test]
-    fn render_takes_size_time_adapter_and_intermediate() {
+    fn render_needs_a_file() {
+        assert!(Cli::try_parse_from(["chromavel", "render", "-o", "out.png"]).is_err());
         let cli = Cli::try_parse_from([
             "chromavel",
             "render",
-            "--time",
-            "1.5",
-            "--width",
-            "64",
-            "--height",
-            "32",
+            "s.json",
             "--adapter",
             "software",
-            "--intermediate",
-            "unorm8",
-            "--output",
+            "-o",
             "out.png",
         ])
         .unwrap();
         let Command::Render(args) = cli.command else {
             panic!("not render");
         };
-        assert!((args.time - 1.5).abs() < f32::EPSILON);
-        assert_eq!((args.width, args.height), (64, 32));
         assert_eq!(args.adapter, Adapter::Software);
-        assert_eq!(args.intermediate, Intermediate::Unorm8);
     }
 
     #[test]
@@ -476,7 +392,7 @@ mod tests {
         let Command::Render(args) = cli.command else {
             panic!("not render");
         };
-        assert_eq!(args.script, Some(PathBuf::from("scene.json")));
+        assert_eq!(args.script, PathBuf::from("scene.json"));
         assert_eq!((args.page, args.artboard), (1, 2));
         assert!((args.scale - 2.0).abs() < f64::EPSILON);
         assert_eq!(args.background, Some(Color::from_rgba8(255, 0, 0, 0x80)));

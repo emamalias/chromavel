@@ -43,7 +43,7 @@ const theme = createThemeStore(browserStorage(), document.documentElement);
 syncThemeAcrossTabs(theme, window);
 
 const missing = checkSupport(window);
-// The development routes, the rendering spike among them, check the device themselves.
+// The development routes do not need graphics, so they skip the device check.
 const developmentRoute = developmentBuild && location.pathname.startsWith("/dev/");
 
 createRoot(root).render(

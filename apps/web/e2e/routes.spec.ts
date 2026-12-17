@@ -19,7 +19,7 @@ test("the start screen opens an editor route for a new design", async ({ page })
   await expect(page.getByRole("heading", { level: 1, name: "Chromavel" })).toBeFocused();
 });
 
-for (const path of ["/no-such-page", "/edit", "/edit/", "/dev/components", "/dev/render-spike"]) {
+for (const path of ["/no-such-page", "/edit", "/edit/", "/dev/components", "/dev/engine"]) {
   test(`${path} shows the not-found screen`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();

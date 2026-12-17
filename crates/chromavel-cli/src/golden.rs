@@ -50,16 +50,6 @@ impl Tolerance {
         pixel_share: 0.01,
         max_channel: 16,
     };
-
-    /// Another backend for the M1.4 spike scene, whose quads are not anti-aliased:
-    /// edge pixels may flip entirely between rasterizers (M1.6 calibration: 24 of
-    /// 65,536 pixels in Chromium on SwiftShader, by up to 165). Removed with the spike
-    /// (TD-35).
-    pub const UNALIASED_EDGES: Self = Self {
-        channel: 2,
-        pixel_share: 0.001,
-        max_channel: 255,
-    };
 }
 
 /// The measured difference between two images of the same size.

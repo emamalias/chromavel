@@ -647,3 +647,65 @@ fn the_tools_overlay_reaches_the_renderer_and_asks_for_a_frame() {
     assert!(session.overlay().is_empty());
     assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Skipped)));
 }
+
+#[cfg(feature = "test-hooks")]
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn a_capture_sets_the_exact_view_and_reads_back_the_settled_frame() {
+    // T-0177: the browser goldens read the session's frame back through this hook.
+    use crate::session::Capture;
+    let (mut session, _frames, artboard) = session();
+    session
+        .dispatch(Command::InsertNode {
+            node: rectangle(),
+            parent: ParentRef::Node(artboard),
+            index: None,
+        })
+        .unwrap();
+    assert!(matches!(
+        session.debug_capture(Capture::Export { scale: 1.0 }),
+        Err(chromavel_render::RenderError::InvalidRequest(_))
+    ));
+    session.attach_renderer(renderer());
+    let pixel = |image: &chromavel_render::Image, x: u32, y: u32| {
+        let at = ((y * image.width + x) * 4) as usize;
+        image.rgba[at..at + 4].to_vec()
+    };
+    // At 2× zoom from (4, 4), the rectangle at (8, 8) – (24, 24) covers
+    // (8, 8) – (40, 40) on a 48 × 32 canvas at ratio 2: 96 × 64 device pixels.
+    let image = session
+        .debug_capture(Capture::Screen {
+            size: [48.0, 32.0],
+            device_pixel_ratio: 2.0,
+            origin: [4.0, 4.0],
+            zoom: 2.0,
+        })
+        .unwrap()
+        .expect("nothing is pending")
+        .wait()
+        .unwrap();
+    assert_eq!((image.width, image.height), (96, 64));
+    assert_eq!(pixel(&image, 20, 20), [255, 0, 0, 255]);
+    assert_ne!(pixel(&image, 12, 12), [255, 0, 0, 255]);
+    assert_eq!(session.viewport().zoom, 2.0);
+    assert_eq!(session.viewport().pixel_size, (96, 64));
+    // The export is the artboard alone, transparent where it has no background.
+    let export = session
+        .debug_capture(Capture::Export { scale: 1.0 })
+        .unwrap()
+        .expect("nothing is pending")
+        .wait()
+        .unwrap();
+    assert_eq!((export.width, export.height), (64, 64));
+    assert_eq!(pixel(&export, 0, 0), [0, 0, 0, 0]);
+    assert_eq!(pixel(&export, 16, 16), [255, 0, 0, 255]);
+    assert!(matches!(
+        session.debug_capture(Capture::Screen {
+            size: [48.0, 32.0],
+            device_pixel_ratio: 1.0,
+            origin: [0.0, 0.0],
+            zoom: 0.0,
+        }),
+        Err(chromavel_render::RenderError::InvalidRequest(_))
+    ));
+}

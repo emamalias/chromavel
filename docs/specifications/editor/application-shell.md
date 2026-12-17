@@ -44,7 +44,7 @@ Out of scope, and where it is handled:
 | FR-2 | "New design" must navigate to `/edit/<id>`, where `<id>` is a new random identifier (`crypto.randomUUID()`). Nothing is stored; the editor shows the title "Untitled design". |
 | FR-3 | `/edit/:projectId` must show the editor shell for any `projectId`. Opening a stored project, and "project not found", arrive with M3.11. |
 | FR-4 | Any other path must show a not-found screen with a link to the start screen. `/edit/` without an identifier is not found. A trailing slash is ignored. |
-| FR-5 | In development and test-hooks builds only, `/dev/components` must show the component gallery, `/dev/render-spike` the M1.4 rendering spike, `/dev/engine` the engine development panel of [SPEC-ENG-003](../engine/engine-bridge.md#8-ui-requirements) and `/dev/recovery` a deliberate render error, so that browser tests reach the recovery screen. In production builds these paths are not found, and their code is not in the build. |
+| FR-5 | In development and test-hooks builds only, `/dev/components` must show the component gallery, `/dev/engine` the engine development panel of [SPEC-ENG-003](../engine/engine-bridge.md#8-ui-requirements) and `/dev/recovery` a deliberate render error, so that browser tests reach the recovery screen. In production builds these paths are not found, and their code is not in the build. |
 | FR-6 | On every navigation, the document title must name the screen (for example "Untitled design – Chromavel") and focus must move to the new screen's main heading. |
 
 ### Editor layout
@@ -354,3 +354,4 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 | 2026-12-15 | Step 10 done: every acceptance criterion verified against the running build and ticked; inspecting the gallery found submenus opening over their menu, fixed (`Menu` takes `isSubmenu`, with a browser check). Status Implemented |
 | 2026-12-16 | FR-5 gains `/dev/engine`, the engine development panel of SPEC-ENG-003 (M2.3, T-0144) |
 | 2026-12-17 | Visual redesign in the arrangement of common design editors (maintainer, 2026-12-17; T-0190): plum header with the mark, category rail with icon-over-caption items, the Layers toggle moved from the menu bar to the rail (FR-8, FR-10), Properties as a card on the canvas ground, slim bottom bar; new palette and tokens (`--color-chrome`, the mark colors, `--font-size-xs`, `--font-weight-medium`, `--shadow-floating`, `[data-scheme="dark"]` for regions drawn dark in either theme). The visual system is recorded in `apps/web/DESIGN.md` |
+| 2026-12-17 | FR-5 loses `/dev/render-spike`: the M1.4 rendering spike is removed (T-0177, TD-35), as is `/dev/compositor`, whose golden scenes now run through the editor's session. |

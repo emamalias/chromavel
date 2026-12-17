@@ -1,7 +1,9 @@
-// Test hooks for end-to-end tests (SPEC-ENG-003 T-3, T-4, T-9, T-12). Installed only when
+// Test hooks for end-to-end tests (SPEC-ENG-003 T-3, T-4, T-9, T-12; SPEC-RND-001 T-13). Installed only when
 // the engine reports `capabilities.testHooks`, which builds served to users never do.
 
 import {
+  type CapturedImage,
+  type CaptureRequest,
   type Command,
   type CommandOutcome,
   createViewModelStores,
@@ -54,6 +56,13 @@ export interface TestHooks {
   /** The canvas's device-pixel size last sent to the engine; `null` before (T-8). */
   canvasBackingSize(): [number, number] | null;
   timeLayerSnapshot(): Promise<SnapshotTiming>;
+  /**
+   * The canvas's frame at a size and exact view, or the first artboard exported, once
+   * the session has settled (SPEC-RND-001 T-13).
+   */
+  capture(request: CaptureRequest): Promise<CapturedImage>;
+  /** Loses the canvas's WebGL2 context and restores it (TD-42). */
+  loseContext(): Promise<void>;
   /** The job worker and its OPFS asset store (SPEC-AST-001). */
   assets: {
     /** Stored hashes. */
@@ -118,6 +127,8 @@ export function installTestHooks(client: EngineClient, jobs: JobHost | null): vo
         }),
         viewport: () => stores.viewport.getState().state,
         canvasBackingSize,
+        capture: (request) => client.debugCapture(request),
+        loseContext: () => client.debugLoseContext(),
         takePatches: () => {
           const taken = patches;
           patches = [];

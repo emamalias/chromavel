@@ -5,6 +5,8 @@
 //! reach it through the [`crate::protocol::Bridge`], which creates it on
 //! `init`, or call it directly in-process (TR-5).
 
+#[cfg(feature = "test-hooks")]
+mod capture;
 mod errors;
 mod files;
 mod fonts;
@@ -32,6 +34,8 @@ use chromavel_core::{
     TransactionId,
 };
 
+#[cfg(feature = "test-hooks")]
+pub use capture::Capture;
 pub use host::{Host, SequentialHost};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
 pub use remote::TransactionObserver;

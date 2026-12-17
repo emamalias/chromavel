@@ -45,6 +45,8 @@ function sentDetail(message: ToWorker): [number | null, string | null] {
     case "init":
     case "dispose":
     case "attach_canvas":
+    case "debug_capture":
+    case "debug_lose_context":
       return [null, null];
   }
 }

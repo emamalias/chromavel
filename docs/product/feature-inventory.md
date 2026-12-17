@@ -234,7 +234,7 @@ All AI features go through the provider interface defined in [SPEC-AI-001](../sp
 | PL-12 | Local-first project storage *(added)* | P0 | v0.1 | M3.11 | Browser storage with autosave |
 | PL-13 | Plugin runtime and API *(added)* | P2 | v2.x | M12.2 | |
 | PL-14 | Desktop application *(added)* | P2 | v2.x | M12.4 | |
-| PL-15 | Headless CLI and automation API *(added)* | P1 | v0.1 | M1.6, M12.5 | CLI from the MVP: M1.6 shipped `chromavel render` (built-in spike scene to PNG) and `chromavel compare` (golden comparison); documents from M2.4 and M2.8; public HTTP API in M12.5 |
+| PL-15 | Headless CLI and automation API *(added)* | P1 | v0.1 | M1.6, M12.5 | CLI from the MVP: M1.6 shipped `chromavel render` (then a built-in spike scene, removed in M3.2) and `chromavel compare` (golden comparison); documents from M2.4 and M2.8; public HTTP API in M12.5 |
 | PL-16 | Internationalization *(added)* | P1 | v0.1 | M1.5 | Infrastructure shipped in M1.5: ICU message catalog, locale negotiation with English fallback, `lang` and `dir`, pseudo-locale check; translations follow |
 
 ## Summary

@@ -156,7 +156,7 @@ size-check: build-web
 test-web:
     pnpm -r test
 
-# Browser tests (Playwright: Chromium, Firefox, WebKit) against the production and test-hooks builds of apps/web; the CLI compares the spike frame with its golden reference.
+# Browser tests (Playwright: Chromium, Firefox, WebKit) against the production and test-hooks builds of apps/web; the CLI compares the golden scenes drawn in browsers with their references.
 test-e2e: build-web build-web-test-hooks
     cargo build -p chromavel-cli
     pnpm --filter @chromavel/web exec playwright test
@@ -169,7 +169,7 @@ test-golden:
     cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test project -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test format_fixtures -- --ignored --test-threads 1 t5_
-    cargo test -p chromavel-engine --lib rendering_tests -- --ignored --test-threads 1
+    cargo test -p chromavel-engine --lib --features test-hooks rendering_tests -- --ignored --test-threads 1
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
 golden-update names:

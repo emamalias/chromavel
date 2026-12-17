@@ -1,9 +1,8 @@
 //! Chromavel GPU renderer (ADR-003): the compositor of SPEC-RND-001.
 //!
 //! The renderer draws a document's pages to a surface or an offscreen image. It reads
-//! the document and never changes it. The M1.4 rendering [`spike`] stays beside it until
-//! the editor canvas renders documents (M3.1, TD-35). `wgpu` is re-exported so that hosts
-//! create surfaces with the same version the renderer uses.
+//! the document and never changes it. `wgpu` is re-exported so that hosts create surfaces
+//! with the same version the renderer uses.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -28,7 +27,6 @@ mod renderer;
 mod scene;
 #[cfg(test)]
 mod shader_tests;
-pub mod spike;
 mod swatch;
 mod targets;
 mod text;

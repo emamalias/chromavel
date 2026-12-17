@@ -1,8 +1,8 @@
 //! Reading and writing images as PNG files.
 //!
 //! Rendered images are premultiplied ([`Image`]); PNG stores straight alpha, so
-//! writing un-premultiplies and reading premultiplies. Opaque pixels, which is every
-//! pixel of the spike scene, are stored unchanged.
+//! writing un-premultiplies and reading premultiplies. Opaque pixels are stored
+//! unchanged.
 
 use std::fmt;
 use std::fs::File;

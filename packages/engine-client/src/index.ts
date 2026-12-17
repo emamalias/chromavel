@@ -1,4 +1,7 @@
 export {
+  type CapturedImage,
+  type CaptureRequest,
+  type DebugReply,
   EngineClient,
   type EngineClientOptions,
   EngineRequestError,
@@ -8,8 +11,6 @@ export {
   REQUEST_TIMEOUT_MS,
   type ToWorker,
 } from "./client";
-export { CompositorClient, CompositorError, type CompositorWorker } from "./compositor/client";
-export type * from "./compositor/messages";
 export { BUNDLED_FONT_URLS, loadFont } from "./fonts";
 export type * from "./generated/protocol";
 export { HISTORY_LABELS, PROTOCOL_VERSION } from "./generated/protocol";
@@ -23,12 +24,6 @@ export {
   serveJobs,
 } from "./jobs/serve";
 export { type AssetStore, isAssetHash, MemoryAssetStore, storeConformance } from "./jobs/store";
-export {
-  RenderSpikeClient,
-  RenderSpikeFrameError,
-  type RenderSpikeOptions,
-} from "./render-spike/client";
-export type * from "./render-spike/messages";
 export {
   createViewModelStores,
   type LayerTreeState,

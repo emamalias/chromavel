@@ -1,6 +1,6 @@
 [package]
 name = "chromavel-render"
-description = "Chromavel GPU renderer: the compositor (SPEC-RND-001) and the M1.4 rendering spike."
+description = "Chromavel GPU renderer: the compositor (SPEC-RND-001)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

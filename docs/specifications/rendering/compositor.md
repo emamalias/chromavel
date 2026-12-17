@@ -67,8 +67,8 @@ In this milestone the only content producer draws solid rectangles (shapes of re
 - **Isolation targets** cover the group's bounds in target pixels, rounded out to whole pixels and clipped to the target (edge case "isolated group larger than the target"). They come from a pool keyed by power-of-two size classes and are reused within and across frames.
 - **Screen space.** The viewport follows [SPEC-EDT-001](../editor/viewport-navigation.md#6-data-structures): `origin` is the page point at the target's top-left and `zoom` CSS pixels per page unit. A page point `p` lands at device pixel `(p - origin) × zoom × device_pixel_ratio`. The target size and ratio come from `Renderer::resize`, for a surface and for headless screen-mode rendering alike.
 - **Testing on a GPU.** Tests that need an adapter (golden images, and the renderer's integration tests T-9 – T-11) run on the software adapter in the golden job; `just test-golden` runs both. T-8 needs no GPU: invalidation is tested on the renderer's bookkeeping with a counting producer.
-- **Browser rendering in M2.4.** The editor's canvas, its transfer to the worker and `SetCanvasSize` belong to [SPEC-EDT-001](../editor/viewport-navigation.md) (M3.1). For T-13 and the CLI-versus-browser criterion, a development route `/dev/compositor` (development and test-hooks builds only) runs the golden scenes through a session and the compositor in a worker on an `OffscreenCanvas`, reads them back, and the browser test compares them with the references using `chromavel compare --tolerance cross-backend`.
-- **The M1.4 spike** (`chromavel_render::spike`, `/dev/render-spike`, `chromavel render --scene spike`) stays until the editor canvas renders documents in M3.1, which removes it ([TD-35](../../tasks/technical-debt.md)). Nothing in the compositor depends on it.
+- **Browser rendering.** The editor's canvas, its transfer to the worker and `SetCanvasSize` belong to [SPEC-EDT-001](../editor/viewport-navigation.md) (M3.1). For T-13 and the CLI-versus-browser criterion, the browser test replays each golden scene script as commands in the editor's live session of the test-hooks build, and a test hook (`Session::debug_capture`, test-hooks builds only) sets the canvas to the scene's size and exact view, draws, and once no font load, decode or refinement is pending reads the same frame back (or exports the first artboard); the test compares it with the reference using `chromavel compare --tolerance cross-backend`. Until T-0177 the scenes ran through a separate harness on `/dev/compositor`, which is removed with the M1.4 spike ([TD-35](../../tasks/technical-debt.md), [TD-37](../../tasks/technical-debt.md)).
+- **Lost WebGL2 context.** `wgpu` does not report it as a lost device, so the engine worker watches the editor's canvas: no frames while the context is lost, and the canvas is attached again (a new renderer) once the browser restores it ([TD-42](../../tasks/technical-debt.md), resolved).
 
 ## 6. Data structures
 
@@ -227,7 +227,7 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | T-10 | Integration | Simulated device loss then successful render | FR-11 |
 | T-11 | Stress | Cache stays within budget with 5,000 distinct contents | TR-3 |
 | T-12 | Performance | 1,000 rectangles frame time | TR-2 |
-| T-13 | Cross-backend | Golden set on WebGPU, WebGL2 (browser, through `/dev/compositor`) and the CI software adapter; WebGL2 on SwiftShader in CI, WebGPU locally with `CHROMAVEL_E2E_GPU=1` | TR-1, TR-4 |
+| T-13 | Cross-backend | Golden set in the browser through the editor's session (WebGL2 on SwiftShader in CI's Chromium and in Firefox, WebGPU in Chromium locally with `CHROMAVEL_E2E_GPU=1`) and on the CI software adapter; a lost WebGL2 context is followed by a frame within tolerance | TR-1, TR-4, FR-11 |
 | T-14 | Unit | Isolation rule: single drawable descendant, opacity 1 and opacity 0 produce no isolation; nested semi-transparent groups produce nested isolation | Section 5, edge cases |
 | T-15 | Unit | Scene build: hidden subtree skipped, node far outside the target culled without production, zero-size target skipped | FR-5, edge cases |
 
@@ -262,7 +262,7 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 - [x] 10. Invalidation from change sets; dirty tracking; idle behavior (T-8, T-9).
 - [x] 11. Frame scheduling through the host; `FrameOutcome`; placeholder path.
 - [x] 12. Device-loss recovery (T-10); capability errors.
-- [x] 13. Cross-backend golden run through `/dev/compositor` and performance test (T-12, T-13).
+- [x] 13. Cross-backend golden run (through `/dev/compositor`, through the editor's session since T-0177) and performance test (T-12, T-13).
 - [x] 14. Update specification status and milestone.
 
 ## Open questions
@@ -286,3 +286,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-16 | Steps 13 – 14 done (T-0046); status Implemented. The command scripts moved to `chromavel_engine::script` (feature `script`) so that the browser runs the same scripts: `CompositorHarness` in `chromavel-wasm` (TD-37), the compositor worker and client in `engine-client`, and `/dev/compositor`. T-13 is `apps/web/e2e/compositor.spec.ts`: every golden reference within the cross-backend tolerance on WebGL2 (Chromium with SwiftShader, Firefox) and WebGPU (Chromium on a GPU). T-12 is `perf_1000_rectangles_composite_in_under_4_ms`, measured at 0.23 ms per frame (1920 × 1080, 3 draw calls) on a desktop AMD Radeon RX 9060 XT; the reference laptop was not available |
 | 2026-12-16 | SPEC-VEC-001 (T-0158): `ContentProducer::cache_key` and `produce` take a `ProduceRequest` (scale bucket and visible region); `VectorProducer` replaces `SolidRectangleProducer`; the content atlas keeps shapes batched (T-12: 0.29 ms, 3 draw calls); leaves are culled by visual bounds, which include strokes |
 | 2026-12-16 | SPEC-EDT-001 (T-0070): the pasteboard color follows the theme through a `SetPasteboard` command and `Renderer::set_pasteboard` instead of `SessionConfig`, which cannot follow a theme switch; the editor canvas attaches the session's renderer in M3.1 |
+| 2026-12-17 | T-0177: T-13 runs through the editor's live session in the test-hooks build (`Session::debug_capture`, `debugCaptureScreen` and `debugCaptureExport` in `chromavel-wasm`, the worker's `debug_capture` message); the session picks the backend, so WebGL2 is no longer forced where WebGPU exists. `CompositorHarness`, `/dev/compositor` and the M1.4 spike are removed (TD-24, TD-35, TD-37). A lost WebGL2 context is handled by the engine worker (TD-42), checked in `compositor.spec.ts`. |

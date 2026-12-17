@@ -44,7 +44,9 @@ jobs:
   wasm:
     name: WebAssembly
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The tests in Node and in two browsers build the module four times: about 15 minutes
+    # on main by December 2026, so 15 cancelled runs that were still passing.
+    timeout-minutes: 25
     permissions:
       contents: read
       # Read the size report of the last build of main, for the change column.

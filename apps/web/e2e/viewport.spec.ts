@@ -106,13 +106,29 @@ test("t8 a pixel-ratio change keeps the center and doubles the backing size", as
 
 test("the engine draws the artboard on the theme's pasteboard", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  // Without graphics (Firefox on CI's runners) no renderer can be created (TD-29).
-  // The fixture's stand-in `navigator.gpu` has no `requestAdapter`.
-  const graphics = await page.evaluate(
-    () =>
-      typeof (navigator as { gpu?: { requestAdapter?: unknown } }).gpu?.requestAdapter ===
-        "function" || document.createElement("canvas").getContext("webgl2") !== null,
-  );
+  // Without graphics in a worker (Firefox on CI's runners; Playwright's Linux WebKit, which
+  // has WebGL2 only on the main thread) no renderer can be created (TD-29). The renderer runs
+  // in the engine worker, so the probe does too. The fixture's stand-in `navigator.gpu` has
+  // no `requestAdapter`.
+  const graphics = await page.evaluate(async () => {
+    const probe = `postMessage(typeof navigator.gpu?.requestAdapter === "function" ||
+      new OffscreenCanvas(1, 1).getContext("webgl2") !== null)`;
+    const url = URL.createObjectURL(new Blob([probe], { type: "text/javascript" }));
+    const worker = new Worker(url);
+    try {
+      return await new Promise<boolean>((resolve) => {
+        worker.onmessage = (event: MessageEvent<boolean>) => {
+          resolve(event.data);
+        };
+        worker.onerror = () => {
+          resolve(false);
+        };
+      });
+    } finally {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    }
+  });
   test.skip(!graphics, "no WebGPU or WebGL2");
   await openEditor(page);
   const host = page.getByRole("main", { name: "Canvas" });

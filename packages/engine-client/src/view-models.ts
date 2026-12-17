@@ -12,6 +12,7 @@ import type {
   SelectionState,
   ViewModelKind,
   ViewModelPatch,
+  ViewportState,
 } from "./generated/protocol";
 
 /** The layers panel: rows in panel order, and the same rows by node. */
@@ -32,6 +33,7 @@ export interface ViewModelStores {
   selection: StoreApi<ModelState<SelectionState>>;
   history: StoreApi<ModelState<HistoryState>>;
   documentInfo: StoreApi<ModelState<DocumentInfo | null>>;
+  viewport: StoreApi<ModelState<ViewportState>>;
 }
 
 /** The state of every model when a session starts: empty, at revision 0. */
@@ -49,6 +51,15 @@ export function createViewModelStores(): ViewModelStores {
     documentInfo: createStore<ModelState<DocumentInfo | null>>(() => ({
       revision: 0,
       state: null,
+    })),
+    viewport: createStore<ModelState<ViewportState>>(() => ({
+      revision: 0,
+      state: {
+        zoom: 1,
+        origin: [0, 0],
+        visible: { x: 0, y: 0, width: 0, height: 0 },
+        canvasSize: [0, 0],
+      },
     })),
   };
 }
@@ -104,6 +115,8 @@ export class ViewModelSync {
         return this.stores.history.getState().revision;
       case "DocumentInfo":
         return this.stores.documentInfo.getState().revision;
+      case "Viewport":
+        return this.stores.viewport.getState().revision;
     }
   }
 
@@ -120,6 +133,9 @@ export class ViewModelSync {
         return;
       case "DocumentInfo":
         this.stores.documentInfo.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "Viewport":
+        this.stores.viewport.setState({ revision: patch.revision, state: patch.state });
         return;
     }
   }

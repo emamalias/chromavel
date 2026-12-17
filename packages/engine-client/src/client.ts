@@ -1,7 +1,7 @@
 // EngineClient (SPEC-ENG-003 section 7, "Client API"): starts the engine, performs the
 // handshake, sends commands and queries and correlates their results, queues requests
 // made before `ready`, and reports load failures, timeouts and fatal errors.
-// Input (`sendInput`) arrives with SPEC-EDT-003.
+// `sendInput` forwards the canvas host's normalized input (SPEC-EDT-001); it has no reply.
 
 import {
   type Capabilities,
@@ -13,6 +13,7 @@ import {
   type FromEngine,
   type HostReply,
   type HostRequest,
+  type InputEvent,
   PROTOCOL_VERSION,
   type Query,
   type QueryResult,
@@ -202,6 +203,12 @@ export class EngineClient {
     const value = await this.#request((id) => ({ kind: "query", id, query }));
     if (value.type === "CommandOutcome") throw new EngineRequestError(unexpected(value));
     return value;
+  }
+
+  /** Sends a normalized input event (SPEC-EDT-001); dropped once the client failed or was disposed. */
+  sendInput(event: InputEvent): void {
+    if (this.#status === "failed" || this.#status === "disposed") return;
+    this.#send({ kind: "input", event });
   }
 
   #request(message: (id: number) => ToEngine): Promise<ResultValue> {

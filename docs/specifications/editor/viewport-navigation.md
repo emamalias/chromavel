@@ -195,8 +195,8 @@ Viewport commands without a document succeed and change only the canvas size. `Z
 
 Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half of 4 are T-0171; 3 and 8 are T-0172; the host half of 4, 5 and 9 are T-0173; 6 and 7 are T-0174; 10 is T-0023; 11 is spread over those tasks, with the golden scenes and the removal of the rendering spike in T-0175.
 
-- [ ] 1. `Viewport` type and math with tests T-1 – T-5.
-- [ ] 2. Viewport commands and `ViewportState` view model.
+- [x] 1. `Viewport` type and math with tests T-1 – T-5.
+- [x] 2. Viewport commands and `ViewportState` view model.
 - [ ] 3. Canvas host component: element, canvas transfer, resize observation, `SetCanvasSize`; the worker's frame loop.
 - [ ] 4. Wheel and pinch normalization in the host; engine interpretation (T-6).
 - [ ] 5. Space-drag and middle-button pan with pointer capture.
@@ -223,3 +223,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half o
 | --- | --- |
 | 2026-12-15 | Created |
 | 2026-12-16 | Reviewed against SPEC-ENG-003, SPEC-RND-001, SPEC-EDT-010, SPEC-ENG-005 and the code of M2.3 – M2.9, completed and approved under the maintainer's standing instruction (2026-12-16): screen space in CSS px; zoom stops made exact; FR-7's cap clarified; FR-8 made precise for zooms; the editor opens a new design until M3.11; canvas transfer, the worker frame loop, `SetPasteboard`, `Input` with `Wheel`, `Pinch` and `Pan`, `FrameStats` and `Host::now_ms` specified; hand tool moved to M3.2; fit shortcuts moved to Shift + digits; TR-6, T-12 and open questions 3 – 5 added; steps mapped to T-0171 – T-0175 and T-0023 |
+| 2026-12-16 | Steps 1 and 2 done, and the engine half of step 4 (T-0171): `chromavel_engine::session::viewport` with `Viewport`, `Navigation`, the stops, fit and pan limits; the viewport commands; `ToEngine::Input` with `Wheel`, `Pinch` and `Pan` and `Session::handle_input`; the `Viewport` view model and its client store; `EngineClient.sendInput`; the initial fit. T-1 is a property test (2,000 cases), T-2 – T-5 unit tests, T-6 session tests in `session/viewport/tests.rs`. Content bounds for the pan limit are cached per document change (TR-6) |

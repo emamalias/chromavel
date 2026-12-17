@@ -66,6 +66,13 @@ export type ToEngine =
        */
       reply: HostReply;
     }
+  | {
+      kind: "input";
+      /**
+       * The event.
+       */
+      event: InputEvent;
+    }
   | { kind: "dispose" };
 
 /**
@@ -284,6 +291,68 @@ export type Command =
        * The font file's bytes (TrueType, OpenType or a collection).
        */
       bytes: Uint8Array;
+    }
+  | {
+      type: "SetCanvasSize";
+      /**
+       * CSS pixels.
+       */
+      size: [number, number];
+      /**
+       * Device pixels per CSS pixel.
+       */
+      devicePixelRatio: number;
+      /**
+       * The backing size in device pixels (TR-4).
+       */
+      pixelSize: [number, number];
+    }
+  | {
+      type: "ZoomBy";
+      /**
+       * Positive.
+       */
+      factor: number;
+      /**
+       * Screen point; absent: the canvas center.
+       */
+      anchor?: [number, number];
+    }
+  | {
+      type: "ZoomTo";
+      /**
+       * CSS pixels per page unit; positive.
+       */
+      zoom: number;
+      /**
+       * Screen point; absent: the canvas center.
+       */
+      anchor?: [number, number];
+    }
+  | {
+      type: "ZoomStep";
+      /**
+       * In or out.
+       */
+      direction: ZoomDirection;
+      /**
+       * Screen point; absent: the canvas center.
+       */
+      anchor?: [number, number];
+    }
+  | {
+      type: "ZoomToFit";
+      /**
+       * What to frame.
+       */
+      target: FitTarget;
+    }
+  | {
+      type: "PanBy";
+      /**
+       * Screen-space movement.
+       */
+      delta: [number, number];
     };
 
 /**
@@ -893,7 +962,7 @@ export type ImageMeta = {
 /**
  * The view models a client can ask a snapshot of.
  */
-export type ViewModelKind = "LayerTree" | "Selection" | "History" | "DocumentInfo";
+export type ViewModelKind = "LayerTree" | "Selection" | "History" | "DocumentInfo" | "Viewport";
 
 /**
  * A change to one view model, or a full snapshot of it.
@@ -954,6 +1023,17 @@ export type ViewModelPatch =
        * The full state.
        */
       state: DocumentInfo | null;
+    }
+  | {
+      model: "Viewport";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: ViewportState;
     };
 
 /**
@@ -1148,6 +1228,99 @@ export type ArtboardInfo = {
    */
   size: [number, number];
 };
+
+/**
+ * The `Viewport` view model.
+ */
+export type ViewportState = {
+  /**
+   * CSS pixels per page unit.
+   */
+  zoom: number;
+  /**
+   * Page point at the canvas's top-left corner.
+   */
+  origin: [number, number];
+  /**
+   * The page rectangle the canvas shows.
+   */
+  visible: Rect;
+  /**
+   * CSS pixels; `[0, 0]` before the first `SetCanvasSize`.
+   */
+  canvasSize: [number, number];
+};
+
+/**
+ * Direction of `ZoomStep`.
+ */
+export type ZoomDirection = "In" | "Out";
+
+/**
+ * What `ZoomToFit` frames (SPEC-EDT-001 FR-7).
+ */
+export type FitTarget =
+  | {
+      type: "Artboard";
+      /**
+       * The artboard.
+       */
+      id?: NodeId;
+    }
+  | { type: "Selection" }
+  | { type: "All" };
+
+/**
+ * A normalized input event from the canvas host (SPEC-EDT-001 section 7).
+ * Positions are CSS pixels from the canvas's top-left corner.
+ */
+export type InputEvent =
+  | {
+      type: "Wheel";
+      /**
+       * The scroll amount, positive right and down.
+       */
+      delta: [number, number];
+      /**
+       * The unit of `delta`.
+       */
+      unit: WheelUnit;
+      /**
+       * The pointer.
+       */
+      position: [number, number];
+      /**
+       * Ctrl, or Cmd on macOS, was held (or the browser reports a pinch as a wheel).
+       */
+      zoomModifier: boolean;
+      /**
+       * Shift was held: a vertical-only delta pans horizontally.
+       */
+      shift: boolean;
+    }
+  | {
+      type: "Pinch";
+      /**
+       * The zoom factor since the previous pinch event.
+       */
+      scale: number;
+      /**
+       * The gesture's center.
+       */
+      center: [number, number];
+    }
+  | {
+      type: "Pan";
+      /**
+       * The movement.
+       */
+      delta: [number, number];
+    };
+
+/**
+ * How a wheel delta is measured.
+ */
+export type WheelUnit = "Pixels" | "Lines";
 
 /**
  * One element of the design tree.

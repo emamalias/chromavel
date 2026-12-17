@@ -59,6 +59,8 @@ pub enum ViewModelKind {
     History,
     /// The document's name, pages and artboards.
     DocumentInfo,
+    /// The view of the canvas (SPEC-EDT-001).
+    Viewport,
 }
 
 /// A change to one view model, or a full snapshot of it.
@@ -109,6 +111,13 @@ pub enum ViewModelPatch {
         revision: u32,
         /// The full state.
         state: Option<DocumentInfo>,
+    },
+    /// The view of the canvas (SPEC-EDT-001).
+    Viewport {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: super::ViewportState,
     },
 }
 

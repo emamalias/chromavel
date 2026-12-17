@@ -27,6 +27,7 @@ use super::{
     QueryResult, ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity,
     ToEngine,
 };
+use super::{FitTarget, InputEvent, ViewportState, WheelUnit, ZoomDirection};
 
 #[cfg(feature = "test-hooks")]
 const OUTPUT: &str = concat!(
@@ -106,6 +107,12 @@ fn generate() -> String {
     declare::<DocumentInfo>(&mut out, &cfg);
     declare::<PageInfo>(&mut out, &cfg);
     declare::<ArtboardInfo>(&mut out, &cfg);
+    declare::<ViewportState>(&mut out, &cfg);
+    // Viewport commands and input (SPEC-EDT-001).
+    declare::<ZoomDirection>(&mut out, &cfg);
+    declare::<FitTarget>(&mut out, &cfg);
+    declare::<InputEvent>(&mut out, &cfg);
+    declare::<WheelUnit>(&mut out, &cfg);
     // Document data, in op format (section 5, "Document data on the wire").
     declare::<Node>(&mut out, &cfg);
     declare::<Label>(&mut out, &cfg);

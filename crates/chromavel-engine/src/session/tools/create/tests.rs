@@ -74,7 +74,7 @@ impl Fixture {
         self.session.document().unwrap()
     }
 
-    fn tool(&mut self, kind: ShapeKind) {
+    fn tool(&mut self, kind: CreationKind) {
         self.session
             .dispatch(Command::SetTool {
                 tool: kind.tool_id().to_owned(),
@@ -211,6 +211,7 @@ fn creation_tools_are_registered_after_select_and_hand() {
             "chromavel.tool.line",
             "chromavel.tool.polygon",
             "chromavel.tool.star",
+            "chromavel.tool.text",
         ]
     );
 }
@@ -219,10 +220,10 @@ fn creation_tools_are_registered_after_select_and_hand() {
 fn t2_each_shape_tool_draws_the_dragged_box_with_its_defaults() {
     let mut f = fixture();
     for kind in [
-        ShapeKind::Rectangle,
-        ShapeKind::Ellipse,
-        ShapeKind::Polygon,
-        ShapeKind::Star,
+        CreationKind::Rectangle,
+        CreationKind::Ellipse,
+        CreationKind::Polygon,
+        CreationKind::Star,
     ] {
         f.tool(kind);
         f.drag([100.0, 100.0], [300.0, 250.0], none());
@@ -234,7 +235,7 @@ fn t2_each_shape_tool_draws_the_dragged_box_with_its_defaults() {
         };
         assert_eq!(
             shape,
-            &creation::default_shape(kind.geometry(), Size::new(200.0, 150.0))
+            &creation::default_shape(kind.geometry().unwrap(), Size::new(200.0, 150.0))
         );
     }
     assert_eq!(f.children().len(), 4);
@@ -243,11 +244,11 @@ fn t2_each_shape_tool_draws_the_dragged_box_with_its_defaults() {
 #[test]
 fn t2_a_click_places_a_default_shape_centered_and_names_are_numbered() {
     let mut f = fixture();
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.click([500.0, 400.0]);
     assert_box(&f, (450.0, 350.0), (100.0, 100.0));
     assert_eq!(f.created().name(), "Rectangle 1");
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.click([200.0, 200.0]);
     assert_eq!(f.created().name(), "Rectangle 2");
 }
@@ -257,7 +258,7 @@ fn t2_drawing_where_no_artboard_is_puts_the_node_on_the_page() {
     let mut f = fixture();
     f.session
         .set_viewport(Viewport::new(Point::new(900.0, 0.0), 1.0));
-    f.tool(ShapeKind::Ellipse);
+    f.tool(CreationKind::Ellipse);
     f.drag([200.0, 100.0], [300.0, 200.0], none());
     let id = f.session.selection()[0];
     let node = f.doc().node(id).unwrap();
@@ -310,7 +311,7 @@ fn t3_shift_draws_squares_alt_draws_from_the_center() {
         ),
     ];
     for (modifiers, to, origin, size) in cases {
-        f.tool(ShapeKind::Rectangle);
+        f.tool(CreationKind::Rectangle);
         f.drag([300.0, 300.0], to, modifiers);
         assert_box(&f, origin, size);
     }
@@ -319,7 +320,7 @@ fn t3_shift_draws_squares_alt_draws_from_the_center() {
 #[test]
 fn t3_modifiers_change_during_the_drag_and_sides_keep_a_minimum() {
     let mut f = fixture();
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.down([100.0, 100.0], none());
     f.move_to([200.0, 120.0], none());
     f.move_to([300.0, 150.0], none());
@@ -330,7 +331,7 @@ fn t3_modifiers_change_during_the_drag_and_sides_keep_a_minimum() {
     f.up([300.0, 150.0], mods(true, false));
     assert_box(&f, (100.0, 100.0), (200.0, 200.0));
     // A drag straight down keeps a width of 1.
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.drag([100.0, 100.0], [100.0, 300.0], none());
     assert_box(&f, (100.0, 100.0), (1.0, 200.0));
 }
@@ -338,7 +339,7 @@ fn t3_modifiers_change_during_the_drag_and_sides_keep_a_minimum() {
 #[test]
 fn t4_the_line_tool_draws_snaps_and_reports_its_length() {
     let mut f = fixture();
-    f.tool(ShapeKind::Line);
+    f.tool(CreationKind::Line);
     f.down([100.0, 100.0], none());
     f.move_to([150.0, 100.0], none());
     f.move_to([200.0, 100.0], none());
@@ -354,7 +355,7 @@ fn t4_the_line_tool_draws_snaps_and_reports_its_length() {
     assert!(line.fill().is_none() && line.stroke().is_some());
 
     // Shift: 42° snaps to 45°, keeping the length.
-    f.tool(ShapeKind::Line);
+    f.tool(CreationKind::Line);
     f.drag([100.0, 100.0], [200.0, 190.0], mods(true, false));
     let (transform, size, _) = f.shape();
     let [a, b, ..] = transform.as_coeffs();
@@ -362,12 +363,12 @@ fn t4_the_line_tool_draws_snaps_and_reports_its_length() {
     assert!(close(size.width, 100.0f64.hypot(90.0)));
 
     // Alt: the press is the center.
-    f.tool(ShapeKind::Line);
+    f.tool(CreationKind::Line);
     f.drag([100.0, 100.0], [150.0, 100.0], mods(false, true));
     assert_box(&f, (50.0, 100.0), (100.0, 0.0));
 
     // A click: 100 units long, horizontal, centered.
-    f.tool(ShapeKind::Line);
+    f.tool(CreationKind::Line);
     f.click([500.0, 500.0]);
     assert_box(&f, (450.0, 500.0), (100.0, 0.0));
 }
@@ -375,7 +376,7 @@ fn t4_the_line_tool_draws_snaps_and_reports_its_length() {
 #[test]
 fn t4_box_shapes_report_their_size_while_drawn() {
     let mut f = fixture();
-    f.tool(ShapeKind::Star);
+    f.tool(CreationKind::Star);
     f.down([100.0, 100.0], none());
     f.move_to([200.0, 200.0], none());
     f.move_to([260.0, 180.0], none());
@@ -389,13 +390,13 @@ fn t4_box_shapes_report_their_size_while_drawn() {
 fn t5_each_creation_is_one_step_and_escape_or_cancel_records_nothing() {
     let mut f = fixture();
     let before = f.undo_steps();
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.drag([100.0, 100.0], [300.0, 300.0], none());
     assert_eq!(f.undo_steps(), before + 1);
     let first = f.session.selection().to_vec();
 
     // Escape mid-drag removes the preview; the tool stays.
-    f.tool(ShapeKind::Ellipse);
+    f.tool(CreationKind::Ellipse);
     f.down([400.0, 400.0], none());
     f.move_to([450.0, 450.0], none());
     f.move_to([500.0, 500.0], none());
@@ -403,7 +404,7 @@ fn t5_each_creation_is_one_step_and_escape_or_cancel_records_nothing() {
     f.key("Escape", "Escape", none());
     assert_eq!(f.children().len(), 1);
     assert_eq!(f.undo_steps(), before + 1);
-    assert_eq!(f.active(), ShapeKind::Ellipse.tool_id());
+    assert_eq!(f.active(), CreationKind::Ellipse.tool_id());
     assert_eq!(f.session.selection(), first.as_slice());
     assert!(f.session.tool_state().readout.is_none());
 
@@ -430,7 +431,7 @@ fn t5_each_creation_is_one_step_and_escape_or_cancel_records_nothing() {
 #[test]
 fn t6_the_tool_returns_to_select_unless_locked() {
     let mut f = fixture();
-    f.tool(ShapeKind::Polygon);
+    f.tool(CreationKind::Polygon);
     f.click([100.0, 100.0]);
     assert_eq!(f.active(), SELECT);
     assert!(!f.session.tool_state().locked);
@@ -439,10 +440,10 @@ fn t6_the_tool_returns_to_select_unless_locked() {
         .dispatch(Command::SetToolLock { locked: true })
         .unwrap();
     assert!(f.session.tool_state().locked);
-    f.tool(ShapeKind::Polygon);
+    f.tool(CreationKind::Polygon);
     f.click([300.0, 100.0]);
     f.drag([100.0, 300.0], [200.0, 400.0], none());
-    assert_eq!(f.active(), ShapeKind::Polygon.tool_id());
+    assert_eq!(f.active(), CreationKind::Polygon.tool_id());
     assert_eq!(f.children().len(), 3);
 
     // Escape with no gesture returns to select; the selection is kept.
@@ -455,10 +456,10 @@ fn t6_the_tool_returns_to_select_unless_locked() {
 #[test]
 fn t6_enter_places_at_the_canvas_center_above_the_selected_child() {
     let mut f = fixture();
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.click([100.0, 100.0]);
     let first = f.session.selection()[0];
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.click([700.0, 100.0]);
     f.session
         .dispatch(Command::Select {
@@ -466,7 +467,7 @@ fn t6_enter_places_at_the_canvas_center_above_the_selected_child() {
             mode: SelectMode::Replace,
         })
         .unwrap();
-    f.tool(ShapeKind::Ellipse);
+    f.tool(CreationKind::Ellipse);
     f.key("Enter", "Enter", none());
     // The canvas is 800 × 600 at zoom 1 from the origin.
     assert_box(&f, (350.0, 250.0), (100.0, 100.0));
@@ -478,10 +479,10 @@ fn t6_enter_places_at_the_canvas_center_above_the_selected_child() {
 #[test]
 fn t6_creation_tools_ignore_nodes_under_the_pointer_and_show_a_crosshair() {
     let mut f = fixture();
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.click([100.0, 100.0]);
     let existing = f.session.selection()[0];
-    f.tool(ShapeKind::Ellipse);
+    f.tool(CreationKind::Ellipse);
     assert_eq!(f.session.tool_state().cursor, Cursor::Crosshair);
     f.input(InputEvent::PointerMove {
         pointer_id: 1,
@@ -505,7 +506,7 @@ fn t6_creation_tools_ignore_nodes_under_the_pointer_and_show_a_crosshair() {
 #[test]
 fn t6_nothing_is_created_read_only_or_without_a_document() {
     let mut f = fixture_with(true);
-    f.tool(ShapeKind::Rectangle);
+    f.tool(CreationKind::Rectangle);
     f.click([100.0, 100.0]);
     f.drag([100.0, 100.0], [200.0, 200.0], none());
     f.key("Enter", "Enter", none());
@@ -515,7 +516,7 @@ fn t6_nothing_is_created_read_only_or_without_a_document() {
     let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
     session
         .dispatch(Command::SetTool {
-            tool: ShapeKind::Line.tool_id().to_owned(),
+            tool: CreationKind::Line.tool_id().to_owned(),
         })
         .unwrap();
     session.handle_input(InputEvent::KeyDown {
@@ -525,4 +526,67 @@ fn t6_nothing_is_created_read_only_or_without_a_document() {
         repeat: false,
     });
     assert!(session.document().is_none());
+}
+
+fn text_of(f: &Fixture) -> (Affine, chromavel_core::TextData) {
+    let node = f.created();
+    let NodeKind::Text(text) = node.kind() else {
+        panic!("not text: {node:?}");
+    };
+    (node.transform(), text.clone())
+}
+
+#[test]
+fn t7_a_text_click_places_auto_width_text_at_the_click() {
+    let mut f = fixture();
+    f.tool(CreationKind::Text);
+    assert_eq!(f.session.tool_state().cursor, Cursor::Text);
+    f.click([120.0, 80.0]);
+    let (transform, text) = text_of(&f);
+    assert_eq!(transform, Affine::translate((120.0, 80.0)));
+    assert_eq!(text.box_mode(), TextBoxMode::AutoWidth);
+    assert_eq!(text, creation::default_text(TextBoxMode::AutoWidth));
+    assert_eq!(text.content(), "Text");
+    assert_eq!(text.style().size(), 32.0_f64);
+    assert_eq!(text.style().weight(), 400);
+    assert_eq!(text.align(), chromavel_core::TextAlign::Start);
+    assert_eq!(f.created().name(), "Text 1");
+    assert_eq!(f.active(), SELECT);
+    assert_eq!(f.undo_steps(), 1);
+}
+
+#[test]
+fn t7_a_text_drag_places_fixed_width_text_at_the_dragged_corner() {
+    let mut f = fixture();
+    f.tool(CreationKind::Text);
+    // Dragged up and to the left, with modifiers that have no effect.
+    f.drag([400.0, 300.0], [150.0, 250.0], mods(true, true));
+    let (transform, text) = text_of(&f);
+    assert_eq!(transform, Affine::translate((150.0, 250.0)));
+    assert_eq!(text.box_mode(), TextBoxMode::FixedWidth { width: 250.0 });
+    // A vertical drag keeps a width of 1.
+    f.tool(CreationKind::Text);
+    f.drag([100.0, 100.0], [100.0, 300.0], none());
+    assert_eq!(
+        text_of(&f).1.box_mode(),
+        TextBoxMode::FixedWidth { width: 1.0 }
+    );
+    assert_eq!(f.undo_steps(), 2);
+}
+
+#[test]
+fn t7_enter_centers_a_text_box_at_the_canvas_center() {
+    let mut f = fixture();
+    f.tool(CreationKind::Text);
+    f.key("Enter", "Enter", none());
+    let id = f.session.selection()[0];
+    let doc = f.doc();
+    let extents = f.session.typesetter().extents(doc);
+    let bounds = doc.geometry_bounds(id, &extents).unwrap();
+    let center = doc.local_to_page(id).unwrap() * bounds.center();
+    assert!(
+        close(center.x, 400.0) && close(center.y, 300.0),
+        "{center:?}"
+    );
+    assert_eq!(text_of(&f).1.box_mode(), TextBoxMode::AutoWidth);
 }

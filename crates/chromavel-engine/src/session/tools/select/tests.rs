@@ -686,6 +686,7 @@ fn t23_images_resize_proportionally_unless_shift_is_held() {
         name: "photo.png".to_owned(),
         target: None,
         at: None,
+        canvas: None,
     };
     assert!(f.session.submit(1, command).is_none(), "answered later");
     crate::host::LocalHost::default().run(&mut f.session);

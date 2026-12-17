@@ -918,6 +918,7 @@ fn t1_host_requests_and_replies_round_trip() {
             name: "a.png".to_owned(),
             target: None,
             at: Some([1.0, 2.0]),
+            canvas: None,
         },
         json!({ "type": "ImportImage", "bytes": [9], "name": "a.png", "at": [1.0, 2.0] }),
     );
@@ -941,6 +942,7 @@ fn an_import_through_the_bridge_answers_after_the_host_reply() {
             name: "dot.png".to_owned(),
             target: None,
             at: None,
+            canvas: None,
         }),
     });
     // No result yet: one host request.

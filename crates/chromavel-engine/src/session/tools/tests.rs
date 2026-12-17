@@ -525,7 +525,7 @@ fn t5_registry_order_default_tool_and_errors() {
     // The select tool is registered first, so it is the default (SPEC-EDT-002 FR-17).
     // The creation tools follow the hand (SPEC-EDT-004 FR-1).
     let mut expected = vec![SelectTool::ID, HandTool::ID];
-    expected.extend(super::ShapeKind::ALL.map(super::ShapeKind::tool_id));
+    expected.extend(super::CreationKind::ALL.map(super::CreationKind::tool_id));
     expected.push(MOVE);
     assert_eq!(state.tools, expected);
     assert_eq!(state.active, SelectTool::ID);

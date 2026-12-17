@@ -47,7 +47,6 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.5 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split: T-0201 – T-0204) | T-0061, T-0073 | In progress |
-| T-0202 | SPEC-EDT-004 steps 4 – 5: the text tool; `ImportImage` with `canvas` and the target and order rule (T-7, T-8) | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0201 | Not started |
 | T-0203 | SPEC-EDT-004 step 6: the rail's creation tools with icons and shortcuts, the tool lock toggle, cursors, the `length` readout; end-to-end and accessibility tests (T-11, T-12, T-14) | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0202 | Not started |
 | T-0204 | SPEC-EDT-004 steps 7 – 8: "Place image…", drop with cascade, paste, import messages and the busy indicator; end-to-end tests (T-11, T-13); acceptance criteria and M3.5 statuses | build | M3.5 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) §13 | M | T-0203 | Not started |
 | T-0075 | Implement in-canvas text editing | build | M3.6 | SPEC-TYP-002 | L (split) | T-0062, T-0074 | Not started |
@@ -109,6 +108,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0202 | SPEC-EDT-004 steps 4 – 5: the text tool (click auto-width, drag fixed width, `Enter` centered); `ImportImage.canvas` and the target and order rule for imports (T-7, T-8) | 2026-12-17 |
 | T-0201 | SPEC-EDT-004 steps 1 – 3: `session::creation`, `SetToolLock`, `ToolContext::finish_creation`, the five shape tools; the creation recording natively and in WebAssembly; drawing time 0.09 ms per move (T-1 – T-6, T-9, T-10) | 2026-12-17 |
 | T-0061 | SPEC-EDT-004 (creation tools) written and approved under the maintainer's standing instruction of 2026-12-16; T-0074 split into T-0201 – T-0204; T-0205 and T-0206 added | 2026-12-17 |
 | T-0200 | SPEC-EDT-002 step 16: the Arrange menu, arrow keys to nudging, the readout in the editor, announcements after keyboard transforms; T-25 (`overlay-resize`), T-26 – T-28; M3.4 done | 2026-12-17 |

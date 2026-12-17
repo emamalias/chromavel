@@ -1,5 +1,5 @@
-//! The shape tools (SPEC-EDT-004 FR-1, FR-5 – FR-16): rectangle, ellipse,
-//! line, polygon and star, one implementation parameterized by the shape.
+//! The creation tools (SPEC-EDT-004 FR-1, FR-5 – FR-19): rectangle, ellipse,
+//! line, polygon, star and text, one implementation parameterized by kind.
 //!
 //! A drag begins the tool's interaction at `DragStart` and previews one
 //! `InsertSubtree` per move, so the new node keeps the ID and numbered name
@@ -9,16 +9,16 @@
 
 use chromavel_core::{
     Affine, BlendMode, ExtensionMap, Label, NodeId, NodeKind, Op, ParentRef, Point, ShapeGeometry,
-    Size, Vec2,
+    Size, TextBoxMode, Vec2,
 };
 
 use super::{Tool, ToolContext, ToolInput};
 use crate::protocol::{Command, Cursor, Modifiers, NewNode, Readout, ReadoutKind};
 use crate::session::creation::{self, DEFAULT_SIZE, MIN_SIZE};
 
-/// The shape a [`ShapeTool`] draws.
+/// What a [`CreationTool`] creates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShapeKind {
+pub enum CreationKind {
     /// `chromavel.tool.rectangle`.
     Rectangle,
     /// `chromavel.tool.ellipse`.
@@ -29,16 +29,19 @@ pub enum ShapeKind {
     Polygon,
     /// `chromavel.tool.star`.
     Star,
+    /// `chromavel.tool.text`.
+    Text,
 }
 
-impl ShapeKind {
-    /// The five shapes, in registration order (FR-1).
-    pub const ALL: [Self; 5] = [
+impl CreationKind {
+    /// The six kinds, in registration order (FR-1).
+    pub const ALL: [Self; 6] = [
         Self::Rectangle,
         Self::Ellipse,
         Self::Line,
         Self::Polygon,
         Self::Star,
+        Self::Text,
     ];
 
     /// The tool's ID.
@@ -50,6 +53,7 @@ impl ShapeKind {
             Self::Line => "chromavel.tool.line",
             Self::Polygon => "chromavel.tool.polygon",
             Self::Star => "chromavel.tool.star",
+            Self::Text => "chromavel.tool.text",
         }
     }
 
@@ -61,12 +65,13 @@ impl ShapeKind {
             Self::Line => "Line",
             Self::Polygon => "Polygon",
             Self::Star => "Star",
+            Self::Text => "Text",
         }
     }
 
-    /// The geometry of new nodes (FR-16).
-    const fn geometry(self) -> ShapeGeometry {
-        match self {
+    /// The geometry of new shapes (FR-16); `None` for text.
+    const fn geometry(self) -> Option<ShapeGeometry> {
+        Some(match self {
             Self::Rectangle => ShapeGeometry::Rectangle {
                 corner_radii: [0.0; 4],
             },
@@ -77,11 +82,13 @@ impl ShapeKind {
                 points: 5,
                 inner_ratio: 0.382,
             },
-        }
+            Self::Text => return None,
+        })
     }
 }
 
-/// A node's box on the page: placed by `frame`, of `size`.
+/// A node's box on the page: placed by `frame`, of `size`. For text, the
+/// width is the wrapping width, and 0 means auto-width (FR-17, FR-18).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Placed {
     frame: Affine,
@@ -110,18 +117,18 @@ struct Pressed {
     modifiers: Modifiers,
 }
 
-/// Draws one kind of shape (SPEC-EDT-004 FR-13 – FR-16).
+/// Creates one kind of node (SPEC-EDT-004 FR-13 – FR-19).
 #[derive(Debug)]
-pub struct ShapeTool {
-    kind: ShapeKind,
+pub struct CreationTool {
+    kind: CreationKind,
     pressed: Option<Pressed>,
     readout: Option<Readout>,
 }
 
-impl ShapeTool {
+impl CreationTool {
     /// The tool for `kind`.
     #[must_use]
-    pub const fn new(kind: ShapeKind) -> Self {
+    pub const fn new(kind: CreationKind) -> Self {
         Self {
             kind,
             pressed: None,
@@ -131,8 +138,15 @@ impl ShapeTool {
 
     /// The box a drag from the page point `a` to `b` draws (FR-13, FR-15).
     fn drawn(&self, a: Point, b: Point, modifiers: Modifiers) -> Placed {
+        if self.kind == CreationKind::Text {
+            // FR-18: the dragged rectangle's top left corner and width.
+            return Placed {
+                frame: Affine::translate((a.x.min(b.x), a.y.min(b.y))),
+                size: Size::new((b.x - a.x).abs().max(MIN_SIZE), (b.y - a.y).abs()),
+            };
+        }
         let mut d = b - a;
-        if self.kind == ShapeKind::Line {
+        if self.kind == CreationKind::Line {
             if modifiers.shift {
                 let step = std::f64::consts::FRAC_PI_4;
                 let angle = (d.atan2() / step).round() * step;
@@ -178,7 +192,13 @@ impl ShapeTool {
     /// (FR-14, FR-15).
     fn default_at(&self, center: Point) -> Placed {
         let half = DEFAULT_SIZE / 2.0;
-        if self.kind == ShapeKind::Line {
+        if self.kind == CreationKind::Text {
+            // FR-17: auto-width with the box's top left corner at the point.
+            Placed {
+                frame: Affine::translate(center.to_vec2()),
+                size: Size::ZERO,
+            }
+        } else if self.kind == CreationKind::Line {
             Placed {
                 frame: Affine::translate((center.x - half, center.y)),
                 size: Size::new(DEFAULT_SIZE, 0.0),
@@ -192,7 +212,15 @@ impl ShapeTool {
     }
 
     fn kind_of(&self, size: Size) -> NodeKind {
-        NodeKind::Shape(creation::default_shape(self.kind.geometry(), size))
+        match self.kind.geometry() {
+            Some(geometry) => NodeKind::Shape(creation::default_shape(geometry, size)),
+            None if size.width > 0.0 => {
+                NodeKind::Text(creation::default_text(TextBoxMode::FixedWidth {
+                    width: size.width,
+                }))
+            }
+            None => NodeKind::Text(creation::default_text(TextBoxMode::AutoWidth)),
+        }
     }
 
     /// Fixes the new node's ID, name, parent and index for a creation at the
@@ -260,17 +288,32 @@ impl ShapeTool {
         );
     }
 
-    /// Creates the default-size node centered at the canvas point `position`
-    /// in one step (FR-8, FR-14, FR-15).
-    fn place(&self, ctx: &mut ToolContext<'_>, position: Point) {
-        let center = ctx.view().viewport.screen_to_page(position);
-        let Some(planned) = self.plan(ctx, center) else {
+    /// Creates the default-size node at the canvas point `position` in one
+    /// step: centered there (FR-8, FR-14, FR-15), except that a clicked text
+    /// box has its top left corner there (FR-17).
+    fn place(&self, ctx: &mut ToolContext<'_>, position: Point, centered: bool) {
+        let at = ctx.view().viewport.screen_to_page(position);
+        let Some(planned) = self.plan(ctx, at) else {
             return;
         };
         if ctx.begin_interaction().is_err() {
             return;
         }
-        self.preview(ctx, &planned, self.default_at(center));
+        let placed = self.default_at(at);
+        self.preview(ctx, &planned, placed);
+        if centered && self.kind == CreationKind::Text {
+            // The box's size follows its laid-out content.
+            let view = ctx.view();
+            let size = view.document.and_then(|doc| {
+                doc.geometry_bounds(planned.id, &view.text.extents(doc))
+                    .map(|bounds| bounds.size())
+            });
+            if let Some(size) = size {
+                let offset = Vec2::new(size.width / 2.0, size.height / 2.0);
+                let frame = Affine::translate((at - offset).to_vec2());
+                self.preview(ctx, &planned, Placed { frame, ..placed });
+            }
+        }
         ctx.finish_creation(planned.id);
     }
 
@@ -290,7 +333,7 @@ impl ShapeTool {
         let placed = self.drawn(a, b, modifiers);
         self.preview(ctx, &planned, placed);
         let at = [position.x, position.y];
-        self.readout = Some(if self.kind == ShapeKind::Line {
+        self.readout = Some(if self.kind == CreationKind::Line {
             let [a, b, ..] = placed.frame.as_coeffs();
             Readout {
                 kind: ReadoutKind::Length,
@@ -307,7 +350,7 @@ impl ShapeTool {
     }
 }
 
-impl Tool for ShapeTool {
+impl Tool for CreationTool {
     fn id(&self) -> &str {
         self.kind.tool_id()
     }
@@ -366,7 +409,7 @@ impl Tool for ShapeTool {
             }
             ToolInput::Click { position, .. } => {
                 if self.pressed.take().is_some() {
-                    self.place(ctx, *position);
+                    self.place(ctx, *position, self.kind != CreationKind::Text);
                 }
             }
             ToolInput::Key {
@@ -377,7 +420,7 @@ impl Tool for ShapeTool {
             } if self.pressed.is_none() => match key.as_str() {
                 "Enter" => {
                     let center = ctx.view().viewport.center();
-                    self.place(ctx, center);
+                    self.place(ctx, center, true);
                 }
                 "Escape" => ctx.activate_default_tool(),
                 _ => {}
@@ -387,7 +430,11 @@ impl Tool for ShapeTool {
     }
 
     fn cursor(&self) -> Cursor {
-        Cursor::Crosshair
+        if self.kind == CreationKind::Text {
+            Cursor::Text
+        } else {
+            Cursor::Crosshair
+        }
     }
 
     fn readout(&self) -> Option<Readout> {

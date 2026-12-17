@@ -103,10 +103,21 @@ impl Session {
                 name,
                 target,
                 at,
-            } => self
-                .begin_import(ticket, bytes, name, target, at)
-                .err()
-                .map(Err),
+                canvas,
+            } => {
+                // The canvas point is taken now, in the view the user saw
+                // (SPEC-EDT-004 FR-23).
+                let view = self.navigation.view();
+                let at = at.or_else(|| {
+                    canvas.map(|[x, y]| {
+                        let page = view.screen_to_page(Point::new(x, y));
+                        [page.x, page.y]
+                    })
+                });
+                self.begin_import(ticket, bytes, name, target, at)
+                    .err()
+                    .map(Err)
+            }
             command => Some(self.dispatch(command)),
         }
     }
@@ -290,12 +301,21 @@ impl Session {
         if self.config.read_only {
             return Err(read_only());
         }
-        let parent = match import.target {
-            Some(target) => {
+        let (parent, index) = match (import.target, import.at, doc.pages().first()) {
+            (Some(target), _, _) => {
                 container(doc, target)?;
-                ParentRef::Node(target)
+                let parent = ParentRef::Node(target);
+                (parent, doc.children(parent).len())
             }
-            None => default_parent(doc).ok_or_else(no_document)?,
+            // SPEC-EDT-004 FR-2, FR-3, FR-23: the target at the point, chosen
+            // now that the import has finished.
+            (None, Some([x, y]), Some(&page)) => {
+                super::creation::target(doc, page, Point::new(x, y), &self.selection)
+            }
+            (None, _, _) => {
+                let parent = default_parent(doc).ok_or_else(no_document)?;
+                (parent, doc.children(parent).len())
+            }
         };
         let (size, transform) = placement(doc, parent, asset, import.at);
         let id = NodeId::generate(&mut self.ids);
@@ -318,7 +338,7 @@ impl Session {
             nodes: vec![node],
             root: id,
             parent,
-            index: doc.children(parent).len(),
+            index,
         });
         self.commit_user(ops, Label::new(IMPORT_LABEL), Some(vec![id]))?;
         self.import_notices(asset);

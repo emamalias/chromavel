@@ -17,7 +17,7 @@ use chromavel_core::{
     tolerance_from_screen,
 };
 
-pub use create::{ShapeKind, ShapeTool};
+pub use create::{CreationKind, CreationTool};
 pub use hand::HandTool;
 pub use select::{OUTLINE_LIMIT, SelectTool};
 
@@ -395,9 +395,9 @@ pub(crate) fn register_builtin(tools: &mut Tools) {
         Box::new(HandTool::default()),
     ];
     builtin.extend(
-        ShapeKind::ALL
+        CreationKind::ALL
             .into_iter()
-            .map(|kind| Box::new(ShapeTool::new(kind)) as Box<dyn Tool>),
+            .map(|kind| Box::new(CreationTool::new(kind)) as Box<dyn Tool>),
     );
     for tool in builtin {
         tools.ids.push(tool.id().to_owned());

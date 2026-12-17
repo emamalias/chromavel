@@ -325,14 +325,22 @@ export type Command =
        */
       name: string;
       /**
-       * An artboard or group to insert into; absent: the first page's first
-       * artboard, else the page.
+       * An artboard or group to insert into, at its top; absent: with a
+       * point (`at` or `canvas`), the target of SPEC-EDT-004 FR-2 and FR-3 at
+       * that point; without one, the first page's first artboard, else the page.
        */
       target?: NodeId;
       /**
-       * Page point of the image's center; absent: the target artboard's center.
+       * Page point of the image's center; absent: `canvas`, else the target
+       * artboard's center.
        */
       at?: [number, number];
+      /**
+       * Canvas CSS point of the image's center, used when `at` is absent;
+       * converted to a page point when the command is submitted
+       * (SPEC-EDT-004 section 5).
+       */
+      canvas?: [number, number];
     }
   | { type: "Redo" }
   | {

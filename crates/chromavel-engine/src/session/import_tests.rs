@@ -40,6 +40,7 @@ fn import(bytes: Vec<u8>, name: &str) -> Command {
         name: name.to_owned(),
         target: None,
         at: None,
+        canvas: None,
     }
 }
 
@@ -119,6 +120,7 @@ fn fr9_larger_images_are_scaled_down_to_fit_and_placed_at_a_point() {
         name: "wide.png".to_owned(),
         target: None,
         at: Some([30.0, 30.0]),
+        canvas: None,
     };
     let id = run(&mut session, &mut host, command).unwrap().created[0];
     let (image, transform) = image_node(&session, id);
@@ -152,6 +154,7 @@ fn fr9_targets_are_artboards_or_groups_and_positions_are_in_page_space() {
         name: "icon".to_owned(),
         target: Some(group),
         at: Some([50.0, 50.0]),
+        canvas: None,
     };
     let id = run(&mut session, &mut host, command).unwrap().created[0];
     assert_eq!(
@@ -165,6 +168,7 @@ fn fr9_targets_are_artboards_or_groups_and_positions_are_in_page_space() {
         name: "x.png".to_owned(),
         target: Some(id),
         at: None,
+        canvas: None,
     };
     let error = session.submit(1, into_image).unwrap().unwrap_err();
     assert_eq!(error.code, codes::NOT_A_CONTAINER);
@@ -467,4 +471,120 @@ fn other_decode_failures_are_sent_as_notices() {
     assert_eq!(missing_assets(&events), None);
     session.request_decodes(vec![hash]);
     assert!(session.take_host_requests().is_empty());
+}
+
+/// SPEC-EDT-004 T-8: with a point and no target, the image goes into the
+/// artboard under the point, directly above the selected child, fitted and
+/// selected; a canvas point is converted through the view at submission.
+#[test]
+fn spec_edt_004_t8_a_point_chooses_the_artboard_and_the_order() {
+    use chromavel_core::{ArtboardData, BlendMode, ExtensionMap, ShapeData, ShapeGeometry};
+
+    use crate::protocol::{NewNode, SelectMode};
+
+    let (mut session, artboard) = session();
+    let mut host = LocalHost::default();
+    let insert = |session: &mut Session, kind: NodeKind, parent: ParentRef, x: f64| {
+        session
+            .dispatch(Command::InsertNode {
+                node: NewNode {
+                    name: "Node".to_owned(),
+                    transform: [1.0, 0.0, 0.0, 1.0, x, 0.0],
+                    opacity: 1.0,
+                    blend_mode: BlendMode::Normal,
+                    visible: true,
+                    locked: false,
+                    kind,
+                    extensions: ExtensionMap::new(),
+                },
+                parent,
+                index: None,
+            })
+            .unwrap()
+            .created[0]
+    };
+    let page = session.document().unwrap().pages()[0];
+    let second = insert(
+        &mut session,
+        NodeKind::Artboard(ArtboardData::new(Size::new(100.0, 100.0))),
+        ParentRef::Page(page),
+        200.0,
+    );
+    let square = || {
+        NodeKind::Shape(ShapeData::new(
+            ShapeGeometry::Ellipse,
+            Size::new(10.0, 10.0),
+        ))
+    };
+    let a = insert(&mut session, square(), ParentRef::Node(second), 0.0);
+    let _b = insert(&mut session, square(), ParentRef::Node(second), 0.0);
+    session
+        .dispatch(Command::Select {
+            ids: vec![a],
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+
+    // A page point in the second artboard: inside it, above `a`, fitted.
+    let id = run(
+        &mut session,
+        &mut host,
+        Command::ImportImage {
+            bytes: png(400, 200),
+            name: "wide.png".to_owned(),
+            target: None,
+            at: Some([250.0, 50.0]),
+            canvas: None,
+        },
+    )
+    .unwrap()
+    .created[0];
+    let doc = session.document().unwrap();
+    assert_eq!(doc.parent(id), Some(ParentRef::Node(second)));
+    assert_eq!(doc.children(ParentRef::Node(second))[1], id);
+    let (image, transform) = image_node(&session, id);
+    assert_eq!(image.size(), Size::new(100.0, 50.0));
+    assert_eq!(transform, Affine::translate((0.0, 25.0)));
+    assert_eq!(session.selection(), [id]);
+
+    // A canvas point, at zoom 2 from the origin: page (25, 25), in the first
+    // artboard, on top.
+    session.set_viewport(crate::render::Viewport::new(
+        chromavel_core::Point::ORIGIN,
+        2.0,
+    ));
+    let id = run(
+        &mut session,
+        &mut host,
+        Command::ImportImage {
+            bytes: png(20, 10),
+            name: "small.png".to_owned(),
+            target: None,
+            at: None,
+            canvas: Some([50.0, 50.0]),
+        },
+    )
+    .unwrap()
+    .created[0];
+    let doc = session.document().unwrap();
+    assert_eq!(doc.parent(id), Some(ParentRef::Node(artboard)));
+    assert_eq!(image_node(&session, id).1, Affine::translate((15.0, 20.0)));
+
+    // A point outside every artboard: the page, unfitted.
+    let id = run(
+        &mut session,
+        &mut host,
+        Command::ImportImage {
+            bytes: png(400, 200),
+            name: "loose.png".to_owned(),
+            target: None,
+            at: Some([1000.0, 1000.0]),
+            canvas: None,
+        },
+    )
+    .unwrap()
+    .created[0];
+    let doc = session.document().unwrap();
+    assert_eq!(doc.parent(id), Some(ParentRef::Page(page)));
+    assert_eq!(image_node(&session, id).0.size(), Size::new(400.0, 200.0));
 }

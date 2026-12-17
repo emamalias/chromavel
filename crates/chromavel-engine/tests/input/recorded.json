@@ -490,7 +490,8 @@
         "chromavel.tool.ellipse",
         "chromavel.tool.line",
         "chromavel.tool.polygon",
-        "chromavel.tool.star"
+        "chromavel.tool.star",
+        "chromavel.tool.text"
       ],
       "active": "chromavel.tool.hand",
       "current": "chromavel.tool.hand",

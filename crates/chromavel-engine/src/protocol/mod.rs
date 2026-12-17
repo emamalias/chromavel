@@ -304,15 +304,23 @@ pub enum Command {
         bytes: Vec<u8>,
         /// The file name; the node is named after it without its extension.
         name: String,
-        /// An artboard or group to insert into; absent: the first page's first
-        /// artboard, else the page.
+        /// An artboard or group to insert into, at its top; absent: with a
+        /// point (`at` or `canvas`), the target of SPEC-EDT-004 FR-2 and FR-3 at
+        /// that point; without one, the first page's first artboard, else the page.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         target: Option<NodeId>,
-        /// Page point of the image's center; absent: the target artboard's center.
+        /// Page point of the image's center; absent: `canvas`, else the target
+        /// artboard's center.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         at: Option<[f64; 2]>,
+        /// Canvas CSS point of the image's center, used when `at` is absent;
+        /// converted to a page point when the command is submitted
+        /// (SPEC-EDT-004 section 5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        canvas: Option<[f64; 2]>,
     },
     /// Reapplies the last undone step.
     Redo,

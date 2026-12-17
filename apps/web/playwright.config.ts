@@ -67,6 +67,7 @@ export default defineConfig({
         "pseudo-locale.spec.ts",
         "viewport.spec.ts",
         "tools.spec.ts",
+        "selection.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

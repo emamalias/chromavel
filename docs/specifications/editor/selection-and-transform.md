@@ -234,12 +234,12 @@ M3.4:
 
 M3.3:
 
-- [ ] All selection gestures behave as specified, including inside nested groups and select-behind.
-- [ ] Selection outlines follow nodes exactly during zoom and pan.
-- [ ] Undo and redo restore the selection that existed at each step.
-- [ ] Selection can be changed entirely by keyboard.
-- [ ] Selection changes are announced to assistive technology.
-- [ ] A marquee over 1,000 nodes meets TR-1.
+- [x] All selection gestures behave as specified, including inside nested groups and select-behind. Verified 2026-12-17 (T-1 – T-6, T-9, T-12).
+- [x] Selection outlines follow nodes exactly during zoom and pan. Verified 2026-12-17 (T-8: a rotated node at two zooms and after a pan).
+- [x] Undo and redo restore the selection that existed at each step. Verified 2026-12-17 (T-7).
+- [x] Selection can be changed entirely by keyboard. Verified 2026-12-17 (T-6; T-13 in Chromium and Firefox).
+- [x] Selection changes are announced to assistive technology. Verified 2026-12-17 (T-11, T-13).
+- [x] A marquee over 1,000 nodes meets TR-1. Verified 2026-12-17: 0.18 ms per move over 999 nodes, natively in release (T-10).
 
 M3.4:
 
@@ -268,7 +268,7 @@ M3.3:
 - [x] 3. Hover outline, selection outlines and the bounding box in the overlay (T-8).
 - [x] 4. Marquee with its overlay (T-5).
 - [x] 5. Recorded selection script and its WebAssembly replay; marquee performance in `just test-rust` (T-9, T-10).
-- [ ] 6. UI: Edit menu with Select all and Deselect all; `Tab` forwarding; announcements; end-to-end and accessibility tests; documentation and statuses (T-11 – T-13).
+- [x] 6. UI: Edit menu with Select all and Deselect all; `Tab` forwarding; announcements; end-to-end and accessibility tests; documentation and statuses (T-11 – T-13).
 
 M3.4:
 
@@ -301,3 +301,4 @@ M3.4:
 | 2026-12-17 | Selection part completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0192): built on SPEC-EDT-003's tool system; the scope derived from the selection; press versus release rules (FR-8); select-behind by `Alt`-click instead of repeated clicks and `Mod`+`[`; keyboard selection as select-tool keys with `SelectAll` as the only new command; `Tab` passes focus on with an empty selection; text editing on `Enter` and double-click moved to M3.6; artboards not selectable by clicking until labels (KL-28); common and mixed values of the `Selection` view model moved to SPEC-EDT-006; overlay from the existing primitives in the accent color; testing scenarios renumbered (M3.3: T-1 – T-13; M3.4: T-20 – T-28); checklist mapped to T-0193 – T-0195 |
 | 2026-12-17 | Steps 1 – 2 done (T-0193): `session::selection` (`scope`, `hit_scope`, `normalize`, `select_all`, `sibling`, `children`, `parents`, `escape`, `behind`, `selectable`, `is_artboard`); `Select` normalizes by FR-2 (Toggle: removed nodes leave, added ones are named); `SelectAll`; `ToolContext::select` and `ToolContext::query_rect`; `SelectTool` (`chromavel.tool.select`) registered before the hand, with the rail item, its icon and `V` (moved here from step 6, since registering the tool changes the rail). T-1 – T-4, T-6 and T-7 are in `session/selection/tests.rs`; the SPEC-EDT-003 tests and the recorded input select the hand explicitly |
 | 2026-12-17 | Steps 3 – 5 done (T-0194): the select tool's overlay (oriented outlines from `geometry_bounds` through `local_to_page`, the bounding box above one node, only the box above `OUTLINE_LIMIT` = 200, the hover outline, the marquee in the accent at 10 % alpha), `ToolView::text` for text bounds; the marquee with intersect, `Alt` contain, Shift add, `Mod` deep and the scope of the selection at the press. The session keeps the selection of a gesture's press and restores it when the gesture is cancelled by Escape or a cancelled pointer (FR-10), for every tool; an interrupted gesture keeps the selection. T-5 and T-8 are in `session/selection/tests.rs`; T-9 is `tests/input/selection.json` replayed by `tests/input.rs` and `chromavel-wasm/tests/input.rs` (the replay helper gained `bind` for IDs created by commands, and compares the `Selection` model by count and bounds); T-10 in `tests/input_perf.rs` measured 0.18 ms per marquee move over 999 nodes in release |
+| 2026-12-17 | Step 6 done (T-0195): the Edit menu (`edit.selectAll` on `Mod`+`A`, `edit.deselectAll`), shown in the editor only; the canvas keeps `Tab` only with a selection; the announcer in the canvas's polite live region, debounced 300 ms; `selection.spec.ts` (T-12, T-13). The M3.3 acceptance criteria verified; the M3.3 part is implemented, and the specification stays Approved until M3.4. |

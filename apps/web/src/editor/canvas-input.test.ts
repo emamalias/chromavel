@@ -394,6 +394,15 @@ test("t11 keys reach the engine by the routing rules", () => {
   button.remove();
 });
 
+test("SPEC-EDT-002 T-11: Tab on the canvas reaches the engine only with a selection", () => {
+  // With nothing selected, Tab moves focus on as usual and the engine never sees it.
+  expect(keyEvent("keydown", "Tab", "Tab", layer).defaultPrevented).toBe(false);
+  expect(sent).toEqual([]);
+  selectionEmpty = false;
+  expect(keyEvent("keydown", "Tab", "Tab", layer, { shiftKey: true }).defaultPrevented).toBe(true);
+  expect(sent.map((event) => event.type)).toEqual(["KeyDown"]);
+});
+
 test("t11 the window losing focus is sent as Blur", () => {
   // FR-5.
   window.dispatchEvent(new FocusEvent("blur"));

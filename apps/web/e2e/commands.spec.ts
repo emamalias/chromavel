@@ -31,7 +31,7 @@ test("menus run commands from the keyboard; About shows the engine", async ({ pa
   await expect(about).toBeHidden();
   await expect(help).toBeFocused();
 
-  // File → New design opens the editor, which has the same menus.
+  // File → New design opens the editor, which adds the Edit menu (SPEC-EDT-002).
   await help.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
@@ -39,6 +39,7 @@ test("menus run commands from the keyboard; About shows the engine", async ({ pa
   await expect(page).toHaveURL(/\/edit\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("toolbar", { name: "Menus" }).getByRole("button")).toHaveText([
     "File",
+    "Edit",
     "View",
     "Help",
   ]);

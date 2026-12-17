@@ -701,7 +701,9 @@ fn overlay_rects(session: &Session) -> Vec<chromavel_core::Rect> {
         .iter()
         .map(|item| match item {
             OverlayItem::Rect { rect, .. } => *rect,
-            OverlayItem::Line { .. } => panic!("the test tool draws rectangles"),
+            OverlayItem::Line { .. } | OverlayItem::Quad { .. } => {
+                panic!("the test tool draws rectangles")
+            }
         })
         .collect()
 }

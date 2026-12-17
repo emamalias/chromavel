@@ -6,6 +6,7 @@
 //! with a [`TextError`] rather than a panic (TR-4).
 
 mod bundled;
+pub mod edit;
 mod error;
 mod layout;
 mod registry;

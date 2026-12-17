@@ -29,7 +29,7 @@ use super::{
 };
 use super::{
     Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
-    ReadoutKind, ToolState, ViewportState, WheelUnit, ZoomDirection,
+    ReadoutKind, TextInputState, TextUnit, ToolState, ViewportState, WheelUnit, ZoomDirection,
 };
 
 #[cfg(feature = "test-hooks")]
@@ -127,6 +127,9 @@ fn generate() -> String {
     declare::<ToolState>(&mut out, &cfg);
     declare::<Readout>(&mut out, &cfg);
     declare::<ReadoutKind>(&mut out, &cfg);
+    // Text editing (SPEC-TYP-002).
+    declare::<TextInputState>(&mut out, &cfg);
+    declare::<TextUnit>(&mut out, &cfg);
     // Document data, in op format (section 5, "Document data on the wire").
     declare::<Node>(&mut out, &cfg);
     declare::<Label>(&mut out, &cfg);

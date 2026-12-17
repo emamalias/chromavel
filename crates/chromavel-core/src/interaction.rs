@@ -145,6 +145,12 @@ impl<S: Clone + HeapSize> Interaction<S> {
         }
     }
 
+    /// The selection given at begin, restored when the committed step is undone.
+    #[must_use]
+    pub fn selection_before(&self) -> &S {
+        &self.selection_before
+    }
+
     /// Ends the interaction, reverting the preview, and returns what changed.
     /// Nothing is recorded.
     pub fn cancel(self, doc: &mut Document, ids: &mut dyn IdGenerator) -> ChangeSet {

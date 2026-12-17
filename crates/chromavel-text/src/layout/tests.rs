@@ -339,3 +339,21 @@ fn t5_caret_hit_and_selection_geometry_for_left_to_right_text() {
     assert_eq!(two.selection_rects(2..9).unwrap().len(), 2);
     assert!(two.selection_rects(0.."first".len()).is_ok());
 }
+
+#[test]
+fn line_of_finds_the_visual_line_of_an_offset() {
+    let mut r = inter();
+    let breaks = layout(&mut r, &text("one\ntwo\n"));
+    assert_eq!(breaks.lines.len(), 3);
+    assert_eq!(breaks.line_of(0), 0);
+    assert_eq!(breaks.line_of(3), 0);
+    assert_eq!(breaks.line_of(4), 1);
+    assert_eq!(breaks.line_of(8), 2);
+    let wrapped = layout(&mut r, &fixed("alpha beta gamma delta", 60.0));
+    assert!(wrapped.lines.len() > 1);
+    for (index, line) in wrapped.lines.iter().enumerate() {
+        assert_eq!(wrapped.line_of(line.range.start), index);
+    }
+    let empty = layout(&mut r, &text(""));
+    assert_eq!(empty.line_of(0), 0);
+}

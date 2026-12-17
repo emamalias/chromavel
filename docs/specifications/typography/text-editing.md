@@ -287,10 +287,10 @@ Existing codes: `node.not_found`, `session.read_only`, `session.no_document`. `t
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-0075 is split into T-0207 (steps 1 – 4), T-0208 (steps 5 – 6) and T-0209 (steps 7 – 9).
 
-- [ ] 1. `session::text_edit`: the editing state, `BeginTextEdit`, `EndTextEdit`, `Tool.textInput`, leaving and empty removal (T-1, T-6).
-- [ ] 2. Insertion, deletion, keys, words and vertical movement with `TextLayout::line_of` and `SessionConfig.applePlatform` (T-2, T-3).
-- [ ] 3. Composition and bursts through the editor's interaction; undo and redo while editing; style changes (T-4, T-5, T-9).
-- [ ] 4. The overlay with `OverlayItem::Quad`; the cursor (T-8).
+- [x] 1. `session::text_edit`: the editing state, `BeginTextEdit`, `EndTextEdit`, `Tool.textInput`, leaving and empty removal (T-1, T-6).
+- [x] 2. Insertion, deletion, keys, words and vertical movement with `TextLayout::line_of` and `SessionConfig.applePlatform` (T-2, T-3).
+- [x] 3. Composition and bursts through the editor's interaction; undo and redo while editing; style changes (T-4, T-5, T-9).
+- [x] 4. The overlay with `OverlayItem::Quad`; the cursor (T-8).
 - [ ] 5. Entering by double-click, `Enter`, placement (empty text nodes, SPEC-EDT-004 FR-19) and the text tool on text; pointer caret and selection; pressing outside (T-7).
 - [ ] 6. A recorded editing script natively and in WebAssembly; the typing time (T-10, T-11).
 - [ ] 7. The text-input proxy in the canvas host: mirror, `beforeinput`, composition, keys, clipboard, focus (T-12).
@@ -313,3 +313,4 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0062; T-
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0062): the session's text editor with entering, leaving, typing, deletion, platform keys, composition, bursts and the overlay; the hidden `textarea` proxy (ADR-025, Proposed); open questions 1 – 5 resolved; checklist mapped to T-0207 – T-0209 |
+| 2026-12-18 | Steps 1 – 4 done (T-0207): the editor in `session::text_edit`, `chromavel_text::edit`, `TextLayout::line_of` and `OverlayItem::Quad`, with T-1 – T-6, T-8 and T-9 as session tests |

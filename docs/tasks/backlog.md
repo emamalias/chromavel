@@ -109,6 +109,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0181 | CI checks the input-latency test against 60 ms on its software rasterizer (TD-43); it measured 49 – 53 ms there on every branch and failed the browser job at random | 2026-12-17 |
 | T-0175 | SPEC-EDT-001 step 11: golden scenes `viewport-37` and `viewport-333` (T-9); acceptance criteria verified, statuses updated; the browser goldens through the session and the spike's removal moved to T-0177 | 2026-12-17 |
 | T-0023 | Input latency through the worker (OQ-04): `Host::now_ms`, input times, `FrameStats` in debug sessions, T-10 in Chromium and Firefox (p95 on screen 40 ms and 34 ms; NFR-02: 50 ms); ADR-005 accepted with the latency report | 2026-12-17 |
 | T-0174 | SPEC-EDT-001 steps 6 and 7: zoom commands with shortcuts (Mod + = / - / 0, Shift + 1 / 2 / 3 by physical key, suspended in text fields) in the registry and the View menu; the panning keys on the focused canvas; the canvas host as a described, focusable `application`; the status bar's zoom field and "Zoom options" menu; `TextField` in `packages/ui`; T-7, T-11 | 2026-12-17 |

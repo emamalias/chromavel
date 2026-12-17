@@ -13,7 +13,9 @@ use chromavel_core::{
 use chromavel_render::{OverlayItem, OverlayList};
 
 use super::{Tool, ToolContext, ToolInput, ToolView};
-use crate::protocol::{Command, Cursor, Modifiers, PointerButton, PointerType, SelectMode};
+use crate::protocol::{
+    Command, Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, SelectMode,
+};
 use crate::session::resolvers::{LABELS, counted};
 use crate::session::selection;
 use crate::session::transform::{self, Handle, OrientedBox, Plan};
@@ -36,6 +38,12 @@ pub const ROTATION_STEP: f64 = 15.0;
 /// The smallest extent a resize leaves along an axis it changes, page units
 /// (FR-27).
 pub const MIN_SIZE: f64 = 1.0;
+
+/// Page units an arrow key nudges by, and with `Shift` (FR-29).
+pub const NUDGE: (f64, f64) = (1.0, 10.0);
+/// A nudge within this many milliseconds of the previous one extends its
+/// undo step (FR-29).
+pub const NUDGE_BURST_MS: f64 = 500.0;
 
 /// Above this many selected nodes only the bounding box is outlined (FR-15).
 pub const OUTLINE_LIMIT: usize = 200;
@@ -149,6 +157,18 @@ struct Transforming {
     position: Point,
 }
 
+/// A burst of nudges (FR-29): one interaction that later nudges extend.
+#[derive(Clone, Debug, PartialEq)]
+struct Nudge {
+    plan: Plan,
+    /// The burst's displacement so far, in page units.
+    delta: Vec2,
+    /// The undo step's name.
+    label: Label,
+    /// The time of the last nudge, on the host clock.
+    last: Option<f64>,
+}
+
 /// The selection box on the canvas, with the handles it offers (FR-34).
 #[derive(Clone, Debug, PartialEq)]
 struct Frame {
@@ -164,6 +184,10 @@ pub struct SelectTool {
     pressed: Option<Pressed>,
     marquee: Option<Marquee>,
     gesture: Option<Transforming>,
+    /// The gesture's readout (FR-31).
+    readout: Option<Readout>,
+    /// The burst of nudges in progress.
+    nudge: Option<Nudge>,
     /// The cursor for the hover position or the gesture.
     cursor: Cursor,
     /// Where the pointer hovers, with no gesture in progress.
@@ -439,18 +463,27 @@ impl SelectTool {
         })
     }
 
-    /// Previews the gesture with the pointer at `position` and `modifiers`.
-    fn update_gesture(ctx: &mut ToolContext<'_>, moving: &Transforming, modifiers: Modifiers) {
+    /// Previews the gesture with the pointer at `position` and `modifiers`,
+    /// and returns its readout (FR-31).
+    fn update_gesture(
+        ctx: &mut ToolContext<'_>,
+        moving: &Transforming,
+        modifiers: Modifiers,
+    ) -> Option<Readout> {
         let viewport = ctx.view().viewport;
         let pointer = viewport.screen_to_page(moving.position);
-        let gesture = match &moving.kind {
+        let (gesture, kind, value) = match &moving.kind {
             Kind::Move => {
                 // FR-20, constrained with `Shift`.
                 let mut delta = pointer - viewport.screen_to_page(moving.start);
                 if modifiers.shift {
                     delta = constrain(delta);
                 }
-                Affine::translate(delta)
+                (
+                    Affine::translate(delta),
+                    ReadoutKind::Move,
+                    [delta.x, delta.y],
+                )
             }
             Kind::Resize {
                 bounds,
@@ -460,9 +493,7 @@ impl SelectTool {
                 forced,
                 min,
             } => {
-                let Some(point) = bounds.to_box(pointer) else {
-                    return;
-                };
+                let point = bounds.to_box(pointer)?;
                 let proportional = *forced || (*proportional != modifiers.shift);
                 let (anchor, sx, sy) = resize(
                     bounds,
@@ -472,7 +503,14 @@ impl SelectTool {
                     modifiers.alt,
                     *min,
                 );
-                transform::scale_about(bounds, anchor, sx, sy)
+                (
+                    transform::scale_about(bounds, anchor, sx, sy),
+                    ReadoutKind::Size,
+                    [
+                        (sx * bounds.size.width).abs(),
+                        (sy * bounds.size.height).abs(),
+                    ],
+                )
             }
             Kind::Rotate {
                 center,
@@ -486,7 +524,11 @@ impl SelectTool {
                     let step = ROTATION_STEP.to_radians();
                     angle = ((base + angle) / step).round() * step - base;
                 }
-                Affine::rotate_about(angle, *center)
+                (
+                    Affine::rotate_about(angle, *center),
+                    ReadoutKind::Angle,
+                    [degrees(base + angle), 0.0],
+                )
             }
         };
         let gesture = transform::snap(gesture);
@@ -494,6 +536,75 @@ impl SelectTool {
         ops.extend(moving.plan.ops(gesture));
         // A preview that fails keeps the previous one (SPEC-EDT-003 FR-16).
         let _ = ctx.preview(ops, moving.label.clone());
+        Some(Readout {
+            kind,
+            value,
+            at: [moving.position.x, moving.position.y],
+        })
+    }
+
+    /// Commits a burst of nudges, if one is open (FR-29).
+    fn end_nudge(&mut self, ctx: &mut ToolContext<'_>) {
+        if self.nudge.take().is_some() && ctx.interaction_active() {
+            ctx.commit_interaction();
+        }
+    }
+
+    /// FR-29: an arrow key nudges the selection, extending the burst when it
+    /// comes within [`NUDGE_BURST_MS`] of the previous nudge. `false` for
+    /// other keys.
+    fn nudge(&mut self, ctx: &mut ToolContext<'_>, key: &str, modifiers: Modifiers) -> bool {
+        let direction = match key {
+            "ArrowLeft" => Vec2::new(-1.0, 0.0),
+            "ArrowRight" => Vec2::new(1.0, 0.0),
+            "ArrowUp" => Vec2::new(0.0, -1.0),
+            "ArrowDown" => Vec2::new(0.0, 1.0),
+            _ => return false,
+        };
+        if modifiers.command {
+            return false;
+        }
+        // Ignored during a pointer gesture.
+        if self.pressed.is_some() || self.marquee.is_some() || self.gesture.is_some() {
+            return true;
+        }
+        let time = ctx.time();
+        let continues = ctx.interaction_active()
+            && self.nudge.as_ref().is_some_and(|nudge| {
+                matches!((nudge.last, time), (Some(last), Some(now)) if now - last <= NUDGE_BURST_MS)
+            });
+        if !continues {
+            self.end_nudge(ctx);
+            let view = ctx.view();
+            let Some(doc) = view.document else {
+                return true;
+            };
+            let ids = transform::transformable(doc, view.selection);
+            if ids.is_empty() || view.read_only {
+                return true;
+            }
+            let plan = Plan::new(doc, &ids, &view.text.extents(doc));
+            let label = counted(LABELS[9], ids.len());
+            if ctx.begin_interaction().is_err() {
+                return true;
+            }
+            self.nudge = Some(Nudge {
+                plan,
+                delta: Vec2::ZERO,
+                label,
+                last: time,
+            });
+        }
+        if let Some(nudge) = self.nudge.as_mut() {
+            let step = if modifiers.shift { NUDGE.1 } else { NUDGE.0 };
+            nudge.delta += direction * step;
+            nudge.last = time;
+            let ops = nudge
+                .plan
+                .ops(transform::snap(Affine::translate(nudge.delta)));
+            let _ = ctx.preview(ops, nudge.label.clone());
+        }
+        true
     }
 
     fn click(ctx: &mut ToolContext<'_>, action: OnClick, position: Point, modifiers: Modifiers) {
@@ -545,6 +656,11 @@ impl Tool for SelectTool {
     }
 
     fn on_input(&mut self, ctx: &mut ToolContext<'_>, input: &ToolInput) {
+        // Any input but a key or modifier change ends a burst of nudges
+        // (FR-29); a key that does not nudge ends it below.
+        if !matches!(input, ToolInput::Key { .. } | ToolInput::Modifiers { .. }) {
+            self.end_nudge(ctx);
+        }
         match input {
             ToolInput::Press {
                 position,
@@ -618,7 +734,7 @@ impl Tool for SelectTool {
                     };
                     if let Some(moving) = self.gesture.as_mut() {
                         moving.position = *position;
-                        Self::update_gesture(ctx, moving, *modifiers);
+                        self.readout = Self::update_gesture(ctx, moving, *modifiers);
                         self.cursor = match &moving.kind {
                             Kind::Move => Cursor::Move,
                             Kind::Resize { bounds, handle, .. } => handle_cursor(bounds, *handle),
@@ -643,10 +759,11 @@ impl Tool for SelectTool {
                 }
                 if let Some(moving) = self.gesture.as_mut() {
                     moving.position = *position;
-                    Self::update_gesture(ctx, moving, *modifiers);
+                    self.readout = Self::update_gesture(ctx, moving, *modifiers);
                 }
                 if matches!(input, ToolInput::DragEnd { .. }) {
                     self.marquee = None;
+                    self.readout = None;
                     if self.gesture.take().is_some() {
                         ctx.commit_interaction();
                     }
@@ -657,7 +774,7 @@ impl Tool for SelectTool {
                 if let Some(marquee) = &self.marquee {
                     Self::update_marquee(ctx, marquee, *modifiers);
                 } else if let Some(moving) = self.gesture.as_mut() {
-                    Self::update_gesture(ctx, moving, *modifiers);
+                    self.readout = Self::update_gesture(ctx, moving, *modifiers);
                 } else {
                     self.update_hover(ctx, *modifiers);
                 }
@@ -681,7 +798,12 @@ impl Tool for SelectTool {
                 modifiers,
                 down: true,
                 ..
-            } => Self::key(ctx, key, *modifiers),
+            } => {
+                if !self.nudge(ctx, key, *modifiers) {
+                    self.end_nudge(ctx);
+                    Self::key(ctx, key, *modifiers);
+                }
+            }
             ToolInput::Press { .. } | ToolInput::Key { .. } => {}
         }
     }
@@ -736,10 +858,16 @@ impl Tool for SelectTool {
         self.cursor
     }
 
+    fn readout(&self) -> Option<Readout> {
+        self.readout
+    }
+
     fn cancel(&mut self) {
         self.pressed = None;
         self.marquee = None;
         self.gesture = None;
+        self.readout = None;
+        self.nudge = None;
         self.cursor = Cursor::Default;
     }
 }
@@ -893,6 +1021,16 @@ fn constrain(delta: Vec2) -> Vec2 {
         })
         .min_by(|a, b| (delta - *a).hypot2().total_cmp(&(delta - *b).hypot2()))
         .unwrap_or(delta)
+}
+
+/// `radians` in degrees within (−180, 180].
+fn degrees(radians: f64) -> f64 {
+    let degrees = radians.to_degrees().rem_euclid(360.0);
+    if degrees > 180.0 {
+        degrees - 360.0
+    } else {
+        degrees
+    }
 }
 
 /// FR-21, FR-25 – FR-27: the anchor (box space) and factors that resize

@@ -92,7 +92,7 @@ pub enum Cursor {
 
 /// The `Tool` view model (SPEC-EDT-003 section 6).
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolState {
     /// The registered tools' IDs, in registration order.
@@ -103,4 +103,36 @@ pub struct ToolState {
     pub current: String,
     /// The cursor over the canvas.
     pub cursor: Cursor,
+    /// What a gesture in progress reports next to the pointer (SPEC-EDT-002
+    /// FR-31); absent outside gestures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub readout: Option<Readout>,
+}
+
+/// The readout of a transform gesture (SPEC-EDT-002 FR-31), drawn by the UI.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Readout {
+    /// What `value` holds.
+    pub kind: ReadoutKind,
+    /// `move`: the page-space delta; `size`: the selection box's width and
+    /// height; `angle`: its rotation in degrees, clockwise, and 0.
+    pub value: [f64; 2],
+    /// The pointer, in canvas CSS pixels.
+    pub at: [f64; 2],
+}
+
+/// What a [`Readout`] shows.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ReadoutKind {
+    /// Moving.
+    Move,
+    /// Resizing.
+    Size,
+    /// Rotating.
+    Angle,
 }

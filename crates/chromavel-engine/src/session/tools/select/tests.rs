@@ -716,3 +716,122 @@ fn t23_images_resize_proportionally_unless_shift_is_held() {
         2.0 * before.height - 20.0,
     );
 }
+
+// T-24: nudges.
+
+impl Fixture {
+    fn arrow(&mut self, key: &str, shift: bool) {
+        self.key(key, key, mods(shift, false));
+    }
+}
+
+#[test]
+fn t24_arrows_nudge_and_a_burst_is_one_undo_step() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    let steps = f.undo_steps();
+    // Keys 16 ms apart: one burst.
+    f.arrow("ArrowRight", false);
+    f.arrow("ArrowRight", false);
+    f.arrow("ArrowDown", true);
+    f.arrow("ArrowLeft", false);
+    assert_at(f.origin(a), 101.0, 110.0);
+    // Other input ends the burst as one step.
+    f.hover([900.0, 900.0]);
+    assert_eq!(f.undo_steps(), steps + 1);
+    assert_eq!(
+        f.session
+            .history()
+            .state()
+            .undo_label
+            .map(|label| label.code),
+        Some("command.move".to_owned())
+    );
+    // After a pause, the next nudge starts another step.
+    f.arrow("ArrowUp", true);
+    f.time += 600.0;
+    f.arrow("ArrowUp", false);
+    f.hover([900.0, 900.0]);
+    assert_at(f.origin(a), 101.0, 99.0);
+    assert_eq!(f.undo_steps(), steps + 3);
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_at(f.origin(a), 101.0, 100.0);
+}
+
+#[test]
+fn t24_a_command_ends_a_burst_and_the_next_nudge_starts_anew() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    let steps = f.undo_steps();
+    f.arrow("ArrowRight", true);
+    f.arrow("ArrowRight", true);
+    // Undo commits the burst first, then undoes it.
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_at(f.origin(a), 100.0, 100.0);
+    assert_eq!(f.undo_steps(), steps);
+    f.arrow("ArrowDown", false);
+    f.key("Tab", "Tab", Modifiers::default());
+    assert_at(f.origin(a), 100.0, 101.0);
+    assert_eq!(f.undo_steps(), steps + 1);
+}
+
+#[test]
+fn t24_nudges_need_a_transformable_selection_and_no_pointer_gesture() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    let locked = f.insert(square(100.0), Affine::translate((300.0, 100.0)), true);
+    f.select(&[]);
+    let steps = f.undo_steps();
+    f.arrow("ArrowRight", false);
+    f.select(&[locked]);
+    f.arrow("ArrowRight", false);
+    f.hover([900.0, 900.0]);
+    assert_eq!(f.undo_steps(), steps);
+    assert_at(f.origin(locked), 300.0, 100.0);
+    // During a drag the keys do nothing.
+    f.select(&[a]);
+    f.drag([150.0, 150.0], [160.0, 150.0], Modifiers::default(), false);
+    f.arrow("ArrowDown", true);
+    f.up([160.0, 150.0], Modifiers::default());
+    assert_at(f.origin(a), 110.0, 100.0);
+    assert_eq!(f.undo_steps(), steps + 1);
+}
+
+// FR-31: the readout.
+
+#[test]
+fn the_readout_follows_moving_resizing_and_rotating() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    let readout = |f: &Fixture| f.session.tool_state().readout;
+    assert_eq!(readout(&f), None);
+    f.drag([150.0, 150.0], [180.0, 170.0], Modifiers::default(), false);
+    assert_eq!(
+        readout(&f),
+        Some(Readout {
+            kind: ReadoutKind::Move,
+            value: [30.0, 20.0],
+            at: [180.0, 170.0],
+        })
+    );
+    f.up([180.0, 170.0], Modifiers::default());
+    assert_eq!(readout(&f), None, "only during a gesture");
+    // The box is now at (130, 120).
+    f.drag([230.0, 220.0], [280.0, 240.0], Modifiers::default(), false);
+    let size = readout(&f).unwrap();
+    assert_eq!(size.kind, ReadoutKind::Size);
+    assert_near(size.value[0], 150.0);
+    assert_near(size.value[1], 120.0);
+    f.key("Escape", "Escape", Modifiers::default());
+    assert_eq!(readout(&f), None, "cancelled");
+    f.up([280.0, 240.0], Modifiers::default());
+    // A quarter turn from the bottom right zone, about (180, 170).
+    f.drag([240.0, 230.0], [120.0, 230.0], Modifiers::default(), false);
+    let angle = readout(&f).unwrap();
+    assert_eq!(angle.kind, ReadoutKind::Angle);
+    assert_near(angle.value[0], 90.0);
+    f.up([120.0, 230.0], Modifiers::default());
+}

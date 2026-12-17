@@ -200,6 +200,72 @@ export type Command =
       ids?: Array<NodeId>;
     }
   | {
+      type: "MoveBy";
+      /**
+       * `[x, y]` in page units; finite.
+       */
+      delta: [number, number];
+    }
+  | {
+      type: "ResizeTo";
+      /**
+       * `[width, height]` in page units; positive.
+       */
+      size: [number, number];
+      /**
+       * The point of the box that stays; absent: the top left corner.
+       */
+      anchor?: BoxAnchor;
+    }
+  | {
+      type: "ResizeBy";
+      /**
+       * `[sx, sy]`; non-zero, a negative factor flips.
+       */
+      scale: [number, number];
+      /**
+       * The point of the box that stays; absent: the top left corner.
+       */
+      anchor?: BoxAnchor;
+    }
+  | {
+      type: "RotateBy";
+      /**
+       * Degrees, clockwise on screen.
+       */
+      angle: number;
+      /**
+       * Page point; absent: the selection box's center.
+       */
+      center?: [number, number];
+    }
+  | {
+      type: "Flip";
+      /**
+       * Which way.
+       */
+      axis: FlipAxis;
+    }
+  | {
+      type: "SetTransform";
+      /**
+       * The node.
+       */
+      id: NodeId;
+      /**
+       * The page point of the box's top left corner.
+       */
+      position?: [number, number];
+      /**
+       * `[width, height]`; positive.
+       */
+      size?: [number, number];
+      /**
+       * Degrees, clockwise on screen.
+       */
+      rotation?: number;
+    }
+  | {
       type: "Select";
       /**
        * The nodes; each must exist.
@@ -831,6 +897,26 @@ export type ReorderTarget =
  * How `Select` combines its nodes with the current selection.
  */
 export type SelectMode = "Replace" | "Add" | "Toggle" | "Remove";
+
+/**
+ * A point of the selection box that a resize keeps in place (SPEC-EDT-002
+ * section 7).
+ */
+export type BoxAnchor =
+  | "topLeft"
+  | "top"
+  | "topRight"
+  | "left"
+  | "center"
+  | "right"
+  | "bottomLeft"
+  | "bottom"
+  | "bottomRight";
+
+/**
+ * Which way `Flip` mirrors.
+ */
+export type FlipAxis = "horizontal" | "vertical";
 
 /**
  * Correlates a host request with its reply. Chosen by the engine.
@@ -1588,7 +1674,36 @@ export type ToolState = {
    * The cursor over the canvas.
    */
   cursor: Cursor;
+  /**
+   * What a gesture in progress reports next to the pointer (SPEC-EDT-002
+   * FR-31); absent outside gestures.
+   */
+  readout?: Readout;
 };
+
+/**
+ * The readout of a transform gesture (SPEC-EDT-002 FR-31), drawn by the UI.
+ */
+export type Readout = {
+  /**
+   * What `value` holds.
+   */
+  kind: ReadoutKind;
+  /**
+   * `move`: the page-space delta; `size`: the selection box's width and
+   * height; `angle`: its rotation in degrees, clockwise, and 0.
+   */
+  value: [number, number];
+  /**
+   * The pointer, in canvas CSS pixels.
+   */
+  at: [number, number];
+};
+
+/**
+ * What a [`Readout`] shows.
+ */
+export type ReadoutKind = "move" | "size" | "angle";
 
 /**
  * One element of the design tree.

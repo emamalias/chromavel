@@ -23,6 +23,7 @@ pub mod selection;
 mod structure;
 pub mod tools;
 pub mod transform;
+mod transform_commands;
 mod view_models;
 pub mod viewport;
 
@@ -310,11 +311,13 @@ impl Session {
         let kind = CommandKind::of(command).ok_or_else(unknown)?;
         let resolver = self.registry.get(kind).ok_or_else(unknown)?;
         let doc = self.document.as_ref().ok_or_else(no_document)?;
+        let text = self.typesetter.extents(doc);
         resolver.resolve(
             &mut ResolveContext {
                 document: doc,
                 selection: &self.selection,
                 ids: &mut self.ids,
+                text: &text,
             },
             command,
         )

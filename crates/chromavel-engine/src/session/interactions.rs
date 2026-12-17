@@ -186,11 +186,13 @@ impl Session {
             .registry
             .get(CommandKind::SetProps)
             .ok_or_else(super::errors::unknown)?;
+        let text = self.typesetter.extents(doc);
         let resolution = resolver.resolve(
             &mut ResolveContext {
                 document: doc,
                 selection: &self.selection,
                 ids: &mut self.ids,
+                text: &text,
             },
             &Command::SetProps { ids, patch },
         )?;

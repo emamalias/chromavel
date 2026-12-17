@@ -13,3 +13,6 @@
 
 # pnpm dependencies
 node_modules/
+
+# Impeccable design-tool working material (captures, surface briefs)
+.impeccable/

@@ -1,5 +1,7 @@
 // ToggleButton (SPEC-EDT-010 FR-32): a button with an on and off state (`aria-pressed`).
-// With `icon`, it shows only the icon and its label as a tooltip, like IconButton.
+// With `icon`, it shows only the icon and its label as a tooltip, like IconButton; with
+// `icon` and `caption`, a rail item: the icon above a short visible caption, which starts
+// the accessible name (WCAG 2.5.3).
 
 import type { LucideIcon } from "lucide-react";
 import {
@@ -18,13 +20,27 @@ export interface ToggleButtonProps extends Omit<
   /** The visible text, or with `icon` the accessible name and tooltip; from the catalog. */
   label: string;
   icon?: LucideIcon;
+  /** With `icon`: a short visible caption under the icon, from the catalog. */
+  caption?: string;
 }
 
-export function ToggleButton({ label, icon: Icon, ...props }: ToggleButtonProps) {
+export function ToggleButton({ label, icon: Icon, caption, ...props }: ToggleButtonProps) {
   if (Icon === undefined) {
     return (
       <AriaToggleButton {...props} className={cx(styles.button, styles.secondary)}>
         {label}
+      </AriaToggleButton>
+    );
+  }
+  if (caption !== undefined) {
+    return (
+      <AriaToggleButton {...props} aria-label={label} className={cx(styles.button, styles.rail)}>
+        <span className={styles.railIcon}>
+          <Icon aria-hidden size="1.25rem" />
+        </span>
+        <span aria-hidden className={styles.railCaption}>
+          {caption}
+        </span>
       </AriaToggleButton>
     );
   }

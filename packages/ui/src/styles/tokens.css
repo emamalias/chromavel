@@ -12,32 +12,44 @@
   :root {
     color-scheme: light dark;
 
-    /* Color: surfaces, from the page background up to overlays. */
-    --color-bg: light-dark(#f4f5f7, #16181c);
-    --color-surface: light-dark(#ffffff, #1e2126);
-    --color-surface-raised: light-dark(#ffffff, #262a30);
-    --color-surface-sunken: light-dark(#e9ebef, #101114);
-    --color-backdrop: light-dark(rgb(27 29 33 / 40%), rgb(0 0 0 / 60%));
+    /* Color: surfaces, from the page background up to overlays. Neutrals lean slightly
+       toward plum, the hue of the header. `surface-sunken` is the canvas ground. */
+    --color-bg: light-dark(#f3f1f5, #141217);
+    --color-surface: light-dark(#ffffff, #1e1b22);
+    --color-surface-raised: light-dark(#ffffff, #27232c);
+    --color-surface-sunken: light-dark(#e9e7ee, #0f0d11);
+    --color-backdrop: light-dark(rgb(29 26 36 / 40%), rgb(0 0 0 / 60%));
+
+    /* Color: the application header, deep plum in both themes; content inside it uses the
+       dark theme's colors (`[data-scheme="dark"]` below). */
+    --color-chrome: #231b2c;
 
     /* Color: text. */
-    --color-text: light-dark(#1b1d21, #e8eaee);
-    --color-text-muted: light-dark(#585e6c, #a2a8b4);
-    --color-text-disabled: light-dark(#8a909c, #6b717c);
-    --color-text-on-accent: light-dark(#ffffff, #0b1220);
+    --color-text: light-dark(#1d1a24, #ece9f0);
+    --color-text-muted: light-dark(#5c5866, #a9a3b2);
+    --color-text-disabled: light-dark(#8e8a97, #6c6775);
+    --color-text-on-accent: light-dark(#ffffff, #1a0f1c);
 
     /* Color: lines. `border` separates regions; `border-strong` bounds controls (3:1). */
-    --color-border: light-dark(#d4d7de, #363b44);
-    --color-border-strong: light-dark(#7a8192, #858c99);
+    --color-border: light-dark(#e2dfe7, #322e38);
+    --color-border-strong: light-dark(#7d7888, #8a8494);
 
-    /* Color: interaction. */
-    --color-accent: light-dark(#2f5fd0, #6d9bff);
-    --color-accent-hover: light-dark(#2752b8, #86adff);
-    --color-accent-pressed: light-dark(#1f4699, #5a89ee);
-    --color-hover: light-dark(rgb(27 29 33 / 6%), rgb(232 234 238 / 8%));
-    --color-pressed: light-dark(rgb(27 29 33 / 12%), rgb(232 234 238 / 14%));
-    --color-selected: light-dark(#dfe8fb, #263a63);
-    --color-focus: light-dark(#2f5fd0, #86adff);
+    /* Color: interaction. The accent, chroma magenta, marks primary actions, selection
+       and the pressed state; nothing decorative. */
+    --color-accent: light-dark(#b5179e, #f07ad8);
+    --color-accent-hover: light-dark(#9c1388, #f597e1);
+    --color-accent-pressed: light-dark(#821071, #e463ca);
+    --color-hover: light-dark(rgb(29 26 36 / 6%), rgb(236 233 240 / 8%));
+    --color-pressed: light-dark(rgb(29 26 36 / 11%), rgb(236 233 240 / 14%));
+    --color-selected: light-dark(#f8e1f3, #43203d);
+    --color-focus: light-dark(#b5179e, #f07ad8);
     --color-danger: light-dark(#c4302b, #ff8a82);
+
+    /* Color: the four segments of the Chromavel mark, the same in both themes. */
+    --color-mark-1: #e0369f;
+    --color-mark-2: #ffb020;
+    --color-mark-3: #1fb89a;
+    --color-mark-4: #4c6ef5;
 
     /* Spacing, in rem so that it scales with the user's font size. */
     --space-1: 0.125rem;
@@ -51,27 +63,34 @@
 
     /* Radius. */
     --radius-s: 0.25rem;
-    --radius-m: 0.375rem;
-    --radius-l: 0.5rem;
+    --radius-m: 0.5rem;
+    --radius-l: 0.75rem;
     --radius-full: 999rem;
 
     /* Typography: the system font stack, so that no web font shifts the layout (TR-2). */
     --font-family:
       system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
     --font-family-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --font-size-xs: 0.6875rem;
     --font-size-s: 0.75rem;
     --font-size-m: 0.8125rem;
     --font-size-l: 1rem;
     --font-size-xl: 1.375rem;
     --line-height: 1.4;
     --font-weight-regular: 400;
+    --font-weight-medium: 500;
     --font-weight-strong: 600;
 
     /* Elevation. */
-    --shadow-raised: 0 1px 2px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
+    --shadow-raised:
+      0 1px 2px light-dark(rgb(29 26 36 / 8%), rgb(0 0 0 / 40%)),
+      0 2px 8px light-dark(rgb(29 26 36 / 6%), rgb(0 0 0 / 30%));
+    --shadow-floating:
+      0 2px 6px light-dark(rgb(29 26 36 / 8%), rgb(0 0 0 / 40%)),
+      0 8px 24px light-dark(rgb(29 26 36 / 10%), rgb(0 0 0 / 45%));
     --shadow-overlay:
-      0 4px 16px light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 60%)),
-      0 0 0 1px light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 6%));
+      0 4px 16px light-dark(rgb(29 26 36 / 14%), rgb(0 0 0 / 60%)),
+      0 0 0 1px light-dark(rgb(29 26 36 / 6%), rgb(255 255 255 / 6%));
 
     /* Motion (UI requirements: at most 150 ms; none under reduced motion). */
     --motion-duration-short: 100ms;
@@ -82,7 +101,7 @@
     --focus-ring-width: 2px;
     --focus-ring-offset: 2px;
     --target-size-min: 24px;
-    --control-height: 1.75rem;
+    --control-height: 2rem;
   }
 
   :root[data-theme="light"] {
@@ -96,10 +115,10 @@
   /* Increased contrast (FR-23): stronger text, lines and focus. */
   @media (prefers-contrast: more) {
     :root {
-      --color-text-muted: light-dark(#30343c, #d2d6dd);
-      --color-border: light-dark(#7a8192, #858c99);
-      --color-border-strong: light-dark(#30343c, #d2d6dd);
-      --color-focus: light-dark(#1b1d21, #e8eaee);
+      --color-text-muted: light-dark(#34303b, #d4d0da);
+      --color-border: light-dark(#7d7888, #8a8494);
+      --color-border-strong: light-dark(#34303b, #d4d0da);
+      --color-focus: light-dark(#1d1a24, #ece9f0);
     }
   }
 
@@ -110,6 +129,7 @@
       --color-surface: Canvas;
       --color-surface-raised: Canvas;
       --color-surface-sunken: Canvas;
+      --color-chrome: Canvas;
       --color-text: CanvasText;
       --color-text-muted: CanvasText;
       --color-text-disabled: GrayText;
@@ -122,6 +142,43 @@
       --color-selected: Highlight;
       --color-focus: Highlight;
       --color-danger: CanvasText;
+    }
+  }
+
+  /* A region drawn in the dark theme whatever the page's theme: the application header.
+     The dark values are declared again here because the build's fallback for
+     `light-dark()` resolves custom properties at the root, where `color-scheme` is the
+     page's. */
+  @media not (forced-colors: active) {
+    [data-scheme="dark"] {
+      color-scheme: dark;
+      --color-bg: #141217;
+      --color-surface: #1e1b22;
+      --color-surface-raised: #27232c;
+      --color-surface-sunken: #0f0d11;
+      --color-text: #ece9f0;
+      --color-text-muted: #a9a3b2;
+      --color-text-disabled: #6c6775;
+      --color-text-on-accent: #1a0f1c;
+      --color-border: #322e38;
+      --color-border-strong: #8a8494;
+      --color-accent: #f07ad8;
+      --color-accent-hover: #f597e1;
+      --color-accent-pressed: #e463ca;
+      --color-hover: rgb(236 233 240 / 8%);
+      --color-pressed: rgb(236 233 240 / 14%);
+      --color-selected: #43203d;
+      --color-focus: #f07ad8;
+      --color-danger: #ff8a82;
+    }
+  }
+
+  @media (prefers-contrast: more) and (not (forced-colors: active)) {
+    [data-scheme="dark"] {
+      --color-text-muted: #d4d0da;
+      --color-border: #8a8494;
+      --color-border-strong: #d4d0da;
+      --color-focus: #ece9f0;
     }
   }
 

@@ -72,3 +72,12 @@ test("t5 F6 and Shift+F6 cycle the regions; collapsed regions are skipped", asyn
   await user.keyboard("{F6}");
   expect(focused()).toBe(screen.getByRole("main"));
 });
+
+test("a region with the dark scheme carries it for the tokens", () => {
+  render(
+    <Region role="banner" label="Menu bar" scheme="dark">
+      <p>Title</p>
+    </Region>,
+  );
+  expect(screen.getByRole("banner", { name: "Menu bar" }).dataset.scheme).toBe("dark");
+});

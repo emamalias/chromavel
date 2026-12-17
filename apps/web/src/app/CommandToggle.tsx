@@ -1,6 +1,6 @@
 // A toggle button generated from a command (SPEC-EDT-010 FR-8, FR-15): its label is the
 // command's title, it is pressed while the command is checked, and pressing it runs the
-// command.
+// command. With `caption`, it is a rail item: the icon above the caption.
 
 import { type Icon, ToggleButton } from "@chromavel/ui";
 import { useStore } from "zustand";
@@ -13,10 +13,12 @@ export function CommandToggle({
   id,
   icon,
   ctx,
+  caption,
 }: {
   id: CommandId;
   icon: Icon;
   ctx: CommandContext;
+  caption?: string;
 }) {
   // The checked state of the M1.5 toggles lives in the UI store.
   useStore(ctx.services.ui);
@@ -26,6 +28,7 @@ export function CommandToggle({
     <ToggleButton
       label={t(spec.titleKey)}
       icon={icon}
+      {...(caption === undefined ? {} : { caption })}
       isSelected={spec.isChecked?.(ctx) ?? false}
       isDisabled={!spec.isEnabled(ctx)}
       onChange={() => {

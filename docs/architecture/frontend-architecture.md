@@ -115,6 +115,7 @@ flowchart TB
     Menu --> Middle --> Status
 ```
 
+- The arrangement is the one people know from design editors such as Canva: a coloured header with the menus and the title, a category rail whose items open a flyout panel beside it, the canvas on a calm ground, panels on the right as cards on that ground, selection controls in a floating contextual toolbar above the canvas, and a slim bottom bar with the zoom. The visual system (palette, type, components) is in [apps/web/DESIGN.md](../../apps/web/DESIGN.md).
 - Regions are landmarks with accessible names and can be reached with a region-cycling shortcut.
 - Panels are resizable and collapsible; the layout adapts with container queries (stacked panels on narrow screens).
 - The canvas host is a single element containing the canvas whose control was transferred to the worker, plus DOM-only helpers: the text-input proxy and an ARIA live region.

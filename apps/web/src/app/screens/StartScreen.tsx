@@ -6,6 +6,7 @@ import { Button, Plus, Region } from "@chromavel/ui";
 import { appMenus } from "../../commands/app-commands";
 import { useCommandContext } from "../../commands/useCommands";
 import { t } from "../../i18n/messages";
+import { BrandMark } from "../BrandMark";
 import { EngineStatus } from "../EngineStatus";
 import { MenuBar } from "../MenuBar";
 import { useScreen } from "../useScreen";
@@ -16,8 +17,9 @@ export function StartScreen() {
   const ctx = useCommandContext("app");
   return (
     <div className={styles.screen}>
-      <Region role="banner" label={t("region.menuBar")} className={styles.header}>
+      <Region role="banner" label={t("region.menuBar")} scheme="dark" className={styles.header}>
         <h1 ref={heading} tabIndex={-1} className={styles.title}>
+          <BrandMark wordmark={false} />
           {t("app.title")}
         </h1>
         <MenuBar menus={appMenus} ctx={ctx} />

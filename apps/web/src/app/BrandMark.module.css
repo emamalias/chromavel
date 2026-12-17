@@ -1,0 +1,49 @@
+/* The Chromavel mark and wordmark. */
+@layer features {
+  .brand {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .mark {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    transform: rotate(-90deg);
+  }
+
+  .mark circle {
+    fill: none;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+
+  .segment1 {
+    stroke: var(--color-mark-1);
+  }
+
+  .segment2 {
+    stroke: var(--color-mark-2);
+  }
+
+  .segment3 {
+    stroke: var(--color-mark-3);
+  }
+
+  .segment4 {
+    stroke: var(--color-mark-4);
+  }
+
+  .wordmark {
+    font-size: var(--font-size-l);
+    font-weight: var(--font-weight-strong);
+    letter-spacing: -0.01em;
+  }
+
+  @media (forced-colors: active) {
+    .mark circle {
+      stroke: CanvasText;
+    }
+  }
+}

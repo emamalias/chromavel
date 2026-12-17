@@ -27,7 +27,7 @@ pub struct LocalHost {
     /// request `font.unavailable`, so text shows its fallbacks.
     pub fonts: Option<PathBuf>,
     /// Bundled font files given as bytes, by file name, read before [`Self::fonts`]:
-    /// where there is no directory, as in a browser (`CompositorHarness`).
+    /// where there is no directory.
     pub font_bytes: BTreeMap<String, Arc<Vec<u8>>>,
     /// Requests left unanswered, for tests of pending states (SPEC-AST-001 T-8).
     held: Vec<(HostRequestId, HostRequest)>,

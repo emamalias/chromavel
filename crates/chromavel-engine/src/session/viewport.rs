@@ -256,7 +256,7 @@ fn limit_axis(old: f64, wanted: f64, c0: f64, c1: f64, extent: f64, zoom: f64) -
 /// The session's viewport and what it remembers between commands.
 #[derive(Debug, Default)]
 pub(super) struct Navigation {
-    view: Viewport,
+    pub(super) view: Viewport,
     /// A document was opened: fit its first artboard once the canvas has a size (FR-9).
     pending_fit: bool,
     /// The view the last capped "fit selection" produced (FR-7).

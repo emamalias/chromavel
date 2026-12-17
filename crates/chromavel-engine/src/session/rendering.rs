@@ -20,7 +20,7 @@ use super::Session;
 /// The attached renderer.
 #[derive(Default)]
 pub(super) struct Attached {
-    renderer: Option<Renderer>,
+    pub(super) renderer: Option<Renderer>,
     /// The theme's pasteboard from `SetPasteboard`, for renderers attached
     /// later; `None`: the renderer's own.
     pasteboard: Option<Color>,

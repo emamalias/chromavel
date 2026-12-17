@@ -10,28 +10,20 @@
 //! the panic message, the call then traps, and the worker turns the trap into a
 //! `fatal` message and stops calling into the module.
 
+// The canvas's frame read back for the browser goldens (SPEC-RND-001 T-13).
+#[cfg(all(target_arch = "wasm32", feature = "test-hooks"))]
+mod capture;
+#[cfg(all(target_arch = "wasm32", feature = "test-hooks"))]
+pub use capture::CaptureReadback;
+
+// The editor canvas: the session's renderer and its frames (SPEC-EDT-001);
 // `wgpu` creates surfaces from canvases only in the browser.
-// TODO(TD-24): replace with the session's renderer in M2.4; until then every build ships the spike.
-#[cfg(target_arch = "wasm32")]
-mod render_spike;
-
-// The compositor's golden run in browsers (`/dev/compositor`).
-// TODO(TD-37): replaced by the session's canvas in M3.1, with the spike.
-#[cfg(target_arch = "wasm32")]
-mod compositor;
-
-#[cfg(target_arch = "wasm32")]
-pub use compositor::{CompositorHarness, CompositorReadback};
-
-// The editor canvas: the session's renderer and its frames (SPEC-EDT-001).
 #[cfg(target_arch = "wasm32")]
 mod canvas;
 
 // The job worker's hashing, probing and decoding (SPEC-AST-001).
 mod jobs;
 pub use jobs::{decode_job, import_job};
-#[cfg(target_arch = "wasm32")]
-pub use render_spike::{RenderSpike, RenderSpikeReadback};
 
 use std::cell::RefCell;
 use std::rc::Rc;

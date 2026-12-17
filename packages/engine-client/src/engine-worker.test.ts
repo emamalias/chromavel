@@ -1,10 +1,18 @@
 // Worker side of the bridge (SPEC-ENG-003 section 5, edge cases): load failure, ordered
 // handling while the module loads, a trap turned into `fatal` `engine.panic`, and a
 // poisoned session that never calls the module again; and the canvas and frame loop of
-// SPEC-EDT-001 section 5. The real module is exercised in the browser by T-11 and T-12.
+// SPEC-EDT-001 section 5; a lost WebGL2 context (TD-42) and the test-hooks capture
+// (SPEC-RND-001 T-13). The real module is exercised in the browser by T-11 and T-12, and
+// by `compositor.spec.ts`.
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type EngineModule, serveEngine, type WorkerScope } from "./engine-worker";
+import type { DebugReply } from "./client";
+import {
+  type DebugCaptureLike,
+  type EngineModule,
+  serveEngine,
+  type WorkerScope,
+} from "./engine-worker";
 import type { FromEngine } from "./generated/protocol";
 
 class FakeScope implements WorkerScope {
@@ -44,6 +52,8 @@ interface FakeCanvasCalls {
   requestFrame: () => void;
   /** When set, `renderFrame` rejects as a trap does. */
   trapFrame: boolean;
+  /** Answers of `debugCaptureScreen`, in turn; without it the bridge has no capture. */
+  captures?: DebugCaptureLike[];
 }
 
 afterEach(() => {
@@ -103,6 +113,15 @@ function fakeModule(
       setFrameRequester(callback) {
         canvas.requestFrame = callback;
       },
+      ...(canvas.captures === undefined
+        ? {}
+        : {
+            debugCaptureScreen: () => {
+              const next = canvas.captures?.shift();
+              if (next === undefined) throw new Error("render.invalid_request: no renderer");
+              return next;
+            },
+          }),
     }),
   };
 }
@@ -241,10 +260,18 @@ test("frame requests become one animation frame, drawn in the message queue", as
   expect(scope.frames).toHaveLength(1);
 });
 
-test("an attach_canvas message hands its OffscreenCanvas to the bridge", async () => {
-  class FakeOffscreenCanvas {
-    readonly width = 1;
+/** An `OffscreenCanvas` stand-in with events and one WebGL2 context. */
+class FakeOffscreenCanvas extends EventTarget {
+  readonly width = 1;
+  contextsCreated = 0;
+
+  getContext(): object {
+    this.contextsCreated += 1;
+    return { context: this.contextsCreated };
   }
+}
+
+test("an attach_canvas message hands its OffscreenCanvas to the bridge", async () => {
   vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
   const scope = new FakeScope();
   const calls: unknown[] = [];
@@ -280,4 +307,104 @@ test("a trap while drawing a frame posts fatal engine.panic", async () => {
   scope.runFrames();
   await settle();
   expect(canvas.frames).toBe(1);
+});
+
+test("a lost WebGL2 context draws no frames and attaches the canvas again once restored", async () => {
+  // TD-42.
+  vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
+  const scope = new FakeScope();
+  const canvas = canvasCalls();
+  serveEngine(scope, () => Promise.resolve(fakeModule([], canvas)));
+  const offscreen = new FakeOffscreenCanvas();
+  scope.deliver({ kind: "attach_canvas", canvas: offscreen });
+  await settle();
+  // The canvas's contexts are shared: a second renderer gets the first context.
+  expect(offscreen.getContext()).toBe(offscreen.getContext());
+  expect(offscreen.contextsCreated).toBe(1);
+
+  const lost = new Event("webglcontextlost", { cancelable: true });
+  offscreen.dispatchEvent(lost);
+  expect(lost.defaultPrevented).toBe(true);
+  canvas.requestFrame();
+  scope.runFrames();
+  await settle();
+  expect(canvas.frames).toBe(0);
+
+  offscreen.dispatchEvent(new Event("webglcontextrestored"));
+  await settle();
+  expect(canvas.attached).toEqual([offscreen, offscreen]);
+  canvas.requestFrame();
+  scope.runFrames();
+  await settle();
+  expect(canvas.frames).toBe(1);
+});
+
+/** Sends a `debug_capture` and resolves with the worker's answer. */
+function requestCapture(scope: FakeScope): Promise<DebugReply> {
+  const channel = new MessageChannel();
+  const answer = new Promise<DebugReply>((resolve) => {
+    channel.port1.onmessage = (event: MessageEvent<DebugReply>) => {
+      channel.port1.close();
+      resolve(event.data);
+    };
+  });
+  scope.deliver({
+    kind: "debug_capture",
+    request: { kind: "screen", size: [2, 1], devicePixelRatio: 1, origin: [0, 0], zoom: 1 },
+    port: channel.port2,
+  });
+  return answer;
+}
+
+test("a capture posts its messages and tries again until the session has settled", async () => {
+  // SPEC-RND-001 T-13 through the worker: the first attempt's host request is posted
+  // and messages delivered between attempts are handled.
+  const scope = new FakeScope();
+  const calls: unknown[] = [];
+  const canvas = canvasCalls();
+  let polls = 0;
+  const notice = (code: string): FromEngine => ({
+    kind: "event",
+    event: { type: "Notice", notice: { code, severity: "info" } },
+  });
+  canvas.captures = [
+    { replies: [notice("decode requested")] },
+    {
+      replies: [notice("settled")],
+      readback: {
+        poll: () => {
+          polls += 1;
+          return polls < 2
+            ? undefined
+            : { width: 2, height: 1, rgba: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) };
+        },
+        free: () => undefined,
+      },
+    },
+  ];
+  serveEngine(scope, () => Promise.resolve(fakeModule(calls, canvas)));
+  const answer = requestCapture(scope);
+  await settle();
+  scope.deliver({ kind: "host_reply" });
+  expect(await answer).toEqual({
+    ok: true,
+    image: { width: 2, height: 1, rgba: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) },
+  });
+  expect(notices(scope.posted)).toEqual(["decode requested", "settled"]);
+  expect(calls).toEqual([{ kind: "host_reply" }]);
+});
+
+test("a capture fails in a build without test hooks and on an engine error", async () => {
+  const scope = new FakeScope();
+  serveEngine(scope, () => Promise.resolve(fakeModule([])));
+  expect(await requestCapture(scope)).toEqual({ ok: false, error: "no capture in this build" });
+
+  const failing = new FakeScope();
+  const canvas = canvasCalls();
+  canvas.captures = [];
+  serveEngine(failing, () => Promise.resolve(fakeModule([], canvas)));
+  expect(await requestCapture(failing)).toEqual({
+    ok: false,
+    error: "Error: render.invalid_request: no renderer",
+  });
 });

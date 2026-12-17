@@ -10,8 +10,6 @@
     "playwright.config.ts",
     "e2e",
     "src/app/test-hooks.ts",
-    "src/editor/canvas-host.ts",
-    "src/dev/render-spike-hooks.ts",
-    "src/dev/compositor-hooks.ts"
+    "src/editor/canvas-host.ts"
   ]
 }

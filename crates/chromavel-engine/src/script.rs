@@ -1,6 +1,7 @@
 //! Command scripts: documents built by running bridge commands through a session
 //! (SPEC-RND-001 section 7). Until project files arrive (M2.8), scripts are how the CLI,
-//! the golden tests and the browser's golden run (`/dev/compositor`) describe a document.
+//! the golden tests and the shared scripts describe a document; the browser's golden run
+//! replays the same scene scripts through the editor's session.
 //! Behind the `script` feature.
 //!
 //! A script is a JSON object:

@@ -3,6 +3,8 @@
 // made before `ready`, and reports load failures, timeouts and fatal errors.
 // `sendInput` forwards the canvas host's normalized input (SPEC-EDT-001); it has no reply.
 // `attachCanvas` moves the editor's canvas to the engine, which draws on it.
+// `debugCapture` and `debugLoseContext` exist for browser tests against the test-hooks
+// build (SPEC-RND-001 T-13); other builds answer them with an error.
 
 import {
   type Capabilities,
@@ -29,7 +31,37 @@ import { createViewModelStores, type ViewModelStores, ViewModelSync } from "./vi
  * draws on (SPEC-EDT-001 section 5), which the worker's adapter takes itself because
  * an `OffscreenCanvas` is not data the bridge decodes.
  */
-export type ToWorker = ToEngine | { kind: "attach_canvas"; canvas: OffscreenCanvas };
+export type ToWorker =
+  | ToEngine
+  | { kind: "attach_canvas"; canvas: OffscreenCanvas }
+  | { kind: "debug_capture"; request: CaptureRequest; port: MessagePort }
+  | { kind: "debug_lose_context"; port: MessagePort };
+
+/**
+ * What `debugCapture` reads back: the canvas at a size and exact view
+ * (`screen = (page − origin) × zoom`), or the first artboard exported at `scale` on a
+ * transparent background.
+ */
+export type CaptureRequest =
+  | {
+      kind: "screen";
+      /** CSS pixels. */
+      size: [number, number];
+      devicePixelRatio: number;
+      origin: [number, number];
+      zoom: number;
+    }
+  | { kind: "export"; scale: number };
+
+/** A read-back image: premultiplied RGBA8, rows top to bottom. */
+export interface CapturedImage {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+/** The worker's answer to a debug message, on the message's port. */
+export type DebugReply = { ok: true; image?: CapturedImage } | { ok: false; error: string };
 
 /**
  * A channel to one engine: a worker in the browser, a fake in unit tests (TR-5).
@@ -236,6 +268,39 @@ export class EngineClient {
   attachCanvas(canvas: OffscreenCanvas): void {
     if (this.#status === "failed" || this.#status === "disposed") return;
     this.#send({ kind: "attach_canvas", canvas }, [canvas]);
+  }
+
+  /**
+   * Test hook: sets the canvas's size and view, or exports the first artboard, once
+   * the session has settled (fonts loaded, images decoded, content refined), and reads
+   * the frame back. Rejects in builds without test hooks.
+   */
+  debugCapture(request: CaptureRequest): Promise<CapturedImage> {
+    return this.#debug((port) => ({ kind: "debug_capture", request, port })).then((image) => {
+      if (image === undefined) throw new Error("no image");
+      return image;
+    });
+  }
+
+  /** Test hook: loses the canvas's WebGL2 context and restores it 50 ms later. */
+  debugLoseContext(): Promise<void> {
+    return this.#debug((port) => ({ kind: "debug_lose_context", port })).then(() => undefined);
+  }
+
+  #debug(message: (port: MessagePort) => ToWorker): Promise<CapturedImage | undefined> {
+    if (this.#status === "failed" || this.#status === "disposed") {
+      return Promise.reject(new EngineRequestError(poisoned()));
+    }
+    const channel = new MessageChannel();
+    return new Promise((resolve, reject) => {
+      channel.port1.onmessage = (event: MessageEvent<DebugReply>) => {
+        channel.port1.close();
+        const answer = event.data;
+        if (answer.ok) resolve(answer.image);
+        else reject(new Error(answer.error));
+      };
+      this.#send(message(channel.port2), [channel.port2]);
+    });
   }
 
   #request(message: (id: number) => ToEngine): Promise<ResultValue> {

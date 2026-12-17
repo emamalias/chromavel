@@ -6,13 +6,13 @@
 // the development routes and the pseudo-locale: `test-hooks.spec.ts` (T-19),
 // `script.spec.ts` and `bridge-performance.spec.ts` (SPEC-ENG-003 T-3, T-4, T-9),
 // `dev-engine.spec.ts` (the development panel of SPEC-ENG-003 section 8),
-// `render-spike.spec.ts` (M1.4), `compositor.spec.ts` (SPEC-RND-001 T-13, SPEC-AST-001 T-5),
+// `compositor.spec.ts` (SPEC-RND-001 T-13, SPEC-AST-001 T-5, SPEC-TYP-001 T-6 – T-9, TD-42),
 // `assets.spec.ts` (SPEC-AST-001 T-12 and imports through the job worker),
 // `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11), `viewport.spec.ts` (SPEC-EDT-001 T-8),
 // `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17). Build both first:
 // `just test-e2e` does.
 // The shell suites import `test` from `e2e/fixtures.ts`, which stands in for graphics
-// where a browser has none (TD-29); `render-spike.spec.ts` does not.
+// where a browser has none (TD-29).
 // CHROMAVEL_E2E_GPU=1 gives headless Chromium the GPU flags WebGPU needs on Linux; it
 // needs a real GPU, so CI leaves it unset and the WebGPU comparison is skipped there.
 import { defineConfig, devices } from "@playwright/test";
@@ -59,7 +59,6 @@ export default defineConfig({
         "script.spec.ts",
         "bridge-performance.spec.ts",
         "dev-engine.spec.ts",
-        "render-spike.spec.ts",
         "compositor.spec.ts",
         "assets.spec.ts",
         "gallery.spec.ts",

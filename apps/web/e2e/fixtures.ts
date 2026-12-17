@@ -3,7 +3,7 @@
 // (FR-30) correctly stops the application before the shell appears. The shell does not
 // draw yet, so on such a machine these suites stand in for the graphics capability by
 // defining an empty `navigator.gpu`; where WebGPU or WebGL2 exists they change nothing.
-// The rendering spike does not use this: it needs real graphics (TD-29).
+// `compositor.spec.ts` uses it too and skips where no renderer starts (TD-29).
 import { test as base } from "@playwright/test";
 
 export { expect, type Page } from "@playwright/test";

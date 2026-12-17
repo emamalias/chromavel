@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 16 |
+| v0.1 (MVP) | 29 | 17 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.2 (tool system and input pipeline): [SPEC-EDT-003](../specifications/editor/tool-system.md) is implemented (T-0060, T-0178 – T-0180); T-0177 (the compositor's browser goldens through the session, removal of the M1.4 spike and the compositor harness, and a lost WebGL2 context) remains. M3.1 (viewport navigation) is done: the editor draws in the engine's worker, zooms and pans by wheel, pinch, drag, keyboard, menus and the status bar, and input reaches the screen within NFR-02 through the worker, so ADR-005 is accepted ([SPEC-EDT-001](../specifications/editor/viewport-navigation.md)).
+**Next milestone:** M3.3 (selection): [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) is `Draft` and is completed first. M3.2 (tool system and input pipeline) is done: input reaches the engine's tools through the gesture recognizer, the hand tool pans from the tool rail, `H`, Space and the middle button, tools draw overlays, and the compositor's golden scenes run in browsers through the editor's session ([SPEC-EDT-003](../specifications/editor/tool-system.md)).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -60,7 +60,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Done |
-| M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | In progress |
+| M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | Done |
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.2 | Done (T-0177): the compositor's golden scenes run in Chromium and Firefox through the editor's live session (scene scripts replayed as commands, exact views, the frame read back by a test-hooks capture), within the cross-backend tolerance; a lost WebGL2 context is recovered by the engine worker; the M1.4 rendering spike and the compositor harness are removed (TD-24, TD-35, TD-37, TD-42), which takes 32 kB Brotli from the release engine. Every M3.2 acceptance criterion was verified in T-0178 – T-0180. |
 | 2026-12-17 | M3.2 | In progress: SPEC-EDT-003 implemented (T-0180): the canvas forwards raw pointer and key input to the engine's tools and shows their cursor; the tool rail and `H` select the hand, which pans with a drag, Space and the middle button; focus in a text field keeps keys from the canvas; remote transactions keep an active interaction's preview (SPEC-COL-001 step 8). All eight acceptance criteria verified. T-0177 remains. |
 | 2026-12-17 | M3.2 | In progress: the overlay pass (T-0179): tools draw rectangles and lines over the document at device-pixel precision, never exported, and an overlay change redraws without new content. |
 | 2026-12-17 | M3.2 | In progress: the engine's tool system (T-0178): input reaches registered tools through the gesture recognizer; Escape and cancelled pointers restore the document; the hand tool pans with Space and the middle button; recorded input replays identically natively and in WebAssembly; 0.09 ms per event on 1,000 nodes. |

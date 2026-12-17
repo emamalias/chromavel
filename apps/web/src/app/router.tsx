@@ -70,19 +70,6 @@ const developmentRoutes =
           path: "/dev/engine",
           component: lazyRouteComponent(() => import("../dev/EngineRoute"), "EngineRoute"),
         }),
-        createRoute({
-          getParentRoute: () => rootRoute,
-          path: "/dev/compositor",
-          component: lazyRouteComponent(() => import("../dev/CompositorRoute"), "CompositorRoute"),
-        }),
-        createRoute({
-          getParentRoute: () => rootRoute,
-          path: "/dev/render-spike",
-          component: lazyRouteComponent(
-            () => import("../dev/RenderSpikeRoute"),
-            "RenderSpikeRoute",
-          ),
-        }),
       ]
     : [];
 

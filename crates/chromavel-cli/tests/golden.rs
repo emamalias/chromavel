@@ -16,29 +16,14 @@ use std::time::{Duration, Instant};
 use chromavel_cli::golden::{self, Harness, Tolerance};
 use chromavel_cli::{image_file, script};
 use chromavel_engine::core::Color;
-use chromavel_engine::render::spike::{HeadlessRenderer, IntermediatePreference};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
 
-/// Scene time of the spike scene's reference frame; the browser test reads the same.
-const SPIKE_TIME_SECONDS: f32 = 1.5;
-/// Edge length of the spike scene's reference.
-const SPIKE_SIZE_PX: u32 = 256;
 /// Edge length of the performance check (phase file, M1.6 "Performance").
 const LARGE_SIZE_PX: u32 = 1024;
 /// Budget for rendering and comparing the large image once the adapter is ready.
 const LARGE_BUDGET: Duration = Duration::from_secs(1);
-
-fn software_renderer() -> HeadlessRenderer {
-    let renderer = HeadlessRenderer::new(AdapterPreference::Software, IntermediatePreference::Auto)
-        .unwrap_or_else(|error| {
-            panic!("no software adapter; install Lavapipe (mesa-vulkan-drivers or vulkan-swrast): {error}")
-        });
-    let info = renderer.info();
-    check_driver(&info.adapter, &info.driver);
-    renderer
-}
 
 fn check_driver(adapter: &str, driver: &str) {
     eprintln!("golden adapter: {adapter} ({driver})");
@@ -455,33 +440,40 @@ fn image_at_400_percent() {
 
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
-fn spike_scene() {
-    let image = software_renderer()
-        .render(SPIKE_TIME_SECONDS, SPIKE_SIZE_PX, SPIKE_SIZE_PX)
-        .unwrap();
-    if let Err(failure) =
-        Harness::for_repository().check("spike-scene", &image, Tolerance::SAME_BACKEND)
-    {
-        panic!("spike-scene: {failure}");
-    }
-}
-
-#[test]
-#[ignore = "needs Lavapipe; run with just test-golden"]
 fn rendering_and_comparing_1024_pixels_takes_under_a_second() {
-    let renderer = software_renderer();
-    let reference = renderer
-        .render(SPIKE_TIME_SECONDS, LARGE_SIZE_PX, LARGE_SIZE_PX)
-        .unwrap();
+    // The shapes scene at 4×: 1024 × 1024 device pixels.
+    let path = format!(
+        "{}/../../tests/golden/scenes/shapes.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let document = scripted.session.document().unwrap();
+    let mut renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    renderer.resize(LARGE_SIZE_PX, LARGE_SIZE_PX, 4.0);
+    let request = RenderRequest {
+        document,
+        page: document.pages()[0],
+        mode: RenderMode::Screen {
+            viewport: scripted.view.unwrap(),
+        },
+        text: scripted.session.typesetter(),
+    };
+    let mut render = || {
+        // Each frame draws everything again, as a golden test's fresh renderer does.
+        renderer.invalidate();
+        renderer.render_to_image(&request).unwrap().wait().unwrap()
+    };
+    let reference = render();
     let path =
         std::env::temp_dir().join(format!("chromavel-golden-large-{}.png", std::process::id()));
     image_file::write_png(&path, &reference).unwrap();
 
     // What a golden test does: render, read the reference, compare.
     let start = Instant::now();
-    let image = renderer
-        .render(SPIKE_TIME_SECONDS, LARGE_SIZE_PX, LARGE_SIZE_PX)
-        .unwrap();
+    let image = render();
     let expected = image_file::read_png(&path).unwrap();
     let difference = golden::compare(&expected, &image, Tolerance::SAME_BACKEND).unwrap();
     let elapsed = start.elapsed();

@@ -9,8 +9,32 @@
 // the adapter takes itself. Each frame the session asks for becomes one animation frame,
 // however often it asks before then; the frame is drawn in the message queue, like the
 // canvas attach, as both wait for the GPU.
+//
+// A lost WebGL2 context is not reported by `wgpu` (TD-42), so the worker watches the
+// canvas: it draws no frames while the context is lost and attaches the canvas again,
+// which creates a new renderer, once the browser restores it. Firefox throws
+// `InvalidStateError` when `getContext` is called a second time on an `OffscreenCanvas`
+// transferred to a worker, where other browsers return the existing context, so the
+// canvas's `getContext` returns the context it created first (`shareContexts`).
+//
+// In the test-hooks build the worker also serves `debug_capture` (the canvas's frame read
+// back for the browser goldens, SPEC-RND-001 T-13) and `debug_lose_context`; each answers
+// on the `MessagePort` the message carries.
 
+import type { CapturedImage, CaptureRequest, DebugReply } from "./client";
 import type { EngineError, FromEngine } from "./generated/protocol";
+
+/** A frame being read back (test-hooks builds). */
+export interface CaptureReadbackLike {
+  poll(): CapturedImage | undefined;
+  free(): void;
+}
+
+/** A capture's messages to post, and its readback once the session has settled. */
+export interface DebugCaptureLike {
+  replies: FromEngine[];
+  readback?: CaptureReadbackLike;
+}
 
 /** The part of a `chromavel-wasm` `EngineBridge` the worker uses. */
 export interface EngineBridgeLike {
@@ -18,7 +42,27 @@ export interface EngineBridgeLike {
   attachCanvas(canvas: OffscreenCanvas): Promise<FromEngine[]>;
   renderFrame(): Promise<FromEngine[]>;
   setFrameRequester(callback: () => void): void;
+  /** Test-hooks builds only. */
+  debugCaptureScreen?(
+    width: number,
+    height: number,
+    devicePixelRatio: number,
+    originX: number,
+    originY: number,
+    zoom: number,
+  ): DebugCaptureLike;
+  /** Test-hooks builds only. */
+  debugCaptureExport?(scale: number): DebugCaptureLike;
 }
+
+/** Attempts of a capture before it reports that the session did not settle. */
+export const CAPTURE_ATTEMPTS = 400;
+/** Milliseconds between the attempts of a capture. */
+export const CAPTURE_INTERVAL_MS = 25;
+/** Polls of a readback, one per task, before it reports a timeout. */
+const READBACK_POLLS = 2_000;
+/** Milliseconds before a context lost by `debug_lose_context` is restored. */
+const RESTORE_DELAY_MS = 50;
 
 /** The part of the `chromavel-wasm` bindings the worker uses. */
 export interface EngineModule {
@@ -40,6 +84,10 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
   let poisoned = false;
   let queue = Promise.resolve();
   let frameRequested = false;
+  /** The editor's canvas, once attached. */
+  let canvas: OffscreenCanvas | undefined;
+  let contexts = new Map<string, unknown>();
+  let contextLost = false;
   // A module that does not load and a bridge that cannot be created (for example
   // without a random source for IDs) both fail the load.
   const bridge = load()
@@ -53,7 +101,8 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
         frameRequested = true;
         scope.requestAnimationFrame(() => {
           frameRequested = false;
-          enqueue(() => engine.renderFrame());
+          // Nothing can be drawn while the context is lost; restoring it draws again.
+          if (!contextLost) enqueue(() => engine.renderFrame());
         });
       });
       return engine;
@@ -111,16 +160,168 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
       }
       return;
     }
-    const canvas = attachedCanvas(message);
-    await run(() => (canvas === undefined ? engine.handle(message) : engine.attachCanvas(canvas)));
+    const attached = attachedCanvas(message);
+    if (attached === undefined) {
+      await run(() => engine.handle(message));
+      return;
+    }
+    canvas = attached;
+    contexts = shareContexts(attached);
+    watchContext(attached, engine);
+    await run(() => engine.attachCanvas(attached));
+  }
+
+  /** Watches `target` for a lost WebGL2 context and attaches it again once restored. */
+  function watchContext(target: OffscreenCanvas, engine: EngineBridgeLike): void {
+    target.addEventListener("webglcontextlost", (event) => {
+      // Without this the browser never restores the context.
+      event.preventDefault();
+      contextLost = true;
+    });
+    target.addEventListener("webglcontextrestored", () => {
+      contextLost = false;
+      enqueue(() => engine.attachCanvas(target));
+    });
+  }
+
+  /** `debug_capture`: tries until the session has settled, letting other messages in between. */
+  function capture(request: CaptureRequest, port: MessagePort, attempt: number): void {
+    queue = queue.then(async () => {
+      const engine = await bridge;
+      if (poisoned || engine === null) {
+        reply(port, { ok: false, error: "bridge.session_poisoned" });
+        return;
+      }
+      let result: DebugCaptureLike | undefined;
+      try {
+        result =
+          request.kind === "screen"
+            ? engine.debugCaptureScreen?.(
+                request.size[0],
+                request.size[1],
+                request.devicePixelRatio,
+                request.origin[0],
+                request.origin[1],
+                request.zoom,
+              )
+            : engine.debugCaptureExport?.(request.scale);
+      } catch (reason) {
+        reply(port, { ok: false, error: describe(reason) });
+        return;
+      }
+      if (result === undefined) {
+        reply(port, { ok: false, error: "no capture in this build" });
+        return;
+      }
+      const { replies, readback } = result;
+      await run(() => replies);
+      if (readback !== undefined) {
+        void readBack(readback, port);
+      } else if (attempt + 1 >= CAPTURE_ATTEMPTS) {
+        reply(port, { ok: false, error: "the session did not settle" });
+      } else {
+        setTimeout(() => {
+          capture(request, port, attempt + 1);
+        }, CAPTURE_INTERVAL_MS);
+      }
+    });
+  }
+
+  /** `debug_lose_context`: loses the canvas's WebGL2 context and restores it soon after. */
+  function loseContext(port: MessagePort): void {
+    const context = contexts.get("webgl2") as WebGL2RenderingContext | undefined;
+    const extension = context?.getExtension("WEBGL_lose_context") ?? null;
+    if (canvas === undefined || extension === null) {
+      reply(port, { ok: false, error: "no WebGL2 context" });
+      return;
+    }
+    extension.loseContext();
+    setTimeout(() => {
+      extension.restoreContext();
+      reply(port, { ok: true });
+    }, RESTORE_DELAY_MS);
   }
 
   scope.addEventListener("message", (event) => {
     const message: unknown = event.data;
+    const debug = debugMessage(message);
+    if (debug?.kind === "debug_capture") {
+      capture(debug.request, debug.port, 0);
+      return;
+    }
+    if (debug?.kind === "debug_lose_context") {
+      loseContext(debug.port);
+      return;
+    }
     queue = queue.then(async () => {
       await handle(await bridge, message);
     });
   });
+}
+
+/** Polls `readback` once per task and answers on `port`. */
+async function readBack(readback: CaptureReadbackLike, port: MessagePort): Promise<void> {
+  try {
+    for (let poll = 0; poll < READBACK_POLLS; poll++) {
+      const image = readback.poll();
+      if (image !== undefined) {
+        const rgba = new Uint8Array(image.rgba);
+        reply(port, { ok: true, image: { width: image.width, height: image.height, rgba } }, [
+          rgba.buffer,
+        ]);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    reply(port, { ok: false, error: "the readback timed out" });
+  } catch (reason) {
+    reply(port, { ok: false, error: describe(reason) });
+  } finally {
+    readback.free();
+  }
+}
+
+function reply(port: MessagePort, message: DebugReply, transfer: Transferable[] = []): void {
+  port.postMessage(message, transfer);
+  port.close();
+}
+
+/** A `debug_capture` or `debug_lose_context` message with its port; `undefined` otherwise. */
+function debugMessage(
+  message: unknown,
+):
+  | { kind: "debug_capture"; request: CaptureRequest; port: MessagePort }
+  | { kind: "debug_lose_context"; port: MessagePort }
+  | undefined {
+  if (typeof message !== "object" || message === null || !("kind" in message)) return undefined;
+  if (!("port" in message) || !(message.port instanceof MessagePort)) return undefined;
+  const { port } = message;
+  if (message.kind === "debug_lose_context") return { kind: "debug_lose_context", port };
+  if (message.kind === "debug_capture" && "request" in message) {
+    return { kind: "debug_capture", request: message.request as CaptureRequest, port };
+  }
+  return undefined;
+}
+
+/**
+ * Makes `canvas.getContext` return the context it created first for each type, as
+ * Firefox throws on a second call for an `OffscreenCanvas` in a worker; the map holds
+ * the contexts created.
+ */
+function shareContexts(canvas: OffscreenCanvas): Map<string, unknown> {
+  const contexts = new Map<string, unknown>();
+  const getContext = canvas.getContext.bind(canvas) as (type: string, options?: unknown) => unknown;
+  Object.defineProperty(canvas, "getContext", {
+    value: (type: string, options?: unknown): unknown => {
+      if (!contexts.has(type)) {
+        const context = getContext(type, options);
+        if (context === null) return null;
+        contexts.set(type, context);
+      }
+      return contexts.get(type);
+    },
+  });
+  return contexts;
 }
 
 /**

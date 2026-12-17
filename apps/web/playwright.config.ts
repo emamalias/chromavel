@@ -68,6 +68,7 @@ export default defineConfig({
         "viewport.spec.ts",
         "tools.spec.ts",
         "selection.spec.ts",
+        "creation.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

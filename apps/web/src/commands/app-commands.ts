@@ -206,6 +206,13 @@ export const zoomMenu: MenuSpec = {
 export const SELECT_TOOL = "chromavel.tool.select";
 /** The hand tool's ID in the engine's tool registry (SPEC-EDT-003 FR-13). */
 export const HAND_TOOL = "chromavel.tool.hand";
+/** The creation tools' IDs in the engine's tool registry (SPEC-EDT-004 FR-1). */
+export const RECTANGLE_TOOL = "chromavel.tool.rectangle";
+export const ELLIPSE_TOOL = "chromavel.tool.ellipse";
+export const LINE_TOOL = "chromavel.tool.line";
+export const POLYGON_TOOL = "chromavel.tool.polygon";
+export const STAR_TOOL = "chromavel.tool.star";
+export const TEXT_TOOL = "chromavel.tool.text";
 
 /** A command that makes the engine's tool `tool` active; checked while it is. */
 function toolCommand(
@@ -228,10 +235,19 @@ function toolCommand(
   };
 }
 
-/** The tool commands (SPEC-EDT-003 FR-22, SPEC-EDT-002 section 8), by the engine's tool ID. */
+/** The tool commands (SPEC-EDT-003 FR-22, SPEC-EDT-002 and SPEC-EDT-004 section 8), by the
+ * engine's tool ID. */
 export const toolCommands: Record<string, CommandSpec> = {
   [SELECT_TOOL]: toolCommand("tool.select", "command.tool.select", SELECT_TOOL, { key: "v" }),
   [HAND_TOOL]: toolCommand("tool.hand", "command.tool.hand", HAND_TOOL, { key: "h" }),
+  [RECTANGLE_TOOL]: toolCommand("tool.rectangle", "command.tool.rectangle", RECTANGLE_TOOL, {
+    key: "r",
+  }),
+  [ELLIPSE_TOOL]: toolCommand("tool.ellipse", "command.tool.ellipse", ELLIPSE_TOOL, { key: "o" }),
+  [LINE_TOOL]: toolCommand("tool.line", "command.tool.line", LINE_TOOL, { key: "l" }),
+  [POLYGON_TOOL]: toolCommand("tool.polygon", "command.tool.polygon", POLYGON_TOOL, { key: "y" }),
+  [STAR_TOOL]: toolCommand("tool.star", "command.tool.star", STAR_TOOL, { key: "y", shift: true }),
+  [TEXT_TOOL]: toolCommand("tool.text", "command.tool.text", TEXT_TOOL, { key: "t" }),
 };
 
 const commands: CommandSpec[] = [

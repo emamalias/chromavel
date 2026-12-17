@@ -104,7 +104,7 @@ flowchart LR
 - **Objective:** users can add shapes, images and text boxes to the canvas.
 - **Scope:** shape tools (rectangle, ellipse, line, polygon, star) with drag-to-draw, click-to-place default size, and modifiers (square or circle, from center); image placement from file picker, drag and drop (positioned at the drop point) and paste; fit-to-artboard on placement; text tool click for auto-width and drag for fixed-width boxes (editing itself is M3.6); new nodes are inserted into the artboard under the pointer above the current selection. Out of scope: asset library panel (M6.4).
 - **Features:** VG-01, AS-01, and the creation side of LY-01 – LY-03.
-- **Technical considerations:** write SPEC-EDT-004 first; default styles for new nodes come from the last-used style per tool (editor state); multiple dropped files are placed in a cascade; unsupported files produce a clear message ([J1](../product/user-journeys.md#j1--first-design-from-a-blank-canvas) failure cases).
+- **Technical considerations:** follow [SPEC-EDT-004](../specifications/editor/creation-tools.md); default styles for new nodes come from the last-used style per tool (editor state); multiple dropped files are placed in a cascade; unsupported files produce a clear message ([J1](../product/user-journeys.md#j1--first-design-from-a-blank-canvas) failure cases).
 - **Dependencies:** M3.2, M2.5, M2.6, M2.7.
 - **Deliverables:** tools and commands; toolbar entries and shortcuts; drop and paste handling in the canvas host.
 - **Testing:** input scripts for each tool and modifier; end-to-end tests for drop, paste and picker; tests for unsupported and oversized files.

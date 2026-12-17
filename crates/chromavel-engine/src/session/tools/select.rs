@@ -31,6 +31,11 @@ pub const EDGE_HANDLES_MIN: f64 = 24.0;
 pub const HANDLES_MIN: f64 = 8.0;
 /// The rotation zone's distance from a corner, outside the box, CSS px (FR-28).
 pub const ROTATION_ZONE: (f64, f64) = (4.0, 20.0);
+/// `Shift` snaps rotations to multiples of this many degrees (FR-28).
+pub const ROTATION_STEP: f64 = 15.0;
+/// The smallest extent a resize leaves along an axis it changes, page units
+/// (FR-27).
+pub const MIN_SIZE: f64 = 1.0;
 
 /// Above this many selected nodes only the bounding box is outlined (FR-15).
 pub const OUTLINE_LIMIT: usize = 200;
@@ -97,10 +102,42 @@ struct Marquee {
     add: bool,
 }
 
-/// A move in progress (FR-20).
+/// What a transform gesture does.
 #[derive(Clone, Debug, PartialEq)]
-struct Moving {
-    /// The moved nodes at the drag's start: the copies with `Alt`.
+enum Kind {
+    /// Moves (FR-20).
+    Move,
+    /// Resizes by a handle (FR-21).
+    Resize {
+        /// The selection box at the drag's start.
+        bounds: OrientedBox,
+        handle: Handle,
+        /// The press's offset from the handle, in box units: kept, so that
+        /// the box does not jump (FR-21).
+        offset: Vec2,
+        /// Proportional without `Shift` (FR-25).
+        proportional: bool,
+        /// Proportional whatever the modifiers: a text node's corner (FR-24).
+        forced: bool,
+        /// The smallest box (FR-27).
+        min: (f64, f64),
+    },
+    /// Rotates about the box's center (FR-28).
+    Rotate {
+        /// The selection box's center, in page space.
+        center: Point,
+        /// The pointer's angle about the center at the press, radians.
+        start_angle: f64,
+        /// The box's rotation at the drag's start, radians.
+        base: f64,
+    },
+}
+
+/// A transform gesture in progress: moving, resizing or rotating.
+#[derive(Clone, Debug, PartialEq)]
+struct Transforming {
+    kind: Kind,
+    /// The transformed nodes at the drag's start: the copies with `Alt`.
     plan: Plan,
     /// The duplicate's ops, before the move's in every preview.
     prefix: Vec<Op>,
@@ -126,7 +163,7 @@ pub struct SelectTool {
     /// `Some` while pressed, until a drag starts.
     pressed: Option<Pressed>,
     marquee: Option<Marquee>,
-    moving: Option<Moving>,
+    gesture: Option<Transforming>,
     /// The cursor for the hover position or the gesture.
     cursor: Cursor,
     /// Where the pointer hovers, with no gesture in progress.
@@ -282,7 +319,7 @@ impl SelectTool {
         pressed: &Pressed,
         start: Point,
         modifiers: Modifiers,
-    ) -> Option<Moving> {
+    ) -> Option<Transforming> {
         // An `Alt`-press leaves the selection to its release (FR-9): a drag
         // selects the pressed node first, as a press without `Alt` would.
         if let Some(target) = pressed.target
@@ -333,7 +370,8 @@ impl SelectTool {
             ctx.preview(prefix.clone(), label.clone()).ok()?;
             ctx.select(&copies, SelectMode::Replace);
         }
-        Some(Moving {
+        Some(Transforming {
+            kind: Kind::Move,
             plan,
             prefix,
             label,
@@ -342,15 +380,116 @@ impl SelectTool {
         })
     }
 
-    /// FR-20: previews the move to the pointer, constrained with `Shift`.
-    fn update_move(ctx: &mut ToolContext<'_>, moving: &Moving, modifiers: Modifiers) {
+    /// FR-21 – FR-28: begins resizing by a handle or rotating. `None` when
+    /// nothing can transform.
+    fn start_grab(ctx: &mut ToolContext<'_>, grab: Grab, start: Point) -> Option<Transforming> {
+        let view = ctx.view();
+        let frame = frame(&view)?;
+        let doc = view.document?;
+        let ids = transform::transformable(doc, view.selection);
+        let plan = Plan::new(doc, &ids, &view.text.extents(doc));
+        let bounds = frame.bounds;
+        let page = view.viewport.screen_to_page(start);
+        let (kind, label) = match grab {
+            Grab::Handle(handle) => {
+                let unit = handle.unit();
+                let at = Point::new(unit.x * bounds.size.width, unit.y * bounds.size.height);
+                let offset = bounds.to_box(page)? - at;
+                let single_text = matches!(ids.as_slice(), [id] if doc.node(*id).is_some_and(
+                    |node| matches!(node.kind(), chromavel_core::NodeKind::Text(_))
+                ));
+                let min_height = if transform::is_single_line(doc, &ids) {
+                    0.0
+                } else {
+                    MIN_SIZE
+                };
+                (
+                    Kind::Resize {
+                        bounds,
+                        handle,
+                        offset,
+                        proportional: transform::proportional_by_default(doc, &ids),
+                        forced: single_text && handle.is_corner(),
+                        min: (MIN_SIZE, min_height),
+                    },
+                    counted(LABELS[10], ids.len()),
+                )
+            }
+            Grab::Rotate => {
+                let center = bounds.center();
+                let arm = page - center;
+                (
+                    Kind::Rotate {
+                        center,
+                        start_angle: arm.y.atan2(arm.x),
+                        base: bounds.rotation(),
+                    },
+                    counted(LABELS[11], ids.len()),
+                )
+            }
+        };
+        ctx.begin_interaction().ok()?;
+        Some(Transforming {
+            kind,
+            plan,
+            prefix: Vec::new(),
+            label,
+            start,
+            position: start,
+        })
+    }
+
+    /// Previews the gesture with the pointer at `position` and `modifiers`.
+    fn update_gesture(ctx: &mut ToolContext<'_>, moving: &Transforming, modifiers: Modifiers) {
         let viewport = ctx.view().viewport;
-        let mut delta =
-            viewport.screen_to_page(moving.position) - viewport.screen_to_page(moving.start);
-        if modifiers.shift {
-            delta = constrain(delta);
-        }
-        let gesture = transform::snap(Affine::translate(delta));
+        let pointer = viewport.screen_to_page(moving.position);
+        let gesture = match &moving.kind {
+            Kind::Move => {
+                // FR-20, constrained with `Shift`.
+                let mut delta = pointer - viewport.screen_to_page(moving.start);
+                if modifiers.shift {
+                    delta = constrain(delta);
+                }
+                Affine::translate(delta)
+            }
+            Kind::Resize {
+                bounds,
+                handle,
+                offset,
+                proportional,
+                forced,
+                min,
+            } => {
+                let Some(point) = bounds.to_box(pointer) else {
+                    return;
+                };
+                let proportional = *forced || (*proportional != modifiers.shift);
+                let (anchor, sx, sy) = resize(
+                    bounds,
+                    *handle,
+                    point - *offset,
+                    proportional,
+                    modifiers.alt,
+                    *min,
+                );
+                transform::scale_about(bounds, anchor, sx, sy)
+            }
+            Kind::Rotate {
+                center,
+                start_angle,
+                base,
+            } => {
+                // FR-28, `Shift` snapping the box's rotation to 15° steps.
+                let arm = pointer - *center;
+                let mut angle = arm.y.atan2(arm.x) - start_angle;
+                if modifiers.shift {
+                    let step = ROTATION_STEP.to_radians();
+                    angle = ((base + angle) / step).round() * step - base;
+                }
+                Affine::rotate_about(angle, *center)
+            }
+        };
+        let gesture = transform::snap(gesture);
         let mut ops = moving.prefix.clone();
         ops.extend(moving.plan.ops(gesture));
         // A preview that fails keeps the previous one (SPEC-EDT-003 FR-16).
@@ -472,12 +611,19 @@ impl Tool for SelectTool {
                     };
                     Self::update_marquee(ctx, &marquee, *modifiers);
                     self.marquee = Some(marquee);
-                } else if pressed.grab.is_none() {
-                    self.moving = Self::start_move(ctx, &pressed, *start, *modifiers);
-                    if let Some(moving) = self.moving.as_mut() {
+                } else {
+                    self.gesture = match pressed.grab {
+                        None => Self::start_move(ctx, &pressed, *start, *modifiers),
+                        Some(grab) => Self::start_grab(ctx, grab, *start),
+                    };
+                    if let Some(moving) = self.gesture.as_mut() {
                         moving.position = *position;
-                        Self::update_move(ctx, moving, *modifiers);
-                        self.cursor = Cursor::Move;
+                        Self::update_gesture(ctx, moving, *modifiers);
+                        self.cursor = match &moving.kind {
+                            Kind::Move => Cursor::Move,
+                            Kind::Resize { bounds, handle, .. } => handle_cursor(bounds, *handle),
+                            Kind::Rotate { .. } => Cursor::Rotate,
+                        };
                     }
                 }
             }
@@ -495,13 +641,13 @@ impl Tool for SelectTool {
                     marquee.current = *position;
                     Self::update_marquee(ctx, marquee, *modifiers);
                 }
-                if let Some(moving) = self.moving.as_mut() {
+                if let Some(moving) = self.gesture.as_mut() {
                     moving.position = *position;
-                    Self::update_move(ctx, moving, *modifiers);
+                    Self::update_gesture(ctx, moving, *modifiers);
                 }
                 if matches!(input, ToolInput::DragEnd { .. }) {
                     self.marquee = None;
-                    if self.moving.take().is_some() {
+                    if self.gesture.take().is_some() {
                         ctx.commit_interaction();
                     }
                     self.cursor = Self::cursor_at(ctx, *position, *modifiers);
@@ -510,8 +656,8 @@ impl Tool for SelectTool {
             ToolInput::Modifiers { modifiers } => {
                 if let Some(marquee) = &self.marquee {
                     Self::update_marquee(ctx, marquee, *modifiers);
-                } else if let Some(moving) = self.moving.as_mut() {
-                    Self::update_move(ctx, moving, *modifiers);
+                } else if let Some(moving) = self.gesture.as_mut() {
+                    Self::update_gesture(ctx, moving, *modifiers);
                 } else {
                     self.update_hover(ctx, *modifiers);
                 }
@@ -526,7 +672,7 @@ impl Tool for SelectTool {
             ToolInput::Leave => {
                 self.hover_at = None;
                 self.hover = None;
-                if self.moving.is_none() {
+                if self.gesture.is_none() {
                     self.cursor = Cursor::Default;
                 }
             }
@@ -593,7 +739,7 @@ impl Tool for SelectTool {
     fn cancel(&mut self) {
         self.pressed = None;
         self.marquee = None;
-        self.moving = None;
+        self.gesture = None;
         self.cursor = Cursor::Default;
     }
 }
@@ -747,6 +893,73 @@ fn constrain(delta: Vec2) -> Vec2 {
         })
         .min_by(|a, b| (delta - *a).hypot2().total_cmp(&(delta - *b).hypot2()))
         .unwrap_or(delta)
+}
+
+/// FR-21, FR-25 – FR-27: the anchor (box space) and factors that resize
+/// `bounds` by `handle` to the box-space point `point`.
+fn resize(
+    bounds: &OrientedBox,
+    handle: Handle,
+    point: Point,
+    proportional: bool,
+    from_center: bool,
+    min: (f64, f64),
+) -> (Point, f64, f64) {
+    let size = bounds.size;
+    let unit = handle.unit();
+    let opposite = handle.opposite().unit();
+    let (moves_x, moves_y) = handle.axes();
+    // The opposite handle's coordinate along a moved axis, else the center line.
+    let anchor = |moves: bool, opposite: f64, extent: f64| {
+        if from_center || !moves {
+            0.5 * extent
+        } else {
+            opposite * extent
+        }
+    };
+    let ax = anchor(moves_x, opposite.x, size.width);
+    let ay = anchor(moves_y, opposite.y, size.height);
+    let factor = |moves: bool, to: f64, anchor: f64, handle: f64| {
+        let span = handle - anchor;
+        if moves && span.abs() > f64::EPSILON {
+            (to - anchor) / span
+        } else {
+            1.0
+        }
+    };
+    let mut sx = factor(moves_x, point.x, ax, unit.x * size.width);
+    let mut sy = factor(moves_y, point.y, ay, unit.y * size.height);
+    if proportional {
+        if handle.is_corner() {
+            let largest = sx.abs().max(sy.abs());
+            sx = largest.copysign(sx);
+            sy = largest.copysign(sy);
+        } else if moves_x {
+            sy = sx.abs();
+        } else {
+            sx = sy.abs();
+        }
+    }
+    // FR-27: at least the minimum along a changed axis, keeping the side
+    // of the anchor the pointer is on, so that the box flips once past it.
+    let clamp = |factor: f64, extent: f64, min: f64| {
+        if extent > 0.0 && (factor * extent).abs() < min {
+            (min / extent).copysign(factor)
+        } else {
+            factor
+        }
+    };
+    let sx = if moves_x || proportional {
+        clamp(sx, size.width, min.0)
+    } else {
+        sx
+    };
+    let sy = if moves_y || proportional {
+        clamp(sy, size.height, min.1)
+    } else {
+        sy
+    };
+    (Point::new(ax, ay), sx, sy)
 }
 
 #[cfg(test)]

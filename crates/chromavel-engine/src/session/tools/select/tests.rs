@@ -438,3 +438,281 @@ fn constrain_picks_the_nearest_direction() {
     let diagonal = constrain(Vec2::new(10.0, -9.0));
     assert!((diagonal.x + diagonal.y).abs() < 1e-9 && (diagonal.x - 9.5).abs() < 1e-9);
 }
+
+// T-22: resizing and rotating.
+
+impl Fixture {
+    /// The node's oriented box, with the session's text extents.
+    fn node_box(&self, id: NodeId) -> transform::OrientedBox {
+        let doc = self.doc();
+        transform::node_box(doc, id, &self.session.typesetter().extents(doc)).unwrap()
+    }
+
+    fn size(&self, id: NodeId) -> Size {
+        self.node_box(id).size
+    }
+
+    /// The node's rotation in degrees.
+    fn degrees(&self, id: NodeId) -> f64 {
+        let [a, b, ..] = self.doc().node(id).unwrap().transform().as_coeffs();
+        b.atan2(a).to_degrees()
+    }
+
+    fn text(&self, id: NodeId) -> TextData {
+        match self.doc().node(id).unwrap().kind() {
+            NodeKind::Text(text) => text.clone(),
+            other => panic!("not text: {other:?}"),
+        }
+    }
+}
+
+fn assert_size(actual: Size, width: f64, height: f64) {
+    assert!(
+        (actual.width - width).abs() < 1e-9 && (actual.height - height).abs() < 1e-9,
+        "{actual:?} != {width} × {height}"
+    );
+}
+
+fn fixed_width(text: &TextData) -> f64 {
+    match text.box_mode() {
+        chromavel_core::TextBoxMode::FixedWidth { width } => width,
+        other => panic!("not a fixed width: {other:?}"),
+    }
+}
+
+fn assert_near(actual: f64, expected: f64) {
+    assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+}
+
+#[test]
+fn t22_each_handle_resizes_from_the_opposite_one() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    let steps = f.undo_steps();
+    // The bottom right corner.
+    f.drag([200.0, 200.0], [250.0, 220.0], Modifiers::default(), true);
+    assert_at(f.origin(a), 100.0, 100.0);
+    assert_size(f.size(a), 150.0, 120.0);
+    assert_eq!(f.undo_steps(), steps + 1, "one undo step");
+    // The top left corner moves the origin.
+    f.drag([100.0, 100.0], [80.0, 90.0], Modifiers::default(), true);
+    assert_at(f.origin(a), 80.0, 90.0);
+    assert_size(f.size(a), 170.0, 130.0);
+    // An edge changes one axis, wherever the pointer is along the other.
+    f.drag([250.0, 155.0], [300.0, 400.0], Modifiers::default(), true);
+    assert_at(f.origin(a), 80.0, 90.0);
+    assert_size(f.size(a), 220.0, 130.0);
+    f.drag([190.0, 90.0], [0.0, 60.0], Modifiers::default(), true);
+    assert_at(f.origin(a), 80.0, 60.0);
+    assert_size(f.size(a), 220.0, 160.0);
+    // Undo steps back one resize at a time.
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_size(f.size(a), 220.0, 130.0);
+}
+
+#[test]
+fn t22_shift_is_proportional_and_alt_resizes_from_the_center() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    // Shift: the larger factor on both axes.
+    f.drag([200.0, 200.0], [300.0, 220.0], mods(true, false), true);
+    assert_at(f.origin(a), 100.0, 100.0);
+    assert_size(f.size(a), 200.0, 200.0);
+    // Shift on an edge: the other axis follows, about its center line.
+    f.drag([300.0, 200.0], [200.0, 200.0], mods(true, false), true);
+    assert_at(f.origin(a), 100.0, 150.0);
+    assert_size(f.size(a), 100.0, 100.0);
+    // Alt: about the center.
+    let b = f.rect(500.0, 500.0);
+    f.select(&[b]);
+    f.drag([600.0, 600.0], [620.0, 610.0], mods(false, true), true);
+    assert_at(f.origin(b), 480.0, 490.0);
+    assert_size(f.size(b), 140.0, 120.0);
+    // Both: proportional about the center.
+    let c = f.rect(100.0, 600.0);
+    f.select(&[c]);
+    f.drag([200.0, 700.0], [220.0, 710.0], mods(true, true), true);
+    assert_at(f.origin(c), 80.0, 580.0);
+    assert_size(f.size(c), 140.0, 140.0);
+}
+
+#[test]
+fn t22_dragging_past_the_anchor_flips_and_sizes_stay_at_least_one_unit() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    // The east edge dragged past the west one: flipped, 50 wide.
+    f.drag([200.0, 150.0], [50.0, 150.0], Modifiers::default(), true);
+    let flipped = f.node_box(a);
+    assert_size(flipped.size, 50.0, 100.0);
+    assert!(flipped.frame.determinant() < 0.0, "mirrored");
+    let xs = flipped.corners().map(|corner| corner.x);
+    assert_near(xs.iter().copied().fold(f64::INFINITY, f64::min), 50.0);
+    assert_near(xs.iter().copied().fold(f64::NEG_INFINITY, f64::max), 100.0);
+    // Onto the anchor: one unit, not zero.
+    let b = f.rect(500.0, 100.0);
+    f.select(&[b]);
+    f.drag([600.0, 150.0], [500.0, 150.0], Modifiers::default(), true);
+    assert_size(f.size(b), 1.0, 100.0);
+    // A corner onto the opposite one: one unit along both axes.
+    let c = f.rect(100.0, 700.0);
+    f.select(&[c]);
+    f.drag([200.0, 800.0], [100.0, 700.0], Modifiers::default(), true);
+    assert_size(f.size(c), 1.0, 1.0);
+    // A level line keeps its zero height.
+    let line = f.insert(
+        NodeKind::Shape(ShapeData::new(ShapeGeometry::Line, Size::new(200.0, 0.0))),
+        Affine::translate((100.0, 500.0)),
+        false,
+    );
+    f.select(&[line]);
+    f.drag([300.0, 500.0], [400.0, 500.0], mods(true, false), true);
+    assert_size(f.size(line), 300.0, 0.0);
+}
+
+#[test]
+fn t22_dragging_the_rotation_zone_rotates_about_the_center() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    let steps = f.undo_steps();
+    // From 45° (the bottom right zone) to 90°: a quarter of a half turn.
+    let r = 80.0;
+    let at = |degrees: f64| {
+        let angle = f64::to_radians(degrees);
+        [150.0 + r * angle.cos(), 150.0 + r * angle.sin()]
+    };
+    f.drag([210.0, 210.0], at(90.0), Modifiers::default(), true);
+    assert_near(f.degrees(a), 45.0);
+    assert_at(f.node_box(a).center(), 150.0, 150.0);
+    assert_size(f.size(a), 100.0, 100.0);
+    assert_eq!(f.undo_steps(), steps + 1, "one undo step");
+    // With Shift, the result snaps to 15° steps: 45 + 52 = 97 → 90.
+    let start = f.node_box(a).at(Point::new(1.0, 1.0));
+    let corner = [start.x, start.y + 10.0];
+    let from = corner[1] - 150.0;
+    let from = from.atan2(corner[0] - 150.0).to_degrees();
+    f.drag(corner, at(from + 52.0), mods(true, false), true);
+    assert_near(f.degrees(a), 90.0);
+    assert_at(f.node_box(a).center(), 150.0, 150.0);
+}
+
+#[test]
+fn t22_escape_reverts_a_resize_and_a_rotation() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    let steps = f.undo_steps();
+    f.drag([200.0, 200.0], [300.0, 300.0], Modifiers::default(), false);
+    assert_size(f.size(a), 200.0, 200.0);
+    f.key("Escape", "Escape", Modifiers::default());
+    f.up([300.0, 300.0], Modifiers::default());
+    assert_size(f.size(a), 100.0, 100.0);
+    f.drag([210.0, 210.0], [150.0, 260.0], Modifiers::default(), false);
+    assert!(f.degrees(a).abs() > 1.0);
+    f.key("Escape", "Escape", Modifiers::default());
+    f.up([150.0, 260.0], Modifiers::default());
+    assert_near(f.degrees(a), 0.0);
+    assert_eq!(f.undo_steps(), steps, "nothing recorded");
+    assert_eq!(f.selection(), vec![a]);
+}
+
+#[test]
+fn t22_resizing_a_multi_selection_scales_each_member() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    let b = f.rect(300.0, 100.0);
+    f.select(&[a, b]);
+    // The box spans 100 – 400 by 100 – 200; doubled from the top left.
+    f.drag([400.0, 200.0], [700.0, 300.0], Modifiers::default(), true);
+    assert_at(f.origin(a), 100.0, 100.0);
+    assert_size(f.size(a), 200.0, 200.0);
+    assert_at(f.origin(b), 500.0, 100.0);
+    assert_size(f.size(b), 200.0, 200.0);
+}
+
+// T-23: text and images.
+
+#[test]
+fn t23_text_side_handles_set_a_fixed_width_and_corners_scale_the_font() {
+    let mut f = fixture();
+    let style = TextStyle::new("Inter").with_size(20.0);
+    let text = f.insert(
+        NodeKind::Text(TextData::new("Hello", style)),
+        Affine::translate((100.0, 100.0)),
+        false,
+    );
+    crate::host::LocalHost::default().run(&mut f.session);
+    f.select(&[text]);
+    let before = f.size(text);
+    // The east handle: a fixed width, the same font size.
+    let east = f.node_box(text).at(Point::new(1.0, 0.5));
+    f.drag(
+        [east.x, east.y],
+        [east.x + 50.0, east.y],
+        Modifiers::default(),
+        true,
+    );
+    let data = f.text(text);
+    assert_near(fixed_width(&data), before.width + 50.0);
+    assert_near(data.style().size(), 20.0);
+    // The bottom right corner: proportional, the font size scaled.
+    let wide = f.size(text);
+    let corner = f.node_box(text).at(Point::new(1.0, 1.0));
+    f.drag(
+        [corner.x, corner.y],
+        [100.0 + 2.0 * wide.width, corner.y + 5.0],
+        Modifiers::default(),
+        true,
+    );
+    let data = f.text(text);
+    assert_near(data.style().size(), 40.0);
+    assert_near(fixed_width(&data), 2.0 * wide.width);
+    assert_at(f.origin(text), 100.0, 100.0);
+}
+
+#[test]
+fn t23_images_resize_proportionally_unless_shift_is_held() {
+    use image::{ImageFormat, Rgba, RgbaImage};
+    let mut f = fixture();
+    let mut png = std::io::Cursor::new(Vec::new());
+    RgbaImage::from_pixel(100, 50, Rgba([200, 30, 30, 255]))
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    let command = Command::ImportImage {
+        bytes: png.into_inner(),
+        name: "photo.png".to_owned(),
+        target: None,
+        at: None,
+    };
+    assert!(f.session.submit(1, command).is_none(), "answered later");
+    crate::host::LocalHost::default().run(&mut f.session);
+    let image = f.session.take_completed().remove(0).1.unwrap().created[0];
+    f.select(&[image]);
+    let before = f.size(image);
+    // Wider than tall: the corner follows the larger factor on both axes.
+    let corner = f.node_box(image).at(Point::new(1.0, 1.0));
+    let origin = f.node_box(image).at(Point::ORIGIN);
+    f.drag(
+        [corner.x, corner.y],
+        [origin.x + 2.0 * before.width, corner.y + 1.0],
+        Modifiers::default(),
+        true,
+    );
+    assert_size(f.size(image), 2.0 * before.width, 2.0 * before.height);
+    // Shift resizes freely.
+    let corner = f.node_box(image).at(Point::new(1.0, 1.0));
+    f.drag(
+        [corner.x, corner.y],
+        [corner.x + 10.0, corner.y - 20.0],
+        mods(true, false),
+        true,
+    );
+    assert_size(
+        f.size(image),
+        2.0 * before.width + 10.0,
+        2.0 * before.height - 20.0,
+    );
+}

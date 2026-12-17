@@ -39,6 +39,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [022](#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects) | Bridge types generated with ts-rs; messages sent as structured-clone objects | Accepted | — |
 | [023](#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging) | Host requests as a session outbox; jobs for imaging; `chromavel-engine` may use `chromavel-imaging`; the `image` crate for decoders | Accepted | — |
 | [024](#adr-024-vello_cpu-as-the-vector-rasterizer) | `vello_cpu` as the vector rasterizer, curves flattened by the adapter; WebAssembly SIMD and `opt-level = 3` for the rasterizer | Accepted | M2.6 spike (T-0048) |
+| [025](#adr-025-text-input-through-a-hidden-textarea-proxy) | Text input and IME composition through a hidden `textarea` proxy at the caret | Proposed | M3.6 (T-0209) |
 
 ## Record format
 
@@ -522,3 +523,18 @@ Native vello_cpu figures are with the adapter's flattening; without it vello_cpu
 
 **License and maintenance.** `vello_cpu`, `vello_common`, `peniko`, `color`, `fearless_simd`: Apache-2.0 OR MIT; `tiny-skia`: BSD-3-Clause; `cargo deny check licenses bans` passes with both. `vello_cpu` is at 0.5, developed in the Vello repository by the Linebender organization, which also maintains Parley and Skrifa; `tiny-skia` 0.12 belongs to the same organization and changes slowly.
 
+## ADR-025: Text input through a hidden textarea proxy
+
+**Status:** Proposed · **Date:** 2026-12-18 · **Decided by:** maintainer's standing instruction, 2026-12-16 ([OQ-23](open-questions.md#oq-23-text-input-and-ime-proxy), [SPEC-TYP-002](../specifications/typography/text-editing.md))
+
+**Context:** the engine lays out and draws text itself (ADR-010) and owns editing (ADR-017), but keyboard text on every platform, input-method composition for Japanese, Chinese and Korean, mobile keyboards, dictation, the clipboard and screen readers all expect a focused DOM editing element. The engine runs in a worker (ADR-005) and has no DOM. OQ-23 listed three ways in: a hidden `textarea` at the caret, a `contenteditable` proxy, or the EditContext API.
+
+**Decision:**
+
+- **A hidden, focused `textarea` in the canvas host** is the editing element while a text node is edited. It mirrors the node's content and the engine's selection (in UTF-16 code units, from the `Tool` view model's `textInput`), and sits at the caret rectangle the engine reports, so candidate windows and screen readers attach there.
+- **The engine stays the only editor.** The host cancels the proxy's `beforeinput` events and forwards them as `TextInput` and `TextDelete` input; composition events, which cannot be cancelled, become `Composition` and `CompositionEnd`, and the host restores the mirror after each composition; clipboard events become the same input, with copied text from the view model; navigation keys go to the engine as `KeyDown`. The proxy's own value is never the source of truth.
+- **EditContext later.** Where supported, the EditContext API can replace the `textarea` behind the same input events; the engine would not change.
+
+**Alternatives:** a `contenteditable` proxy: richer native selection, but browsers mutate its DOM in ways that differ between engines and are hard to cancel, and it offers nothing a plain-text proxy needs. EditContext alone: designed for exactly this, but at decision time not available in Firefox or Safari, so a fallback is needed anyway. Drawing the editing element itself (a visible `textarea` over the canvas): two renderings of the same text that never match the engine's layout.
+
+**Consequences:** text input, composition and the clipboard work through events every target browser supports; the input method draws its candidate window at the caret; screen readers read a labeled text box. The mirror costs one copy of the node's content per change in the main thread. Composition text is applied to the document as an uncommitted preview, so it is laid out and drawn in place. The decision is confirmed when SPEC-TYP-002 T-14 passes in Chromium, Firefox and WebKit (T-0209); the manual matrix with real input methods is T-0210.

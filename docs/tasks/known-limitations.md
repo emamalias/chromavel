@@ -44,6 +44,8 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-27 | When the canvas cannot draw, the editor shows an empty canvas without saying why | v0.1 | M3.11 (T-0176) |
 | KL-28 | Artboards cannot be selected by clicking the canvas | v0.1 | v0.2 (artboard labels, M3.14) |
 | KL-29 | A text box placed with the text tool holds the word "Text", in English, until it can be edited | v0.1 | v0.1 (M3.6) |
+| KL-30 | Caret movement and selection in right-to-left and complex scripts are not verified | v0.1 | v0.3 (M5.5) |
+| KL-31 | While you edit a text, the caret does not follow edits other people make to it | v0.1 | M9.1 |
 
 ## Details
 
@@ -296,6 +298,26 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Nothing yet: place text boxes where you want them, and type into them once in-canvas editing arrives.
 
 **Planned.** M3.6 starts editing a placed text box at once, so it begins empty.
+
+### KL-30 — Caret movement in right-to-left text is not verified
+
+**What you experience.** In Arabic, Hebrew or mixed-direction text, and in scripts such as Devanagari or Thai, the caret may move or select in an unexpected order with the arrow keys, though typing and deleting work.
+
+**Why.** Text editing ([SPEC-TYP-002](../specifications/typography/text-editing.md)) moves the caret through the text's logical order and its geometry comes from the layout library; behavior that matches each platform's conventions is verified for left-to-right text only.
+
+**What to do.** Select with the mouse, or select all and retype.
+
+**Planned.** Verified with rich text in M5.5 (SPEC-TYP-003).
+
+### KL-31 — The caret does not follow remote edits
+
+**What you experience.** Nothing yet: documents are edited by one person. Once collaboration arrives, if someone else changes a text you are editing, your caret keeps its position counted from the start of the text rather than staying next to the same letter.
+
+**Why.** The editor clamps its selection after any change ([SPEC-TYP-002](../specifications/typography/text-editing.md) FR-18) instead of transforming it through the other person's edit.
+
+**What to do.** Nothing.
+
+**Planned.** With the collaboration model (M9.1).
 
 ## Limitations for self-hosters and integrators
 

@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.6 (in-canvas text editing), which starts with SPEC-TYP-002. M3.5 (creation tools) is done: the rectangle, ellipse, line, polygon, star and text tools with drag-to-draw, click-to-place and `Enter` at the canvas center, `Shift` and `Alt` modifiers, the tool lock, new nodes inside the artboard under the pointer above the selection; images placed by "Place image…", drop with a cascade and paste, fitted to the artboard, with messages for files that fail and a busy indicator. NFR-01 on the reference document waits for T-0091.
+**Current milestone:** M3.6 (in-canvas text editing), in progress: [SPEC-TYP-002](../specifications/typography/text-editing.md) is approved (T-0062) and the work is split into T-0207 – T-0209 and T-0191. M3.5 (creation tools) is done: the rectangle, ellipse, line, polygon, star and text tools with drag-to-draw, click-to-place and `Enter` at the canvas center, `Shift` and `Alt` modifiers, the tool lock, new nodes inside the artboard under the pointer above the selection; images placed by "Place image…", drop with a cascade and paste, fitted to the artboard, with messages for files that fail and a busy indicator. NFR-01 on the reference document waits for T-0091.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -64,7 +64,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | [SPEC-EDT-004](../specifications/editor/creation-tools.md), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
-| M3.6 | In-canvas text editing | v0.1 | L | M3.5 | SPEC-TYP-002 (planned) | Not started |
+| M3.6 | In-canvas text editing | v0.1 | L | M3.5 | [SPEC-TYP-002](../specifications/typography/text-editing.md) | In progress |
 | M3.7 | Layers panel | v0.1 | M | M3.3 | SPEC-EDT-005 (planned) | Not started |
 | M3.8 | Properties panel | v0.1 | M | M3.3 | SPEC-EDT-006 (planned) | Not started |
 | M3.9 | Alignment and distribution | v0.1 | S | M3.4 | SPEC-EDT-007 (planned) | Not started |

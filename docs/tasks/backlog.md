@@ -40,14 +40,16 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0062 | Write SPEC-TYP-002 (text editing); includes an IME prototype across browsers | spec | M3.6 | [OQ-23](../architecture/open-questions.md#oq-23-text-input-and-ime-proxy) | L | T-0060, T-0051 | Not started |
 | T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
 | T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.6 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
-| T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split: T-0201 – T-0204) | T-0061, T-0073 | In progress |
-| T-0075 | Implement in-canvas text editing | build | M3.6 | SPEC-TYP-002 | L (split) | T-0062, T-0074 | Not started |
+| T-0075 | Implement in-canvas text editing | build | M3.6 | [SPEC-TYP-002](../specifications/typography/text-editing.md) | L (split: T-0207 – T-0209) | T-0062, T-0074 | In progress |
+| T-0207 | SPEC-TYP-002 steps 1 – 4: `session::text_edit` with `BeginTextEdit`, `EndTextEdit` and `Tool.textInput`; typing, deletion, platform keys, word and vertical movement; composition; undo bursts; leaving and empty removal; the overlay with `OverlayItem::Quad` (T-1 – T-6, T-8, T-9) | build | M3.6 | [SPEC-TYP-002](../specifications/typography/text-editing.md) §13 | L | T-0062 | Not started |
+| T-0208 | SPEC-TYP-002 steps 5 – 6: entering by double-click, `Enter`, placement of empty text and the text tool on text; pointer caret and selection; pressing outside; the recorded editing script natively and in WebAssembly; typing time (T-7, T-10, T-11) | build | M3.6 | [SPEC-TYP-002](../specifications/typography/text-editing.md) §13 | M | T-0207 | Not started |
+| T-0209 | SPEC-TYP-002 steps 7 – 9: the text-input proxy in the canvas host; end-to-end, IME, accessibility and latency tests in three browsers; ADR-025 accepted, OQ-23 closed; acceptance criteria (T-12 – T-16) | build | M3.6 | [SPEC-TYP-002](../specifications/typography/text-editing.md) §13, [ADR-025](../architecture/technical-decisions.md#adr-025-text-input-through-a-hidden-textarea-proxy) | L | T-0208 | Not started |
+| T-0210 | Manual IME matrix (SPEC-TYP-002 T-17): Japanese (Mozc), Chinese (Pinyin) and Korean (Hangul) input methods on Linux in Chromium and Firefox, typed by a person; record the results in the specification | test | M3.6 follow-up | [SPEC-TYP-002](../specifications/typography/text-editing.md) T-17 | S | T-0209 | Not started |
 | T-0076 | Implement the layers panel | build | M3.7 | SPEC-EDT-005 | L (split) | T-0063, T-0195 | Not started |
 | T-0077 | Implement the properties panel (schema-driven) | build | M3.8 | SPEC-EDT-006 | L (split) | T-0063, T-0073 | Not started |
 | T-0205 | Last-used style per creation tool (editor state): a style changed in the properties panel becomes the default for the next node of that tool (SPEC-EDT-004 open question 1) | build | M3.8 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) | S | T-0077, T-0204 | Not started |
@@ -106,6 +108,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0062 | SPEC-TYP-002 (text editing) written and approved under the maintainer's standing instruction of 2026-12-16; ADR-025 proposed for OQ-23; T-0075 split into T-0207 – T-0209; T-0210 added | 2026-12-18 |
+| T-0074 | Creation tools, done as T-0201 – T-0204 (M3.5) | 2026-12-18 |
 | T-0204 | SPEC-EDT-004 steps 7 – 8: "Place image…" and the rail's Image item, drop with the cascade, paste, a toast per failed or downscaled file, the busy indicator; T-11, T-13; acceptance criteria verified, M3.5 done | 2026-12-18 |
 | T-0203 | SPEC-EDT-004 step 6: the rail's creation tools with icons and shortcuts, the "Keep tool active" toggle, a rail that scrolls in a short window, the `length` readout; end-to-end and accessibility tests (T-11, T-12, T-14) | 2026-12-17 |
 | T-0202 | SPEC-EDT-004 steps 4 – 5: the text tool (click auto-width, drag fixed width, `Enter` centered); `ImportImage.canvas` and the target and order rule for imports (T-7, T-8) | 2026-12-17 |

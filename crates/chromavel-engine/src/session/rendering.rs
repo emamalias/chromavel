@@ -90,12 +90,14 @@ impl Session {
     }
 
     /// The tool's overlay changed: the attached renderer draws it on the next
-    /// frame, without new content (SPEC-EDT-003 TR-4).
+    /// frame, without new content (SPEC-EDT-003 TR-4). A frame already asked
+    /// for, by the same command's content changes, is not asked for again.
     pub(super) fn overlay_changed(&mut self) {
         let overlay = self.overlay().clone();
         if let Some(renderer) = &mut self.renderer.renderer {
+            let pending = renderer.needs_frame();
             renderer.set_overlay(overlay);
-            if renderer.needs_frame() {
+            if !pending && renderer.needs_frame() {
                 self.ids.0.request_frame();
             }
         }

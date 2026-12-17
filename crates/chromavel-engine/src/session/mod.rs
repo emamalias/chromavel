@@ -22,6 +22,7 @@ mod rendering;
 mod resolvers;
 pub mod selection;
 mod structure;
+mod text_edit;
 pub mod tools;
 pub mod transform;
 mod transform_commands;
@@ -75,6 +76,8 @@ pub struct Session {
     navigation: viewport::Navigation,
     /// The tools and the input pipeline (SPEC-EDT-003).
     tools: tools::Tools,
+    /// The text node being edited (SPEC-TYP-002).
+    text_edit: Option<text_edit::TextEdit>,
     imports: imports::Imports,
     /// Fonts and text layouts (SPEC-TYP-001 section 5).
     typesetter: Typesetter,
@@ -112,6 +115,7 @@ impl Session {
             renderer: rendering::Attached::default(),
             navigation: viewport::Navigation::default(),
             tools,
+            text_edit: None,
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
             format_version: chromavel_io::FORMAT_VERSION,
@@ -192,6 +196,8 @@ impl Session {
                 | Command::SetPasteboard { .. }
                 | Command::SetTool { .. }
                 | Command::SetToolLock { .. }
+                | Command::BeginTextEdit { .. }
+                | Command::EndTextEdit
                 | Command::Unregistered
         ) {
             // A gesture in progress ends with its interaction (SPEC-EDT-003 FR-18).
@@ -219,6 +225,7 @@ impl Session {
     /// Queues a patch for each view model that changed; with `reset`, a full
     /// state of every model.
     pub(super) fn publish(&mut self, reset: bool) {
+        self.sync_text_edit();
         if let Some(document) = &self.document {
             self.typesetter.retain(document);
         }
@@ -233,7 +240,7 @@ impl Session {
             text: &self.typesetter,
             format_version: self.format_version,
             viewport: self.navigation.view().state(),
-            tool: self.tools.state(),
+            tool: self.tool_state(),
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -287,6 +294,11 @@ impl Session {
             Command::SetTool { tool } => self.set_tool(&tool).map(|()| CommandOutcome::default()),
             Command::SetToolLock { locked } => {
                 self.tools.locked = locked;
+                Ok(CommandOutcome::default())
+            }
+            Command::BeginTextEdit { id, range } => self.begin_text_edit_command(id, range),
+            Command::EndTextEdit => {
+                self.end_text_edit();
                 Ok(CommandOutcome::default())
             }
             Command::Undo => self.step(true),
@@ -387,6 +399,7 @@ impl Session {
         self.render_changes(&done.changes);
         self.selection = done.selection;
         self.filter_selection();
+        self.text_after_step(&done.transaction);
         Ok(CommandOutcome::default())
     }
 

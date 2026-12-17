@@ -19,6 +19,7 @@ use chromavel_core::{
 
 pub use create::{CreationKind, CreationTool};
 pub use hand::HandTool;
+pub(super) use select::accent;
 pub use select::{OUTLINE_LIMIT, SelectTool};
 
 use chromavel_render::OverlayList;
@@ -345,6 +346,11 @@ pub(crate) struct Tools {
 }
 
 impl Tools {
+    /// Whether Space is held: a press goes to the Space tool (FR-15).
+    pub(super) fn space_held(&self) -> bool {
+        self.space
+    }
+
     /// The first registered tool declaring `trigger`.
     fn triggered(&self, trigger: Trigger) -> Option<usize> {
         self.entries.iter().position(|entry| {
@@ -384,6 +390,7 @@ impl Tools {
                 .and_then(|index| self.entries.get(index)?.as_ref())
                 .and_then(|tool| tool.readout()),
             locked: self.locked,
+            text_input: None,
         }
     }
 }
@@ -422,10 +429,16 @@ impl Session {
         Ok(())
     }
 
-    /// The `Tool` view model's state.
+    /// The `Tool` view model's state, with the text being edited
+    /// (SPEC-TYP-002 FR-25, FR-26).
     #[must_use]
     pub fn tool_state(&self) -> ToolState {
-        self.tools.state()
+        let mut state = self.tools.state();
+        if let Some(cursor) = self.text_cursor() {
+            state.cursor = cursor;
+        }
+        state.text_input = self.text_input_state().map(Box::new);
+        state
     }
 
     /// The overlay of the tool in charge (FR-20), as drawn on the next frame.
@@ -438,14 +451,19 @@ impl Session {
     /// a viewport change, and hands it to the attached renderer when it
     /// changed. Kept as it is while the tool is lent to its own call.
     pub(super) fn refresh_overlay(&mut self) {
-        let Some(index) = self.tools.current() else {
-            return;
-        };
-        let Some(Some(tool)) = self.tools.entries.get(index) else {
-            return;
-        };
         let mut overlay = OverlayList::default();
-        tool.overlay(&self.tool_view(), &mut overlay);
+        if self.text_edit.is_some() {
+            // The editor's overlay replaces the tool's (SPEC-TYP-002 FR-24, FR-25).
+            self.text_overlay(&mut overlay);
+        } else {
+            let Some(index) = self.tools.current() else {
+                return;
+            };
+            let Some(Some(tool)) = self.tools.entries.get(index) else {
+                return;
+            };
+            tool.overlay(&self.tool_view(), &mut overlay);
+        }
         if overlay != self.tools.overlay {
             self.tools.overlay = overlay;
             self.overlay_changed();
@@ -476,6 +494,8 @@ impl Session {
             .position(|known| known == id)
             .ok_or_else(|| EngineError::new(codes::TOOL_NOT_FOUND, Severity::Error))?;
         self.interrupt_gesture();
+        // Before committing, so that an empty new text is reverted (SPEC-TYP-002 FR-9, FR-10).
+        self.end_text_edit();
         self.commit_active();
         self.tools.active = index;
         Ok(())
@@ -501,6 +521,7 @@ impl Session {
     /// and tells the tool.
     fn cancel_gesture(&mut self) {
         self.tools.gestures.abandon();
+        self.text_gesture_cancelled();
         self.cancel_tool_interaction();
         if let Some(selection) = self.tools.selection_at_press.take() {
             self.selection = selection;
@@ -578,6 +599,13 @@ impl Session {
                 repeat,
             } => {
                 let mut gestures = self.tools.gestures.set_modifiers(modifiers);
+                if self.text_edit.is_some() && code != "Space" {
+                    // Keys while editing are the editor's and reach no tool
+                    // (SPEC-TYP-002 FR-15).
+                    self.run_gestures(gestures);
+                    self.text_key(&key, modifiers);
+                    return Ok(());
+                }
                 if key == "Escape" && self.tools.gestures.in_gesture() {
                     self.run_gestures(gestures);
                     self.cancel_gesture();
@@ -604,6 +632,10 @@ impl Session {
                 modifiers,
             } => {
                 let mut gestures = self.tools.gestures.set_modifiers(modifiers);
+                if self.text_edit.is_some() && code != "Space" {
+                    self.run_gestures(gestures);
+                    return Ok(());
+                }
                 if code == "Space" {
                     self.tools.space = false;
                 } else {
@@ -624,6 +656,10 @@ impl Session {
             InputEvent::Wheel { .. } | InputEvent::Pinch { .. } | InputEvent::Pan { .. } => {
                 Vec::new()
             }
+            event @ (InputEvent::TextInput { .. }
+            | InputEvent::TextDelete { .. }
+            | InputEvent::Composition { .. }
+            | InputEvent::CompositionEnd { .. }) => return self.text_event(event, time),
         };
         self.run_gestures(gestures);
         Ok(())
@@ -635,6 +671,9 @@ impl Session {
             match gesture {
                 Gesture::Cancelled => self.cancel_gesture(),
                 Gesture::Tool(input) => {
+                    if self.text_edit.is_some() && self.text_pointer(&input) {
+                        continue;
+                    }
                     if let ToolInput::Press { button, .. } = &input {
                         let trigger = if *button == PointerButton::Middle {
                             self.tools.triggered(Trigger::MiddleButton)

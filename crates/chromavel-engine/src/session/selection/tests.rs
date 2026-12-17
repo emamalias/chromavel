@@ -692,7 +692,8 @@ fn lines(session: &Session) -> Vec<(Point, Point)> {
         .iter()
         .filter_map(|item| match *item {
             chromavel_render::OverlayItem::Line { from, to, .. } => Some((from, to)),
-            chromavel_render::OverlayItem::Rect { .. } => None,
+            chromavel_render::OverlayItem::Rect { .. }
+            | chromavel_render::OverlayItem::Quad { .. } => None,
         })
         .collect()
 }
@@ -710,7 +711,8 @@ fn overlay_rects(session: &Session, handles: bool) -> Vec<chromavel_core::Rect> 
                 Some(rect)
             }
             chromavel_render::OverlayItem::Rect { .. }
-            | chromavel_render::OverlayItem::Line { .. } => None,
+            | chromavel_render::OverlayItem::Line { .. }
+            | chromavel_render::OverlayItem::Quad { .. } => None,
         })
         .collect()
 }

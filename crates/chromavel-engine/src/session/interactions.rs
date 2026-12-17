@@ -24,6 +24,8 @@ pub(super) enum Owner {
     Client(u32),
     /// The tool driving the current gesture.
     Tool,
+    /// The text editor's open burst (SPEC-TYP-002 FR-21).
+    TextEdit,
 }
 
 /// The active interaction and its owner.
@@ -49,6 +51,22 @@ impl Active {
     /// Whether the tool driving the gesture owns it.
     pub(super) fn tool_owned(&self) -> bool {
         self.owner == Owner::Tool
+    }
+
+    /// Who owns it.
+    pub(super) fn owner(&self) -> Owner {
+        self.owner
+    }
+
+    /// Hands it to another owner: a creation becomes the text editor's burst
+    /// (SPEC-TYP-002 FR-22).
+    pub(super) fn set_owner(&mut self, owner: Owner) {
+        self.owner = owner;
+    }
+
+    /// The selection when it began.
+    pub(super) fn selection_before(&self) -> &[NodeId] {
+        self.interaction.selection_before()
     }
 
     /// Reverts the preview; records nothing. Returns what changed.
@@ -95,6 +113,11 @@ impl Session {
     /// A tool begins its interaction: commits the active one first. Fails
     /// without a document and in read-only sessions.
     pub(super) fn begin_tool_interaction(&mut self) -> Result<(), EngineError> {
+        self.begin_owned_interaction(Owner::Tool)
+    }
+
+    /// Begins an interaction owned by a tool or the text editor.
+    pub(super) fn begin_owned_interaction(&mut self, owner: Owner) -> Result<(), EngineError> {
         if self.document.is_none() {
             return Err(no_document());
         }
@@ -103,7 +126,7 @@ impl Session {
         }
         self.commit_active();
         self.interaction = Some(Active {
-            owner: Owner::Tool,
+            owner,
             interaction: Interaction::begin(self.selection.clone()),
         });
         Ok(())
@@ -115,10 +138,20 @@ impl Session {
         ops: Vec<chromavel_core::Op>,
         label: chromavel_core::Label,
     ) -> Result<(), EngineError> {
+        self.preview_owned_interaction(Owner::Tool, ops, label)
+    }
+
+    /// Replaces the preview of the interaction `owner` owns with `ops`.
+    pub(super) fn preview_owned_interaction(
+        &mut self,
+        owner: Owner,
+        ops: Vec<chromavel_core::Op>,
+        label: chromavel_core::Label,
+    ) -> Result<(), EngineError> {
         let active = self
             .interaction
             .as_mut()
-            .filter(|active| active.owner == Owner::Tool)
+            .filter(|active| active.owner == owner)
             .ok_or_else(no_interaction)?;
         let doc = self.document.as_mut().ok_or_else(no_document)?;
         let tx = Transaction {

@@ -101,6 +101,11 @@ export type SessionConfig = {
    * Every document-changing command fails with [`codes::READ_ONLY`] (FR-12).
    */
   readOnly: boolean;
+  /**
+   * The host runs on an Apple platform, whose text-editing keys differ
+   * (SPEC-TYP-002 FR-15). Absent: false.
+   */
+  applePlatform?: boolean;
 };
 
 /**
@@ -458,7 +463,20 @@ export type Command =
        * On or off.
        */
       locked: boolean;
-    };
+    }
+  | {
+      type: "BeginTextEdit";
+      /**
+       * The text node.
+       */
+      id: NodeId;
+      /**
+       * The UTF-8 byte range `[anchor, focus]` to select, snapped to
+       * grapheme boundaries; absent: all the content.
+       */
+      range?: [number, number];
+    }
+  | { type: "EndTextEdit" };
 
 /**
  * Queries.
@@ -1611,7 +1629,39 @@ export type InputEvent =
        */
       modifiers?: Modifiers;
     }
-  | { type: "Blur" };
+  | { type: "Blur" }
+  | {
+      type: "TextInput";
+      /**
+       * The text; `\n` is a line break.
+       */
+      text: string;
+    }
+  | {
+      type: "TextDelete";
+      /**
+       * What to delete when the selection is empty.
+       */
+      unit: TextUnit;
+      /**
+       * Toward the end of the text.
+       */
+      forward: boolean;
+    }
+  | {
+      type: "Composition";
+      /**
+       * The whole preedit text.
+       */
+      text: string;
+    }
+  | {
+      type: "CompositionEnd";
+      /**
+       * The committed text.
+       */
+      text: string;
+    };
 
 /**
  * How a wheel delta is measured.
@@ -1699,6 +1749,11 @@ export type ToolState = {
    * creating.
    */
   locked: boolean;
+  /**
+   * The text being edited, for the text-input proxy (SPEC-TYP-002 FR-26);
+   * absent outside editing.
+   */
+  textInput?: TextInputState;
 };
 
 /**
@@ -1725,6 +1780,46 @@ export type Readout = {
  * What a [`Readout`] shows.
  */
 export type ReadoutKind = "move" | "size" | "angle" | "length";
+
+/**
+ * What the text-input proxy mirrors while a text node is edited
+ * (SPEC-TYP-002 FR-26). Offsets are UTF-16 code units, as the DOM counts.
+ */
+export type TextInputState = {
+  /**
+   * The edited node.
+   */
+  node: NodeId;
+  /**
+   * Its name, for the proxy's label.
+   */
+  name: string;
+  /**
+   * Its content.
+   */
+  content: string;
+  /**
+   * Where the selection started.
+   */
+  anchor: number;
+  /**
+   * Where it ends: the caret.
+   */
+  focus: number;
+  /**
+   * The input method's preedit text, `[start, end)`, while composing.
+   */
+  composition?: [number, number];
+  /**
+   * The caret's bounds `[x, y, width, height]`, in canvas CSS px.
+   */
+  caret: [number, number, number, number];
+};
+
+/**
+ * The unit of a text deletion (SPEC-TYP-002 FR-13).
+ */
+export type TextUnit = "grapheme" | "word" | "line";
 
 /**
  * One element of the design tree.

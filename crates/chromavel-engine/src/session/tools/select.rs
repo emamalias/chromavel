@@ -49,7 +49,7 @@ pub const NUDGE_BURST_MS: f64 = 500.0;
 pub const OUTLINE_LIMIT: usize = 200;
 
 /// The accent of `apps/web/DESIGN.md`, `#b5179e`.
-fn accent() -> Color {
+pub(in crate::session) fn accent() -> Color {
     Color::from_rgba8(0xb5, 0x17, 0x9e, 0xff)
 }
 

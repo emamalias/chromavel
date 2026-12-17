@@ -178,6 +178,30 @@ pub enum InputEvent {
     },
     /// The window lost focus: every held key counts as released (FR-5).
     Blur,
+    /// Text typed or pasted into the text-input proxy (SPEC-TYP-002 FR-11):
+    /// replaces the selection.
+    TextInput {
+        /// The text; `\n` is a line break.
+        text: String,
+    },
+    /// A deletion from the text-input proxy (SPEC-TYP-002 FR-13).
+    TextDelete {
+        /// What to delete when the selection is empty.
+        unit: crate::protocol::TextUnit,
+        /// Toward the end of the text.
+        forward: bool,
+    },
+    /// The input method's preedit text changed (SPEC-TYP-002 FR-19).
+    Composition {
+        /// The whole preedit text.
+        text: String,
+    },
+    /// The input method committed or cancelled (empty `text`) its composition
+    /// (SPEC-TYP-002 FR-20).
+    CompositionEnd {
+        /// The committed text.
+        text: String,
+    },
 }
 
 /// The `Viewport` view model.

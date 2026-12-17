@@ -1,5 +1,5 @@
-//! The overlay of screen mode (SPEC-EDT-003 FR-20, TR-3, TR-4): rectangles and lines
-//! a tool draws over the document, in canvas CSS pixels, at device-pixel precision.
+//! The overlay of screen mode (SPEC-EDT-003 FR-20, TR-3, TR-4): rectangles, lines and
+//! quads a tool draws over the document, in canvas CSS pixels, at device-pixel precision.
 //! They are solid quads from the swatch atlas drawn last in the root layer, so the
 //! WebGL2 path is the WebGPU path; export mode never draws them.
 
@@ -51,6 +51,16 @@ pub enum OverlayItem {
         /// End.
         to: Point,
         /// Color.
+        color: Color,
+    },
+    /// A filled parallelogram through `corners[0]`, `corners[1]` and `corners[3]`
+    /// (`corners[2]` completes it): the selection and caret of rotated text
+    /// (SPEC-TYP-002 FR-24). An axis-aligned one rounds to device pixels like a
+    /// rectangle.
+    Quad {
+        /// The corners, in order around the quad.
+        corners: [Point; 4],
+        /// Fill color.
         color: Color,
     },
 }
@@ -106,6 +116,7 @@ impl Renderer {
 /// colors. Items with coordinates that are not finite draw nothing.
 fn item_quads(item: &OverlayItem, ratio: f64, target: Rect, out: &mut Vec<(Affine, Color)>) {
     match *item {
+        OverlayItem::Quad { corners, color } => quad_quads(corners, color, ratio, target, out),
         OverlayItem::Rect { rect, fill, stroke } => {
             if !finite(rect.origin()) || !finite(Point::new(rect.x1, rect.y1)) {
                 return;
@@ -175,6 +186,39 @@ fn item_quads(item: &OverlayItem, ratio: f64, target: Rect, out: &mut Vec<(Affin
     }
 }
 
+/// The quads of an [`OverlayItem::Quad`].
+fn quad_quads(
+    corners: [Point; 4],
+    color: Color,
+    ratio: f64,
+    target: Rect,
+    out: &mut Vec<(Affine, Color)>,
+) {
+    if !corners.iter().all(|&corner| finite(corner)) {
+        return;
+    }
+    let [a, b, _, d] = corners.map(|corner| corner.to_vec2() * ratio);
+    let (x_axis, y_axis) = (b - a, d - a);
+    if x_axis.y.abs() < 1e-9 && y_axis.x.abs() < 1e-9 {
+        let rect = Rect::from_points(a.to_point(), (a + x_axis + y_axis).to_point());
+        let px = Rect::new(
+            rect.x0.round(),
+            rect.y0.round(),
+            rect.x1.round(),
+            rect.y1.round(),
+        );
+        push_rect(px, target, color, out);
+        return;
+    }
+    if x_axis.cross(y_axis).abs() < 1e-12 {
+        return;
+    }
+    out.push((
+        Affine::new([x_axis.x, x_axis.y, y_axis.x, y_axis.y, a.x, a.y]),
+        color,
+    ));
+}
+
 /// A device-pixel rectangle, clipped to `target`; nothing when empty.
 fn push_rect(rect: Rect, target: Rect, color: Color, out: &mut Vec<(Affine, Color)>) {
     let rect = rect.intersect(target);
@@ -222,6 +266,43 @@ mod tests {
             [Rect::new(11.0, 2.0, 12.0, 8.0)]
         );
         assert!(rects(line((f64::NAN, 1.0), (5.5, 4.0)), 1.0).is_empty());
+    }
+
+    #[test]
+    fn quads_are_parallelograms_and_round_when_axis_aligned() {
+        // SPEC-TYP-002 T-8.
+        let quad = |corners: [(f64, f64); 4]| OverlayItem::Quad {
+            corners: corners.map(Point::from),
+            color: RED,
+        };
+        assert_eq!(
+            rects(quad([(1.2, 1.6), (9.4, 1.6), (9.4, 7.5), (1.2, 7.5)]), 2.0),
+            [Rect::new(2.0, 3.0, 19.0, 15.0)]
+        );
+        let mut out = Vec::new();
+        let rotated = quad([(10.0, 0.0), (20.0, 10.0), (10.0, 20.0), (0.0, 10.0)]);
+        item_quads(&rotated, 1.0, Rect::new(-1.0, -1.0, 1e6, 1e6), &mut out);
+        assert_eq!(out.len(), 1);
+        let (affine, _) = out[0];
+        assert_eq!(affine * Point::new(0.0, 0.0), Point::new(10.0, 0.0));
+        assert_eq!(affine * Point::new(1.0, 0.0), Point::new(20.0, 10.0));
+        assert_eq!(affine * Point::new(0.0, 1.0), Point::new(0.0, 10.0));
+        assert_eq!(affine * Point::new(1.0, 1.0), Point::new(10.0, 20.0));
+        // Degenerate and not finite: nothing.
+        assert!(
+            rects(
+                quad([(0.0, 0.0), (5.0, 5.0), (10.0, 10.0), (5.0, 5.0)]),
+                1.0
+            )
+            .is_empty()
+        );
+        assert!(
+            rects(
+                quad([(f64::NAN, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+                1.0
+            )
+            .is_empty()
+        );
     }
 
     #[test]

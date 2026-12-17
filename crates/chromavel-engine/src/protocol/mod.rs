@@ -27,7 +27,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
-pub use input::{Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, ToolState};
+pub use input::{
+    Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, TextInputState, TextUnit,
+    ToolState,
+};
 pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
@@ -104,6 +107,10 @@ pub struct SessionConfig {
     pub debug: bool,
     /// Every document-changing command fails with [`codes::READ_ONLY`] (FR-12).
     pub read_only: bool,
+    /// The host runs on an Apple platform, whose text-editing keys differ
+    /// (SPEC-TYP-002 FR-15). Absent: false.
+    #[cfg_attr(test, ts(optional, as = "Option<bool>"))]
+    pub apple_platform: bool,
 }
 
 impl Default for SessionConfig {
@@ -112,6 +119,7 @@ impl Default for SessionConfig {
             locale: "en".to_owned(),
             debug: false,
             read_only: false,
+            apple_platform: false,
         }
     }
 }
@@ -427,6 +435,22 @@ pub enum Command {
         /// On or off.
         locked: bool,
     },
+    /// Starts editing a text node (SPEC-TYP-002 FR-8): ends any other
+    /// editing, commits the active interaction, selects the node. Editor state,
+    /// not undoable. Fails with `text.not_editable` for a node that is not
+    /// text, or is locked or hidden, and in read-only sessions.
+    BeginTextEdit {
+        /// The text node.
+        id: NodeId,
+        /// The UTF-8 byte range `[anchor, focus]` to select, snapped to
+        /// grapheme boundaries; absent: all the content.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        range: Option<[u32; 2]>,
+    },
+    /// Ends text editing (SPEC-TYP-002 FR-9, FR-10): an empty node is
+    /// removed. Nothing when not editing.
+    EndTextEdit,
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
@@ -1166,6 +1190,10 @@ pub mod codes {
     pub const FONT_UNAVAILABLE: &str = "font.unavailable";
     /// A text offset is not on a grapheme boundary or is out of range.
     pub const TEXT_INVALID_OFFSET: &str = "text.invalid_offset";
+    /// A node cannot be edited as text: not text, locked or hidden (SPEC-TYP-002).
+    pub const TEXT_NOT_EDITABLE: &str = "text.not_editable";
+    /// A text input is over the limit (SPEC-TYP-002 TR-4).
+    pub const TEXT_TOO_LONG: &str = "text.too_long";
     /// A loaded document's report is not clean (notice; SPEC-ENG-004 section 8).
     pub const FORMAT_LOAD_REPORT: &str = "format.load_report";
 }

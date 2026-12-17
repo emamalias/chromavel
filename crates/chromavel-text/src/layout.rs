@@ -261,6 +261,16 @@ impl TextLayout {
             .collect())
     }
 
+    /// The index of the visual line holding `offset`: the last line starting
+    /// at or before it (SPEC-TYP-002 FR-13, FR-15, FR-17). 0 for an empty layout.
+    #[must_use]
+    pub fn line_of(&self, offset: usize) -> usize {
+        self.lines
+            .iter()
+            .rposition(|line| line.range.start <= offset)
+            .unwrap_or(0)
+    }
+
     /// The text laid out.
     #[must_use]
     pub fn content(&self) -> &str {

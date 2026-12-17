@@ -112,6 +112,48 @@ pub struct ToolState {
     /// creating.
     #[serde(default)]
     pub locked: bool,
+    /// The text being edited, for the text-input proxy (SPEC-TYP-002 FR-26);
+    /// absent outside editing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub text_input: Option<Box<TextInputState>>,
+}
+
+/// What the text-input proxy mirrors while a text node is edited
+/// (SPEC-TYP-002 FR-26). Offsets are UTF-16 code units, as the DOM counts.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextInputState {
+    /// The edited node.
+    pub node: chromavel_core::NodeId,
+    /// Its name, for the proxy's label.
+    pub name: String,
+    /// Its content.
+    pub content: String,
+    /// Where the selection started.
+    pub anchor: u32,
+    /// Where it ends: the caret.
+    pub focus: u32,
+    /// The input method's preedit text, `[start, end)`, while composing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub composition: Option<[u32; 2]>,
+    /// The caret's bounds `[x, y, width, height]`, in canvas CSS px.
+    pub caret: [f64; 4],
+}
+
+/// The unit of a text deletion (SPEC-TYP-002 FR-13).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextUnit {
+    /// One grapheme cluster.
+    Grapheme,
+    /// To the word boundary.
+    Word,
+    /// To the edge of the visual line.
+    Line,
 }
 
 /// The readout of a transform gesture (SPEC-EDT-002 FR-31), drawn by the UI.

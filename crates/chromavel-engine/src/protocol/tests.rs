@@ -63,9 +63,10 @@ fn t1_to_engine_variants_round_trip() {
                 locale: "de-DE".to_owned(),
                 debug: true,
                 read_only: true,
+                apple_platform: true,
             },
         },
-        json!({ "kind": "init", "protocol": 1, "config": { "locale": "de-DE", "debug": true, "readOnly": true } }),
+        json!({ "kind": "init", "protocol": 1, "config": { "locale": "de-DE", "debug": true, "readOnly": true, "applePlatform": true } }),
     );
     round_trip(
         &ToEngine::Command {

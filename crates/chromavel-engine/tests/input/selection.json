@@ -315,10 +315,19 @@
       }
     },
     "tool": {
-      "tools": ["chromavel.tool.select", "chromavel.tool.hand"],
+      "tools": [
+        "chromavel.tool.select",
+        "chromavel.tool.hand",
+        "chromavel.tool.rectangle",
+        "chromavel.tool.ellipse",
+        "chromavel.tool.line",
+        "chromavel.tool.polygon",
+        "chromavel.tool.star"
+      ],
       "active": "chromavel.tool.select",
       "current": "chromavel.tool.select",
-      "cursor": "move"
+      "cursor": "move",
+      "locked": false
     }
   }
 }

@@ -32,6 +32,9 @@ pub const RECORDED: &str = include_str!("recorded.json");
 /// The selection recording of SPEC-EDT-002 T-9.
 pub const SELECTION: &str = include_str!("selection.json");
 
+/// The creation recording of SPEC-EDT-004 T-9.
+pub const CREATION: &str = include_str!("creation.json");
+
 /// Replaces every string `"$name"` bound in `bindings`.
 fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
     match value {

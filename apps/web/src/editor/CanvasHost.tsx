@@ -24,7 +24,7 @@ import { connectAnnouncer } from "./selection-announcer";
 /** The readout's offset from the pointer, CSS px, so that the pointer does not cover it. */
 const READOUT_OFFSET = 16;
 
-/** The text of a transform readout (SPEC-EDT-002 FR-31). */
+/** The text of a gesture readout (SPEC-EDT-002 FR-31, SPEC-EDT-004 FR-12). */
 export function readoutText(readout: Readout): string {
   const [a, b] = readout.value;
   switch (readout.kind) {
@@ -34,6 +34,8 @@ export function readoutText(readout: Readout): string {
       return t("editor.readout.size", { width: a, height: b });
     case "angle":
       return t("editor.readout.angle", { angle: a });
+    case "length":
+      return t("editor.readout.length", { length: a, angle: b });
   }
 }
 

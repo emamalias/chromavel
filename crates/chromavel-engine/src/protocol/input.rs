@@ -108,6 +108,10 @@ pub struct ToolState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub readout: Option<Readout>,
+    /// The tool lock (SPEC-EDT-004 FR-7): creation tools stay active after
+    /// creating.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 /// The readout of a transform gesture (SPEC-EDT-002 FR-31), drawn by the UI.
@@ -118,7 +122,8 @@ pub struct Readout {
     /// What `value` holds.
     pub kind: ReadoutKind,
     /// `move`: the page-space delta; `size`: the selection box's width and
-    /// height; `angle`: its rotation in degrees, clockwise, and 0.
+    /// height; `angle`: its rotation in degrees, clockwise, and 0; `length`:
+    /// a drawn line's length and its angle in degrees, clockwise.
     pub value: [f64; 2],
     /// The pointer, in canvas CSS pixels.
     pub at: [f64; 2],
@@ -135,4 +140,6 @@ pub enum ReadoutKind {
     Size,
     /// Rotating.
     Angle,
+    /// Drawing a line (SPEC-EDT-004 FR-12).
+    Length,
 }

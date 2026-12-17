@@ -8,6 +8,7 @@
 //! Escape and cancelled pointers (FR-17) and commits when a command interrupts
 //! the gesture (FR-18).
 
+mod create;
 mod hand;
 mod select;
 
@@ -16,6 +17,7 @@ use chromavel_core::{
     tolerance_from_screen,
 };
 
+pub use create::{ShapeKind, ShapeTool};
 pub use hand::HandTool;
 pub use select::{OUTLINE_LIMIT, SelectTool};
 
@@ -291,6 +293,23 @@ impl ToolContext<'_> {
         self.session.preview_tool_interaction(ops, label)
     }
 
+    /// Ends a creation (SPEC-EDT-004 FR-6): selects the new node `id`,
+    /// commits the interaction as one history entry, and activates the first
+    /// registered tool unless the tool lock is on (FR-7).
+    pub fn finish_creation(&mut self, id: NodeId) {
+        self.session.change_selection(&[id], SelectMode::Replace);
+        self.session.commit_tool_interaction();
+        if !self.session.tools.locked {
+            self.activate_default_tool();
+        }
+    }
+
+    /// Activates the first registered tool (SPEC-EDT-004 FR-9); takes effect
+    /// for the next input.
+    pub fn activate_default_tool(&mut self) {
+        self.session.tools.active = 0;
+    }
+
     /// Commits the interaction as one history entry.
     pub fn commit_interaction(&mut self) {
         self.session.commit_tool_interaction();
@@ -321,6 +340,8 @@ pub(crate) struct Tools {
     overlay: OverlayList,
     /// The time of the input being delivered, on the host clock.
     time: Option<f64>,
+    /// The tool lock (SPEC-EDT-004 FR-7): creation tools stay active.
+    pub(super) locked: bool,
 }
 
 impl Tools {
@@ -362,16 +383,22 @@ impl Tools {
             readout: current
                 .and_then(|index| self.entries.get(index)?.as_ref())
                 .and_then(|tool| tool.readout()),
+            locked: self.locked,
         }
     }
 }
 
 /// The built-in tools, in registration order.
 pub(crate) fn register_builtin(tools: &mut Tools) {
-    let builtin: Vec<Box<dyn Tool>> = vec![
+    let mut builtin: Vec<Box<dyn Tool>> = vec![
         Box::new(SelectTool::default()),
         Box::new(HandTool::default()),
     ];
+    builtin.extend(
+        ShapeKind::ALL
+            .into_iter()
+            .map(|kind| Box::new(ShapeTool::new(kind)) as Box<dyn Tool>),
+    );
     for tool in builtin {
         tools.ids.push(tool.id().to_owned());
         tools.entries.push(Some(tool));

@@ -58,3 +58,25 @@ fn t9_recorded_selection_replays_identically() {
         "a notice was sent: {first:?}"
     );
 }
+
+/// SPEC-EDT-004 T-9: the creation recording replays identically, natively.
+#[test]
+fn t9_recorded_creation_replays_identically() {
+    let replay_creation = || {
+        let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+        replay::replay_recording(replay::CREATION, &mut |message: Value| {
+            let message: ToEngine = serde_json::from_value(message).unwrap();
+            bridge
+                .handle(message)
+                .into_iter()
+                .map(|reply| serde_json::to_value(reply).unwrap())
+                .collect()
+        })
+    };
+    let first = replay_creation();
+    assert_eq!(first, replay_creation());
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}

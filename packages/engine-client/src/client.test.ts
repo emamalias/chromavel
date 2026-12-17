@@ -462,6 +462,7 @@ describe("t7 view models", () => {
       active: "chromavel.tool.hand",
       current: "chromavel.tool.hand",
       cursor: "grabbing",
+      locked: false,
     };
     transport.reply(event({ model: "Tool", revision: 1, state }));
     expect(client.viewModels.tool.getState()).toEqual({ revision: 1, state });

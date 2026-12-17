@@ -419,7 +419,7 @@ test("t11 the window losing focus is sent as Blur", () => {
 
 test("t11 the canvas shows the engine's cursor", () => {
   // FR-6.
-  const initial: ToolState = { tools: [], active: "", current: "", cursor: "grab" };
+  const initial: ToolState = { tools: [], active: "", current: "", cursor: "grab", locked: false };
   const tool = createStore(() => ({ revision: 0, state: initial }));
   const stopCursor = connectCursor(layer, tool);
   expect(layer.style.cursor).toBe("grab");

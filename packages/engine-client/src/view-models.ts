@@ -65,7 +65,7 @@ export function createViewModelStores(): ViewModelStores {
     })),
     tool: createStore<ModelState<ToolState>>(() => ({
       revision: 0,
-      state: { tools: [], active: "", current: "", cursor: "default" },
+      state: { tools: [], active: "", current: "", cursor: "default", locked: false },
     })),
   };
 }

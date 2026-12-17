@@ -102,4 +102,5 @@ test("the readout shows the delta, the size or the angle", () => {
   expect(readoutText({ kind: "move", value: [30, -2.25], at: [0, 0] })).toBe("30, -2.3");
   expect(readoutText({ kind: "size", value: [150, 120], at: [0, 0] })).toBe("150 × 120");
   expect(readoutText({ kind: "angle", value: [-45, 0], at: [0, 0] })).toBe("-45°");
+  expect(readoutText({ kind: "length", value: [120, 45], at: [0, 0] })).toBe("120 · 45°");
 });

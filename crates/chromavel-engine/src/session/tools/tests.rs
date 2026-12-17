@@ -523,7 +523,11 @@ fn t5_registry_order_default_tool_and_errors() {
     let (mut session, _, log) = session();
     let state = session.tool_state();
     // The select tool is registered first, so it is the default (SPEC-EDT-002 FR-17).
-    assert_eq!(state.tools, [SelectTool::ID, HandTool::ID, MOVE]);
+    // The creation tools follow the hand (SPEC-EDT-004 FR-1).
+    let mut expected = vec![SelectTool::ID, HandTool::ID];
+    expected.extend(super::ShapeKind::ALL.map(super::ShapeKind::tool_id));
+    expected.push(MOVE);
+    assert_eq!(state.tools, expected);
     assert_eq!(state.active, SelectTool::ID);
     let error = session.register_tool(MoveTool::boxed(&log)).unwrap_err();
     assert_eq!(error.code, codes::TOOL_DUPLICATE);

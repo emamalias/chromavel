@@ -412,6 +412,13 @@ pub enum Command {
         /// The tool's ID, such as `chromavel.tool.hand`.
         tool: String,
     },
+    /// Sets the tool lock (SPEC-EDT-004 FR-7): editor state, not undoable,
+    /// allowed in read-only sessions. While it is on, creation tools stay
+    /// active after creating.
+    SetToolLock {
+        /// On or off.
+        locked: bool,
+    },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]

@@ -3,7 +3,9 @@
 use chromavel_core::{BlendMode, ExtensionMap, NodeKind, PropPatch, ShapeData, ShapeGeometry};
 
 use super::*;
-use crate::protocol::{NewNode, ReorderTarget, ViewModelKind, ViewModelPatch, codes};
+use crate::protocol::{
+    BoxAnchor, FlipAxis, NewNode, ReorderTarget, ViewModelKind, ViewModelPatch, codes,
+};
 
 fn new_document() -> Command {
     Command::NewDocument {
@@ -68,6 +70,28 @@ fn mutating(artboard: NodeId) -> Vec<Command> {
         },
         Command::Ungroup { ids: ids.clone() },
         Command::Duplicate { ids: ids.clone() },
+        Command::MoveBy { delta: [1.0, 2.0] },
+        Command::ResizeTo {
+            size: [50.0, 60.0],
+            anchor: None,
+        },
+        Command::ResizeBy {
+            scale: [2.0, 2.0],
+            anchor: Some(BoxAnchor::Center),
+        },
+        Command::RotateBy {
+            angle: 90.0,
+            center: None,
+        },
+        Command::Flip {
+            axis: FlipAxis::Horizontal,
+        },
+        Command::SetTransform {
+            id: artboard,
+            position: Some([0.0, 0.0]),
+            size: None,
+            rotation: None,
+        },
         Command::Undo,
         Command::Redo,
         Command::BeginInteraction { interaction: 1 },

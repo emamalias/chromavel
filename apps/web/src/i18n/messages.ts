@@ -137,6 +137,9 @@ const en = {
   "error.session.no_interaction": "That change has already ended.",
   "error.session.nothing_selected": "Select a layer first.",
   "error.session.read_only": "This design is open for viewing only.",
+  "error.selection.empty": "Select a layer first.",
+  "error.selection.locked": "Locked or hidden layers cannot be moved or resized.",
+  "error.selection.invalid": "Enter a finite number; sizes must be greater than zero.",
   "error.gpu.error": "The graphics device reported an error. Reload the page to continue.",
   "error.gpu.device_lost": "The graphics device was lost and could not be recovered.",
 } as const;

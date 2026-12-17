@@ -21,15 +21,15 @@ use super::view_model::{
     ViewModelKind, ViewModelPatch, ViewRect,
 };
 use super::{
-    Capabilities, Command, CommandOutcome, DecodedPixels, EngineError, EngineEvent, EngineInfo,
-    ErrorParam, FontFace, FontFamily, FromEngine, GraphicsBackend, HostReply, HostRequest,
-    HostRequestId, ImportedAsset, Job, LoadReport, NewNode, Outcome, PROTOCOL_VERSION, Query,
-    QueryResult, ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity,
+    BoxAnchor, Capabilities, Command, CommandOutcome, DecodedPixels, EngineError, EngineEvent,
+    EngineInfo, ErrorParam, FlipAxis, FontFace, FontFamily, FromEngine, GraphicsBackend, HostReply,
+    HostRequest, HostRequestId, ImportedAsset, Job, LoadReport, NewNode, Outcome, PROTOCOL_VERSION,
+    Query, QueryResult, ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity,
     ToEngine,
 };
 use super::{
-    Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, ToolState,
-    ViewportState, WheelUnit, ZoomDirection,
+    Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
+    ReadoutKind, ToolState, ViewportState, WheelUnit, ZoomDirection,
 };
 
 #[cfg(feature = "test-hooks")]
@@ -91,6 +91,8 @@ fn generate() -> String {
     declare::<NewNode>(&mut out, &cfg);
     declare::<ReorderTarget>(&mut out, &cfg);
     declare::<SelectMode>(&mut out, &cfg);
+    declare::<BoxAnchor>(&mut out, &cfg);
+    declare::<FlipAxis>(&mut out, &cfg);
     // Host requests (SPEC-AST-001, ADR-023).
     declare::<HostRequestId>(&mut out, &cfg);
     declare::<HostRequest>(&mut out, &cfg);
@@ -123,6 +125,8 @@ fn generate() -> String {
     declare::<PointerType>(&mut out, &cfg);
     declare::<Cursor>(&mut out, &cfg);
     declare::<ToolState>(&mut out, &cfg);
+    declare::<Readout>(&mut out, &cfg);
+    declare::<ReadoutKind>(&mut out, &cfg);
     // Document data, in op format (section 5, "Document data on the wire").
     declare::<Node>(&mut out, &cfg);
     declare::<Label>(&mut out, &cfg);

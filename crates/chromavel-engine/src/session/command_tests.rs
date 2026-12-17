@@ -84,11 +84,14 @@ fn counted(code: &str, count: u64) -> Label {
 fn resolve(session: &mut Session, command: &Command) -> Result<Resolution, EngineError> {
     let kind = CommandKind::of(command).unwrap();
     let resolver = session.registry.get(kind).unwrap();
+    let doc = session.document.as_ref().unwrap();
+    let text = session.typesetter.extents(doc);
     resolver.resolve(
         &mut ResolveContext {
-            document: session.document.as_ref().unwrap(),
+            document: doc,
             selection: &session.selection,
             ids: &mut session.ids,
+            text: &text,
         },
         command,
     )

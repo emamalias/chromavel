@@ -295,6 +295,47 @@ fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
         &Command::Duplicate { ids: Some(vec![a]) },
         json!({ "type": "Duplicate", "ids": [a.to_string()] }),
     );
+    // SPEC-EDT-002 section 7: the transform commands.
+    round_trip(
+        &Command::MoveBy { delta: [1.5, -2.0] },
+        json!({ "type": "MoveBy", "delta": [1.5, -2.0] }),
+    );
+    round_trip(
+        &Command::ResizeTo {
+            size: [10.0, 20.0],
+            anchor: None,
+        },
+        json!({ "type": "ResizeTo", "size": [10.0, 20.0] }),
+    );
+    round_trip(
+        &Command::ResizeBy {
+            scale: [-1.0, 2.0],
+            anchor: Some(BoxAnchor::BottomRight),
+        },
+        json!({ "type": "ResizeBy", "scale": [-1.0, 2.0], "anchor": "bottomRight" }),
+    );
+    round_trip(
+        &Command::RotateBy {
+            angle: 90.0,
+            center: Some([5.0, 6.0]),
+        },
+        json!({ "type": "RotateBy", "angle": 90.0, "center": [5.0, 6.0] }),
+    );
+    round_trip(
+        &Command::Flip {
+            axis: FlipAxis::Vertical,
+        },
+        json!({ "type": "Flip", "axis": "vertical" }),
+    );
+    round_trip(
+        &Command::SetTransform {
+            id: a,
+            position: None,
+            size: None,
+            rotation: Some(45.0),
+        },
+        json!({ "type": "SetTransform", "id": a.to_string(), "rotation": 45.0 }),
+    );
     for (mode, wire) in [
         (SelectMode::Replace, "Replace"),
         (SelectMode::Add, "Add"),

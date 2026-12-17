@@ -27,7 +27,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
-pub use input::{Cursor, Modifiers, PointerButton, PointerType, ToolState};
+pub use input::{Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, ToolState};
 pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
@@ -197,6 +197,63 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         ids: Option<Vec<NodeId>>,
+    },
+    /// Moves the selection's transformable nodes by a page-space delta
+    /// (SPEC-EDT-002 FR-30).
+    MoveBy {
+        /// `[x, y]` in page units; finite.
+        delta: [f64; 2],
+    },
+    /// Resizes the selection box to `size` about `anchor` (FR-30).
+    ResizeTo {
+        /// `[width, height]` in page units; positive.
+        size: [f64; 2],
+        /// The point of the box that stays; absent: the top left corner.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        anchor: Option<BoxAnchor>,
+    },
+    /// Scales the selection box by `scale` about `anchor` (FR-30).
+    ResizeBy {
+        /// `[sx, sy]`; non-zero, a negative factor flips.
+        scale: [f64; 2],
+        /// The point of the box that stays; absent: the top left corner.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        anchor: Option<BoxAnchor>,
+    },
+    /// Rotates the selection (FR-30).
+    RotateBy {
+        /// Degrees, clockwise on screen.
+        angle: f64,
+        /// Page point; absent: the selection box's center.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        center: Option<[f64; 2]>,
+    },
+    /// Mirrors the selection in page space about the selection box's center
+    /// (FR-30).
+    Flip {
+        /// Which way.
+        axis: FlipAxis,
+    },
+    /// Sets one node's box (FR-22, FR-30), for the properties panel. Each
+    /// field is optional; rotation applies first, then size, then position.
+    SetTransform {
+        /// The node.
+        id: NodeId,
+        /// The page point of the box's top left corner.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        position: Option<[f64; 2]>,
+        /// `[width, height]`; positive.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        size: Option<[f64; 2]>,
+        /// Degrees, clockwise on screen.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        rotation: Option<f64>,
     },
     /// Changes the selection; not a document change and not undoable.
     Select {
@@ -373,6 +430,62 @@ pub enum SelectMode {
     Toggle,
     /// The nodes are removed.
     Remove,
+}
+
+/// A point of the selection box that a resize keeps in place (SPEC-EDT-002
+/// section 7).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BoxAnchor {
+    /// The top left corner.
+    #[default]
+    TopLeft,
+    /// The middle of the top edge.
+    Top,
+    /// The top right corner.
+    TopRight,
+    /// The middle of the left edge.
+    Left,
+    /// The center.
+    Center,
+    /// The middle of the right edge.
+    Right,
+    /// The bottom left corner.
+    BottomLeft,
+    /// The middle of the bottom edge.
+    Bottom,
+    /// The bottom right corner.
+    BottomRight,
+}
+
+impl BoxAnchor {
+    /// The anchor in unit box coordinates, `(0, 0)` top left to `(1, 1)`.
+    #[must_use]
+    pub fn unit(self) -> [f64; 2] {
+        match self {
+            Self::TopLeft => [0.0, 0.0],
+            Self::Top => [0.5, 0.0],
+            Self::TopRight => [1.0, 0.0],
+            Self::Left => [0.0, 0.5],
+            Self::Center => [0.5, 0.5],
+            Self::Right => [1.0, 0.5],
+            Self::BottomLeft => [0.0, 1.0],
+            Self::Bottom => [0.5, 1.0],
+            Self::BottomRight => [1.0, 1.0],
+        }
+    }
+}
+
+/// Which way `Flip` mirrors.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FlipAxis {
+    /// Left and right swap.
+    Horizontal,
+    /// Top and bottom swap.
+    Vertical,
 }
 
 /// Where `Reorder` moves nodes (SPEC-ENG-003 section 7, `ReorderTarget`).
@@ -995,6 +1108,14 @@ pub mod codes {
     pub const TOOL_NOT_FOUND: &str = "tool.not_found";
     /// A tool is registered under an ID already registered (SPEC-EDT-003).
     pub const TOOL_DUPLICATE: &str = "tool.duplicate";
+    /// A transform command with nothing selected (SPEC-EDT-002 section 7):
+    /// not applicable rather than a failure.
+    pub const SELECTION_EMPTY: &str = "selection.empty";
+    /// A transform command whose nodes are all locked or hidden (FR-33).
+    pub const SELECTION_LOCKED: &str = "selection.locked";
+    /// A transform command's values are not finite, a size is not positive,
+    /// a scale is zero, or `SetTransform` names a node that does not exist.
+    pub const SELECTION_INVALID: &str = "selection.invalid";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

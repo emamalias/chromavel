@@ -26,8 +26,8 @@ use super::gestures::{Gesture, Gestures, Press};
 use super::registry::Resolution;
 use super::viewport::{Viewport, finite_point};
 use crate::protocol::{
-    Command, Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, SelectMode,
-    Severity, ToolState, codes,
+    Command, Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, Readout,
+    SelectMode, Severity, ToolState, codes,
 };
 
 /// Hit-test tolerance of [`ToolContext::hit`], CSS px.
@@ -146,6 +146,12 @@ pub trait Tool: std::fmt::Debug {
     /// Overlay primitives in canvas CSS pixels (FR-20); none by default.
     fn overlay(&self, _view: &ToolView<'_>, _out: &mut OverlayList) {}
 
+    /// What a gesture in progress reports next to the pointer (SPEC-EDT-002
+    /// FR-31); none by default.
+    fn readout(&self) -> Option<Readout> {
+        None
+    }
+
     /// The gesture ended without the tool: cancelled (the session reverted the
     /// interaction) or interrupted (the session committed it). Drop gesture state.
     fn cancel(&mut self);
@@ -250,6 +256,20 @@ impl ToolContext<'_> {
         self.session.resolution(command)
     }
 
+    /// The time of the input being delivered, in milliseconds on the host
+    /// clock; `None` when the host gave none.
+    #[must_use]
+    pub fn time(&self) -> Option<f64> {
+        self.session.tools.time
+    }
+
+    /// Whether the tool's interaction is still active: a command or the
+    /// session may have committed it since the tool began it.
+    #[must_use]
+    pub fn interaction_active(&self) -> bool {
+        self.session.tool_interaction_active()
+    }
+
     /// Begins the tool's interaction, committing any active one.
     ///
     /// # Errors
@@ -299,6 +319,8 @@ pub(crate) struct Tools {
     space: bool,
     /// The overlay of the tool in charge, as last built.
     overlay: OverlayList,
+    /// The time of the input being delivered, on the host clock.
+    time: Option<f64>,
 }
 
 impl Tools {
@@ -337,6 +359,9 @@ impl Tools {
             cursor: current
                 .and_then(|index| self.entries.get(index)?.as_ref())
                 .map_or(Cursor::Default, |tool| tool.cursor()),
+            readout: current
+                .and_then(|index| self.entries.get(index)?.as_ref())
+                .and_then(|tool| tool.readout()),
         }
     }
 }
@@ -467,6 +492,7 @@ impl Session {
         event: InputEvent,
         time: Option<f64>,
     ) -> Result<(), EngineError> {
+        self.tools.time = time;
         let gestures = match event {
             InputEvent::PointerDown {
                 pointer_id,

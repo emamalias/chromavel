@@ -113,6 +113,8 @@ pub trait Tool {
     fn cursor(&self) -> Cursor;
     /// Overlay primitives in canvas CSS pixels; none by default.
     fn overlay(&self, view: &ToolView<'_>, out: &mut OverlayList) {}
+    /// The readout of a gesture in progress (SPEC-EDT-002 FR-31); none by default.
+    fn readout(&self) -> Option<Readout> { None }
     /// The gesture ended without the tool: cancelled (the session reverted the
     /// interaction) or interrupted (the session committed it). Drop gesture state.
     fn cancel(&mut self);
@@ -143,6 +145,8 @@ impl ToolContext<'_> {
     pub fn preview(&mut self, ops: Vec<Op>, label: Label) -> Result<(), EngineError>;
     pub fn commit_interaction(&mut self);
     pub fn cancel_interaction(&mut self);
+    pub fn time(&self) -> Option<f64>;             // the input's time on the host clock
+    pub fn interaction_active(&self) -> bool;      // a command may have committed it
 }
 
 // chromavel_engine::protocol
@@ -306,3 +310,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 | 2026-12-17 | Step 5 done (T-0179): `chromavel_render::overlay` with `OverlayList`, `OverlayItem`, `Renderer::set_overlay` and `Renderer::overlay`; the overlay is appended to the root layer of screen frames as swatch quads, kept through device-loss recovery, and never drawn in export mode; axis-aligned lines follow TR-3's row and column rule, other lines are 1-device-pixel rotated quads; a stroked rectangle 2 device pixels or less across is filled; `Tool::overlay`, `Session::overlay`, rebuilt after each publish (input, command, viewport) except while the tool is lent to its own call. T-9 is `gpu_tests::overlay_lands_on_device_pixels_and_is_never_exported` (ratios 1 and 2, exact colors, alpha blending, export, no new content) with the unit tests of `overlay.rs`; through the session, `t9_the_overlay_follows_input_commands_and_the_viewport`, `t8_the_same_input_gives_the_same_overlays` and the GPU test `the_tools_overlay_reaches_the_renderer_and_asks_for_a_frame` |
 | 2026-12-17 | Steps 6 – 8 done (T-0180): `apps/web/src/editor/canvas-input.ts` forwards pointer events raw with capture, focus on press, coalesced positions, cancels for `pointercancel` and lost capture, the second touch cancelling the first, the key routing of FR-4 (a window listener after the document's shortcut handler, so a handled key arrives with its default prevented; releases of Space and modifiers always forwarded) and `Blur`; `connectCursor` applies the `Tool` view model's cursor; the host's pan drag and `data-pan` removed. `ToolRail` (a vertical `Toolbar` of `ToggleButton`s, with a `tooltip` prop added to the UI's toggle button and the `Hand` icon) and the `tool.hand` command with `H`. T-11 is in `canvas-input.test.ts`, the rail's unit half of T-12 and T-14 in `ToolRail.test.tsx`, T-12 – T-14 in `e2e/tools.spec.ts`, and axe on the editor with the rail in `a11y.spec.ts`. With this, SPEC-COL-001 step 8: a remote transaction re-evaluates an active interaction's preview over the new state (`Interaction::rebase`), or cancels it with the tool's gesture when its node was deleted. All acceptance criteria verified: the registry (no tool ID in the session outside the hand tool's registration), T-2, T-8, T-6 with the e2e cursor checks, T-12, T-13, T-9 and T-10 |
 | 2026-12-17 | SPEC-EDT-002 (T-0194): a cancelled gesture (FR-17) also restores the selection as it was before the gesture's press; an interrupted one (FR-18) keeps it. `ToolView` gained `text`, the typesetter, for the bounds of text nodes in overlays. The recorded-input helper (`tests/input/replay.rs`) gained `bind` and per-model comparison for SPEC-EDT-002 T-9 |
+| 2026-12-17 | SPEC-EDT-002 (T-0199): `Tool::readout`, reported in the `Tool` view model's optional `readout`; `ToolContext::time` and `ToolContext::interaction_active`, for interactions that outlive a gesture (nudge bursts) |

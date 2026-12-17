@@ -42,6 +42,7 @@ pub(crate) fn register_builtin(registry: &mut Registry) {
     registry.register(CommandKind::Reorder, Box::new(Reorder));
     registry.register(CommandKind::EditText, Box::new(EditText));
     super::structure::register(registry);
+    super::transform_commands::register(registry);
 }
 
 /// A label with a `count` parameter.

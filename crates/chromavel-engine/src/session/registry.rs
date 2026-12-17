@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use chromavel_core::{Document, IdGenerator, Label, NodeId, Op};
+use chromavel_core::{Document, IdGenerator, Label, NodeId, Op, TextExtents};
 
 use crate::protocol::{Command, EngineError, Severity, codes};
 
@@ -30,6 +30,18 @@ pub enum CommandKind {
     Duplicate,
     /// `EditText`.
     EditText,
+    /// `MoveBy`.
+    MoveBy,
+    /// `ResizeTo`.
+    ResizeTo,
+    /// `ResizeBy`.
+    ResizeBy,
+    /// `RotateBy`.
+    RotateBy,
+    /// `Flip`.
+    Flip,
+    /// `SetTransform`.
+    SetTransform,
 }
 
 impl CommandKind {
@@ -45,6 +57,12 @@ impl CommandKind {
             Command::Ungroup { .. } => Some(Self::Ungroup),
             Command::Duplicate { .. } => Some(Self::Duplicate),
             Command::EditText { .. } => Some(Self::EditText),
+            Command::MoveBy { .. } => Some(Self::MoveBy),
+            Command::ResizeTo { .. } => Some(Self::ResizeTo),
+            Command::ResizeBy { .. } => Some(Self::ResizeBy),
+            Command::RotateBy { .. } => Some(Self::RotateBy),
+            Command::Flip { .. } => Some(Self::Flip),
+            Command::SetTransform { .. } => Some(Self::SetTransform),
             _ => None,
         }
     }
@@ -58,6 +76,8 @@ pub struct ResolveContext<'a> {
     pub selection: &'a [NodeId],
     /// Source of IDs for nodes the command creates.
     pub ids: &'a mut dyn IdGenerator,
+    /// The laid-out size of text nodes, for their boxes (SPEC-EDT-002).
+    pub text: &'a dyn TextExtents,
 }
 
 /// What a command does: the ops of its transaction and what follows from it.

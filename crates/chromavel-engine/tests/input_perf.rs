@@ -2,7 +2,10 @@
 //! average on a 1,000-node document in a release build, with the hand tool and
 //! with a tool that previews a change on every move. SPEC-EDT-002 T-10 (TR-1):
 //! a marquee move over the same 1,000 nodes, with the selection's view model and
-//! overlay, takes under 2 ms. Run by `just test-rust`.
+//! overlay, takes under 2 ms. SPEC-EDT-002 T-28 (TR-1): dragging 20 selected
+//! nodes of the same document with the select tool, previewing the move with
+//! the view models and overlay, takes under 2 ms per move. Run by
+//! `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -249,4 +252,53 @@ fn t10_a_marquee_over_1000_nodes_takes_under_two_milliseconds_per_move() {
     println!("mean per marquee move: {mean:.4} ms ({selected} nodes selected at the last move)");
     assert!(selected > 900, "the marquee covered the grid: {selected}");
     assert!(mean < 2.0, "marquee: {mean} ms per move");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn t28_dragging_20_nodes_takes_under_two_milliseconds_per_move() {
+    let mut session = document();
+    let doc = session.document().unwrap();
+    let first = session.selection()[0];
+    let parent = doc.parent(first).unwrap();
+    let twenty: Vec<NodeId> = doc.children(parent).iter().copied().take(20).collect();
+    let start = doc.node(first).unwrap().transform();
+    session
+        .dispatch(Command::Select {
+            ids: twenty.clone(),
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    // At 100 %, with the first node at the canvas's top left: a press at its
+    // center drags all twenty.
+    session.set_viewport(chromavel_engine::render::Viewport::new(
+        chromavel_engine::core::Point::ORIGIN,
+        1.0,
+    ));
+    session.drain_events();
+    let steps = session.history().undo_transactions().count();
+    let moves = 1_000_u32;
+    let started = Instant::now();
+    session.handle_input(pointer(0, 0.0));
+    for index in 1..=moves {
+        session.handle_input(pointer(1, f64::from(index % 200)));
+        session.drain_events();
+    }
+    session.handle_input(pointer(2, 100.0));
+    session.drain_events();
+    let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(moves + 2);
+    let moved = session.document().unwrap().node(first).unwrap().transform();
+    println!("mean per event dragging 20 nodes: {mean:.4} ms");
+    assert_eq!(
+        moved,
+        Affine::translate((100.0, 0.0)) * start,
+        "released 100 to the right"
+    );
+    assert_eq!(session.selection(), twenty);
+    assert_eq!(
+        session.history().undo_transactions().count(),
+        steps + 1,
+        "one step"
+    );
+    assert!(mean < 2.0, "drag: {mean} ms per move");
 }

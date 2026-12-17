@@ -92,11 +92,11 @@ flowchart LR
 - **Testing:** property tests that resize followed by the inverse resize restores geometry; input scripts for every handle with each modifier; rotated-parent cases; golden images of handle overlays.
 - **Performance:** [NFR-01](../product/non-functional-requirements.md#interaction) while dragging 20 nodes in the reference document.
 - **Acceptance criteria:**
-  - [ ] Resizing a rotated node keeps the opposite handle fixed on screen.
-  - [ ] Strokes and corner radii are not distorted by resizing.
-  - [ ] Multi-selection resize and rotate preserve relative arrangement.
-  - [ ] One gesture equals one undo step.
-  - [ ] Every transform is achievable by keyboard or numeric input.
+  - [x] Resizing a rotated node keeps the opposite handle fixed on screen. Verified 2026-12-17 (SPEC-EDT-002 T-20, T-22).
+  - [x] Strokes and corner radii are not distorted by resizing. Verified 2026-12-17 (T-20).
+  - [x] Multi-selection resize and rotate preserve relative arrangement. Verified 2026-12-17 (T-20; T-22; the `overlay-resize` golden of T-25).
+  - [x] One gesture equals one undo step. Verified 2026-12-17 (T-22, T-24, T-28).
+  - [x] Every transform is achievable by keyboard or numeric input. Verified 2026-12-17: nudges, the Arrange menu and `MoveBy`, `ResizeTo`, `ResizeBy`, `RotateBy`, `Flip`, `SetTransform` (T-24, T-26, the command tests). NFR-01 while dragging 20 nodes on the reference document waits for T-0091 (engine side: 0.10 ms per move, T-28).
 - **Complexity:** Large
 
 ## M3.5 — Creation tools: shapes, images, text placement

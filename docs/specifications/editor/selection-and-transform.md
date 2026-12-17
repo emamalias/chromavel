@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.3](../../roadmap/phase-03-editor.md#m33--selection) (selection), [M3.4](../../roadmap/phase-03-editor.md#m34--transform-move-resize-rotate) (transform) |
 | **Features** | ED-06, ED-07 (M3.3); ED-08, PH-02 (M3.4) |
 | **Priority** | P0 |
@@ -266,11 +266,11 @@ M3.3:
 
 M3.4:
 
-- [ ] Resizing a rotated node keeps the opposite handle fixed on screen.
-- [ ] Strokes, corner radii and font sizes are unchanged by side-handle resizing.
-- [ ] Every gesture yields exactly one undo step and Escape fully reverts it.
-- [ ] Keyboard, pointer and numeric transforms of the same amount produce identical documents.
-- [ ] Performance targets hold on the reference document.
+- [x] Resizing a rotated node keeps the opposite handle fixed on screen. Verified 2026-12-17 (T-20 on axis-aligned, rotated and nested nodes; T-22).
+- [x] Strokes, corner radii and font sizes are unchanged by side-handle resizing. Verified 2026-12-17 (T-20, T-23).
+- [x] Every gesture yields exactly one undo step and Escape fully reverts it. Verified 2026-12-17 (T-22 for moving, resizing and rotating; T-24 for nudge bursts; T-28).
+- [x] Keyboard, pointer and numeric transforms of the same amount produce identical documents. Verified 2026-12-17 (`keyboard_pointer_and_numeric_transforms_of_the_same_amount_give_identical_documents`: equal documents for moving and resizing, the same box within 1e-9 for a quarter turn).
+- [ ] Performance targets hold on the reference document. Engine side verified 2026-12-17: 0.10 ms per move dragging 20 of 1,000 nodes, natively in release (T-28); NFR-01's frame rate on the reference document waits for T-0091.
 
 ## 12. Dependencies
 
@@ -304,7 +304,7 @@ M3.4:
 - [x] 13. Rotation interaction with angle snap.
 - [x] 14. Nudge with burst coalescing; flip and rotate commands; numeric commands (T-24, T-26).
 - [x] 15. Readout overlay; snapping hook (identity).
-- [ ] 16. Performance and accessibility tests; update statuses (T-27, T-28).
+- [x] 16. Performance and accessibility tests; update statuses (T-27, T-28).
 
 ## Open questions
 
@@ -329,3 +329,4 @@ M3.4:
 | 2026-12-17 | Steps 9 – 10 done (T-0197): moving by drag (`Shift` constrains, also when pressed mid-drag; `Alt` at the drag's start moves copies made by the `Duplicate` resolver through `ToolContext::resolve`; an `Alt`-press on an unselected node selects it when the drag starts); the selection box replaces the bounding box (FR-15); handles drawn and hit only when every selected node is transformable and the session can change, so a selection with a locked node shows none; a single level or upright line keeps the two edge handles along its length; the cursor follows the pointer after clicks and drags; `rotate` drawn by the editor as an image cursor; new labels `command.move`, `command.resize`, `command.rotate`, `command.flip`. T-22 (moving) and the handle and cursor tests in `session/tools/select/tests.rs`; T-25 as the golden scenes `overlay-rotated`, `overlay-multi` and `overlay-small` (`chromavel-cli` golden tests, which now draw the session's overlay for these scenes). `set_viewport` rebuilds the overlay |
 | 2026-12-17 | Steps 11 – 13 done (T-0198): resizing by a handle from the opposite one (an edge changes one axis), `Shift` proportional (the larger factor at a corner; the other axis about its center line at an edge), `Alt` about the center, flipping once the pointer passes the anchor, at least one unit along a changed axis (a single line may keep a zero height); the grab offset kept so a handle does not jump; images proportional by default with `Shift` inverting it; a single text node scaled proportionally at its corners (font size) and resized in width at its side handles; rotating from the zones about the box's center with `Shift` snapping the result to 15° steps. T-22 (resize, rotate, `Escape`, multi-selection) and T-23 in `session/tools/select/tests.rs` |
 | 2026-12-17 | Steps 14 – 15 done (T-0199): arrow keys nudge by 1 or 10 page units in one tool interaction that a nudge more than 500 ms after the previous one, any other pointer or key input, or any command commits (`ToolContext::time` and `ToolContext::interaction_active`); ignored during a pointer gesture; `MoveBy`, `ResizeTo`, `ResizeBy`, `RotateBy`, `Flip` and `SetTransform` as registered resolvers through `Plan::ops`, with `selection.empty` (severity info), `selection.locked` (warning) and `selection.invalid`; `SetTransform` applies the rotation about the box's center, then the size from its top left corner, then the position, and works on any transformable node, selected or not; resolvers get the text extents in `ResolveContext.text`; the `Tool` view model's `readout` (move delta, box size, rotation in (−180°, 180°]) through `Tool::readout`; the snapping hook `transform::snap` is the identity. Tests in `session/transform_commands/tests.rs` (FR-30), T-24 and the readout in `session/tools/select/tests.rs`, and the wire format in `protocol/tests.rs`. The UI (Arrange menu, arrow keys reaching the engine, the readout's drawing, announcements) is T-0200 |
+| 2026-12-17 | Step 16 done (T-0200), M3.4 implemented: the Arrange menu (Flip horizontal `Shift`+`H`, Flip vertical `Shift`+`V`, Rotate 90° clockwise and counter-clockwise), enabled with a selection; arrow keys with a selection reach the engine with their default prevented; the readout drawn next to the pointer, hidden from assistive technology; announcements of nudges (the selection's new position) and of the Arrange commands, debounced with the selection's; the editor grid is as wide as the window, so that the header with the Arrange menu fits 512 px (the document title shrinks). T-25 gained `overlay-resize`; T-26 and T-27 in `apps/web/e2e/selection.spec.ts` (axe skipped in Firefox, TD-28); T-28 in `crates/chromavel-engine/tests/input_perf.rs` |

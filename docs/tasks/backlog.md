@@ -46,7 +46,6 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
 | T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.5 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
-| T-0200 | SPEC-EDT-002 step 16: the Arrange menu, arrow keys to nudging, resize and rotate cursors and the readout in the editor, announcements after keyboard transforms; T-26 – T-28; M3.4 done | build | M3.4 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) §13 | M | T-0199 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0074 | Implement creation tools | build | M3.5 | SPEC-EDT-004, [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | L (split) | T-0061, T-0073 | Not started |
 | T-0075 | Implement in-canvas text editing | build | M3.6 | SPEC-TYP-002 | L (split) | T-0062, T-0074 | Not started |
@@ -106,6 +105,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0200 | SPEC-EDT-002 step 16: the Arrange menu, arrow keys to nudging, the readout in the editor, announcements after keyboard transforms; T-25 (`overlay-resize`), T-26 – T-28; M3.4 done | 2026-12-17 |
 | T-0199 | SPEC-EDT-002 steps 14 – 15: nudges with burst coalescing; `Flip`, `RotateBy`, `MoveBy`, `ResizeTo`, `ResizeBy`, `SetTransform`; the readout in the `Tool` view model; the snapping hook; T-24 | 2026-12-17 |
 | T-0198 | SPEC-EDT-002 steps 11 – 13: resize by handles with `Shift`, `Alt`, flipping and minimum sizes; text and image rules; rotation with 15° snap; T-22 (resize, rotate), T-23 | 2026-12-17 |
 | T-0197 | SPEC-EDT-002 steps 9 – 10: moving by drag with `Shift` and `Alt`-duplicate (`ToolContext::resolve`); the selection box with handles that hide by size, handle and rotation-zone hit testing; resize, rotate and move cursors (the rotation cursor drawn by the editor); T-22 (moving), T-25 golden scenes | 2026-12-17 |

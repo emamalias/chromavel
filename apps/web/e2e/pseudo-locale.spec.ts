@@ -82,8 +82,8 @@ test("t17 editor, menus and About", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   }
-  // View, after File and Edit: its Theme item opens a submenu.
-  await menuBar.getByRole("button").nth(2).click();
+  // View, after File, Edit and Arrange: its Theme item opens a submenu.
+  await menuBar.getByRole("button").nth(3).click();
   await page
     .getByRole("menuitem")
     .filter({ has: page.locator("svg") })

@@ -1,12 +1,14 @@
 // Selection announcements (SPEC-EDT-002 FR-16): the canvas's polite live region says how many
 // nodes are selected and names up to three of them, from the `Selection` and `LayerTree` view
 // models. Changes within the delay are announced once, with the final state, so that a
-// marquee does not flood the region.
+// marquee does not flood the region. Keyboard transforms (section 8) are announced the same
+// way: the selection's new position after nudges, or what an Arrange command did.
 
 import type { NodeId, SelectionState } from "@chromavel/engine-client";
 import type { StoreApi } from "zustand";
 
 import { t } from "../i18n/messages";
+import type { TransformAnnouncement, TransformKind } from "../stores/ui";
 
 /** At most this many names are read out. */
 const NAMED = 3;
@@ -29,29 +31,48 @@ export function selectionMessage(
     : t("editor.selection.named", { count: ids.length, names });
 }
 
+/** The announcement of a keyboard transform; `moved` reads the selection's new position. */
+export function transformMessage(kind: TransformKind, selection: SelectionState): string | null {
+  if (kind !== "moved") return t(`editor.transform.${kind}`);
+  const bounds = selection.bounds;
+  if (bounds === null) return null;
+  return t("editor.transform.moved", { x: bounds.x, y: bounds.y });
+}
+
 /**
- * Writes the selection's announcement into `region` after each change, debounced. Returns a
- * function that stops it.
+ * Writes the selection's announcement into `region` after each change, debounced, and the
+ * announcement of each keyboard transform in `transforms`. Returns a function that stops it.
  */
 export function connectAnnouncer(
   region: HTMLElement,
   selection: StoreApi<{ state: SelectionState }>,
   nameOf: (id: NodeId) => string | undefined,
+  transforms?: StoreApi<{ transform: TransformAnnouncement | null }>,
   delay = ANNOUNCE_DELAY,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const later = (message: () => string | null) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const text = message();
+      if (text !== null) region.textContent = text;
+    }, delay);
+  };
   let last = selection.getState().state.ids;
   const unsubscribe = selection.subscribe((model) => {
     const ids = model.state.ids;
     if (ids.length === last.length && ids.every((id, index) => id === last[index])) return;
     last = ids;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      region.textContent = selectionMessage(last, nameOf);
-    }, delay);
+    later(() => selectionMessage(last, nameOf));
+  });
+  const unsubscribeTransforms = transforms?.subscribe((state, previous) => {
+    const transform = state.transform;
+    if (transform === null || transform === previous.transform) return;
+    later(() => transformMessage(transform.kind, selection.getState().state));
   });
   return () => {
     clearTimeout(timer);
     unsubscribe();
+    unsubscribeTransforms?.();
   };
 }

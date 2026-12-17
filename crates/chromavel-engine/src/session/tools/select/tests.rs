@@ -835,3 +835,61 @@ fn the_readout_follows_moving_resizing_and_rotating() {
     assert_near(angle.value[0], 90.0);
     f.up([120.0, 230.0], Modifiers::default());
 }
+
+// Acceptance (M3.4): the same transform by keys, pointer and command.
+
+#[test]
+fn keyboard_pointer_and_numeric_transforms_of_the_same_amount_give_identical_documents() {
+    let setup = || {
+        let mut f = fixture();
+        let a = f.rect(100.0, 100.0);
+        f.select(&[a]);
+        (f, a)
+    };
+    // Moving 10 units right.
+    let (mut keys, a) = setup();
+    for _ in 0..10 {
+        keys.arrow("ArrowRight", false);
+    }
+    keys.hover([900.0, 900.0]);
+    let (mut pointer, _) = setup();
+    pointer.drag([150.0, 150.0], [160.0, 150.0], Modifiers::default(), true);
+    let (mut numeric, _) = setup();
+    numeric
+        .session
+        .dispatch(Command::MoveBy { delta: [10.0, 0.0] })
+        .unwrap();
+    assert_eq!(keys.doc(), numeric.doc());
+    assert_eq!(pointer.doc(), numeric.doc());
+    assert_eq!(keys.undo_steps(), numeric.undo_steps());
+    assert_eq!(pointer.undo_steps(), numeric.undo_steps());
+    // Resizing by 1.5 × 1.2 from the top left corner.
+    pointer.drag([210.0, 200.0], [260.0, 220.0], Modifiers::default(), true);
+    numeric
+        .session
+        .dispatch(Command::ResizeBy {
+            scale: [1.5, 1.2],
+            anchor: None,
+        })
+        .unwrap();
+    assert_eq!(pointer.doc(), numeric.doc());
+    // A quarter turn clockwise: snapped by the pointer, or the Arrange command.
+    let center = pointer.node_box(a).center();
+    let corner = pointer.node_box(a).at(Point::new(1.0, 1.0));
+    let arm = corner - center;
+    let from = [corner.x + 10.0, corner.y + 10.0];
+    let to = [center.x - arm.y * 1.1, center.y + arm.x * 1.1];
+    pointer.drag(from, to, mods(true, false), true);
+    numeric
+        .session
+        .dispatch(Command::RotateBy {
+            angle: 90.0,
+            center: None,
+        })
+        .unwrap();
+    let (turned, expected) = (pointer.node_box(a), numeric.node_box(a));
+    for (p, q) in turned.corners().iter().zip(expected.corners()) {
+        assert!((*p - q).hypot() < 1e-9, "{p:?} != {q:?}");
+    }
+    assert_size(turned.size, expected.size.width, expected.size.height);
+}

@@ -22,7 +22,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ED-05 | Guides and snapping | P1 | v0.2 | M3.13 | Object, artboard and guide snapping |
 | ED-06 | Selection tools | P0 | v0.1 | M3.3 | Click, marquee, deep select. Shipped in M3.3: the select tool with click, Shift, `Mod` deep select, double-click into groups, `Alt`-click select-behind, the marquee and keyboard selection; Select all and Deselect all; hover and selection outlines; announcements |
 | ED-07 | Multi-selection | P0 | v0.1 | M3.3 | Shipped in M3.3: Shift toggles, the additive marquee, the bounding box of a multi-selection; transforming it in M3.4 |
-| ED-08 | Move, resize, rotate | P0 | v0.1 | M3.4 | Includes flip and nudge |
+| ED-08 | Move, resize, rotate | P0 | v0.1 | M3.4 | Includes flip and nudge. Shipped in M3.4: moving by drag with constraint and `Alt`-duplicate, eight resize handles with proportional and from-center modifiers, rotation in free or 15° steps, nudges, the transform commands and the readout |
 | ED-09 | Alignment and distribution | P0 | v0.1 | M3.9 | Distribution is included because it shares the implementation |
 | ED-10 | Undo and redo | P0 | v0.1 | M2.2 | Engine history since M2.2 (transactions, undo, redo, memory budget, interactions); the `Undo` and `Redo` commands through the session since M2.3; the menu items are T-0146 |
 | ED-11 | Clipboard operations | P0 | v0.1 | M3.10 | Internal and system clipboard for images and text |
@@ -58,7 +58,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
 | PH-01 | Crop and resize | P1 | v0.2 | M4.3 | Non-destructive crop |
-| PH-02 | Rotate and flip | P0 | v0.1 | M3.4 | Through node transforms; straighten in M4.3 |
+| PH-02 | Rotate and flip | P0 | v0.1 | M3.4 | Through node transforms; straighten in M4.3. Shipped in M3.4: the Arrange menu's flips and quarter turns, and free rotation on the canvas |
 | PH-03 | Brightness and contrast | P0 | v0.1 | M4.2 | |
 | PH-04 | Saturation and exposure | P0 | v0.1 | M4.2 | |
 | PH-05 | Hue adjustments | P0 | v0.1 | M4.2 | |

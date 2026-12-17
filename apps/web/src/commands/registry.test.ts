@@ -1,6 +1,8 @@
 // SPEC-EDT-010 T-6, the registry: duplicate IDs, scopes, disabled commands, and the
 // commands and menus of M1.5.
+import type { Command, EngineClient } from "@chromavel/engine-client";
 import { expect, test, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 
 import { testContext, testServices } from "../test/services";
 import { appMenus, registerAppCommands } from "./app-commands";
@@ -79,4 +81,49 @@ test("t6 every command a menu names is registered", () => {
   for (const id of appMenus.flatMap((menu) => ids(menu.items))) {
     expect(services.commands.getCommand(id), id).toBeDefined();
   }
+});
+
+test("SPEC-EDT-002 the Arrange commands need a selection and announce what they did", async () => {
+  const dispatched: Command[] = [];
+  const selection = createStore(() => ({
+    revision: 0,
+    state: { ids: [] as string[], bounds: null },
+  }));
+  const documentInfo = createStore(() => ({ revision: 0, state: {} }));
+  const client = {
+    status: "ready",
+    viewModels: { selection, documentInfo },
+    dispatch: vi.fn((command: Command) => {
+      dispatched.push(command);
+      return Promise.resolve({ type: "CommandOutcome", created: [] });
+    }),
+  } as unknown as EngineClient;
+  const services = { ...testServices(), client };
+  registerAppCommands(services.commands);
+  const ctx = testContext("editor", services);
+  const ids = [
+    "arrange.flipHorizontal",
+    "arrange.flipVertical",
+    "arrange.rotateClockwise",
+    "arrange.rotateCounterClockwise",
+  ] as const;
+  for (const id of ids) expect(services.commands.runCommand(id, ctx)).toBe(false);
+  selection.setState({ revision: 1, state: { ids: ["a"], bounds: null } });
+  for (const id of ids) expect(services.commands.runCommand(id, ctx)).toBe(true);
+  expect(dispatched).toEqual([
+    { type: "Flip", axis: "horizontal" },
+    { type: "Flip", axis: "vertical" },
+    { type: "RotateBy", angle: 90 },
+    { type: "RotateBy", angle: -90 },
+  ]);
+  await Promise.resolve();
+  expect(services.ui.getState().transform).toEqual({
+    kind: "rotateCounterClockwise",
+    serial: 4,
+  });
+  expect(services.commands.getCommand("arrange.flipHorizontal")?.defaultShortcut).toEqual([
+    { key: "h", shift: true },
+  ]);
+  const arrange = appMenus.find((menu) => menu.id === "arrange");
+  expect(arrange?.items.filter((item) => item !== "separator")).toEqual(ids);
 });

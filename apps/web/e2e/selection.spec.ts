@@ -2,6 +2,8 @@
 // rail and by V; click, Shift-click, marquee, Escape and Mod+A in the editor, through the
 // engine's select tool, and the Edit menu's commands. T-13: keyboard-only selection on the
 // canvas, the live region's announcements, and axe on the editor with the select tool.
+// M3.4: T-26, keyboard-only moving, flipping and rotating; T-27, their announcements and
+// axe with the Arrange menu open; moving and resizing with the pointer.
 import { expect, type Page, test } from "./fixtures";
 import { expectNoAxeViolations } from "./shell";
 
@@ -188,4 +190,116 @@ test("t13 keyboard-only selection is announced and the editor passes axe", async
   await page.keyboard.press("ControlOrMeta+a");
   await selectionBecomes(page, [r1, r2, r3]);
   await expectNoAxeViolations(page, "editor with a selection and the select tool");
+});
+
+/** The node's transform `[a, b, c, d, e, f]`, from the engine. */
+async function transformOf(page: Page, id: string): Promise<number[]> {
+  return page.evaluate(async (node) => {
+    const hooks = window.chromavelTestHooks;
+    if (hooks === undefined) throw new Error("no test hooks");
+    const result = await hooks.query({ type: "GetNodeProps", id: node });
+    if (result.type !== "NodeProps") throw new Error("no node");
+    return result.node.transform ?? [1, 0, 0, 1, 0, 0];
+  }, id);
+}
+
+/** Polls until the node's transform is within 1e-6 of `expected`. */
+async function transformBecomes(page: Page, id: string, expected: number[]): Promise<void> {
+  await expect
+    .poll(async () => {
+      const actual = await transformOf(page, id);
+      return actual.every((value, index) => Math.abs(value - (expected[index] ?? NaN)) < 1e-6);
+    })
+    .toBe(true);
+}
+
+test("t26 t27 keyboard-only moving, flipping and rotating, announced", async ({
+  page,
+  browserName,
+}) => {
+  const { ids } = await openScene(page);
+  const [r1] = ids;
+  const canvas = page.getByRole("application", { name: "Canvas" });
+  const region = page.getByRole("main", { name: "Canvas" }).locator("[aria-live=polite]");
+
+  // Select R1 by keyboard: all, then Shift+Tab to R3 and Tab round to R1.
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await selectionBecomes(page, [r1]);
+  const [, , , , e, f] = await transformOf(page, r1);
+  if (e === undefined || f === undefined) throw new Error("no transform");
+  const bounds = await page.evaluate(() => window.chromavelTestHooks?.stores().Selection.bounds);
+  if (bounds === null || bounds === undefined) throw new Error("no bounds");
+  const size = bounds.width;
+
+  // Nudges: 1 unit, 10 with Shift; the page does not scroll and the new position is announced.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowDown");
+  await transformBecomes(page, r1, [1, 0, 0, 1, e + 2, f + 10]);
+  await expect(region).toHaveText(/^Moved to /);
+  await expect(canvas).toBeFocused();
+
+  // Shift+H flips horizontally about the selection box's center.
+  await page.keyboard.press("Shift+H");
+  await transformBecomes(page, r1, [-1, 0, 0, 1, e + 2 + size, f + 10]);
+  await expect(region).toHaveText("Flipped horizontally");
+
+  // The Arrange menu by keyboard: Rotate 90° clockwise, about the center.
+  const arrange = page
+    .getByRole("toolbar", { name: "Menus" })
+    .getByRole("button", { name: "Arrange" });
+  await arrange.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Arrange" })).toBeVisible();
+  // A full axe run on the editor crashes Firefox's content process (TD-28).
+  if (browserName !== "firefox") {
+    await expectNoAxeViolations(page, "editor with the Arrange menu open");
+  }
+  const rotate = page.getByRole("menuitem", { name: "Rotate 90° clockwise" });
+  while (!(await rotate.evaluate((item) => item === document.activeElement))) {
+    await page.keyboard.press("ArrowDown");
+  }
+  await page.keyboard.press("Enter");
+  const cx = e + 2 + size / 2;
+  const cy = f + 10 + size / 2;
+  // R(90°) · flip: [0, -1, -1, 0], the center fixed.
+  await transformBecomes(page, r1, [0, -1, -1, 0, cx + size / 2, cy + size / 2]);
+  await expect(region).toHaveText("Rotated 90° clockwise");
+});
+
+test("the pointer moves a node and resizes it by a handle", async ({ page }) => {
+  const { ids, centers } = await openScene(page);
+  const [, r2] = ids;
+  const [, c2] = centers;
+  const zoom = await page.evaluate(() => window.chromavelTestHooks?.viewport().zoom ?? 1);
+  const [, , , , e, f] = await transformOf(page, r2);
+  if (e === undefined || f === undefined) throw new Error("no transform");
+
+  // A drag on R2 selects and moves it, in page units.
+  await page.mouse.move(c2[0], c2[1]);
+  await page.mouse.down();
+  await page.mouse.move(c2[0] + 20, c2[1] + 10, { steps: 4 });
+  await page.mouse.move(c2[0] + 40, c2[1], { steps: 4 });
+  await page.mouse.up();
+  await selectionBecomes(page, [r2]);
+  await transformBecomes(page, r2, [1, 0, 0, 1, e + 40 / zoom, f]);
+
+  // The bottom right handle doubles the width from the top left corner.
+  const bounds = await page.evaluate(() => window.chromavelTestHooks?.stores().Selection.bounds);
+  if (bounds === null || bounds === undefined) throw new Error("no bounds");
+  const handle: Point = [
+    c2[0] + 40 + (bounds.width / 2) * zoom,
+    c2[1] + (bounds.height / 2) * zoom,
+  ];
+  await page.mouse.move(handle[0], handle[1]);
+  await page.mouse.down();
+  await page.mouse.move(handle[0] + bounds.width * zoom, handle[1], { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => window.chromavelTestHooks?.stores().Selection.bounds?.width))
+    .toBeCloseTo(bounds.width * 2, 0);
+  await transformBecomes(page, r2, [1, 0, 0, 1, e + 40 / zoom, f]);
 });

@@ -3,10 +3,12 @@
 // description pointing to the Layers panel, in which the engine's canvas is drawn (hidden
 // from assistive technology), and a polite live region. While the engine starts, it says so
 // visually, and the status bar announces it. The live region announces selection changes
-// (SPEC-EDT-002 FR-16). Wheel, pinch, pointer and key input over the
+// (SPEC-EDT-002 FR-16) and keyboard transforms; a transform gesture shows its readout next
+// to the pointer (FR-31). Wheel, pinch, pointer and key input over the
 // canvas go to the engine, and the canvas shows the engine's cursor (`canvas-input.ts`). Without an engine client (component
 // tests) it draws nothing. The forwarded ref is the focusable element.
 
+import type { EngineClient, Readout } from "@chromavel/engine-client";
 import { Region } from "@chromavel/ui";
 import { type Ref, useEffect, useId, useImperativeHandle, useRef } from "react";
 import { useStore } from "zustand";
@@ -19,8 +21,41 @@ import { connectCursor, connectInput } from "./canvas-input";
 import styles from "./Editor.module.css";
 import { connectAnnouncer } from "./selection-announcer";
 
+/** The readout's offset from the pointer, CSS px, so that the pointer does not cover it. */
+const READOUT_OFFSET = 16;
+
+/** The text of a transform readout (SPEC-EDT-002 FR-31). */
+export function readoutText(readout: Readout): string {
+  const [a, b] = readout.value;
+  switch (readout.kind) {
+    case "move":
+      return t("editor.readout.move", { x: a, y: b });
+    case "size":
+      return t("editor.readout.size", { width: a, height: b });
+    case "angle":
+      return t("editor.readout.angle", { angle: a });
+  }
+}
+
+/** The engine's readout of a gesture in progress, next to the pointer; the live region
+ * announces keyboard transforms instead, so this is hidden from assistive technology. */
+function GestureReadout({ client }: { client: EngineClient }) {
+  const readout = useStore(client.viewModels.tool, (model) => model.state.readout);
+  if (readout === undefined) return null;
+  return (
+    <div
+      aria-hidden
+      className={styles.readout}
+      // Canvas coordinates are physical, whatever the text direction.
+      style={{ left: readout.at[0] + READOUT_OFFSET, top: readout.at[1] + READOUT_OFFSET }}
+    >
+      {readoutText(readout)}
+    </div>
+  );
+}
+
 export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
-  const { engine, client, theme, applePlatform } = useServices();
+  const { engine, client, theme, ui, applePlatform } = useServices();
   const starting = useStore(engine, (state) => state.status === "starting");
   const layer = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLDivElement>(null);
@@ -36,6 +71,9 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
     const disconnectInput = connectInput(element, client, {
       applePlatform,
       selectionEmpty: () => client.viewModels.selection.getState().state.ids.length === 0,
+      onNudge: () => {
+        ui.getState().announceTransform("moved");
+      },
     });
     const disconnectCursor = connectCursor(element, client.viewModels.tool);
     const region = live.current;
@@ -46,6 +84,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
             region,
             client.viewModels.selection,
             (id) => client.viewModels.layerTree.getState().byId.get(id)?.name,
+            ui,
           );
     return () => {
       disconnectAnnouncer();
@@ -53,7 +92,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       disconnectInput();
       disconnectCanvas();
     };
-  }, [client, theme, applePlatform]);
+  }, [client, theme, ui, applePlatform]);
   return (
     <Region role="main" label={t("editor.region.canvas")} className={styles.canvasHost}>
       <RegionBoundary>
@@ -70,6 +109,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
         <p id={description} hidden>
           {t("editor.canvas.description")}
         </p>
+        {client !== null && <GestureReadout client={client} />}
         <div ref={live} aria-live="polite" className={styles.liveRegion} />
         {starting && (
           <p aria-hidden className={styles.loading}>

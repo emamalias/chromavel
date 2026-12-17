@@ -619,3 +619,10 @@ fn overlay_of_a_small_selection_hides_edge_handles() {
     // SPEC-EDT-002 T-25, FR-34.
     check_overlay_scene("overlay-small");
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_after_resizing_a_multi_selection_with_a_rotated_member() {
+    // SPEC-EDT-002 T-25, FR-23.
+    check_overlay_scene("overlay-resize");
+}

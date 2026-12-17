@@ -214,6 +214,9 @@ test("t13 images dropped, picked and pasted are placed; failures and the busy st
   page,
   browserName,
 }) => {
+  // Placed images are stored in OPFS, which WebKit's ephemeral sessions lack (KL-22,
+  // `assets.spec.ts`); Safari's regular windows are part of the manual check, T-0096.
+  test.skip(browserName === "webkit", "no OPFS in WebKit's ephemeral sessions (KL-22)");
   const { x, y } = await open(page);
   const canvas = page.getByRole("application", { name: "Canvas" });
   const box = await canvas.boundingBox();

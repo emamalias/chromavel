@@ -39,6 +39,17 @@ fn check_driver(adapter: &str, driver: &str) {
 /// Renders the scene script `tests/golden/scenes/<scene>.json` in screen mode on the
 /// software adapter, `size_css_px` square at `device_pixel_ratio`.
 fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image {
+    render_scene_with(scene, size_css_px, device_pixel_ratio, false)
+}
+
+/// [`render_scene`], with the select tool's overlay for the script's selection when
+/// `overlay` is set (SPEC-EDT-002 T-25).
+fn render_scene_with(
+    scene: &str,
+    size_css_px: u32,
+    device_pixel_ratio: f64,
+    overlay: bool,
+) -> Image {
     let path = format!(
         "{}/../../tests/golden/scenes/{scene}.json",
         env!("CARGO_MANIFEST_DIR")
@@ -62,6 +73,12 @@ fn render_scene(scene: &str, size_css_px: u32, device_pixel_ratio: f64) -> Image
     )]
     let size_px = size_px as u32;
     renderer.resize(size_px, size_px, device_pixel_ratio);
+    if overlay {
+        let view = scripted.view.unwrap();
+        scripted.session.set_viewport(view);
+        renderer.set_overlay(scripted.session.overlay().clone());
+    }
+    let document = scripted.session.document().unwrap();
     renderer
         .render_to_image(&RenderRequest {
             document,
@@ -571,4 +588,34 @@ fn viewport_at_333_percent_is_sharp() {
         .collect();
     let partial = blue.iter().filter(|&&v| (40..=240).contains(&v)).count();
     assert!(partial <= 6, "soft edges on row 60: {blue:?}");
+}
+
+/// Renders `scene` with the select tool's overlay and checks it against the
+/// reference of the same name.
+fn check_overlay_scene(scene: &str) {
+    let image = render_scene_with(scene, SCENE_SIZE_PX, 1.0, true);
+    if let Err(failure) = Harness::for_repository().check(scene, &image, Tolerance::SAME_BACKEND) {
+        panic!("{scene}: {failure}");
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_a_rotated_node() {
+    // SPEC-EDT-002 T-25.
+    check_overlay_scene("overlay-rotated");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_a_multi_selection() {
+    // SPEC-EDT-002 T-25.
+    check_overlay_scene("overlay-multi");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_a_small_selection_hides_edge_handles() {
+    // SPEC-EDT-002 T-25, FR-34.
+    check_overlay_scene("overlay-small");
 }

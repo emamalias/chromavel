@@ -680,13 +680,7 @@ fn t5_escape_and_pointer_cancel_restore_the_selection_at_the_press() {
     f.session
         .handle_input(InputEvent::PointerCancel { pointer_id: 1 });
     assert_eq!(f.selection(), vec![f.g]);
-    assert!(
-        f.session.overlay().items.iter().all(|item| !matches!(
-            item,
-            chromavel_render::OverlayItem::Rect { fill: Some(_), .. }
-        )),
-        "no marquee left"
-    );
+    assert!(rects(&f.session).is_empty(), "no marquee left");
 }
 
 // T-8: the overlay.
@@ -703,16 +697,30 @@ fn lines(session: &Session) -> Vec<(Point, Point)> {
         .collect()
 }
 
-fn rects(session: &Session) -> Vec<chromavel_core::Rect> {
+/// The overlay's rectangles: handles (white-filled, M3.4) or the others.
+fn overlay_rects(session: &Session, handles: bool) -> Vec<chromavel_core::Rect> {
     session
         .overlay()
         .items
         .iter()
         .filter_map(|item| match *item {
-            chromavel_render::OverlayItem::Rect { rect, .. } => Some(rect),
-            chromavel_render::OverlayItem::Line { .. } => None,
+            chromavel_render::OverlayItem::Rect { rect, fill, .. }
+                if (fill == Some(chromavel_core::Color::WHITE)) == handles =>
+            {
+                Some(rect)
+            }
+            chromavel_render::OverlayItem::Rect { .. }
+            | chromavel_render::OverlayItem::Line { .. } => None,
         })
         .collect()
+}
+
+fn rects(session: &Session) -> Vec<chromavel_core::Rect> {
+    overlay_rects(session, false)
+}
+
+fn handles(session: &Session) -> usize {
+    overlay_rects(session, true).len()
 }
 
 fn square(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(Point, Point)> {
@@ -731,6 +739,7 @@ fn t8_outlines_follow_zoom_pan_and_rotation() {
     f.select(&[f.r1]);
     assert_eq!(lines(&f.session), square(100.0, 100.0, 200.0, 200.0));
     assert!(rects(&f.session).is_empty(), "no bounding box for one node");
+    assert_eq!(handles(&f.session), 8);
     f.session
         .set_viewport(Viewport::new(Point::new(50.0, 0.0), 2.0));
     f.session.publish(false);
@@ -782,12 +791,15 @@ fn t8_outlines_follow_zoom_pan_and_rotation() {
 fn t8_multi_selection_box_hover_and_marquee() {
     let mut f = fixture();
     f.select(&[f.r1, f.g]);
-    assert_eq!(lines(&f.session).len(), 8, "an outline each");
+    let outlines = lines(&f.session);
+    assert_eq!(outlines.len(), 12, "an outline each and the selection box");
     assert_eq!(
-        rects(&f.session),
-        vec![chromavel_core::Rect::new(100.0, 100.0, 550.0, 400.0)],
-        "and the bounding box"
+        outlines[8..],
+        square(100.0, 100.0, 550.0, 400.0),
+        "the selection box"
     );
+    assert!(rects(&f.session).is_empty());
+    assert_eq!(handles(&f.session), 8);
     f.select(&[]);
     f.session.handle_input(InputEvent::PointerMove {
         pointer_id: 1,
@@ -842,6 +854,6 @@ fn t8_above_the_limit_only_the_bounding_box_is_drawn() {
     }
     f.session.dispatch(Command::SelectAll).unwrap();
     assert!(f.selection().len() > super::super::tools::OUTLINE_LIMIT);
-    assert!(lines(&f.session).is_empty());
-    assert_eq!(rects(&f.session).len(), 1);
+    assert_eq!(lines(&f.session).len(), 4, "only the selection box");
+    assert_eq!(handles(&f.session), 8);
 }

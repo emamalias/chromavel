@@ -1,0 +1,53 @@
+{
+  "description": "SPEC-EDT-002 T-25: a selection 16 px wide and 40 px tall: the edge handles that move its width are hidden; the corner and the top and bottom handles stay.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Narrow",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [16, 40],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "transform": [1, 0, 0, 1, 90, 80]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["narrow"]
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": ["@narrow"],
+        "mode": "Replace"
+      }
+    }
+  ]
+}

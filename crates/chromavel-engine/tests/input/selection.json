@@ -318,7 +318,7 @@
       "tools": ["chromavel.tool.select", "chromavel.tool.hand"],
       "active": "chromavel.tool.select",
       "current": "chromavel.tool.select",
-      "cursor": "default"
+      "cursor": "move"
     }
   }
 }

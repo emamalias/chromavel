@@ -383,6 +383,8 @@ impl Session {
         self.navigation.view.zoom = viewport.zoom;
         self.navigation.pending_fit = false;
         self.viewport_changed();
+        // The overlay is in canvas pixels: it follows the view.
+        self.refresh_overlay();
     }
 
     /// `ZoomBy`, `ZoomTo` and `ZoomStep`: the new zoom from the current one.

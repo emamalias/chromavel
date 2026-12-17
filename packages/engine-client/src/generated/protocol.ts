@@ -16,6 +16,10 @@ export const HISTORY_LABELS = [
   "command.duplicate",
   "command.import_image",
   "command.edit_text",
+  "command.move",
+  "command.resize",
+  "command.rotate",
+  "command.flip",
 ] as const;
 
 /**
@@ -1550,7 +1554,19 @@ export type PointerType = "Mouse" | "Pen" | "Touch";
  * The pointer's cursor over the canvas; serialized as the CSS cursor name.
  */
 export type Cursor =
-  "default" | "pointer" | "grab" | "grabbing" | "crosshair" | "move" | "text" | "not-allowed";
+  | "default"
+  | "pointer"
+  | "grab"
+  | "grabbing"
+  | "crosshair"
+  | "move"
+  | "text"
+  | "not-allowed"
+  | "ns-resize"
+  | "ew-resize"
+  | "nesw-resize"
+  | "nwse-resize"
+  | "rotate";
 
 /**
  * The `Tool` view model (SPEC-EDT-003 section 6).

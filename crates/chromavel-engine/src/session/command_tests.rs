@@ -579,7 +579,11 @@ fn t14_labels_are_the_documented_codes() {
             "command.ungroup",
             "command.duplicate",
             "command.import_image",
-            "command.edit_text"
+            "command.edit_text",
+            "command.move",
+            "command.resize",
+            "command.rotate",
+            "command.flip"
         ]
     );
 }

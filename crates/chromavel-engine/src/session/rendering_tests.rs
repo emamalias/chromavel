@@ -313,6 +313,17 @@ fn t8_image_shows_a_placeholder_while_its_decode_is_withheld() {
     assert_eq!(memory.assets, 1);
 }
 
+/// Clears the selection, whose handles (SPEC-EDT-002 FR-34) would cover pixels
+/// the tests sample.
+fn deselect(session: &mut Session) {
+    session
+        .dispatch(Command::Select {
+            ids: Vec::new(),
+            mode: crate::protocol::SelectMode::Replace,
+        })
+        .unwrap();
+}
+
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
 fn shape_changes_redraw_and_undo() {
@@ -330,6 +341,7 @@ fn shape_changes_redraw_and_undo() {
         })
         .unwrap()
         .created[0];
+    deselect(&mut session);
     assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
     // The rectangle covers 8 – 24; (9, 9) is inside its corner, outside an ellipse.
     assert_eq!(pixel_at(&mut session, 16, 16), RED);
@@ -662,6 +674,8 @@ fn a_capture_sets_the_exact_view_and_reads_back_the_settled_frame() {
             index: None,
         })
         .unwrap();
+    // The selection's handles would cover the sampled pixels.
+    deselect(&mut session);
     assert!(matches!(
         session.debug_capture(Capture::Export { scale: 1.0 }),
         Err(chromavel_render::RenderError::InvalidRequest(_))

@@ -67,7 +67,7 @@ flowchart LR
 ## M3.3 — Selection
 
 - **Objective:** users can select one or many nodes by pointer and keyboard, with clear on-canvas feedback.
-- **Scope:** select tool part one: click, shift-click toggle, marquee (intersect; contain with modifier), click-through to nodes beneath, double-click to enter a group, Escape to go up, select all, deselect, select by keyboard traversal; hover highlight; selection outline and bounds overlay; `SelectionState` view model with common and mixed properties. Out of scope: transform handles (M3.4).
+- **Scope:** select tool part one: click, shift-click toggle, marquee (intersect; contain with modifier), click-through to nodes beneath, double-click to enter a group, Escape to go up, select all, deselect, select by keyboard traversal; hover highlight; selection outline and bounds overlay; live-region announcements. Out of scope: transform handles (M3.4); the selection's common and mixed property values (M3.8, SPEC-EDT-006).
 - **Features:** ED-06, ED-07.
 - **Technical considerations:** follow [SPEC-EDT-002](../specifications/editor/selection-and-transform.md); selection is editor state; history entries store selection before and after; locked nodes are not selectable on canvas but are selectable in the layers panel.
 - **Dependencies:** M3.2, M2.9.

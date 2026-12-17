@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Next milestone:** M3.3 (selection): [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) is `Draft` and is completed first. M3.2 (tool system and input pipeline) is done: input reaches the engine's tools through the gesture recognizer, the hand tool pans from the tool rail, `H`, Space and the middle button, tools draw overlays, and the compositor's golden scenes run in browsers through the editor's session ([SPEC-EDT-003](../specifications/editor/tool-system.md)).
+**Next milestone:** M3.3 (selection), in progress: [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) is approved and implemented in T-0193 – T-0195. M3.2 (tool system and input pipeline) is done: input reaches the engine's tools through the gesture recognizer, the hand tool pans from the tool rail, `H`, Space and the middle button, tools draw overlays, and the compositor's golden scenes run in browsers through the editor's session ([SPEC-EDT-003](../specifications/editor/tool-system.md)).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -61,7 +61,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | --- | --- | --- | --- | --- | --- | --- |
 | M3.1 | Viewport navigation | v0.1 | M | M1.5, M2.3, M2.4 | [SPEC-EDT-001](../specifications/editor/viewport-navigation.md) | Done |
 | M3.2 | Tool system and input pipeline | v0.1 | M | M3.1 | [SPEC-EDT-003](../specifications/editor/tool-system.md) | Done |
-| M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
+| M3.3 | Selection | v0.1 | M | M3.2, M2.9 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | In progress |
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Not started |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | SPEC-EDT-004 (planned), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Not started |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | SPEC-TYP-002 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.3 | In progress: SPEC-EDT-002 completed for selection and approved under the maintainer's standing instruction of 2026-12-16 (T-0192): the scope derived from the selection, `Alt`-click select-behind, keyboard selection through the select tool, `SelectAll`; the selection's common and mixed values moved to M3.8; artboards not clickable on the canvas until M3.14 (KL-28). |
 | 2026-12-17 | M3.2 | Done (T-0177): the compositor's golden scenes run in Chromium and Firefox through the editor's live session (scene scripts replayed as commands, exact views, the frame read back by a test-hooks capture), within the cross-backend tolerance; a lost WebGL2 context is recovered by the engine worker; the M1.4 rendering spike and the compositor harness are removed (TD-24, TD-35, TD-37, TD-42), which takes 32 kB Brotli from the release engine. Every M3.2 acceptance criterion was verified in T-0178 – T-0180. |
 | 2026-12-17 | M3.2 | In progress: SPEC-EDT-003 implemented (T-0180): the canvas forwards raw pointer and key input to the engine's tools and shows their cursor; the tool rail and `H` select the hand, which pans with a drag, Space and the middle button; focus in a text field keeps keys from the canvas; remote transactions keep an active interaction's preview (SPEC-COL-001 step 8). All eight acceptance criteria verified. T-0177 remains. |
 | 2026-12-17 | M3.2 | In progress: the overlay pass (T-0179): tools draw rectangles and lines over the document at device-pixel precision, never exported, and an overlay change redraws without new content. |

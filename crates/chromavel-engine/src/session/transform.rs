@@ -251,6 +251,13 @@ pub fn scale_about(bounds: &OrientedBox, anchor: Point, sx: f64, sy: f64) -> Aff
         * bounds.frame.inverse()
 }
 
+/// The snapping hook of the gesture pipeline (section 5): adjusts a proposed
+/// gesture before it applies. The identity until snapping (M3.13).
+#[must_use]
+pub fn snap(proposed: Affine) -> Affine {
+    proposed
+}
+
 /// Whether the linear part of `affine` is a rotation, possibly with a
 /// reflection: it moves nodes without changing their size.
 #[must_use]

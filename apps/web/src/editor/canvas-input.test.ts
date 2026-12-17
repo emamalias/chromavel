@@ -417,6 +417,10 @@ test("t11 the canvas shows the engine's cursor", () => {
   expect(layer.style.cursor).toBe("grab");
   tool.setState({ revision: 1, state: { ...tool.getState().state, cursor: "grabbing" } });
   expect(layer.style.cursor).toBe("grabbing");
+  tool.setState({ revision: 1, state: { ...tool.getState().state, cursor: "nwse-resize" } });
+  expect(layer.style.cursor).toBe("nwse-resize");
+  tool.setState({ revision: 1, state: { ...tool.getState().state, cursor: "rotate" } });
+  expect(layer.style.cursor).toContain("crosshair");
   stopCursor();
   expect(layer.style.cursor).toBe("");
   tool.setState({ revision: 2, state: { ...tool.getState().state, cursor: "grab" } });

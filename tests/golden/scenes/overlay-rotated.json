@@ -1,0 +1,53 @@
+{
+  "description": "SPEC-EDT-002 T-25: one selected rectangle turned 30\u00b0: its outline and eight handles follow the rotation, the handles staying 8 px squares.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Turned",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [100, 50],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.45, 0.85, 1]
+          },
+          "transform": [0.866025403784, 0.5, -0.5, 0.866025403784, 70, 40]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["turned"]
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": ["@turned"],
+        "mode": "Replace"
+      }
+    }
+  ]
+}

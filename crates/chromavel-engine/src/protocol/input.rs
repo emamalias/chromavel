@@ -78,6 +78,16 @@ pub enum Cursor {
     Text,
     /// A forbidden sign.
     NotAllowed,
+    /// A vertical double arrow (SPEC-EDT-002 FR-21).
+    NsResize,
+    /// A horizontal double arrow.
+    EwResize,
+    /// A double arrow from bottom left to top right.
+    NeswResize,
+    /// A double arrow from top left to bottom right.
+    NwseResize,
+    /// Rotation (SPEC-EDT-002 FR-28); not a CSS name: the UI draws it.
+    Rotate,
 }
 
 /// The `Tool` view model (SPEC-EDT-003 section 6).

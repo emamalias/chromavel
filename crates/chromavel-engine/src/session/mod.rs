@@ -293,17 +293,7 @@ impl Session {
     /// undoable user transaction. A command that resolves to no ops succeeds
     /// without a transaction.
     fn resolve(&mut self, command: &Command) -> Result<CommandOutcome, EngineError> {
-        let kind = CommandKind::of(command).ok_or_else(unknown)?;
-        let resolver = self.registry.get(kind).ok_or_else(unknown)?;
-        let doc = self.document.as_mut().ok_or_else(no_document)?;
-        let resolution = resolver.resolve(
-            &mut ResolveContext {
-                document: doc,
-                selection: &self.selection,
-                ids: &mut self.ids,
-            },
-            command,
-        )?;
+        let resolution = self.resolution(command)?;
         let outcome = resolvers::outcome(&resolution);
         let Resolution {
             ops,
@@ -313,6 +303,21 @@ impl Session {
         } = resolution;
         self.commit_user(ops, label, selection)?;
         Ok(outcome)
+    }
+
+    /// What the registered resolver of `command` would do, without applying it.
+    pub(super) fn resolution(&mut self, command: &Command) -> Result<Resolution, EngineError> {
+        let kind = CommandKind::of(command).ok_or_else(unknown)?;
+        let resolver = self.registry.get(kind).ok_or_else(unknown)?;
+        let doc = self.document.as_ref().ok_or_else(no_document)?;
+        resolver.resolve(
+            &mut ResolveContext {
+                document: doc,
+                selection: &self.selection,
+                ids: &mut self.ids,
+            },
+            command,
+        )
     }
 
     /// Applies `ops` as one strict, undoable user transaction labeled

@@ -434,12 +434,26 @@ export interface ToolStore {
 }
 
 /**
+ * The rotation cursor (SPEC-EDT-002 FR-28), which CSS does not name: a curved double
+ * arrow, black with a white outline, hot spot in the middle; a crosshair where image
+ * cursors are not supported.
+ */
+export const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">' +
+    '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M6 15a7 7 0 0 1 12-6M18 9V4.5M18 9h-4.5M18 9a7 7 0 0 1-12 6M6 15v4.5M6 15h4.5" stroke="#fff" stroke-width="4"/>' +
+    '<path d="M6 15a7 7 0 0 1 12-6M18 9V4.5M18 9h-4.5M18 9a7 7 0 0 1-12 6M6 15v4.5M6 15h4.5" stroke="#000" stroke-width="1.75"/>' +
+    "</g></svg>",
+)}") 12 12, crosshair`;
+
+/**
  * Shows the cursor of the engine's tool in charge on `layer` (SPEC-EDT-003 FR-6); the
- * names are CSS cursor values. Returns a function that stops following it.
+ * names are CSS cursor values, except `rotate`, drawn as {@link ROTATE_CURSOR}. Returns a
+ * function that stops following it.
  */
 export function connectCursor(layer: HTMLElement, tool: ToolStore): () => void {
   const apply = (cursor: Cursor) => {
-    layer.style.cursor = cursor;
+    layer.style.cursor = cursor === "rotate" ? ROTATE_CURSOR : cursor;
   };
   apply(tool.getState().state.cursor);
   const unsubscribe = tool.subscribe((value) => {

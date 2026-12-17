@@ -23,10 +23,11 @@ use chromavel_render::OverlayList;
 
 use super::Session;
 use super::gestures::{Gesture, Gestures, Press};
+use super::registry::Resolution;
 use super::viewport::{Viewport, finite_point};
 use crate::protocol::{
-    Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, SelectMode, Severity,
-    ToolState, codes,
+    Command, Cursor, EngineError, InputEvent, Modifiers, PointerButton, PointerType, SelectMode,
+    Severity, ToolState, codes,
 };
 
 /// Hit-test tolerance of [`ToolContext::hit`], CSS px.
@@ -163,6 +164,8 @@ pub struct ToolView<'a> {
     pub viewport: &'a Viewport,
     /// Text layouts, for the bounds of text nodes.
     pub text: &'a chromavel_render::chromavel_text::Typesetter,
+    /// The session is read-only: the document cannot change.
+    pub read_only: bool,
 }
 
 /// What a tool may do: lent to [`Tool::on_input`] for one input.
@@ -234,6 +237,17 @@ impl ToolContext<'_> {
     /// Multiplies the zoom by `factor` about the canvas point `anchor`.
     pub fn zoom_about(&mut self, anchor: Point, factor: f64) {
         self.session.zoom_at(anchor, factor);
+    }
+
+    /// What the registered resolver of `command` would do, without doing it:
+    /// the ops and the IDs they create, for a tool that builds on a command
+    /// (the duplicate of SPEC-EDT-002 FR-20).
+    ///
+    /// # Errors
+    ///
+    /// The resolver's error; `session.no_document` without a document.
+    pub fn resolve(&mut self, command: &Command) -> Result<Resolution, EngineError> {
+        self.session.resolution(command)
     }
 
     /// Begins the tool's interaction, committing any active one.
@@ -397,6 +411,7 @@ impl Session {
             selection: &self.selection,
             viewport: self.navigation.view(),
             text: &self.typesetter,
+            read_only: self.config.read_only,
         }
     }
 

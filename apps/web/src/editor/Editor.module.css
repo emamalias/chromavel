@@ -86,6 +86,8 @@
   .toolsPending {
     display: flex;
     flex-direction: column;
+    /* The toolbar's gap, so that the placeholder has the rail's height. */
+    gap: var(--space-2);
     visibility: hidden;
   }
 

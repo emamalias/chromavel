@@ -1,12 +1,17 @@
-//! Replay of the recorded input (SPEC-EDT-003 FR-23, T-8).
+//! Replay of recorded input (SPEC-EDT-003 FR-23, T-8; SPEC-EDT-002 T-9).
 //!
-//! `recorded.json` holds `messages`, the bridge messages of a session from
-//! `init` on (commands and `input` with their times), and `expect`, the states
-//! of the `Viewport` and `Tool` view models after them. [`replay`] sends every
-//! message, then asks for both models, and returns every reply in order; it
-//! panics if a model differs from `expect`.
+//! A recording holds `messages`, the bridge messages of a session from `init`
+//! on (commands and `input` with their times), and `expect`, the states of
+//! view models after them, keyed by the model's name in lower case
+//! (`viewport`, `tool`, `selection`). A command message may carry `bind`: the
+//! first node its outcome created is then substituted for the string
+//! `"$<bind>"` in later messages, since node IDs are random in WebAssembly.
+//! The `Selection` model is compared by its count and bounds for the same
+//! reason. [`replay_recording`] sends every message, then asks for each
+//! expected model, and returns every reply in order; it panics if a model
+//! differs from `expect`.
 //!
-//! Shared by the native test (`tests/input.rs`) and the WebAssembly one
+//! Shared by the native tests (`tests/input.rs`) and the WebAssembly ones
 //! (`chromavel-wasm/tests/input.rs`), which include this file. Each provides
 //! `send`, which delivers one message and returns every reply.
 
@@ -17,31 +22,82 @@
     reason = "test support: a failed expectation panics"
 )]
 
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 
-/// The recording.
+/// The recording of SPEC-EDT-003 T-8.
 pub const RECORDED: &str = include_str!("recorded.json");
 
-/// Sends the recording through `send`; returns every reply.
-pub fn replay(send: &mut dyn FnMut(Value) -> Vec<Value>) -> Vec<Value> {
-    let recording: Value = serde_json::from_str(RECORDED).expect("recorded.json is JSON");
+/// The selection recording of SPEC-EDT-002 T-9.
+pub const SELECTION: &str = include_str!("selection.json");
+
+/// Replaces every string `"$name"` bound in `bindings`.
+fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
+    match value {
+        Value::String(text) => {
+            if let Some(bound) = text.strip_prefix('$').and_then(|name| bindings.get(name)) {
+                *value = bound.clone();
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|item| substitute(item, bindings)),
+        Value::Object(members) => members
+            .values_mut()
+            .for_each(|member| substitute(member, bindings)),
+        _ => {}
+    }
+}
+
+/// The part of a model's state that is the same natively and in WebAssembly.
+fn comparable(model: &str, state: &Value) -> Value {
+    if model == "selection" {
+        json!({
+            "count": state["ids"].as_array().map_or(0, Vec::len),
+            "bounds": state["bounds"],
+        })
+    } else {
+        state.clone()
+    }
+}
+
+/// Sends `recording` through `send`; returns every reply.
+pub fn replay_recording(recording: &str, send: &mut dyn FnMut(Value) -> Vec<Value>) -> Vec<Value> {
+    let recording: Value = serde_json::from_str(recording).expect("the recording is JSON");
+    let mut bindings = BTreeMap::new();
     let mut replies = Vec::new();
     for message in recording["messages"].as_array().expect("`messages`") {
-        replies.extend(send(message.clone()));
+        let mut message = message.clone();
+        substitute(&mut message, &bindings);
+        let bind = message
+            .as_object_mut()
+            .and_then(|members| members.remove("bind"));
+        let answer = send(message.clone());
+        if let Some(Value::String(name)) = bind {
+            let created = answer
+                .iter()
+                .find(|reply| reply["id"] == message["id"])
+                .map(|reply| reply["value"]["created"][0].clone())
+                .filter(|id| !id.is_null())
+                .unwrap_or_else(|| panic!("no node created for {name}: {answer:?}"));
+            bindings.insert(name, created);
+        }
+        replies.extend(answer);
     }
-    for (id, model) in [(1_000, "Viewport"), (1_001, "Tool")] {
+    let expect = recording["expect"].as_object().expect("`expect`");
+    for (index, (key, expected)) in (1_000_u32..).zip(expect) {
+        let mut model = key.clone();
+        model[..1].make_ascii_uppercase();
         let answer = send(json!({
-            "kind": "query", "id": id,
+            "kind": "query", "id": index,
             "query": { "type": "GetViewModel", "model": model }
         }));
         let state = answer
             .iter()
-            .find(|reply| reply["id"] == id)
-            .map(|reply| reply["value"]["patch"]["state"].clone())
+            .find(|reply| reply["id"] == index)
+            .map(|reply| comparable(key, &reply["value"]["patch"]["state"]))
             .unwrap_or_else(|| panic!("no answer for {model}: {answer:?}"));
-        let key = model.to_lowercase();
         assert!(
-            same(&state, &recording["expect"][&key]),
+            same(&state, expected),
             "the {model} view model after the recording: {state}"
         );
         replies.extend(answer);

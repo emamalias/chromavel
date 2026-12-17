@@ -1,0 +1,324 @@
+{
+  "description": "SPEC-EDT-002 T-9: a marquee, Group, a click on the background, a click and a double-click into the group, Tab, Escape and a Shift-click, through the bridge, with the select tool.",
+  "messages": [
+    {
+      "kind": "init",
+      "protocol": 1,
+      "config": {}
+    },
+    {
+      "kind": "command",
+      "id": 1,
+      "bind": "artboard",
+      "command": {
+        "type": "NewDocument",
+        "name": "Selection",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [1000, 1000]
+      }
+    },
+    {
+      "kind": "command",
+      "id": 2,
+      "command": {
+        "type": "SetCanvasSize",
+        "size": [800, 600],
+        "devicePixelRatio": 1,
+        "pixelSize": [800, 600]
+      }
+    },
+    {
+      "kind": "command",
+      "id": 3,
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "R1",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [100, 100],
+          "transform": [1, 0, 0, 1, 100, 100],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.4, 0.8, 1]
+          }
+        },
+        "parent": {
+          "node": "$artboard"
+        }
+      }
+    },
+    {
+      "kind": "command",
+      "id": 4,
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "R2",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [100, 100],
+          "transform": [1, 0, 0, 1, 300, 100],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.4, 0.8, 1]
+          }
+        },
+        "parent": {
+          "node": "$artboard"
+        }
+      }
+    },
+    {
+      "kind": "command",
+      "id": 5,
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "R3",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [100, 100],
+          "transform": [1, 0, 0, 1, 300, 300],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.4, 0.8, 1]
+          }
+        },
+        "parent": {
+          "node": "$artboard"
+        }
+      }
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [290, 90],
+        "pointerType": "Mouse",
+        "buttons": 0
+      },
+      "time": 1000
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [290, 90],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 1008
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [320, 170],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1016
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [360, 260],
+        "pointerType": "Mouse",
+        "buttons": 1
+      },
+      "time": 1024
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [360, 260],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 1032
+    },
+    {
+      "kind": "command",
+      "id": 6,
+      "command": {
+        "type": "Group",
+        "name": "G"
+      }
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [450, 350],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 3000
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [450, 350],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 3016
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [324, 224],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 4000
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [324, 224],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 4016
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [324, 224],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1
+      },
+      "time": 4100
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [324, 224],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0
+      },
+      "time": 4116
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "Tab",
+        "code": "Tab"
+      },
+      "time": 5000
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyUp",
+        "key": "Tab",
+        "code": "Tab"
+      },
+      "time": 5016
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyDown",
+        "key": "Escape",
+        "code": "Escape"
+      },
+      "time": 6000
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "KeyUp",
+        "key": "Escape",
+        "code": "Escape"
+      },
+      "time": 6016
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [223, 123],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 1,
+        "modifiers": {
+          "shift": true
+        }
+      },
+      "time": 7000
+    },
+    {
+      "kind": "input",
+      "event": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [223, 123],
+        "pointerType": "Mouse",
+        "button": "Primary",
+        "buttons": 0,
+        "modifiers": {
+          "shift": true
+        }
+      },
+      "time": 7016
+    }
+  ],
+  "expect": {
+    "selection": {
+      "count": 2,
+      "bounds": {
+        "x": 100,
+        "y": 100,
+        "width": 300,
+        "height": 300
+      }
+    },
+    "tool": {
+      "tools": ["chromavel.tool.select", "chromavel.tool.hand"],
+      "active": "chromavel.tool.select",
+      "current": "chromavel.tool.select",
+      "cursor": "default"
+    }
+  }
+}

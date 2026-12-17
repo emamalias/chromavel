@@ -602,3 +602,246 @@ fn t7_undo_and_redo_restore_the_selection_and_scope() {
     f.session.dispatch(Command::Redo).unwrap();
     assert_eq!(f.selection(), vec![copy]);
 }
+
+// T-5: the marquee.
+
+impl Fixture {
+    /// A drag from `from` to `to` with `modifiers`, released unless `release` is false.
+    fn drag(&mut self, from: [f64; 2], to: [f64; 2], modifiers: Modifiers, release: bool) {
+        self.time += 1000.0;
+        self.down(from, modifiers);
+        let middle = [(from[0] + to[0]) / 2.0, (from[1] + to[1]) / 2.0];
+        self.move_to(middle, modifiers);
+        self.move_to(to, modifiers);
+        if release {
+            self.up(to, modifiers);
+        }
+    }
+}
+
+#[test]
+fn t5_marquee_intersects_contains_adds_and_goes_deep() {
+    let mut f = fixture();
+    let none = Modifiers::default();
+    f.drag([50.0, 50.0], [220.0, 220.0], none, true);
+    assert_eq!(f.selection(), vec![f.r1], "intersect");
+    f.drag([50.0, 50.0], [190.0, 190.0], mods(false, true, false), true);
+    assert!(f.selection().is_empty(), "Alt: r1 is not inside");
+    f.drag([50.0, 50.0], [210.0, 210.0], mods(false, true, false), true);
+    assert_eq!(f.selection(), vec![f.r1], "Alt: inside");
+    f.select(&[f.g]);
+    f.drag([50.0, 50.0], [220.0, 220.0], mods(true, false, false), true);
+    assert_eq!(f.selection(), vec![f.r1, f.g], "Shift adds");
+    f.drag([280.0, 280.0], [420.0, 420.0], none, true);
+    assert_eq!(f.selection(), vec![f.g], "top level");
+    f.drag(
+        [280.0, 280.0],
+        [420.0, 420.0],
+        mods(false, false, true),
+        true,
+    );
+    assert_eq!(f.selection(), vec![f.r3], "Mod: deepest");
+    f.select(&[]);
+    f.drag([1100.0, -50.0], [-50.0, 1100.0], none, true);
+    assert_eq!(
+        f.selection(),
+        vec![f.r1, f.g],
+        "never artboards, hidden or locked nodes"
+    );
+}
+
+#[test]
+fn t5_marquee_keeps_the_scope() {
+    let mut f = fixture();
+    f.select(&[f.r3]);
+    f.drag([440.0, 250.0], [600.0, 450.0], Modifiers::default(), true);
+    assert_eq!(
+        f.selection(),
+        vec![f.r4],
+        "only h's children are candidates"
+    );
+}
+
+#[test]
+fn t5_escape_and_pointer_cancel_restore_the_selection_at_the_press() {
+    let mut f = fixture();
+    f.select(&[f.g]);
+    f.drag([50.0, 50.0], [220.0, 220.0], Modifiers::default(), false);
+    assert_eq!(f.selection(), vec![f.r1], "live while dragging");
+    f.key("Escape", false);
+    assert_eq!(f.selection(), vec![f.g]);
+    f.up([220.0, 220.0], Modifiers::default());
+    assert_eq!(
+        f.selection(),
+        vec![f.g],
+        "the rest of the gesture is ignored"
+    );
+    f.drag([50.0, 50.0], [220.0, 220.0], Modifiers::default(), false);
+    f.session
+        .handle_input(InputEvent::PointerCancel { pointer_id: 1 });
+    assert_eq!(f.selection(), vec![f.g]);
+    assert!(
+        f.session.overlay().items.iter().all(|item| !matches!(
+            item,
+            chromavel_render::OverlayItem::Rect { fill: Some(_), .. }
+        )),
+        "no marquee left"
+    );
+}
+
+// T-8: the overlay.
+
+fn lines(session: &Session) -> Vec<(Point, Point)> {
+    session
+        .overlay()
+        .items
+        .iter()
+        .filter_map(|item| match *item {
+            chromavel_render::OverlayItem::Line { from, to, .. } => Some((from, to)),
+            chromavel_render::OverlayItem::Rect { .. } => None,
+        })
+        .collect()
+}
+
+fn rects(session: &Session) -> Vec<chromavel_core::Rect> {
+    session
+        .overlay()
+        .items
+        .iter()
+        .filter_map(|item| match *item {
+            chromavel_render::OverlayItem::Rect { rect, .. } => Some(rect),
+            chromavel_render::OverlayItem::Line { .. } => None,
+        })
+        .collect()
+}
+
+fn square(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(Point, Point)> {
+    let corners = [
+        Point::new(x0, y0),
+        Point::new(x1, y0),
+        Point::new(x1, y1),
+        Point::new(x0, y1),
+    ];
+    (0..4).map(|i| (corners[i], corners[(i + 1) % 4])).collect()
+}
+
+#[test]
+fn t8_outlines_follow_zoom_pan_and_rotation() {
+    let mut f = fixture();
+    f.select(&[f.r1]);
+    assert_eq!(lines(&f.session), square(100.0, 100.0, 200.0, 200.0));
+    assert!(rects(&f.session).is_empty(), "no bounding box for one node");
+    f.session
+        .set_viewport(Viewport::new(Point::new(50.0, 0.0), 2.0));
+    f.session.publish(false);
+    assert_eq!(lines(&f.session), square(100.0, 200.0, 300.0, 400.0));
+    f.session.set_viewport(Viewport::new(Point::ORIGIN, 1.0));
+    // A node turned by 90° about its origin at (700, 500): its box runs left.
+    let artboard = f.artboard;
+    let turned = f
+        .session
+        .dispatch(Command::InsertNode {
+            node: NewNode {
+                name: "Turned".to_owned(),
+                transform: [0.0, 1.0, -1.0, 0.0, 700.0, 500.0],
+                opacity: 1.0,
+                blend_mode: BlendMode::Normal,
+                visible: true,
+                locked: false,
+                kind: NodeKind::Shape(ShapeData::new(
+                    ShapeGeometry::Rectangle {
+                        corner_radii: [0.0; 4],
+                    },
+                    Size::new(100.0, 50.0),
+                )),
+                extensions: ExtensionMap::new(),
+            },
+            parent: ParentRef::Node(artboard),
+            index: None,
+        })
+        .unwrap()
+        .created[0];
+    f.select(&[turned]);
+    let expected = [
+        (Point::new(700.0, 500.0), Point::new(700.0, 600.0)),
+        (Point::new(700.0, 600.0), Point::new(650.0, 600.0)),
+        (Point::new(650.0, 600.0), Point::new(650.0, 500.0)),
+        (Point::new(650.0, 500.0), Point::new(700.0, 500.0)),
+    ];
+    let actual = lines(&f.session);
+    assert_eq!(actual.len(), 4);
+    for (a, e) in actual.iter().zip(expected) {
+        assert!(
+            (a.0 - e.0).hypot() < 1e-9 && (a.1 - e.1).hypot() < 1e-9,
+            "{a:?} vs {e:?}"
+        );
+    }
+}
+
+#[test]
+fn t8_multi_selection_box_hover_and_marquee() {
+    let mut f = fixture();
+    f.select(&[f.r1, f.g]);
+    assert_eq!(lines(&f.session).len(), 8, "an outline each");
+    assert_eq!(
+        rects(&f.session),
+        vec![chromavel_core::Rect::new(100.0, 100.0, 550.0, 400.0)],
+        "and the bounding box"
+    );
+    f.select(&[]);
+    f.session.handle_input(InputEvent::PointerMove {
+        pointer_id: 1,
+        position: [150.0, 150.0],
+        buttons: 0,
+        modifiers: Modifiers::default(),
+        pointer_type: PointerType::Mouse,
+        pressure: None,
+        coalesced: Vec::new(),
+    });
+    assert_eq!(
+        lines(&f.session),
+        square(100.0, 100.0, 200.0, 200.0),
+        "hover"
+    );
+    f.select(&[f.r1]);
+    assert_eq!(
+        lines(&f.session).len(),
+        4,
+        "no hover outline on a selected node"
+    );
+    f.session
+        .handle_input(InputEvent::PointerLeave { pointer_id: 1 });
+    f.select(&[]);
+    assert!(
+        f.session.overlay().items.is_empty(),
+        "leaving ends the hover"
+    );
+    f.drag([50.0, 50.0], [80.0, 90.0], Modifiers::default(), false);
+    assert_eq!(
+        rects(&f.session),
+        vec![chromavel_core::Rect::new(50.0, 50.0, 80.0, 90.0)],
+        "the marquee"
+    );
+    f.up([80.0, 90.0], Modifiers::default());
+    assert!(rects(&f.session).is_empty());
+}
+
+#[test]
+fn t8_above_the_limit_only_the_bounding_box_is_drawn() {
+    let mut f = fixture();
+    let artboard = f.artboard;
+    for index in 0..super::super::tools::OUTLINE_LIMIT {
+        let x = f64::from(u32::try_from(index % 20).unwrap()) * 10.0;
+        rect(
+            &mut f.session,
+            ParentRef::Node(artboard),
+            "Many",
+            [x, 600.0],
+            (true, false),
+        );
+    }
+    f.session.dispatch(Command::SelectAll).unwrap();
+    assert!(f.selection().len() > super::super::tools::OUTLINE_LIMIT);
+    assert!(lines(&f.session).is_empty());
+    assert_eq!(rects(&f.session).len(), 1);
+}

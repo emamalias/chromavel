@@ -15,7 +15,7 @@ use serde_json::Value;
 
 fn run() -> Vec<Value> {
     let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
-    replay::replay(&mut |message: Value| {
+    replay::replay_recording(replay::RECORDED, &mut |message: Value| {
         let message: ToEngine = serde_json::from_value(message).unwrap();
         bridge
             .handle(message)
@@ -31,6 +31,28 @@ fn t8_recorded_input_replays_identically() {
     let second = run();
     assert_eq!(first, second);
     // The recording reached the engine: no notice of malformed input.
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}
+
+/// SPEC-EDT-002 T-9: the selection recording replays identically, natively.
+#[test]
+fn t9_recorded_selection_replays_identically() {
+    let replay_selection = || {
+        let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+        replay::replay_recording(replay::SELECTION, &mut |message: Value| {
+            let message: ToEngine = serde_json::from_value(message).unwrap();
+            bridge
+                .handle(message)
+                .into_iter()
+                .map(|reply| serde_json::to_value(reply).unwrap())
+                .collect()
+        })
+    };
+    let first = replay_selection();
+    assert_eq!(first, replay_selection());
     assert!(
         !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
         "a notice was sent: {first:?}"

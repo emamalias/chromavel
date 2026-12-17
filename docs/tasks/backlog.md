@@ -112,6 +112,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 | ID | Task | Completed |
 | --- | --- | --- |
 | T-0190 | Editor visual redesign in the arrangement of common design editors: palette and tokens, plum header with the mark, category rail, Layers flyout, Properties card, bottom bar, start screen; SPEC-EDT-010 FR-8 and FR-10 revised; `apps/web/DESIGN.md` | 2026-12-17 |
+| T-0179 | SPEC-EDT-003 step 5: `OverlayList` and the overlay pass in `chromavel-render` (swatch quads in the root layer of screen frames, never exported), `Tool::overlay` and the session's overlay plumbing; T-9 on the software adapter at ratios 1 and 2 | 2026-12-17 |
 | T-0178 | SPEC-EDT-003 steps 1 – 4: pointer, key and `Blur` input; `SetTool` and the `Tool` view model with its client store; the gesture recognizer; the `Tool` trait, registry, `ToolContext` and tool-owned interactions; Escape, cancelled pointers and interruptions; the hand tool with Space and middle-button triggers; `input` steps and `script::gestures`; the recorded input replayed natively and in WebAssembly (T-8); 0.09 ms per event on 1,000 nodes (T-10) | 2026-12-17 |
 | T-0060 | SPEC-EDT-003 (tool system and input pipeline) written, completed and approved under the maintainer's standing instruction of 2026-12-16, with the text-input proxy approach for OQ-23; T-0071 split into T-0178 – T-0180 | 2026-12-17 |
 | T-0071 | Split into T-0178 – T-0180 (SPEC-EDT-003 §13) | 2026-12-17 |

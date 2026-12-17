@@ -646,3 +646,113 @@ fn perf_1000_rectangles_composite_in_under_4_ms() {
         assert!(mean_ms < 4.0, "{mean_ms:.2} ms");
     }
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_lands_on_device_pixels_and_is_never_exported() {
+    // SPEC-EDT-003 T-9 (FR-20, TR-3, TR-4).
+    use crate::{ExportArea, OverlayItem, OverlayList};
+    const BLUE: Color = Color::new(0.0, 0.0, 1.0, 1.0);
+    let half_green = Color::from_rgba8(0, 255, 0, 128);
+    let mut builder = Builder::new();
+    let artboard = builder.artboard(64.0);
+    let overlay = OverlayList {
+        items: vec![
+            OverlayItem::Rect {
+                rect: Rect::new(2.2, 2.6, 12.4, 10.5),
+                fill: None,
+                stroke: Some(BLUE),
+            },
+            OverlayItem::Line {
+                from: Point::new(20.0, 30.7),
+                to: Point::new(30.0, 30.7),
+                color: RED,
+            },
+            OverlayItem::Line {
+                from: Point::new(40.5, 4.0),
+                to: Point::new(40.5, 12.0),
+                color: RED,
+            },
+            OverlayItem::Rect {
+                rect: Rect::new(4.0, 40.0, 8.0, 44.0),
+                fill: Some(half_green),
+                stroke: None,
+            },
+        ],
+    };
+    for (ratio, size) in [(1.0, 64), (2.0, 128)] {
+        let mut renderer = renderer();
+        renderer.resize(size, size, ratio);
+        let productions = counting(&mut renderer);
+        let request = screen(&builder, Point::ORIGIN);
+        assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Complete);
+        let produced = productions.load(Ordering::Relaxed);
+        renderer.set_overlay(overlay.clone());
+        assert!(renderer.needs_frame(), "a new overlay redraws");
+        assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Complete);
+        assert_eq!(
+            productions.load(Ordering::Relaxed),
+            produced,
+            "without producing content"
+        );
+        // The same overlay again changes nothing.
+        renderer.set_overlay(overlay.clone());
+        assert_eq!(renderer.render(&request).unwrap(), FrameOutcome::Skipped);
+
+        let image = render(&mut renderer, &builder);
+        let px = |x: f64, y: f64| {
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            pixel(&image, (x * ratio) as u32, (y * ratio) as u32)
+        };
+        let white = [255, 255, 255, 255];
+        let (blue, red) = ([0, 0, 255, 255], [255, 0, 0, 255]);
+        // The rectangle's border: edges rounded to device pixels, 1 device pixel wide.
+        let (x0, y0) = ((2.2 * ratio).round(), (2.6 * ratio).round());
+        let (x1, y1) = ((12.4 * ratio).round(), (10.5 * ratio).round());
+        let at = |x: f64, y: f64| {
+            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            pixel(&image, x as u32, y as u32)
+        };
+        assert_eq!(at(x0, y0), blue);
+        assert_eq!(at(x1 - 1.0, y1 - 1.0), blue);
+        assert_eq!(at(x0 - 1.0, y0), white);
+        assert_eq!(at(x0, y0 - 1.0), white);
+        assert_eq!(at(x1, y1 - 1.0), white);
+        assert_eq!(at(x0 + 1.0, y0 + 1.0), white, "hollow");
+        // The horizontal line covers row ⌊30.7 × ratio⌋ only.
+        let row = (30.7 * ratio).floor();
+        assert_eq!(at(25.0 * ratio, row), red);
+        assert_eq!(at(25.0 * ratio, row - 1.0), white);
+        assert_eq!(at(25.0 * ratio, row + 1.0), white);
+        assert_eq!(at(20.0 * ratio - 1.0, row), white);
+        // The vertical line covers column ⌊40.5 × ratio⌋ only.
+        let column = (40.5 * ratio).floor();
+        assert_eq!(at(column, 8.0 * ratio), red);
+        assert_eq!(at(column - 1.0, 8.0 * ratio), white);
+        assert_eq!(at(column + 1.0, 8.0 * ratio), white);
+        // A translucent fill blends with the document by its alpha only.
+        let blended = px(6.0, 42.0);
+        assert_eq!(blended[1], 255);
+        for channel in [blended[0], blended[2]] {
+            assert!((126..=128).contains(&channel), "{blended:?}");
+        }
+
+        // Export mode draws none of it.
+        let export = renderer
+            .render_to_image(&RenderRequest {
+                document: &builder.document,
+                page: builder.page,
+                text: &builder.text,
+                mode: RenderMode::Export {
+                    area: ExportArea::Artboard(artboard),
+                    scale: 1.0,
+                    background: None,
+                },
+            })
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert_eq!(pixel(&export, 2, 3), white);
+        assert_eq!(pixel(&export, 25, 30), white);
+    }
+}

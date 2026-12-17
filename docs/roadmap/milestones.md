@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-17 | M3.2 | In progress: the overlay pass (T-0179): tools draw rectangles and lines over the document at device-pixel precision, never exported, and an overlay change redraws without new content. |
 | 2026-12-17 | M3.2 | In progress: the engine's tool system (T-0178): input reaches registered tools through the gesture recognizer; Escape and cancelled pointers restore the document; the hand tool pans with Space and the middle button; recorded input replays identically natively and in WebAssembly; 0.09 ms per event on 1,000 nodes. |
 | 2026-12-17 | M3.2 | Spec ready: SPEC-EDT-003 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0060): gestures recognized in the engine (4 px threshold, 8 px for touch, click series); tools registered as instances with temporary triggers (Space, middle button); Escape and cancelled pointers revert in the session; the hand tool replaces the host's pan drag; the cursor in a `Tool` view model; overlay rectangles and lines on the quad pipeline; input scripts; the text-input proxy approach for OQ-23; checklist mapped to T-0178 – T-0180. |
 | 2026-12-17 | M3.1 | Done: golden scenes at 37% and 333% (T-0175); every acceptance criterion verified. The compositor's browser goldens through the session and the removal of the rendering spike and its harness moved to T-0177 (TD-24, TD-35, TD-37, TD-42). |

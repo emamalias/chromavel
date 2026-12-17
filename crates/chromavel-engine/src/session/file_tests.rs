@@ -118,7 +118,7 @@ fn load_replaces_the_document_clears_history_and_reports() {
         .iter()
         .find_map(|event| match event {
             EngineEvent::Notice { notice } => Some(notice),
-            EngineEvent::ViewModel { .. } => None,
+            EngineEvent::ViewModel { .. } | EngineEvent::FrameStats { .. } => None,
         })
         .unwrap();
     assert_eq!(notice.code, codes::FORMAT_LOAD_REPORT);

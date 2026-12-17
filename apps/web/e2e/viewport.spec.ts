@@ -108,13 +108,14 @@ test("t8 a pixel-ratio change keeps the center and doubles the backing size", as
   expectClose(center(after), center(before));
 });
 
-test("the engine draws the artboard on the theme's pasteboard", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  // Without graphics in a worker (Firefox on CI's runners; Playwright's Linux WebKit, which
-  // has WebGL2 only on the main thread) no renderer can be created (TD-29). The renderer runs
-  // in the engine worker, so the probe does too. The fixture's stand-in `navigator.gpu` has
-  // no `requestAdapter`.
-  const graphics = await page.evaluate(async () => {
+/**
+ * Without graphics in a worker (Firefox on CI's runners; Playwright's Linux WebKit, which
+ * has WebGL2 only on the main thread) no renderer can be created (TD-29). The renderer runs
+ * in the engine worker, so the probe does too. The fixture's stand-in `navigator.gpu` has
+ * no `requestAdapter`.
+ */
+async function workerGraphics(page: Page): Promise<boolean> {
+  return page.evaluate(async () => {
     const probe = `postMessage(typeof navigator.gpu?.requestAdapter === "function" ||
       new OffscreenCanvas(1, 1).getContext("webgl2") !== null)`;
     const url = URL.createObjectURL(new Blob([probe], { type: "text/javascript" }));
@@ -133,6 +134,11 @@ test("the engine draws the artboard on the theme's pasteboard", async ({ page })
       URL.revokeObjectURL(url);
     }
   });
+}
+
+test("the engine draws the artboard on the theme's pasteboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const graphics = await workerGraphics(page);
   test.skip(!graphics, "no WebGPU or WebGL2");
   await openEditor(page);
   const host = page.getByRole("main", { name: "Canvas" });
@@ -349,4 +355,62 @@ test("t11 the canvas is a described application and the zoom control works by ke
   // Opened from the keyboard, the menu focuses its first item, "Zoom in".
   await page.keyboard.press("Enter");
   await zoomBecomes(page, 2 / 3);
+});
+
+test("t10 input latency while panning", async ({ page }, testInfo) => {
+  // OQ-04: from an input event to the frame that draws it, on the host clock shared by the
+  // window and the worker; the display shows that frame at the next vertical blank, so the
+  // report adds one refresh interval. The engine reports it in debug sessions (FrameStats).
+  await page.setViewportSize({ width: 1280, height: 800 });
+  test.skip(!(await workerGraphics(page)), "no WebGPU or WebGL2 in a worker");
+  await openEditor(page);
+  const box = await page.getByRole("main", { name: "Canvas" }).boundingBox();
+  if (box === null) throw new Error("no canvas host");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const take = () => page.evaluate(() => window.chromavelTestHooks?.takeFrameStats() ?? []);
+  await expect.poll(async () => (await take()).length).toBeGreaterThan(0);
+  await take();
+
+  for (let step = 0; step < 120; step++) {
+    // Down and back up, so the artboard stays in view and every event moves it.
+    await page.mouse.wheel(0, step % 40 < 20 ? 8 : -8);
+    await page.waitForTimeout(8);
+  }
+  await page.waitForTimeout(250);
+  const stats = await take();
+  const latencies = stats
+    .flatMap((frame) => (frame.latencyMs === undefined ? [] : [frame.latencyMs]))
+    .sort((a, b) => a - b);
+  expect(latencies.length).toBeGreaterThan(20);
+  const percentile = (share: number) =>
+    latencies[Math.min(latencies.length - 1, Math.floor(share * latencies.length))] ?? NaN;
+  const refreshMs = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const times: number[] = [];
+        const tick = (time: number) => {
+          times.push(time);
+          if (times.length < 31) requestAnimationFrame(tick);
+          else resolve(((times.at(-1) ?? 0) - (times[0] ?? 0)) / 30);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  const report = {
+    browser: testInfo.project.name,
+    frames: stats.length,
+    timedFrames: latencies.length,
+    medianMs: percentile(0.5),
+    p95Ms: percentile(0.95),
+    maxMs: latencies.at(-1),
+    refreshMs,
+  };
+  console.log(
+    `${report.browser}: input to frame median ${report.medianMs.toFixed(1)} ms, p95 ${report.p95Ms.toFixed(1)} ms, max ${String(report.maxMs?.toFixed(1))} ms over ${String(report.timedFrames)} frames; with one refresh (${refreshMs.toFixed(1)} ms) p95 ${(report.p95Ms + refreshMs).toFixed(1)} ms (NFR-02: 50 ms)`,
+  );
+  await testInfo.attach("latency.json", {
+    body: JSON.stringify(report),
+    contentType: "application/json",
+  });
+  expect(report.p95Ms + refreshMs).toBeLessThanOrEqual(50);
 });

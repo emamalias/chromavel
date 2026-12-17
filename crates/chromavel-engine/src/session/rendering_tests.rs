@@ -18,7 +18,7 @@ use chromavel_render::{
 };
 
 use super::*;
-use crate::protocol::NewNode;
+use crate::protocol::{DrawnFrame, InputEvent, NewNode};
 
 /// A sequential host that counts frame requests.
 #[derive(Debug)]
@@ -442,4 +442,127 @@ fn canvas_size_and_pasteboard_reach_the_renderer() {
     session.attach_renderer(renderer());
     assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
     assert_eq!(pasteboard_pixel(&mut session), ([0, 0, 255, 255], (80, 40)));
+}
+
+/// A sequential host with a clock the test sets.
+#[derive(Debug)]
+struct ClockHost {
+    ids: SequentialHost,
+    now: Rc<Cell<f64>>,
+}
+
+impl Host for ClockHost {
+    fn random_u128(&mut self) -> u128 {
+        self.ids.random_u128()
+    }
+
+    fn now_ms(&self) -> Option<f64> {
+        Some(self.now.get())
+    }
+}
+
+fn frame_stats(events: Vec<EngineEvent>) -> Vec<EngineEvent> {
+    events
+        .into_iter()
+        .filter(|event| matches!(event, EngineEvent::FrameStats { .. }))
+        .collect()
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn t10_debug_sessions_report_the_latency_of_drawn_input() {
+    // SPEC-EDT-001 section 6 (T-0023): after a drawn frame, a debug session
+    // reports the time from the oldest input it drew to the frame; skipped
+    // frames and sessions without `debug` report nothing.
+    let now = Rc::new(Cell::new(1_000.0));
+    let config = SessionConfig {
+        debug: true,
+        ..SessionConfig::default()
+    };
+    let mut session = Session::new(
+        config,
+        Box::new(ClockHost {
+            ids: SequentialHost::new(),
+            now: Rc::clone(&now),
+        }),
+    );
+    session
+        .dispatch(Command::NewDocument {
+            name: "Poster".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [64.0, 64.0],
+            background: None,
+        })
+        .unwrap();
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [64.0, 64.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [64, 64],
+        })
+        .unwrap();
+    session.attach_renderer(renderer());
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    let first = frame_stats(session.drain_events());
+    assert!(
+        matches!(
+            first.as_slice(),
+            [EngineEvent::FrameStats {
+                outcome: DrawnFrame::Complete,
+                latency_ms: None,
+                draw_calls: 1..,
+                ..
+            }]
+        ),
+        "a frame without input has no latency: {first:?}"
+    );
+
+    // Two pans before one frame: the latency counts from the older.
+    session.handle_input_at(InputEvent::Pan { delta: [4.0, 0.0] }, Some(990.0));
+    session.handle_input_at(InputEvent::Pan { delta: [4.0, 0.0] }, Some(995.0));
+    now.set(1_012.5);
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    let stats = frame_stats(session.drain_events());
+    assert!(
+        matches!(
+            stats.as_slice(),
+            [EngineEvent::FrameStats { latency_ms: Some(latency), .. }] if (*latency - 22.5).abs() < 1e-9
+        ),
+        "{stats:?}"
+    );
+
+    // An idle frame is skipped and reports nothing; the input it consumed is gone.
+    session.handle_input_at(InputEvent::Pan { delta: [0.0, 0.0] }, Some(1_013.0));
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Skipped)));
+    assert!(frame_stats(session.drain_events()).is_empty());
+    session.handle_input(InputEvent::Pan { delta: [4.0, 0.0] });
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    assert!(matches!(
+        frame_stats(session.drain_events()).as_slice(),
+        [EngineEvent::FrameStats {
+            latency_ms: None,
+            ..
+        }]
+    ));
+
+    // Without `debug`, no statistics.
+    let (mut plain, _, _) = session_with_input();
+    assert!(frame_stats(plain.drain_events()).is_empty());
+}
+
+/// A session without `debug` that drew a frame after a timed input.
+fn session_with_input() -> (Session, Rc<Cell<u32>>, NodeId) {
+    let (mut session, frames, artboard) = session();
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [64.0, 64.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [64, 64],
+        })
+        .unwrap();
+    session.attach_renderer(renderer());
+    session.handle_input_at(InputEvent::Pan { delta: [4.0, 0.0] }, Some(1.0));
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    (session, frames, artboard)
 }

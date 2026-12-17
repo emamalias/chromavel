@@ -56,7 +56,11 @@ function receivedDetail(message: FromEngine): [number | null, string | null] {
     case "event":
       return [
         null,
-        message.event.type === "ViewModel" ? message.event.patch.model : message.event.notice.code,
+        message.event.type === "ViewModel"
+          ? message.event.patch.model
+          : message.event.type === "Notice"
+            ? message.event.notice.code
+            : `frame ${String(message.event.frame)}`,
       ];
     case "fatal":
       return [null, message.error.code];

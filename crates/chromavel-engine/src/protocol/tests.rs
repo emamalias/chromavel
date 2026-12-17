@@ -82,6 +82,30 @@ fn t1_to_engine_variants_round_trip() {
         json!({ "kind": "query", "id": 4, "query": { "type": "GetEngineInfo" } }),
     );
     round_trip(&ToEngine::Dispose, json!({ "kind": "dispose" }));
+    // SPEC-EDT-001 section 6: an input's time is optional.
+    round_trip(
+        &ToEngine::Input {
+            event: InputEvent::Pan { delta: [1.0, 2.0] },
+            time: Some(1_234.5),
+        },
+        json!({ "kind": "input", "event": { "type": "Pan", "delta": [1.0, 2.0] }, "time": 1_234.5 }),
+    );
+    round_trip(
+        &ToEngine::Input {
+            event: InputEvent::Pan { delta: [1.0, 2.0] },
+            time: None,
+        },
+        json!({ "kind": "input", "event": { "type": "Pan", "delta": [1.0, 2.0] } }),
+    );
+    round_trip(
+        &EngineEvent::FrameStats {
+            frame: 7,
+            outcome: DrawnFrame::Refining,
+            latency_ms: Some(16.5),
+            draw_calls: 3,
+        },
+        json!({ "type": "FrameStats", "frame": 7, "outcome": "Refining", "latencyMs": 16.5, "drawCalls": 3 }),
+    );
 }
 
 fn new_document(background: Option<Paint>) -> Command {

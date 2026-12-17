@@ -7,6 +7,7 @@ import {
   createViewModelStores,
   type DocumentInfo,
   type EngineClient,
+  type EngineEvent,
   type HistoryState,
   type HostReply,
   type JobHost,
@@ -29,6 +30,8 @@ export interface StoreStates {
   DocumentInfo: DocumentInfo | null;
 }
 
+export type FrameStats = Extract<EngineEvent, { type: "FrameStats" }>;
+
 /** A full `LayerTree` snapshot, timed in its two halves (TR-3). */
 export interface SnapshotTiming {
   rows: number;
@@ -44,6 +47,8 @@ export interface TestHooks {
   stores(): StoreStates;
   /** The `ViewModel` patches received since the last call. */
   takePatches(): ViewModelPatch[];
+  /** The `FrameStats` events received since the last call (SPEC-EDT-001 T-10). */
+  takeFrameStats(): FrameStats[];
   /** The viewport store (SPEC-EDT-001). */
   viewport(): ViewportState;
   /** The canvas's device-pixel size last sent to the engine; `null` before (T-8). */
@@ -97,6 +102,10 @@ export function installTestHooks(client: EngineClient, jobs: JobHost | null): vo
       client.on("ViewModel", (event) => {
         patches.push(event.patch);
       });
+      let frames: FrameStats[] = [];
+      client.on("FrameStats", (event) => {
+        frames.push(event);
+      });
       const stores = client.viewModels;
       window.chromavelTestHooks = {
         query: (query) => client.query(query),
@@ -112,6 +121,11 @@ export function installTestHooks(client: EngineClient, jobs: JobHost | null): vo
         takePatches: () => {
           const taken = patches;
           patches = [];
+          return taken;
+        },
+        takeFrameStats: () => {
+          const taken = frames;
+          frames = [];
           return taken;
         },
         assets: {

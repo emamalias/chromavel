@@ -521,6 +521,15 @@ impl Session {
     /// An `input` message (SPEC-EDT-001 FR-4, FR-5). Ignored without a
     /// document; a malformed event is reported as a notice.
     pub fn handle_input(&mut self, event: InputEvent) {
+        self.handle_input_at(event, None);
+    }
+
+    /// [`Self::handle_input`] for an event at `time` on the host clock: the
+    /// next drawn frame reports its latency in debug sessions (section 6).
+    pub fn handle_input_at(&mut self, event: InputEvent, time: Option<f64>) {
+        if let Some(time) = time.filter(|time| time.is_finite()) {
+            self.renderer.input_at(time);
+        }
         if let Err(error) = self.interpret(event) {
             self.events
                 .push(crate::protocol::EngineEvent::Notice { notice: error });

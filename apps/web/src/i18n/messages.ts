@@ -38,6 +38,7 @@ const en = {
   "notFound.home": "Go to the start screen",
   "menu.bar": "Menus",
   "menu.file": "File",
+  "menu.edit": "Edit",
   "menu.view": "View",
   "menu.view.theme": "Theme",
   "menu.view.zoom": "Zoom",
@@ -53,6 +54,13 @@ const en = {
   "command.view.zoomIn": "Zoom in",
   "command.view.zoomOut": "Zoom out",
   "command.view.zoomTo100": "Zoom to 100%",
+  "command.edit.selectAll": "Select all",
+  "command.edit.deselectAll": "Deselect all",
+  "editor.selection.cleared": "Selection cleared",
+  "editor.selection.named":
+    "{count, plural, one {# selected: {names}} other {# selected: {names}}}",
+  "editor.selection.more":
+    "{count, plural, one {# selected: {names} and {rest} more} other {# selected: {names} and {rest} more}}",
   "command.view.fitAll": "Fit all",
   "command.view.fitSelection": "Fit selection",
   "command.view.fitArtboard": "Fit artboard",

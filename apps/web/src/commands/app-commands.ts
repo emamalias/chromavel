@@ -44,7 +44,8 @@ function hasDocument(ctx: CommandContext): boolean {
   return client?.status === "ready" && client.viewModels.documentInfo.getState().state !== null;
 }
 
-/** A command that sends `command` to the engine; a rejection is reported by the client. */
+/** A command that sends `command` to the engine while a document is open; a rejection is
+ * reported by the client. */
 function zoomCommand(
   id: CommandSpec["id"],
   titleKey: CommandSpec["titleKey"],
@@ -63,6 +64,26 @@ function zoomCommand(
     },
   };
 }
+
+/** Whether the canvas selection is not empty. */
+function hasSelection(ctx: CommandContext): boolean {
+  return (ctx.services.client?.viewModels.selection.getState().state.ids.length ?? 0) > 0;
+}
+
+/** The Edit menu's selection commands (SPEC-EDT-002 FR-13, section 8). */
+const selectionCommands: CommandSpec[] = [
+  zoomCommand("edit.selectAll", "command.edit.selectAll", [{ key: "a", mod: true }], {
+    type: "SelectAll",
+  }),
+  {
+    ...zoomCommand("edit.deselectAll", "command.edit.deselectAll", [], {
+      type: "Select",
+      ids: [],
+      mode: "Replace",
+    }),
+    isEnabled: (ctx) => hasDocument(ctx) && hasSelection(ctx),
+  },
+];
 
 /** The zoom commands (SPEC-EDT-001 FR-6). Browsers reserve Mod + digits, so fits use Shift. */
 const zoomCommands: CommandSpec[] = [
@@ -201,13 +222,19 @@ const commands: CommandSpec[] = [
 ];
 
 export function registerAppCommands(registry: CommandRegistry) {
-  for (const spec of [...commands, ...zoomCommands, ...Object.values(toolCommands)]) {
+  for (const spec of [
+    ...commands,
+    ...selectionCommands,
+    ...zoomCommands,
+    ...Object.values(toolCommands),
+  ]) {
     registry.registerCommand(spec);
   }
 }
 
 export const appMenus: MenuSpec[] = [
   { id: "file", titleKey: "menu.file", items: ["file.newDesign"] },
+  { id: "edit", titleKey: "menu.edit", items: ["edit.selectAll", "edit.deselectAll"] },
   {
     id: "view",
     titleKey: "menu.view",

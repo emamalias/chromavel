@@ -21,6 +21,15 @@
     background: var(--color-chrome);
   }
 
+  /* A narrow window (SPEC-EDT-010 T-13 at 512 px): tighter spacing, so that the header's
+     content fits without widening the page. */
+  @media (width < 40rem) {
+    .menuBar {
+      gap: var(--space-2);
+      padding-inline: var(--space-3) var(--space-2);
+    }
+  }
+
   .divider {
     flex: none;
     inline-size: 1px;

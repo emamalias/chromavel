@@ -75,10 +75,10 @@ flowchart LR
 - **Testing:** input-script tests for each selection gesture; nested-group cases; undo restoring selection; accessibility test of announcements.
 - **Performance:** marquee over 1,000 nodes updates at 60 fps; [NFR-04](../product/non-functional-requirements.md#interaction).
 - **Acceptance criteria:**
-  - [ ] All selection gestures behave as specified, including inside nested groups.
-  - [ ] Selection outlines follow nodes exactly during zoom and pan.
-  - [ ] Undo and redo restore the selection that existed at each step.
-  - [ ] Selection can be changed entirely by keyboard.
+  - [x] All selection gestures behave as specified, including inside nested groups. Verified 2026-12-17 (SPEC-EDT-002 T-1 – T-6, T-9, T-12).
+  - [x] Selection outlines follow nodes exactly during zoom and pan. Verified 2026-12-17 (T-8).
+  - [x] Undo and redo restore the selection that existed at each step. Verified 2026-12-17 (T-7).
+  - [x] Selection can be changed entirely by keyboard. Verified 2026-12-17 (T-6, T-13).
 - **Complexity:** Medium
 
 ## M3.4 — Transform: move, resize, rotate

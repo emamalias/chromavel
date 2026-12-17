@@ -256,6 +256,12 @@ export function connectInput(
     else if (modifier) forward = !down || !typing;
     else if (event.key === "Escape" && forwarded.size > 0) forward = true;
     else forward = event.target === layer && !event.defaultPrevented;
+    // Tab moves through the selection, and moves focus on when nothing is selected, so the
+    // canvas never traps focus (SPEC-EDT-002 FR-12).
+    if (forward && down && event.key === "Tab") {
+      if (options.selectionEmpty()) return;
+      event.preventDefault();
+    }
     if (!forward) return;
     // Holding Space must not scroll whatever has focus; Escape mid-drag belongs to the tool.
     if (down && (space || event.key === "Escape")) event.preventDefault();

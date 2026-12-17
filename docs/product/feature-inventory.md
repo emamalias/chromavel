@@ -20,8 +20,8 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ED-03 | Zoom and pan | P0 | v0.1 | M3.1 | Wheel, pinch, keyboard, fit and 100% |
 | ED-04 | Grid and rulers | P1 | v0.2 | M3.13 | |
 | ED-05 | Guides and snapping | P1 | v0.2 | M3.13 | Object, artboard and guide snapping |
-| ED-06 | Selection tools | P0 | v0.1 | M3.3 | Click, marquee, deep select |
-| ED-07 | Multi-selection | P0 | v0.1 | M3.3 | |
+| ED-06 | Selection tools | P0 | v0.1 | M3.3 | Click, marquee, deep select. Shipped in M3.3: the select tool with click, Shift, `Mod` deep select, double-click into groups, `Alt`-click select-behind, the marquee and keyboard selection; Select all and Deselect all; hover and selection outlines; announcements |
+| ED-07 | Multi-selection | P0 | v0.1 | M3.3 | Shipped in M3.3: Shift toggles, the additive marquee, the bounding box of a multi-selection; transforming it in M3.4 |
 | ED-08 | Move, resize, rotate | P0 | v0.1 | M3.4 | Includes flip and nudge |
 | ED-09 | Alignment and distribution | P0 | v0.1 | M3.9 | Distribution is included because it shares the implementation |
 | ED-10 | Undo and redo | P0 | v0.1 | M2.2 | Engine history since M2.2 (transactions, undo, redo, memory budget, interactions); the `Undo` and `Redo` commands through the session since M2.3; the menu items are T-0146 |

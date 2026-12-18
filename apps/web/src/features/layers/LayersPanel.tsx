@@ -355,6 +355,8 @@ const RowContent = memo(function RowContent({ row, selected, open, level }: RowC
       <span
         className={cx(styles.name, renaming && styles.renaming)}
         title={row.name}
+        // A layer's name is document content, not interface text.
+        translate="no"
         onDoubleClick={startRename}
       >
         {row.name}

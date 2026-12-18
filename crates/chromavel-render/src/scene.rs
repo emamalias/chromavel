@@ -467,7 +467,9 @@ impl Renderer {
     /// (FR-2): rings of one device pixel outside the outline, each fainter than the one
     /// inside it, so nothing is drawn under the artboard itself.
     fn push_shadow(&mut self, layer: usize, bounds: Rect, visible: Rect) {
-        let spread = (SHADOW_SPREAD_PX * self.size.device_pixel_ratio).round().max(1.0);
+        let spread = (SHADOW_SPREAD_PX * self.size.device_pixel_ratio)
+            .round()
+            .max(1.0);
         if !bounds.inflate(spread + 1.0, spread + 1.0).overlaps(visible) {
             return;
         }

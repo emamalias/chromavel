@@ -43,7 +43,6 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 | T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
-| T-0191 | The Chromavel wordmark drawn as outlined SVG from a bundled typeface instead of the system face (finish review of T-0190); the canvas artboard's soft shadow on the ground, drawn by the engine | build | M3.6 | [apps/web/DESIGN.md](../../apps/web/DESIGN.md) | S | T-0190 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0210 | Manual IME matrix (SPEC-TYP-002 T-17): Japanese (Mozc), Chinese (Pinyin) and Korean (Hangul) input methods on Linux in Chromium and Firefox, typed by a person; record the results in the specification | test | M3.6 follow-up | [SPEC-TYP-002](../specifications/typography/text-editing.md) T-17 | S | T-0209 | Not started |
 | T-0076 | Implement the layers panel | build | M3.7 | SPEC-EDT-005 | L (split) | T-0063, T-0195 | Not started |
@@ -104,6 +103,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0191 | The wordmark outlined from the bundled Inter (weight 600, kerned) as SVG; the artboard's soft shadow drawn by the engine in screen mode (`RendererConfig::artboard_shadow`), with the screen-mode golden references and the visual snapshot baselines regenerated | 2026-12-18 |
 | T-0209 | SPEC-TYP-002 steps 7 – 9: the text-input proxy in the canvas host (T-12); end-to-end, IME, accessibility and latency tests in three browsers (T-13 – T-16); a press that starts editing no longer leaves its tool in charge; ADR-025 accepted, OQ-23 closed; every acceptance criterion verified; SPEC-TYP-002 Implemented | 2026-12-18 |
 | T-0075 | In-canvas text editing (SPEC-TYP-002), in T-0207 – T-0209 | 2026-12-18 |
 | T-0208 | SPEC-TYP-002 steps 5 – 6: entering by double-click, `Enter`, placement of empty text (SPEC-EDT-004 FR-19 changed, KL-29 lifted) and the text tool on text; pointer caret and selection; pressing outside; the editing recording natively and in WebAssembly; typing time 0.58 ms per `TextInput` (T-7, T-10, T-11) | 2026-12-18 |

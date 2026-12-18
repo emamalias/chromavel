@@ -51,6 +51,8 @@ export function ContextMenu<T extends object>({ anchor, onClose, ...props }: Con
         isOpen
         placement="bottom start"
         offset={at === null ? 4 : 0}
+        // Opened without a menu trigger, the popover is a dialog; it takes the menu's name.
+        aria-label={props["aria-label"]}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}

@@ -40,13 +40,13 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| T-0215 | Restore CI: `gh workflow enable CI` and re-enable `enforce_admins` on `main` (`gh api -X POST repos/<owner>/chromavel/branches/main/protection/enforce_admins`); fix the timing tests that fail on the shared runners (the `chromavel-core` `perf::` t7 flake and others), so that pull requests merge on green checks again. CI was paused on 2026-12-19 at the maintainer's request to speed up the MVP | ci | M1.2 follow-up | [ci.yml](../../.github/workflows/ci.yml) | M | — | Not started |
+| T-0216 | Profile the `Select` and `SetProps` round trips with 5,000 nodes (about 22 ms in Chromium) and patch only the changed layer rows (TD-33), then hold SPEC-EDT-005 TR-1's click time and TR-3's patch time (TD-47) | build | M3.7 follow-up | [SPEC-EDT-005](../specifications/editor/layers-panel.md) TR-1, TR-3 | M | T-0214 | Not started |
 | T-0211 | Write SPEC-EDT-006 (properties panel); split from T-0063, whose SPEC-EDT-005 half is done | spec | M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
 | T-0105 | Panel resizing and remembered panel layout (deferred from M1.5, and from M3.7 by SPEC-EDT-005 open question 6) | build | M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0210 | Manual IME matrix (SPEC-TYP-002 T-17): Japanese (Mozc), Chinese (Pinyin) and Korean (Hangul) input methods on Linux in Chromium and Firefox, typed by a person; record the results in the specification | test | M3.6 follow-up | [SPEC-TYP-002](../specifications/typography/text-editing.md) T-17 | S | T-0209 | Not started |
-| T-0076 | Implement the layers panel | build | M3.7 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | L (split: T-0212 – T-0214) | T-0063, T-0195 | In progress |
-| T-0214 | SPEC-EDT-005 steps 6 – 8: `dropCommand`, pointer drag and drop and the keyboard drag mode; accessibility and 5,000-row scroll tests; acceptance criteria verified, M3.7 done (T-2, T-14 – T-17) | build | M3.7 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) §13 | L | T-0213 | Not started |
 | T-0077 | Implement the properties panel (schema-driven) | build | M3.8 | SPEC-EDT-006 | L (split) | T-0211, T-0073 | Not started |
 | T-0205 | Last-used style per creation tool (editor state): a style changed in the properties panel becomes the default for the next node of that tool (SPEC-EDT-004 open question 1) | build | M3.8 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) | S | T-0077, T-0204 | Not started |
 | T-0078 | Implement alignment and distribution | build | M3.9 | SPEC-EDT-007 | M | T-0064, T-0073 | Not started |
@@ -104,6 +104,8 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0214 | SPEC-EDT-005 steps 6 – 8: `dropCommand` with its property test; pointer drag and drop and the keyboard drag mode from the row's drag button; the accessibility and 5,000-row tests (T-2, T-14 – T-17); acceptance criteria verified, M3.7 done; TD-45 resolved, TD-46 and TD-47 added, T-0215 and T-0216 added | 2026-12-19 |
+| T-0076 | The layers panel, in T-0212 – T-0214 | 2026-12-19 |
 | T-0213 | SPEC-EDT-005 steps 4 – 5: the eleven layer commands with shortcuts, enabled rules and announcements; the Edit and Arrange menus; `ContextMenu` in `packages/ui` and the layers context menu; the action announcement on the `ui` store; the tests of the commands, the context menu and renaming, buttons and commands end to end (T-3, T-6, T-7, T-13) | 2026-12-19 |
 | T-0212 | SPEC-EDT-005 steps 1 – 3: `features/layers/tree.ts` and the expansion and renaming state in the `ui` store; the layers panel on React Aria Components' `Tree`, virtualized (5,000 rows, at most 100 row elements): rows, expansion, controlled selection with reveal, the lock and visibility buttons, renaming, the empty and read-only states; the engine and CLI tests of hidden, locked, grouping and ungrouping (T-1, T-4 – T-6, T-8 – T-12); the action announcement moved to T-0213 | 2026-12-19 |
 | T-0063 | SPEC-EDT-005 (layers panel) written and approved under the maintainer's standing instruction of 2026-12-16; the task narrowed to SPEC-EDT-005, with SPEC-EDT-006 as T-0211; T-0076 split into T-0212 – T-0214; T-0105 moved to M3.8; KL-32 added | 2026-12-19 |

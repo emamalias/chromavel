@@ -12,6 +12,7 @@ export {
   Folder,
   FolderOpen,
   Frame,
+  GripVertical,
   Hand,
   Image,
   ImagePlus,

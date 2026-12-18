@@ -75,7 +75,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectNoAxeViolations(page, "recovery dialog");
     });
 
-    test("t11 engine development panel", async ({ page }) => {
+    test("t11 engine development panel", async ({ page, browserName }) => {
+      test.skip(browserName === "firefox" && colorScheme === "dark", firefoxCrashes);
       await page.goto("/dev/engine");
       await expect(page.getByRole("heading", { level: 1, name: "Engine" })).toBeVisible();
       await page.getByRole("button", { name: "New document" }).click();

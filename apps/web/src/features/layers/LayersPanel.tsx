@@ -15,6 +15,7 @@ import {
   Folder,
   FolderOpen,
   Frame,
+  GripVertical,
   type Icon,
   Image,
   type Key,
@@ -69,9 +70,12 @@ import {
   shownRows,
   withExpanded,
 } from "./tree";
+import { useLayerDrag } from "./useLayerDrag";
 
 /** Row height in CSS pixels (section 8); the list layout and the reveal scroll use it. */
 export const ROW_HEIGHT = 32;
+/** The drop line's thickness in CSS pixels (FR-22). */
+const DROP_LINE = 2;
 
 const KIND_ICONS: Record<LayerRow["kind"], Icon> = {
   artboard: Frame,
@@ -302,16 +306,31 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
       if (element !== null) openMenu(id, element);
       return;
     }
+    // FR-25: Enter on the focused row moves focus to its drag button, which React Aria names
+    // and describes ("Press Enter to start dragging"); Enter there starts its keyboard drag
+    // mode, which only a key pressed on the button itself starts.
+    if (isPlainEnter(event) && !readOnly) {
+      const button = dragButton(id);
+      if (button === null || event.target === button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      button.focus();
+      return;
+    }
     if (event.key !== "F2" || readOnly) return;
     event.preventDefault();
     event.stopPropagation();
     ui.getState().setRenaming(id);
   };
 
+  const dragButton = (id: NodeId) =>
+    rowElement(tree.current, id)?.querySelector<HTMLElement>('[slot="drag"]') ?? null;
+
   // The rename field lies over its row but outside the tree grid, whose cells would take
   // its arrow keys (FR-18).
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const context = useMemo(() => ({ client, readOnly, overlay }), [client, readOnly, overlay]);
+  const dragAndDropHooks = useLayerDrag(client, ui, readOnly);
   if (layers.rows.length === 0) {
     return <p className={styles.empty}>{t("editor.layers.empty")}</p>;
   }
@@ -327,7 +346,10 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
         onPointerDownCapture={onPointerDownCapture}
         onContextMenu={onContextMenu}
       >
-        <Virtualizer layout={ListLayout} layoutOptions={{ rowSize: ROW_HEIGHT }}>
+        <Virtualizer
+          layout={ListLayout}
+          layoutOptions={{ rowSize: ROW_HEIGHT, dropIndicatorThickness: DROP_LINE }}
+        >
           <Tree
             ref={tree}
             aria-label={t("layers.tree")}
@@ -340,6 +362,7 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
             expandedKeys={expandedKeys}
             onExpandedChange={onExpandedChange}
             onClick={onClick}
+            dragAndDropHooks={dragAndDropHooks}
           >
             {renderItem}
           </Tree>
@@ -359,6 +382,13 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
 /** The row element of node `id` under `root`, if it is rendered. */
 function rowElement(root: Element | null, id: NodeId): HTMLElement | null {
   return root?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(id)}"]`) ?? null;
+}
+
+/** `Enter` without modifiers. */
+function isPlainEnter(event: KeyboardEvent): boolean {
+  return (
+    event.key === "Enter" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+  );
 }
 
 /** The node of the row that holds `target`, if any. */
@@ -446,6 +476,13 @@ const RowContent = memo(function RowContent({ row, selected, open, level }: RowC
         {row.name}
         {renaming && <RenameField row={row} />}
       </span>
+      {!readOnly && (
+        // FR-25: the start of the keyboard drag mode; React Aria names it. Pointer drags
+        // start anywhere on the row.
+        <Button slot="drag" className={styles.drag ?? ""}>
+          <GripVertical aria-hidden size="1em" />
+        </Button>
+      )}
       <Button
         className={cx(styles.toggle, row.locked && styles.on)}
         aria-label={t(row.locked ? "layers.unlock" : "layers.lock", { name: row.name })}

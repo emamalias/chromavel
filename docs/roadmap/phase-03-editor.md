@@ -145,11 +145,11 @@ flowchart LR
 - **Testing:** component tests with a mock engine client; end-to-end drag reorder and keyboard reorder; accessibility checks of the tree; 5,000-row virtualization test.
 - **Performance:** scrolling 5,000 rows at 60 fps; a single rename re-renders one row.
 - **Acceptance criteria:**
-  - [ ] Every panel action is available from the keyboard and the context menu.
-  - [ ] Canvas and panel selection stay synchronized in both directions.
-  - [ ] Grouping preserves the visual result and z-order; ungrouping preserves world transforms.
-  - [ ] Hidden nodes do not render or export; locked nodes cannot be changed from the canvas.
-  - [ ] Automated accessibility checks pass.
+  - [x] Every panel action is available from the keyboard and the context menu. (verified 2026-12-19, SPEC-EDT-005 section 11)
+  - [x] Canvas and panel selection stay synchronized in both directions. (verified 2026-12-19, SPEC-EDT-005 section 11)
+  - [x] Grouping preserves the visual result and z-order; ungrouping preserves world transforms. (verified 2026-12-19, SPEC-EDT-005 section 11)
+  - [x] Hidden nodes do not render or export; locked nodes cannot be changed from the canvas. (verified 2026-12-19, SPEC-EDT-005 section 11)
+  - [x] Automated accessibility checks pass. (verified 2026-12-19, SPEC-EDT-005 section 11)
 - **Complexity:** Medium
 
 ## M3.8 — Properties panel

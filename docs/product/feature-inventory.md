@@ -28,9 +28,9 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ED-11 | Clipboard operations | P0 | v0.1 | M3.10 | Internal and system clipboard for images and text |
 | ED-12 | Keyboard shortcuts | P0 | v0.1 | M3.10 | Customization is P2 |
 | ED-13 | Context menus | P0 | v0.1 | M3.10 | |
-| ED-14 | Layer management panel | P0 | v0.1 | M3.7 | |
-| ED-15 | Grouping and ungrouping | P0 | v0.1 | M3.7 | |
-| ED-16 | Locking and hiding elements | P0 | v0.1 | M3.7 | |
+| ED-14 | Layer management panel | P0 | v0.1 | M3.7 || Shipped in M3.7: the virtualized layers panel, selection both ways with reveal, renaming, the context menu, drag and drop by pointer and keyboard |
+| ED-15 | Grouping and ungrouping | P0 | v0.1 | M3.7 || Shipped in M3.7: Group and Ungroup in the panel, the menus and their shortcuts |
+| ED-16 | Locking and hiding elements | P0 | v0.1 | M3.7 || Shipped in M3.7: the lock and visibility buttons, Show/Hide and Lock/Unlock commands with shortcuts |
 | ED-17 | Pages (multi-page documents) *(added)* | P1 | v0.2 | M3.14 | Required for presentations |
 | ED-18 | Command palette *(added)* | P1 | v0.2 | M3.13 | Keyboard-first access to every action |
 
@@ -43,14 +43,14 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | LY-03 | Shape layers | P0 | v0.1 | M2.6 | Rectangle, ellipse, line, polygon, star; data and bounds since M2.1, rendered since M2.6 (engine and development routes); created from the editor with the shape tools since M3.5 |
 | LY-04 | Vector (path) layers | P1 | v0.3 | M5.2 | |
 | LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind (in the model since M2.1) |
-| LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | M2.1: group nodes with bounds from their visible children; grouping commands and the layers panel in M3.7 |
-| LY-07 | Layer ordering | P0 | v0.1 | M3.7 | |
+| LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | M2.1: group nodes with bounds from their visible children; grouping commands and the layers panel shipped in M3.7 |
+| LY-07 | Layer ordering | P0 | v0.1 | M3.7 || Shipped in M3.7: the four order commands with shortcuts, and reordering by drag and by the keyboard drag mode |
 | LY-08 | Layer properties | P0 | v0.1 | M3.8 | |
 | LY-09 | Opacity | P0 | v0.1 | M2.4 | Node opacity in the model since M2.1 |
 | LY-10 | Blending modes | P1 | v0.2 | M4.4 | The 16 separable and non-separable modes of the W3C compositing specification |
 | LY-11 | Masks | P1 | v0.3 | M5.10, M8.5 | Vector masks first, painted raster masks in Phase 8 |
 | LY-12 | Clipping | P1 | v0.3 | M5.10 | Clip groups and image-in-shape frames |
-| LY-13 | Layer duplication | P0 | v0.1 | M3.7 | |
+| LY-13 | Layer duplication | P0 | v0.1 | M3.7 || Shipped in M3.7: Duplicate in the panel, the menus and its shortcut |
 | LY-14 | Layer effects (shadows, blur) *(added)* | P1 | v0.3 | M5.7 | Shared by text effects |
 
 ## C. Photo editing (`PH`)

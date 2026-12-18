@@ -1,9 +1,9 @@
 // An editor side panel (SPEC-EDT-010 FR-9, FR-10): a complementary region with a heading
-// and, until its milestone gives it content, an empty state. When a panel closes with
+// and its content, or, until its milestone gives it content, an empty state. When a panel closes with
 // focus inside it, focus moves to the canvas host (TR-5).
 
 import { cx, Region } from "@chromavel/ui";
-import { useEffectEvent, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { RegionBoundary } from "../app/RegionBoundary";
 import styles from "./Editor.module.css";
@@ -11,12 +11,15 @@ import styles from "./Editor.module.css";
 export interface PanelProps {
   side: "left" | "right";
   title: string;
+  /** Shown when there is no content. */
   empty: string;
+  /** The panel's content, which fills the space below the heading. */
+  children?: ReactNode;
   /** Called after the panel closed while it had focus. */
   onFocusLost: () => void;
 }
 
-export function Panel({ side, title, empty, onFocusLost }: PanelProps) {
+export function Panel({ side, title, empty, children, onFocusLost }: PanelProps) {
   const ref = useRef<HTMLElement>(null);
   const focusLost = useEffectEvent(onFocusLost);
   useLayoutEffect(() => {
@@ -33,11 +36,15 @@ export function Panel({ side, title, empty, onFocusLost }: PanelProps) {
       ref={ref}
       role="complementary"
       label={title}
-      className={cx(styles.panel, side === "left" ? styles.left : styles.right)}
+      className={cx(
+        styles.panel,
+        side === "left" ? styles.left : styles.right,
+        children !== undefined && styles.filled,
+      )}
     >
       <RegionBoundary>
         <h2 className={styles.panelTitle}>{title}</h2>
-        <p className={styles.empty}>{empty}</p>
+        {children ?? <p className={styles.empty}>{empty}</p>}
       </RegionBoundary>
     </Region>
   );

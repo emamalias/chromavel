@@ -267,6 +267,23 @@ fn t4_a_bundled_family_not_yet_registered_is_wanted_not_missing() {
 }
 
 #[test]
+fn t4_a_registered_family_still_wants_its_bundled_face_in_the_requested_style() {
+    // The upright file arrived first: italic text asks for the italic file, whatever
+    // order the host answers in.
+    let mut r = registry(&["Inter-Variable.ttf"]);
+    let italic = TextData::new("Italic", TextStyle::new("Inter").with_italic(true));
+    let l = layout(&mut r, &italic);
+    assert_eq!(
+        l.wanted.iter().map(|f| f.file).collect::<Vec<_>>(),
+        ["Inter-Italic-Variable.ttf"]
+    );
+    assert!(layout(&mut r, &text("Upright")).wanted.is_empty());
+    let l = layout(&mut inter(), &italic);
+    assert!(l.wanted.is_empty());
+    assert!(l.substitutions.is_empty(), "{:?}", l.substitutions);
+}
+
+#[test]
 fn t4_uncovered_characters_are_boxes_and_want_their_bundled_fallback() {
     let mut r = inter();
     let l = layout(&mut r, &text("ab مرحبا 👋 ✓"));

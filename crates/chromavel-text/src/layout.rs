@@ -287,6 +287,14 @@ fn resolve_family(
     wanted: &mut Vec<&'static BundledFont>,
 ) -> String {
     if registry.has_family(requested) {
+        // A registered family may still lack the bundled face in the requested style
+        // (Inter's italic file after its upright one): ask for it, and lay out with the
+        // nearest face meanwhile.
+        for font in bundled_family(requested).filter(|font| font.italic == italic) {
+            if !registry.has_bundled(font.file) && !wanted.contains(&font) {
+                wanted.push(font);
+            }
+        }
         return requested.to_owned();
     }
     let mut bundled: Vec<&'static BundledFont> = bundled_family(requested).collect();

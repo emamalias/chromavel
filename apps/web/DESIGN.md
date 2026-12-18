@@ -48,6 +48,6 @@ Radii: 4 px small, 8 px controls (`--radius-m`), 12 px cards (`--radius-l`), ful
 
 The base components of `packages/ui` on React Aria Components. The rail item is `ToggleButton` with `icon` and `caption`; its caption starts its accessible name. Regions that are drawn dark in either theme pass `scheme="dark"` to `Region`. Empty states are a muted sentence under the panel heading, not boxes.
 
-## Not done yet
+## Mark, wordmark and the artboard
 
-The wordmark is set in the system face; drawing it from a bundled typeface, and a soft shadow under the artboard (drawn by the engine), are T-0191.
+The wordmark is the name outlined from the bundled Inter at weight 600, 16 px, with -0.01 em tracking, in the header's text color (`BrandMark.tsx`); the outlines keep it the same on systems without the face. The engine draws the artboard on the ground with a one-pixel outline and a soft shadow 12 CSS pixels wide that fades outward (`RendererConfig::artboard_shadow`), in screen mode only.

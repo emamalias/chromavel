@@ -31,6 +31,9 @@ pub struct RendererConfig {
     pub pasteboard: Color,
     /// One-device-pixel outline of artboards in screen mode.
     pub artboard_outline: Color,
+    /// Color of the soft shadow around artboards in screen mode, at its darkest, next to
+    /// the outline; it fades to nothing outward.
+    pub artboard_shadow: Color,
     /// Budget for cached content and pooled targets (TR-3).
     pub cache_budget_bytes: u64,
     /// Budget for asset textures with their mip chains (SPEC-AST-001 section 5); the
@@ -54,11 +57,12 @@ impl RendererConfig {
 }
 
 impl Default for RendererConfig {
-    /// The light theme's pasteboard and outline, and the default budget.
+    /// The light theme's pasteboard, outline and shadow, and the default budgets.
     fn default() -> Self {
         Self {
             pasteboard: Color::from_rgba8(0xE5, 0xE5, 0xE5, 0xFF),
             artboard_outline: Color::from_rgba8(0x00, 0x00, 0x00, 0x33),
+            artboard_shadow: Color::from_rgba8(0x00, 0x00, 0x00, 0x14),
             cache_budget_bytes: Self::DEFAULT_CACHE_BUDGET_BYTES,
             asset_budget_bytes: Self::DEFAULT_ASSET_BUDGET_BYTES,
             refine_texel_budget: Self::DEFAULT_REFINE_TEXEL_BUDGET,

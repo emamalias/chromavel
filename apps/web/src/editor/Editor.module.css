@@ -141,6 +141,13 @@
     box-shadow: var(--shadow-raised);
   }
 
+  /* A panel with content: the content fills the rest of the panel and scrolls itself. */
+  .filled {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    overflow: hidden;
+  }
+
   .panelTitle {
     margin: 0;
     font-size: var(--font-size-l);

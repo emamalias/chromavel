@@ -15,7 +15,8 @@ use std::time::{Duration, Instant};
 
 use chromavel_cli::golden::{self, Harness, Tolerance};
 use chromavel_cli::{image_file, script};
-use chromavel_engine::core::Color;
+use chromavel_engine::core::{Affine, Color, CommonPatch, NodeId, PropPatch};
+use chromavel_engine::protocol::Command;
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, Image, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
@@ -625,4 +626,196 @@ fn overlay_of_a_small_selection_hides_edge_handles() {
 fn overlay_after_resizing_a_multi_selection_with_a_rotated_member() {
     // SPEC-EDT-002 T-25, FR-23.
     check_overlay_scene("overlay-resize");
+}
+
+// SPEC-EDT-005 T-9 and T-11: the layers panel's commands against exported images. The
+// images are compared with each other, not with references.
+
+/// A white 200 × 200 artboard holding, back to front: a red square, a rotated green
+/// square, a blue and a yellow square overlapping it.
+const LAYERS_SCRIPT: &str = r#"{
+  "steps": [
+    { "command": { "type": "NewDocument", "name": "Layers", "pageName": "Page 1",
+        "artboardName": "Artboard", "artboardSize": [200, 200],
+        "background": { "type": "solid", "color": [1, 1, 1, 1] } }, "bind": ["artboard"] },
+    { "command": { "type": "InsertNode", "parent": { "node": "@artboard" }, "node": {
+        "name": "Red", "kind": "shape", "geometry": { "type": "rectangle", "corner_radii": [0, 0, 0, 0] },
+        "size": [80, 80], "fill": { "type": "solid", "color": [0.9, 0.15, 0.1, 1] },
+        "transform": [1, 0, 0, 1, 10, 10] } } },
+    { "command": { "type": "InsertNode", "parent": { "node": "@artboard" }, "node": {
+        "name": "Green", "kind": "shape", "geometry": { "type": "rectangle", "corner_radii": [0, 0, 0, 0] },
+        "size": [70, 70], "fill": { "type": "solid", "color": [0.1, 0.7, 0.25, 1] },
+        "transform": [0.8660254, 0.5, -0.5, 0.8660254, 80, 30] } } },
+    { "command": { "type": "InsertNode", "parent": { "node": "@artboard" }, "node": {
+        "name": "Blue", "kind": "shape", "geometry": { "type": "ellipse" },
+        "size": [70, 50], "fill": { "type": "solid", "color": [0.15, 0.3, 0.9, 0.8] },
+        "transform": [1, 0, 0, 1, 60, 70] } } },
+    { "command": { "type": "InsertNode", "parent": { "node": "@artboard" }, "node": {
+        "name": "Yellow", "kind": "shape", "geometry": { "type": "rectangle", "corner_radii": [6, 6, 6, 6] },
+        "size": [60, 60], "fill": { "type": "solid", "color": [0.95, 0.8, 0.1, 1] },
+        "transform": [1, 0, 0, 1, 120, 120] } } }
+  ]
+}"#;
+
+fn layers_session() -> script::Scripted {
+    script::run(LAYERS_SCRIPT).unwrap()
+}
+
+/// The artboard's children, back to front.
+fn layers(scripted: &script::Scripted) -> Vec<NodeId> {
+    let document = scripted.session.document().unwrap();
+    let page = document.pages()[0];
+    let artboard = document.page(page).unwrap().children()[0];
+    document.node(artboard).unwrap().children().to_vec()
+}
+
+fn dispatch(scripted: &mut script::Scripted, command: Command) {
+    scripted.session.dispatch(command).unwrap();
+}
+
+fn export_session(renderer: &mut Renderer, scripted: &script::Scripted) -> Image {
+    let document = scripted.session.document().unwrap();
+    let page = document.pages()[0];
+    let artboard = document.page(page).unwrap().children()[0];
+    renderer
+        .render_to_image(&RenderRequest {
+            document,
+            page,
+            mode: RenderMode::Export {
+                area: ExportArea::Artboard(artboard),
+                scale: 1.0,
+                background: None,
+            },
+            text: scripted.session.typesetter(),
+        })
+        .unwrap()
+        .wait()
+        .unwrap()
+}
+
+fn layers_renderer() -> Renderer {
+    let renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    renderer
+}
+
+fn flags(ids: Vec<NodeId>, visible: bool) -> Command {
+    Command::SetProps {
+        ids: Some(ids),
+        patch: PropPatch {
+            common: CommonPatch {
+                visible: Some(visible),
+                ..CommonPatch::default()
+            },
+            ..PropPatch::default()
+        },
+    }
+}
+
+fn group(scripted: &mut script::Scripted, ids: Vec<NodeId>) -> NodeId {
+    dispatch(
+        scripted,
+        Command::Group {
+            ids: Some(ids),
+            name: "Group".to_owned(),
+        },
+    );
+    scripted.session.selection()[0]
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn layers_hidden_nodes_do_not_export() {
+    // SPEC-EDT-005 T-9, FR-34: hiding a node, then a group, exports as if they were gone.
+    let mut renderer = layers_renderer();
+    let mut scripted = layers_session();
+    let original = export_session(&mut renderer, &scripted);
+    let [red, green, blue, yellow] = layers(&scripted)[..] else {
+        panic!("four layers")
+    };
+    let pair = group(&mut scripted, vec![blue, yellow]);
+    assert_eq!(export_session(&mut renderer, &scripted), original);
+
+    let mut without = layers_session();
+    dispatch(
+        &mut without,
+        Command::DeleteNodes {
+            ids: Some(vec![red]),
+        },
+    );
+    dispatch(&mut scripted, flags(vec![red], false));
+    let hidden = export_session(&mut renderer, &scripted);
+    assert_ne!(hidden, original, "the red square was visible");
+    assert_eq!(hidden, export_session(&mut renderer, &without));
+
+    dispatch(
+        &mut without,
+        Command::DeleteNodes {
+            ids: Some(vec![blue, yellow]),
+        },
+    );
+    dispatch(&mut scripted, flags(vec![pair], false));
+    assert_eq!(
+        export_session(&mut renderer, &scripted),
+        export_session(&mut renderer, &without)
+    );
+    assert_eq!(layers(&without), vec![green]);
+
+    dispatch(&mut scripted, flags(vec![red, pair], true));
+    assert_eq!(export_session(&mut renderer, &scripted), original);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn layers_grouping_and_ungrouping_export_identically() {
+    // SPEC-EDT-005 T-11, FR-30: grouping adjacent siblings, plain and rotated, and
+    // ungrouping a rotated, scaled group leave the exported image as it was.
+    let mut renderer = layers_renderer();
+    let mut scripted = layers_session();
+    let original = export_session(&mut renderer, &scripted);
+    let [red, green, blue, yellow] = layers(&scripted)[..] else {
+        panic!("four layers")
+    };
+    let plain = group(&mut scripted, vec![blue, green]);
+    assert_eq!(layers(&scripted), vec![red, plain, yellow]);
+    assert_eq!(export_session(&mut renderer, &scripted), original);
+    let rotated = group(&mut scripted, vec![plain, yellow]);
+    assert_eq!(layers(&scripted), vec![red, rotated]);
+    assert_eq!(export_session(&mut renderer, &scripted), original);
+    dispatch(&mut scripted, Command::Undo);
+    dispatch(&mut scripted, Command::Undo);
+    assert_eq!(layers(&scripted), vec![red, green, blue, yellow]);
+    assert_eq!(export_session(&mut renderer, &scripted), original);
+
+    // A rotated, scaled group: the image it gives is kept by ungrouping.
+    let pair = group(&mut scripted, vec![green, blue]);
+    dispatch(
+        &mut scripted,
+        Command::SetProps {
+            ids: Some(vec![pair]),
+            patch: PropPatch {
+                common: CommonPatch {
+                    transform: Some(
+                        Affine::translate((150.0, 10.0))
+                            * Affine::rotate(0.6)
+                            * Affine::scale_non_uniform(0.75, 1.25),
+                    ),
+                    ..CommonPatch::default()
+                },
+                ..PropPatch::default()
+            },
+        },
+    );
+    let transformed = export_session(&mut renderer, &scripted);
+    assert_ne!(transformed, original);
+    dispatch(
+        &mut scripted,
+        Command::Ungroup {
+            ids: Some(vec![pair]),
+        },
+    );
+    assert_eq!(layers(&scripted), vec![red, green, blue, yellow]);
+    assert_eq!(export_session(&mut renderer, &scripted), transformed);
 }

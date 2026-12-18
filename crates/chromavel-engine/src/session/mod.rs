@@ -648,6 +648,9 @@ mod interaction_tests;
 mod read_only_tests;
 
 #[cfg(test)]
+mod layers_tests;
+
+#[cfg(test)]
 mod remote_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

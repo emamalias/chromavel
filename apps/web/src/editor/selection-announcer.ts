@@ -39,9 +39,16 @@ export function transformMessage(kind: TransformKind, selection: SelectionState)
   return t("editor.transform.moved", { x: bounds.x, y: bounds.y });
 }
 
+/** Whether focus is in the layers panel's tree, whose rows announce their own selected state
+ * (SPEC-EDT-005 FR-14). */
+export function focusInLayers(): boolean {
+  return document.activeElement?.closest('[role="treegrid"]') != null;
+}
+
 /**
  * Writes the selection's announcement into `region` after each change, debounced, and the
- * announcement of each keyboard transform in `transforms`. Returns a function that stops it.
+ * announcement of each keyboard transform in `transforms`. A selection change is not announced
+ * while `quiet` holds. Returns a function that stops it.
  */
 export function connectAnnouncer(
   region: HTMLElement,
@@ -49,6 +56,7 @@ export function connectAnnouncer(
   nameOf: (id: NodeId) => string | undefined,
   transforms?: StoreApi<{ transform: TransformAnnouncement | null }>,
   delay = ANNOUNCE_DELAY,
+  quiet: () => boolean = focusInLayers,
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const later = (message: () => string | null) => {
@@ -63,6 +71,7 @@ export function connectAnnouncer(
     const ids = model.state.ids;
     if (ids.length === last.length && ids.every((id, index) => id === last[index])) return;
     last = ids;
+    if (quiet()) return;
     later(() => selectionMessage(last, nameOf));
   });
   const unsubscribeTransforms = transforms?.subscribe((state, previous) => {

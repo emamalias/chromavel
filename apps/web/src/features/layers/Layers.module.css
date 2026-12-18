@@ -1,0 +1,158 @@
+/* The layers panel (SPEC-EDT-005 section 8): 32 px rows, 16 px of indentation per level, the
+   selected tint and focus ring of apps/web/DESIGN.md, buttons shown on hover, focus and
+   selection unless the node is hidden or locked. */
+@layer features {
+  .frame {
+    position: relative;
+    display: grid;
+    min-block-size: 0;
+  }
+
+  .tree {
+    --layers-indent: 16px;
+
+    position: relative;
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    outline: none;
+    margin-inline: calc(-1 * var(--space-2));
+  }
+
+  .row {
+    border-radius: var(--radius-s);
+    color: var(--color-text);
+    outline: none;
+    cursor: default;
+
+    &[data-hovered] {
+      background: var(--color-hover);
+    }
+
+    &[data-selected] {
+      background: var(--color-selected);
+      box-shadow: inset 3px 0 0 var(--color-accent);
+    }
+
+    &[data-focus-visible] {
+      outline: var(--focus-ring-width) solid var(--color-focus);
+      outline-offset: calc(-1 * var(--focus-ring-width));
+    }
+  }
+
+  .content {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    block-size: 32px;
+    padding-inline-end: var(--space-1);
+    font-size: var(--font-size-s);
+  }
+
+  .dimmed {
+    color: var(--color-text-muted);
+  }
+
+  .chevron {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: inherit;
+
+    & svg {
+      transition: transform var(--motion-duration-short) var(--motion-easing);
+    }
+
+    &:dir(rtl) svg {
+      transform: scaleX(-1);
+    }
+  }
+
+  .open svg,
+  .open:dir(rtl) svg {
+    transform: rotate(90deg);
+  }
+
+  .kind {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  .name {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .toggle {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 24px;
+    block-size: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    color: var(--color-text-muted);
+    visibility: hidden;
+
+    &[data-hovered] {
+      background: var(--color-hover);
+      color: var(--color-text);
+    }
+
+    &[data-disabled] {
+      color: var(--color-text-disabled);
+    }
+  }
+
+  .row:is([data-hovered], [data-selected], [data-focus-visible], [data-focus-visible-within])
+    .toggle,
+  .toggle.on {
+    visibility: visible;
+  }
+
+  @media (hover: none) {
+    .toggle {
+      visibility: visible;
+    }
+  }
+
+  /* The name under the rename field stays for layout, unseen. */
+  .renaming {
+    visibility: hidden;
+  }
+
+  .rename {
+    position: absolute;
+    z-index: 1;
+    display: grid;
+    align-items: center;
+
+    & input {
+      block-size: 24px;
+      min-block-size: 0;
+    }
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  @media (forced-colors: active) {
+    .row[data-selected] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}

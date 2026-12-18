@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.7 (layers panel), spec ready: SPEC-EDT-005 is approved (T-0063) and its tasks are T-0212 – T-0214. M3.6 (in-canvas text editing) is done: entering by double-click, `Enter` and placement; caret and selection by pointer and keys; typing, deletion, line breaks and the clipboard; IME composition in place through the hidden `textarea` proxy (ADR-025); undo in bursts; empty text removed on leaving; the outlined wordmark and the artboard's soft shadow. The manual IME matrix is T-0210; NFR-01 on the reference document waits for T-0091.
+**Current milestone:** M3.7 (layers panel), in progress: SPEC-EDT-005 is approved (T-0063); the panel with its tree, selection both ways, row buttons and renaming is done (T-0212); the commands, menus and context menu (T-0213) and drag and drop (T-0214) remain. M3.6 (in-canvas text editing) is done: entering by double-click, `Enter` and placement; caret and selection by pointer and keys; typing, deletion, line breaks and the clipboard; IME composition in place through the hidden `textarea` proxy (ADR-025); undo in bursts; empty text removed on leaving; the outlined wordmark and the artboard's soft shadow. The manual IME matrix is T-0210; NFR-01 on the reference document waits for T-0091.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -65,7 +65,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | [SPEC-EDT-004](../specifications/editor/creation-tools.md), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | [SPEC-TYP-002](../specifications/typography/text-editing.md) | Done |
-| M3.7 | Layers panel | v0.1 | M | M3.3 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | Spec ready |
+| M3.7 | Layers panel | v0.1 | M | M3.3 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | In progress |
 | M3.8 | Properties panel | v0.1 | M | M3.3 | SPEC-EDT-006 (planned) | Not started |
 | M3.9 | Alignment and distribution | v0.1 | S | M3.4 | SPEC-EDT-007 (planned) | Not started |
 | M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | SPEC-EDT-008 (planned) | Not started |

@@ -1,9 +1,13 @@
 // Interface state that is not a preference (SPEC-EDT-010 section 6): which editor panels
 // are open, whether the About dialog is, and the last keyboard transform to announce
-// (SPEC-EDT-002 section 8), and how many image placements run (SPEC-EDT-004 FR-25). Not
-// persisted in M1.5.
+// (SPEC-EDT-002 section 8), how many image placements run (SPEC-EDT-004 FR-25), and the
+// layers panel's expanded rows and the row being renamed (SPEC-EDT-005 FR-4, FR-17). Not
+// persisted.
 
+import type { DocumentId, NodeId } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
+
+import { type Expansion, NO_EXPANSION } from "../features/layers/tree";
 
 export type PanelSide = "left" | "right";
 
@@ -28,6 +32,14 @@ export interface UiState {
   placing: number;
   beginPlacing: () => void;
   endPlacing: () => void;
+  /** The layers panel's expanded rows (SPEC-EDT-005 FR-4), for the document `layersDocument`. */
+  expansion: Expansion;
+  layersDocument: DocumentId | null;
+  /** Replaces the expansion; a different document starts over from the defaults. */
+  setExpansion: (document: DocumentId | null, expansion: Expansion) => void;
+  /** The row whose name is being edited (FR-17). */
+  renaming: NodeId | null;
+  setRenaming: (id: NodeId | null) => void;
 }
 
 export function createUiStore(): StoreApi<UiState> {
@@ -50,6 +62,15 @@ export function createUiStore(): StoreApi<UiState> {
     },
     endPlacing: () => {
       set(({ placing }) => ({ placing: Math.max(0, placing - 1) }));
+    },
+    expansion: NO_EXPANSION,
+    layersDocument: null,
+    setExpansion: (layersDocument, expansion) => {
+      set({ layersDocument, expansion });
+    },
+    renaming: null,
+    setRenaming: (renaming) => {
+      set({ renaming });
     },
   }));
 }

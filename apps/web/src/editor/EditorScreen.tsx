@@ -19,6 +19,7 @@ import { useServices } from "../app/services";
 import { useScreen } from "../app/useScreen";
 import { appMenus } from "../commands/app-commands";
 import { useCommandContext } from "../commands/useCommands";
+import { LayersPanel } from "../features/layers/LayersPanel";
 import { t } from "../i18n/messages";
 import { openNewDesign } from "./canvas-host";
 import { CanvasHost } from "./CanvasHost";
@@ -79,7 +80,9 @@ export function EditorScreen() {
               title={t("editor.region.layers")}
               empty={t("editor.layers.empty")}
               onFocusLost={focusCanvas}
-            />
+            >
+              {client !== null ? <LayersPanel client={client} /> : undefined}
+            </Panel>
           )}
           <CanvasHost ref={canvasHost} />
           {panels.right && (

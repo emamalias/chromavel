@@ -345,9 +345,9 @@ Component tests run with a mock engine client: an `EngineClient` stand-in whose 
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0063; T-0076 is split into T-0212 (steps 1 – 3), T-0213 (steps 4 – 5) and T-0214 (steps 6 – 8).
 
-- [ ] 1. `features/layers/tree.ts` without `dropCommand` (T-1); the `ui` store's expansion, renaming and action announcement, with the transform announcements moved onto it.
-- [ ] 2. The panel: measure 5,000 rows on the tree widget first (open question 1); rows, expansion, virtualization, controlled selection, reveal, the row buttons, renaming, the empty and read-only states (T-4 – T-6, T-8); selection end to end (T-12).
-- [ ] 3. Engine and CLI tests of hidden, locked, grouping and ungrouping (T-9 – T-11); no engine code changes, and a failure is raised, not worked around.
+- [x] 1. `features/layers/tree.ts` without `dropCommand` (T-1); the `ui` store's expansion, renaming and action announcement, with the transform announcements moved onto it. (The action announcement moved to step 4, where its first users arrive; see the change log.)
+- [x] 2. The panel: measure 5,000 rows on the tree widget first (open question 1); rows, expansion, virtualization, controlled selection, reveal, the row buttons, renaming, the empty and read-only states (T-4 – T-6, T-8); selection end to end (T-12).
+- [x] 3. Engine and CLI tests of hidden, locked, grouping and ungrouping (T-9 – T-11); no engine code changes, and a failure is raised, not worked around.
 - [ ] 4. The eleven commands with shortcuts, enabled rules and announcements; the Edit and Arrange menus (T-3).
 - [ ] 5. `ContextMenu` in `packages/ui` and the layers context menu (T-7); rename, buttons and commands end to end (T-13).
 - [ ] 6. Drag and drop: `dropCommand` (T-2), pointer drags, the keyboard drag mode (T-14, T-15).
@@ -375,4 +375,5 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0063; T-
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Steps 1 – 3 done (T-0212). The action announcement and the move of the transform announcements onto the `ui` store go with step 4, which adds the commands that announce; the row buttons announce nothing before then. A keyboard toggle of one row follows React Aria's tree (`Ctrl+Space`, or `Space` without replacing in `replace` selection behavior), and `Shift`-click ranges are computed by the panel from its own anchor (FR-9). T-9 and T-11 compare exported images with each other in the CLI's golden tests; T-10 and T-11's transforms are session tests. No engine change was needed. |
 | 2026-12-19 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0063): the tree bound to `LayerTree` and `Selection` on React Aria Components' `Tree`, virtualized; selection, reveal, row buttons, renaming, the context menu, drag and drop with a keyboard mode through one pure drop function; eleven registry commands on existing engine commands, with shortcuts, menus and announcements; no engine or protocol change; open questions 1 – 12 resolved; checklist mapped to T-0212 – T-0214 |

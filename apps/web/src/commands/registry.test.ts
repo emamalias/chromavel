@@ -117,13 +117,15 @@ test("SPEC-EDT-002 the Arrange commands need a selection and announce what they 
     { type: "RotateBy", angle: -90 },
   ]);
   await Promise.resolve();
-  expect(services.ui.getState().transform).toEqual({
+  expect(services.ui.getState().action).toEqual({
     kind: "rotateCounterClockwise",
+    count: 1,
     serial: 4,
   });
   expect(services.commands.getCommand("arrange.flipHorizontal")?.defaultShortcut).toEqual([
     { key: "h", shift: true },
   ]);
   const arrange = appMenus.find((menu) => menu.id === "arrange");
-  expect(arrange?.items.filter((item) => item !== "separator")).toEqual(ids);
+  // The flips and rotations end the menu, after the layer commands (SPEC-EDT-005 FR-31).
+  expect(arrange?.items.filter((item) => item !== "separator").slice(-ids.length)).toEqual(ids);
 });

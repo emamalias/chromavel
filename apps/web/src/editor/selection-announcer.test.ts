@@ -6,13 +6,13 @@ import type { NodeId, SelectionState } from "@chromavel/engine-client";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
-import { createUiStore } from "../stores/ui";
+import { type ActionKind, createUiStore } from "../stores/ui";
 import { readoutText } from "./CanvasHost";
 import {
+  actionMessage,
   ANNOUNCE_DELAY,
   connectAnnouncer,
   selectionMessage,
-  transformMessage,
 } from "./selection-announcer";
 
 const names: Record<string, string> = {
@@ -81,21 +81,42 @@ test("keyboard transforms are announced: the new position after nudges, or the c
   const region = document.createElement("div");
   const stop = connectAnnouncer(region, store, nameOf, ui);
   // Three nudges, then the engine's new bounds: announced once, after the last.
-  ui.getState().announceTransform("moved");
-  ui.getState().announceTransform("moved");
-  ui.getState().announceTransform("moved");
+  ui.getState().announce("moved");
+  ui.getState().announce("moved");
+  ui.getState().announce("moved");
   store.setState({
     revision: 1,
     state: { ids: ["a"], bounds: { x: 13.25, y: 20, width: 5, height: 5 } },
   });
   vi.advanceTimersByTime(ANNOUNCE_DELAY);
   expect(region.textContent).toBe("Moved to 13.3, 20");
-  ui.getState().announceTransform("flipHorizontal");
+  ui.getState().announce("flipHorizontal");
   vi.advanceTimersByTime(ANNOUNCE_DELAY);
   expect(region.textContent).toBe("Flipped horizontally");
   stop();
-  expect(transformMessage("rotateClockwise", store.getState().state)).toBe("Rotated 90° clockwise");
-  expect(transformMessage("moved", { ids: [], bounds: null })).toBeNull();
+  const action = (kind: ActionKind, count = 1, name?: string) =>
+    actionMessage(
+      { kind, count, serial: 1, ...(name === undefined ? {} : { name }) },
+      store.getState().state,
+    );
+  expect(action("rotateClockwise")).toBe("Rotated 90° clockwise");
+  expect(
+    actionMessage({ kind: "moved", count: 1, serial: 1 }, { ids: [], bounds: null }),
+  ).toBeNull();
+  // SPEC-EDT-005 FR-33: layer actions, with the count where it is not one.
+  expect(action("duplicated", 2)).toBe("Duplicated 2 layers");
+  expect(action("deleted")).toBe("Deleted layer");
+  expect(action("grouped", 3)).toBe("Grouped 3 layers");
+  expect(action("ungrouped", 2)).toBe("Ungrouped");
+  expect(action("hidden")).toBe("Hidden");
+  expect(action("shown", 2)).toBe("2 layers shown");
+  expect(action("locked")).toBe("Locked");
+  expect(action("unlocked")).toBe("Unlocked");
+  expect(action("broughtToFront")).toBe("Brought to front");
+  expect(action("broughtForward")).toBe("Brought forward");
+  expect(action("sentBackward")).toBe("Sent backward");
+  expect(action("sentToBack", 2)).toBe("Sent 2 layers to back");
+  expect(action("renamed", 1, "Title")).toBe("Renamed to Title");
 });
 
 test("the readout shows the delta, the size or the angle", () => {

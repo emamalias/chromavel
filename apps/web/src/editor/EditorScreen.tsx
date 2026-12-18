@@ -81,7 +81,7 @@ export function EditorScreen() {
               empty={t("editor.layers.empty")}
               onFocusLost={focusCanvas}
             >
-              {client !== null ? <LayersPanel client={client} /> : undefined}
+              {client !== null ? <LayersPanel client={client} ctx={ctx} /> : undefined}
             </Panel>
           )}
           <CanvasHost ref={canvasHost} />

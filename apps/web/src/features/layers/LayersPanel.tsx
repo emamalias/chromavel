@@ -7,6 +7,8 @@ import type { EngineClient, LayerRow, NodeId } from "@chromavel/engine-client";
 import {
   ChevronRight,
   CircleHelp,
+  ContextMenu,
+  type ContextMenuAnchor,
   cx,
   Eye,
   EyeOff,
@@ -47,8 +49,13 @@ import {
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 
+import { MenuEntries } from "../../app/MenuBar";
 import { useServices } from "../../app/services";
+import type { CommandContext } from "../../commands/context";
+import { layersContextMenu } from "../../commands/layer-commands";
+import { isTextField } from "../../commands/shortcuts";
 import { t } from "../../i18n/messages";
+import type { LayerActionKind } from "../../stores/ui";
 import styles from "./Layers.module.css";
 import {
   type Expansion,
@@ -108,7 +115,7 @@ export function rowName(row: LayerRow): string {
   });
 }
 
-export function LayersPanel({ client }: { client: EngineClient }) {
+export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: CommandContext }) {
   const { ui } = useServices();
   const layers = useStore(client.viewModels.layerTree);
   const selectionIds = useStore(client.viewModels.selection, (model) => model.state.ids);
@@ -186,7 +193,9 @@ export function LayersPanel({ client }: { client: EngineClient }) {
 
   // FR-5: a selection made elsewhere opens the rows above it and scrolls to it.
   const tree = useRef<HTMLDivElement>(null);
-  const pendingScroll = useRef(false);
+  // The rows to bring into view after the next render, if none of them is in view.
+  const pendingScroll = useRef<readonly NodeId[] | null>(null);
+  const [, rerender] = useState(0);
   useEffect(
     () =>
       client.viewModels.selection.subscribe((model, previous) => {
@@ -199,15 +208,16 @@ export function LayersPanel({ client }: { client: EngineClient }) {
         const byId = client.viewModels.layerTree.getState().byId;
         const next = revealed(byId, base, ids);
         if (next !== base || state.layersDocument !== docId) state.setExpansion(docId, next);
-        pendingScroll.current = true;
+        pendingScroll.current = ids;
       }),
     [client, ui],
   );
   useLayoutEffect(() => {
-    if (!pendingScroll.current) return;
-    pendingScroll.current = false;
+    const target = pendingScroll.current;
+    if (target === null) return;
+    pendingScroll.current = null;
     const element = tree.current;
-    const selected = new Set(selectionIds);
+    const selected = new Set(target);
     const index = shown.findIndex((row) => selected.has(row.id));
     if (element === null || index < 0) return;
     const visibleTop = element.scrollTop;
@@ -226,6 +236,53 @@ export function LayersPanel({ client }: { client: EngineClient }) {
   useEffect(() => {
     if (renaming !== null && !layers.byId.has(renaming)) ui.getState().setRenaming(null);
   }, [renaming, layers.byId, ui]);
+  // FR-28: the "Rename" command reveals the row it renames.
+  useEffect(
+    () =>
+      ui.subscribe((state, previous) => {
+        const id = state.renaming;
+        if (id === null || id === previous.renaming) return;
+        const docId = client.viewModels.documentInfo.getState().state?.id ?? null;
+        const base = state.layersDocument === docId ? state.expansion : NO_EXPANSION;
+        const next = revealed(client.viewModels.layerTree.getState().byId, base, [id]);
+        if (next !== base) state.setExpansion(docId, next);
+        pendingScroll.current = [id];
+        rerender((count) => count + 1);
+      }),
+    [client, ui],
+  );
+
+  // FR-19, FR-20: the context menu acts on the selection; a row not selected is selected
+  // first. It opens at the pointer, or at the focused row from the keyboard.
+  const [menu, setMenu] = useState<{ anchor: ContextMenuAnchor; row: NodeId } | null>(null);
+  const openMenu = (id: NodeId, at: ContextMenuAnchor) => {
+    if (!selectionIds.includes(id)) {
+      anchor.current = id;
+      select([id]);
+    }
+    // The menu gives focus back to where it was when it opened: the row (FR-20).
+    if (!(at instanceof HTMLElement)) rowElement(tree.current, id)?.focus();
+    setMenu({ anchor: at, row: id });
+  };
+  // Focus returns to the row once the menu is gone (the rest of the page is inert while it
+  // is open), unless an item moved it on, as "Rename" does.
+  const returnFocus = useRef<NodeId | null>(null);
+  const closeMenu = () => {
+    returnFocus.current = menu?.row ?? null;
+    setMenu(null);
+  };
+  useEffect(() => {
+    const row = returnFocus.current;
+    if (menu !== null || row === null) return;
+    returnFocus.current = null;
+    if (ui.getState().renaming === null) rowElement(tree.current, row)?.focus();
+  }, [menu, ui]);
+  const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    const id = rowOf(event.target);
+    if (id === null) return;
+    event.preventDefault();
+    openMenu(id, { x: event.clientX, y: event.clientY });
+  };
 
   // FR-12: a click on the empty area below the rows clears the selection.
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -236,9 +293,16 @@ export function LayersPanel({ client }: { client: EngineClient }) {
   // FR-17: F2 on the focused row starts renaming it.
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     press.current = null;
-    if (event.key !== "F2" || readOnly) return;
     const id = rowOf(event.target);
-    if (id === null) return;
+    if (id === null || isTextField(event.target)) return;
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const element = rowElement(tree.current, id);
+      if (element !== null) openMenu(id, element);
+      return;
+    }
+    if (event.key !== "F2" || readOnly) return;
     event.preventDefault();
     event.stopPropagation();
     ui.getState().setRenaming(id);
@@ -253,11 +317,15 @@ export function LayersPanel({ client }: { client: EngineClient }) {
   }
   return (
     <LayersContext value={context}>
+      {/* The frame only takes the context-menu gesture of the tree's rows, which are its
+          interactive elements; the keyboard reaches the menu through those rows (FR-19). */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
         ref={setOverlay}
         className={styles.frame}
         onKeyDownCapture={onKeyDownCapture}
         onPointerDownCapture={onPointerDownCapture}
+        onContextMenu={onContextMenu}
       >
         <Virtualizer layout={ListLayout} layoutOptions={{ rowSize: ROW_HEIGHT }}>
           <Tree
@@ -276,9 +344,21 @@ export function LayersPanel({ client }: { client: EngineClient }) {
             {renderItem}
           </Tree>
         </Virtualizer>
+        <ContextMenu
+          anchor={menu?.anchor ?? null}
+          onClose={closeMenu}
+          aria-label={t("layers.menu")}
+        >
+          <MenuEntries menu={layersContextMenu} ctx={ctx} />
+        </ContextMenu>
       </div>
     </LayersContext>
   );
+}
+
+/** The row element of node `id` under `root`, if it is rendered. */
+function rowElement(root: Element | null, id: NodeId): HTMLElement | null {
+  return root?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(id)}"]`) ?? null;
 }
 
 /** The node of the row that holds `target`, if any. */
@@ -325,10 +405,14 @@ const RowContent = memo(function RowContent({ row, selected, open, level }: RowC
   const KindIcon = row.kind === "group" && open ? FolderOpen : KIND_ICONS[row.kind];
 
   // FR-15, FR-16: the row's node alone, or the whole selection when the row is selected.
-  const toggle = (patch: { visible: boolean } | { locked: boolean }) => {
+  const toggle = (patch: { visible: boolean } | { locked: boolean }, announce: LayerActionKind) => {
     const ids = selected ? undefined : [row.id];
+    const count = selected ? client.viewModels.selection.getState().state.ids.length : 1;
     client
       .dispatch({ type: "SetProps", ...(ids === undefined ? {} : { ids }), patch })
+      .then(() => {
+        ui.getState().announce(announce, { count });
+      })
       .catch(() => undefined);
   };
   const startRename = () => {
@@ -367,7 +451,7 @@ const RowContent = memo(function RowContent({ row, selected, open, level }: RowC
         aria-label={t(row.locked ? "layers.unlock" : "layers.lock", { name: row.name })}
         isDisabled={readOnly}
         onPress={() => {
-          toggle({ locked: !row.locked });
+          toggle({ locked: !row.locked }, row.locked ? "unlocked" : "locked");
         }}
       >
         {row.locked ? <Lock aria-hidden size="1em" /> : <LockOpen aria-hidden size="1em" />}
@@ -377,7 +461,7 @@ const RowContent = memo(function RowContent({ row, selected, open, level }: RowC
         aria-label={t(row.visible ? "layers.hide" : "layers.show", { name: row.name })}
         isDisabled={readOnly}
         onPress={() => {
-          toggle({ visible: !row.visible });
+          toggle({ visible: !row.visible }, row.visible ? "hidden" : "shown");
         }}
       >
         {row.visible ? <Eye aria-hidden size="1em" /> : <EyeOff aria-hidden size="1em" />}
@@ -422,7 +506,12 @@ function RenameField({ row }: { row: LayerRow }) {
     done.current = true;
     const name = draft.trim();
     if (commit && name !== "" && name !== row.name) {
-      client.dispatch({ type: "SetProps", ids: [row.id], patch: { name } }).catch(() => undefined);
+      client
+        .dispatch({ type: "SetProps", ids: [row.id], patch: { name } })
+        .then(() => {
+          ui.getState().announce("renamed", { name });
+        })
+        .catch(() => undefined);
     }
     const target = refocus ? rowElement() : null;
     ui.getState().setRenaming(null);

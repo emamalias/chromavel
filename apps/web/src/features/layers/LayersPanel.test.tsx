@@ -4,7 +4,7 @@
 // the patch the engine would send). T-4: rows, indentation, icons, dimming, expansion, patches,
 // empty and read-only states. T-5: selection mirrors the store, the commands of clicks and
 // keys, reveal, the empty area. T-6: row buttons and renaming. T-8: 5,000 rows virtualized,
-// render counts, patch-to-commit time.
+// render counts, patch-to-commit time. T-7: the context menu.
 import {
   type Command,
   createViewModelStores,
@@ -18,7 +18,8 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { ServicesContext } from "../../app/services";
-import { testServices } from "../../test/services";
+import { registerAppCommands } from "../../commands/app-commands";
+import { testContext, testServices } from "../../test/services";
 import { LayersPanel, ROW_HEIGHT, RowRenderProbe } from "./LayersPanel";
 import { layerRow as row } from "./test-rows";
 
@@ -104,18 +105,20 @@ function setup(rows: LayerRow[] = sample(), options: { readOnly?: boolean } = {}
     }),
   } as unknown as EngineClient;
   const services = { ...testServices(), client };
+  registerAppCommands(services.commands);
+  const ctx = testContext("editor", services);
   const renders: NodeId[] = [];
   const view = render(
     <ServicesContext value={services}>
       <RowRenderProbe value={(id) => renders.push(id)}>
         <button>Before</button>
         <div style={{ height: 600 }}>
-          <LayersPanel client={client} />
+          <LayersPanel client={client} ctx={ctx} />
         </div>
       </RowRenderProbe>
     </ServicesContext>,
   );
-  return { stores, dispatched, services, renders, view, user: userEvent.setup() };
+  return { stores, dispatched, services, ctx, renders, view, user: userEvent.setup() };
 }
 
 const treeGrid = () => screen.getByRole("treegrid", { name: "Layers" });
@@ -332,6 +335,115 @@ test("t6 blur commits; a node removed while renaming closes the field", async ()
   });
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(services.ui.getState().renaming).toBeNull();
+});
+
+test("t6 the Rename command reveals the row and starts renaming; commits are announced", async () => {
+  const { stores, user, dispatched, services, ctx } = setup();
+  act(() => {
+    setSelection(stores, ["S1"]);
+  });
+  act(() => {
+    services.commands.runCommand("edit.rename", ctx);
+  });
+  // FR-28: the collapsed group above the node opens, and its row takes the field.
+  expect(rowNamed("Group 1, group").getAttribute("aria-expanded")).toBe("true");
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Layer name" });
+  expect(field.value).toBe("Rectangle 1");
+  await user.keyboard("{Control>}a{/Control}Box{Enter}");
+  expect(dispatched.at(-1)).toEqual({ type: "SetProps", ids: ["S1"], patch: { name: "Box" } });
+  // FR-33: the rename and the row buttons are announced.
+  expect(services.ui.getState().action).toMatchObject({ kind: "renamed", name: "Box" });
+  await user.click(within(rowNamed(/^Photo/)).getByRole("button", { name: "Show Photo" }));
+  expect(services.ui.getState().action).toMatchObject({ kind: "shown", count: 1 });
+  act(() => {
+    setSelection(stores, ["G", "P"]);
+  });
+  await user.click(within(rowNamed(/^Star 1/)).getByRole("button", { name: "Unlock Star 1" }));
+  expect(services.ui.getState().action).toMatchObject({ kind: "unlocked", count: 2 });
+});
+
+const menuItems = () =>
+  within(screen.getByRole("menu", { name: "Layer actions" }))
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+
+test("t7 a secondary click selects the row first and opens the menu from the registry", async () => {
+  const { stores, user, dispatched } = setup();
+  await user.pointer({
+    keys: "[MouseRight]",
+    target: within(rowNamed(/^Star 1/)).getByText("Star 1"),
+  });
+  // FR-19: the unselected row is selected first, so the menu acts on the selection.
+  expect(dispatched).toEqual([{ type: "Select", ids: ["P"], mode: "Replace" }]);
+  expect(stores.selection.getState().state.ids).toEqual(["P"]);
+  // FR-20: items in order, with their shortcuts, disabled as their commands are.
+  expect(menuItems()).toEqual([
+    "RenameF2",
+    "DuplicateCtrl+D",
+    "DeleteDelete",
+    "GroupCtrl+G",
+    "UngroupCtrl+Shift+G",
+    "Show/HideCtrl+Shift+H",
+    "Lock/UnlockCtrl+Shift+L",
+    "Bring to frontCtrl+Shift+]",
+    "Bring forwardCtrl+]",
+    "Send backwardCtrl+[",
+    "Send to backCtrl+Shift+[",
+  ]);
+  const item = (name: string) => screen.getByRole("menuitem", { name: new RegExp(`^${name}`) });
+  expect(item("Ungroup").getAttribute("aria-disabled")).toBe("true");
+  expect(item("Group").getAttribute("aria-disabled")).toBeNull();
+  expect(document.activeElement).toBe(item("Rename"));
+
+  // Running an item sends its command; the menu closes and focus returns to the row.
+  await user.click(item("Duplicate"));
+  expect(dispatched.at(-1)).toEqual({ type: "Duplicate" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement?.getAttribute("data-key")).toBe("P");
+});
+
+test("t7 a secondary click on a selected row keeps the selection", async () => {
+  const { stores, user, dispatched } = setup();
+  act(() => {
+    setSelection(stores, ["G", "P"]);
+  });
+  await user.pointer({
+    keys: "[MouseRight]",
+    target: within(rowNamed(/^Star 1/)).getByText("Star 1"),
+  });
+  expect(dispatched).toEqual([]);
+  expect(screen.getByRole("menuitem", { name: /^Rename/ }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement?.getAttribute("data-key")).toBe("P");
+});
+
+test("t7 Shift+F10 and the context-menu key open the menu at the focused row", async () => {
+  const { user, dispatched } = setup();
+  act(() => {
+    rowNamed(/^Photo/).focus();
+  });
+  await user.keyboard("{Shift>}{F10}{/Shift}");
+  expect(dispatched).toEqual([{ type: "Select", ids: ["I"], mode: "Replace" }]);
+  expect(screen.getByRole("menu", { name: "Layer actions" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(document.activeElement?.getAttribute("data-key")).toBe("I");
+
+  await user.keyboard("{ContextMenu}");
+  expect(screen.getByRole("menu", { name: "Layer actions" })).toBeTruthy();
+  // Rename moves focus on to the field instead of back to the row.
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Layer name" }));
+});
+
+test("t7 a secondary click on the empty area opens nothing", async () => {
+  const { user, dispatched } = setup();
+  await user.pointer({ keys: "[MouseRight]", target: treeGrid() });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(dispatched).toEqual([]);
 });
 
 /** A row's expander, the first of its buttons. */

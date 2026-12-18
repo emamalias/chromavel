@@ -1,6 +1,6 @@
 // Interface state that is not a preference (SPEC-EDT-010 section 6): which editor panels
-// are open, whether the About dialog is, and the last keyboard transform to announce
-// (SPEC-EDT-002 section 8), how many image placements run (SPEC-EDT-004 FR-25), and the
+// are open, whether the About dialog is, and the last action to announce (SPEC-EDT-002
+// section 8, SPEC-EDT-005 FR-33), how many image placements run (SPEC-EDT-004 FR-25), and the
 // layers panel's expanded rows and the row being renamed (SPEC-EDT-005 FR-4, FR-17). Not
 // persisted.
 
@@ -15,9 +15,30 @@ export type PanelSide = "left" | "right";
 export type TransformKind =
   "moved" | "flipHorizontal" | "flipVertical" | "rotateClockwise" | "rotateCounterClockwise";
 
-/** The last keyboard transform, numbered so that a repeat is a change. */
-export interface TransformAnnouncement {
-  kind: TransformKind;
+/** A layer action to announce (SPEC-EDT-005 FR-33). */
+export type LayerActionKind =
+  | "duplicated"
+  | "deleted"
+  | "grouped"
+  | "ungrouped"
+  | "hidden"
+  | "shown"
+  | "locked"
+  | "unlocked"
+  | "broughtToFront"
+  | "broughtForward"
+  | "sentBackward"
+  | "sentToBack"
+  | "renamed";
+
+export type ActionKind = TransformKind | LayerActionKind;
+
+/** The last action done, numbered so that a repeat is a change: how many layers it acted
+ * on, and the new name of a rename. */
+export interface ActionAnnouncement {
+  kind: ActionKind;
+  count: number;
+  name?: string;
   serial: number;
 }
 
@@ -26,8 +47,9 @@ export interface UiState {
   togglePanel: (side: PanelSide) => void;
   aboutOpen: boolean;
   setAboutOpen: (open: boolean) => void;
-  transform: TransformAnnouncement | null;
-  announceTransform: (kind: TransformKind) => void;
+  action: ActionAnnouncement | null;
+  /** Announces an action the engine has done, on `count` layers (default one). */
+  announce: (kind: ActionKind, details?: { count?: number; name?: string }) => void;
   /** Image placements in progress (SPEC-EDT-004 FR-25). */
   placing: number;
   beginPlacing: () => void;
@@ -52,9 +74,16 @@ export function createUiStore(): StoreApi<UiState> {
     setAboutOpen: (aboutOpen) => {
       set({ aboutOpen });
     },
-    transform: null,
-    announceTransform: (kind) => {
-      set(({ transform }) => ({ transform: { kind, serial: (transform?.serial ?? 0) + 1 } }));
+    action: null,
+    announce: (kind, details) => {
+      set(({ action }) => ({
+        action: {
+          kind,
+          count: details?.count ?? 1,
+          ...(details?.name === undefined ? {} : { name: details.name }),
+          serial: (action?.serial ?? 0) + 1,
+        },
+      }));
     },
     placing: 0,
     beginPlacing: () => {

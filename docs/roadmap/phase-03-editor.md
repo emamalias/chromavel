@@ -139,7 +139,7 @@ flowchart LR
 - **Objective:** users can see and manage the node tree, and the panel serves as the accessible representation of the canvas.
 - **Scope:** virtualized tree bound to `LayerTree`; select (single, range, toggle) synchronized with the canvas; rename inline; reorder and reparent by drag and by keyboard; group and ungroup; lock and hide toggles; duplicate; delete; bring forward, send backward, to front, to back; node-kind icons; expand and collapse state. Out of scope: thumbnails (v0.2 polish), search and filter.
 - **Features:** ED-14, ED-15, ED-16, LY-06, LY-07, LY-13.
-- **Technical considerations:** write SPEC-EDT-005 first; tree view semantics per accessibility guidance (roles, levels, expanded state, keyboard model); panel order is front-to-back (top of list is frontmost), the inverse of child order; drag-and-drop must have keyboard alternatives.
+- **Technical considerations:** follow [SPEC-EDT-005](../specifications/editor/layers-panel.md); tree view semantics per accessibility guidance (roles, levels, expanded state, keyboard model); panel order is front-to-back (top of list is frontmost), the inverse of child order; drag-and-drop must have keyboard alternatives.
 - **Dependencies:** M3.3.
 - **Deliverables:** layers feature; commands `Group`, `Ungroup`, `Reorder`, `Duplicate`, `Delete`, `SetVisible`, `SetLocked`, `Rename`.
 - **Testing:** component tests with a mock engine client; end-to-end drag reorder and keyboard reorder; accessibility checks of the tree; 5,000-row virtualization test.

@@ -62,6 +62,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | SPEC-EDT-003 | [Tool system and input pipeline](editor/tool-system.md) | M3.2 | Implemented |
 | SPEC-EDT-002 | [Selection and transform](editor/selection-and-transform.md) | M3.3, M3.4 | Implemented |
 | SPEC-EDT-004 | [Creation tools](editor/creation-tools.md) | M3.5 | Implemented |
+| SPEC-EDT-005 | [Layers panel](editor/layers-panel.md) | M3.7 | Approved |
 | SPEC-EDT-010 | [Application shell and design system](editor/application-shell.md) | M1.5 | Implemented |
 | SPEC-EXP-001 | [Raster export](export/raster-export.md) | M3.12 | Draft |
 | SPEC-IMG-001 | [Adjustment pipeline](image-processing/adjustment-pipeline.md) | M4.1, M4.2 | Draft |
@@ -74,7 +75,6 @@ These must be written before their milestone starts. Each is a backlog task.
 
 | ID | Specification | Milestone | Status |
 | --- | --- | --- | --- |
-| SPEC-EDT-005 | Layers panel | M3.7 | Planned |
 | SPEC-EDT-006 | Properties panel | M3.8 | Planned |
 | SPEC-EDT-007 | Alignment and distribution | M3.9 | Planned |
 | SPEC-EDT-008 | Clipboard, shortcuts and context menus | M3.10 | Planned |

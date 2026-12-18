@@ -7,7 +7,7 @@
 | **Features** | PL-16; groundwork for ED-12, ED-13 |
 | **Priority** | P1 (PL-16) |
 | **Owner crates and packages** | `packages/ui` (tokens, themes, base components, icons); `apps/web/src/app` (bootstrap, routes, error boundaries), `apps/web/src/editor` (layout, canvas host), `apps/web/src/commands`, `apps/web/src/i18n`, `apps/web/src/stores`, `apps/web/src/styles` |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## 1. Feature overview
 
@@ -15,7 +15,7 @@ The frame of the application, with no editing features: the routes, the start sc
 
 Out of scope, and where it is handled:
 
-- Panel content (layers, properties): M3.7, M3.8. Panel resizing and remembered panel layout: also M3.7 and M3.8 ([T-0105](../../tasks/backlog.md)).
+- Panel content (layers, properties): M3.7, M3.8. Panel resizing and remembered panel layout: M3.8 ([T-0105](../../tasks/backlog.md)).
 - Drawing on the canvas, transferring it to the engine, and canvas input: M2.4 and M3.1 ([SPEC-EDT-001](viewport-navigation.md)).
 - Stored projects, the project list and the new-design dialog with size presets: M3.11.
 - Shortcut customization, context menus and the command palette: M3.10 (SPEC-EDT-008, planned), v0.3 for customization.
@@ -355,3 +355,4 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 | 2026-12-16 | FR-5 gains `/dev/engine`, the engine development panel of SPEC-ENG-003 (M2.3, T-0144) |
 | 2026-12-17 | Visual redesign in the arrangement of common design editors (maintainer, 2026-12-17; T-0190): plum header with the mark, category rail with icon-over-caption items, the Layers toggle moved from the menu bar to the rail (FR-8, FR-10), Properties as a card on the canvas ground, slim bottom bar; new palette and tokens (`--color-chrome`, the mark colors, `--font-size-xs`, `--font-weight-medium`, `--shadow-floating`, `[data-scheme="dark"]` for regions drawn dark in either theme). The visual system is recorded in `apps/web/DESIGN.md` |
 | 2026-12-17 | FR-5 loses `/dev/render-spike`: the M1.4 rendering spike is removed (T-0177, TD-35), as is `/dev/compositor`, whose golden scenes now run through the editor's session. |
+| 2026-12-19 | Section 1: panel resizing and the remembered panel layout (T-0105) move from M3.7 and M3.8 to M3.8 alone ([SPEC-EDT-005](layers-panel.md) open question 6) |

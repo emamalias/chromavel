@@ -45,6 +45,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-28 | Artboards cannot be selected by clicking the canvas | v0.1 | v0.2 (artboard labels, M3.14) |
 | KL-30 | Caret movement and selection in right-to-left and complex scripts are not verified | v0.1 | v0.3 (M5.5) |
 | KL-31 | While you edit a text, the caret does not follow edits other people make to it | v0.1 | M9.1 |
+| KL-32 | The layers panel does not remember which groups and artboards were expanded when a project is reopened | v0.1 | M3.11 or later |
 
 ## Details
 
@@ -307,6 +308,16 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Nothing.
 
 **Planned.** With the collaboration model (M9.1).
+
+### KL-32 — The layers panel forgets which groups were open
+
+**What you experience.** When you reopen a project or reload the page, the layers panel starts with every artboard expanded and every group collapsed, whatever you had opened or closed before. Within one editing session your choices are kept, also when you close and reopen the panel.
+
+**Why.** Which rows are expanded is interface state, not part of the document ([SPEC-EDT-005](../specifications/editor/layers-panel.md) FR-4): the project file holds the design only, and projects are not stored between sessions until M3.11.
+
+**What to do.** Nothing; selecting an element on the canvas opens the groups around it in the panel.
+
+**Planned.** Considered with project storage (M3.11, SPEC-EDT-009), which decides where per-project interface state is kept.
 
 ## Limitations for self-hosters and integrators
 

@@ -9,6 +9,11 @@ export {
   IconButton,
   type IconButtonProps,
 } from "./components/Button";
+export {
+  ContextMenu,
+  type ContextMenuAnchor,
+  type ContextMenuProps,
+} from "./components/ContextMenu";
 export { cx } from "./components/cx";
 export {
   AlertDialog,

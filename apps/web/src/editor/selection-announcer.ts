@@ -1,14 +1,15 @@
 // Selection announcements (SPEC-EDT-002 FR-16): the canvas's polite live region says how many
 // nodes are selected and names up to three of them, from the `Selection` and `LayerTree` view
 // models. Changes within the delay are announced once, with the final state, so that a
-// marquee does not flood the region. Keyboard transforms (section 8) are announced the same
-// way: the selection's new position after nudges, or what an Arrange command did.
+// marquee does not flood the region. Actions are announced the same way, in place of the
+// selection change they cause: the selection's new position after nudges, what an Arrange
+// command did (section 8), and what a layer command did (SPEC-EDT-005 FR-33).
 
 import type { NodeId, SelectionState } from "@chromavel/engine-client";
 import type { StoreApi } from "zustand";
 
 import { t } from "../i18n/messages";
-import type { TransformAnnouncement, TransformKind } from "../stores/ui";
+import type { ActionAnnouncement } from "../stores/ui";
 
 /** At most this many names are read out. */
 const NAMED = 3;
@@ -31,12 +32,30 @@ export function selectionMessage(
     : t("editor.selection.named", { count: ids.length, names });
 }
 
-/** The announcement of a keyboard transform; `moved` reads the selection's new position. */
-export function transformMessage(kind: TransformKind, selection: SelectionState): string | null {
-  if (kind !== "moved") return t(`editor.transform.${kind}`);
-  const bounds = selection.bounds;
-  if (bounds === null) return null;
-  return t("editor.transform.moved", { x: bounds.x, y: bounds.y });
+/** The announcement of an action; a move reads the selection's new position. */
+export function actionMessage(
+  action: ActionAnnouncement,
+  selection: SelectionState,
+): string | null {
+  const { kind, count, name } = action;
+  switch (kind) {
+    case "moved": {
+      const bounds = selection.bounds;
+      if (bounds === null) return null;
+      return t("editor.transform.moved", { x: bounds.x, y: bounds.y });
+    }
+    case "flipHorizontal":
+    case "flipVertical":
+    case "rotateClockwise":
+    case "rotateCounterClockwise":
+      return t(`editor.transform.${kind}`);
+    case "ungrouped":
+      return t("editor.action.ungrouped");
+    case "renamed":
+      return t("editor.action.renamed", { name: name ?? "" });
+    default:
+      return t(`editor.action.${kind}`, { count });
+  }
 }
 
 /** Whether focus is in the layers panel's tree, whose rows announce their own selected state
@@ -47,14 +66,14 @@ export function focusInLayers(): boolean {
 
 /**
  * Writes the selection's announcement into `region` after each change, debounced, and the
- * announcement of each keyboard transform in `transforms`. A selection change is not announced
+ * announcement of each action in `actions`. A selection change is not announced
  * while `quiet` holds. Returns a function that stops it.
  */
 export function connectAnnouncer(
   region: HTMLElement,
   selection: StoreApi<{ state: SelectionState }>,
   nameOf: (id: NodeId) => string | undefined,
-  transforms?: StoreApi<{ transform: TransformAnnouncement | null }>,
+  actions?: StoreApi<{ action: ActionAnnouncement | null }>,
   delay = ANNOUNCE_DELAY,
   quiet: () => boolean = focusInLayers,
 ): () => void {
@@ -74,14 +93,14 @@ export function connectAnnouncer(
     if (quiet()) return;
     later(() => selectionMessage(last, nameOf));
   });
-  const unsubscribeTransforms = transforms?.subscribe((state, previous) => {
-    const transform = state.transform;
-    if (transform === null || transform === previous.transform) return;
-    later(() => transformMessage(transform.kind, selection.getState().state));
+  const unsubscribeActions = actions?.subscribe((state, previous) => {
+    const action = state.action;
+    if (action === null || action === previous.action) return;
+    later(() => actionMessage(action, selection.getState().state));
   });
   return () => {
     clearTimeout(timer);
     unsubscribe();
-    unsubscribeTransforms?.();
+    unsubscribeActions?.();
   };
 }

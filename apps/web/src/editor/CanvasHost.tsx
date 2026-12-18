@@ -76,7 +76,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
       applePlatform,
       selectionEmpty: () => client.viewModels.selection.getState().state.ids.length === 0,
       onNudge: () => {
-        ui.getState().announceTransform("moved");
+        ui.getState().announce("moved");
       },
     });
     const disconnectCursor = connectCursor(element, client.viewModels.tool);

@@ -1,7 +1,8 @@
 // The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), the zoom commands
 // of SPEC-EDT-001 (FR-6, section 8), the tool commands of SPEC-EDT-003 (FR-22) and the
-// Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out, and
-// "Place image…" of SPEC-EDT-004 (FR-20).
+// Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out,
+// "Place image…" of SPEC-EDT-004 (FR-20), and the menus' layer commands of SPEC-EDT-005
+// (FR-31).
 
 import type { Command } from "@chromavel/engine-client";
 
@@ -9,6 +10,7 @@ import { canPlace, pickImages } from "../editor/place-images";
 import type { ThemeChoice } from "../stores/theme";
 import type { PanelSide, TransformKind } from "../stores/ui";
 import type { CommandContext } from "./context";
+import { layerCommands } from "./layer-commands";
 import { moveToRegion } from "./regions";
 import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registry";
 
@@ -107,7 +109,7 @@ function arrangeCommand(
       ctx.services.client
         ?.dispatch(command)
         .then(() => {
-          ctx.services.ui.getState().announceTransform(announce);
+          ctx.services.ui.getState().announce(announce);
         })
         .catch(() => undefined);
     },
@@ -314,6 +316,7 @@ export function registerAppCommands(registry: CommandRegistry) {
     ...commands,
     ...selectionCommands,
     ...arrangeCommands,
+    ...layerCommands,
     ...zoomCommands,
     ...Object.values(toolCommands),
   ]) {
@@ -323,11 +326,33 @@ export function registerAppCommands(registry: CommandRegistry) {
 
 export const appMenus: MenuSpec[] = [
   { id: "file", titleKey: "menu.file", items: ["file.newDesign", "separator", "file.placeImage"] },
-  { id: "edit", titleKey: "menu.edit", items: ["edit.selectAll", "edit.deselectAll"] },
+  {
+    id: "edit",
+    titleKey: "menu.edit",
+    items: [
+      "edit.selectAll",
+      "edit.deselectAll",
+      "separator",
+      "edit.duplicate",
+      "edit.delete",
+      "edit.rename",
+    ],
+  },
   {
     id: "arrange",
     titleKey: "menu.arrange",
     items: [
+      "arrange.bringToFront",
+      "arrange.bringForward",
+      "arrange.sendBackward",
+      "arrange.sendToBack",
+      "separator",
+      "arrange.group",
+      "arrange.ungroup",
+      "separator",
+      "arrange.toggleVisible",
+      "arrange.toggleLocked",
+      "separator",
       "arrange.flipHorizontal",
       "arrange.flipVertical",
       "separator",

@@ -1,5 +1,6 @@
 // SPEC-EDT-005 in the browser, against the test-hooks build. T-12: selection both ways
-// between the canvas and the layers panel.
+// between the canvas and the layers panel. T-13: renaming, the row buttons on the canvas,
+// and the layer commands from the menu bar, by shortcut and from the context menu.
 import { expect, type Page, test } from "./fixtures";
 
 type Point = [number, number];
@@ -10,6 +11,8 @@ interface Scene {
   ids: { a: string; b: string; c: string; d: string; g: string };
   /** The screen point of A's center (CSS pixels of the page). */
   a: Point;
+  /** A's center in the canvas (CSS pixels of the canvas). */
+  aInCanvas: Point;
 }
 
 /**
@@ -75,6 +78,7 @@ async function openScene(page: Page): Promise<Scene> {
     artboard: placed.artboard,
     ids: { a, b, c, d, g: placed.group },
     a: [box.x + placed.center[0], box.y + placed.center[1]],
+    aInCanvas: placed.center,
   };
 }
 
@@ -131,4 +135,142 @@ test("t12 selection follows between the canvas and the layers panel", async ({ p
   await selectionBecomes(page, [ids.a, ids.b, ids.d]);
   await row(/^B 1, shape/).click({ modifiers: ["ControlOrMeta"] });
   await selectionBecomes(page, [ids.a, ids.d]);
+});
+
+/** The canvas's pixel at `point` (CSS pixels of the canvas), as drawn now, RGBA. */
+async function pixel(page: Page, point: Point): Promise<number[]> {
+  return page.evaluate(async ([x, y]) => {
+    const hooks = window.chromavelTestHooks;
+    if (hooks === undefined) throw new Error("no test hooks");
+    const { zoom, origin } = hooks.viewport();
+    const canvas = document.querySelector("canvas");
+    if (canvas === null) throw new Error("no canvas");
+    const { width, height } = canvas.getBoundingClientRect();
+    const image = await hooks.capture({
+      kind: "screen",
+      size: [Math.round(width), Math.round(height)],
+      devicePixelRatio: 1,
+      origin,
+      zoom,
+    });
+    const at = (Math.round(y) * image.width + Math.round(x)) * 4;
+    return Array.from(image.rgba.slice(at, at + 4));
+  }, point);
+}
+
+/** The document's tree as the panel shows it: ID, parent, name, flags, in order. */
+async function tree(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    JSON.stringify(
+      window.chromavelTestHooks
+        ?.stores()
+        .LayerTree.map((row) => [row.id, row.parent, row.name, row.visible, row.locked]),
+    ),
+  );
+}
+
+/** Undoes once, and expects the tree as it was. */
+async function undoesInOneStep(page: Page, before: string, what: string): Promise<void> {
+  await expect.poll(() => tree(page), `${what} changes the document`).not.toBe(before);
+  await page.evaluate(() => window.chromavelTestHooks?.dispatch({ type: "Undo" }));
+  await expect.poll(() => tree(page), `${what} is undone in one step`).toBe(before);
+}
+
+test("t13 renaming, the row buttons on the canvas, and the layer commands", async ({ page }) => {
+  const { ids, a, aInCanvas } = await openScene(page);
+  const tree_ = page.getByRole("treegrid", { name: "Layers" });
+  const row = (name: RegExp) => tree_.getByRole("row", { name });
+  const field = page.getByRole("textbox", { name: "Layer name" });
+
+  // Rename by double-click on the name, and by F2.
+  await row(/^C 1, shape/)
+    .getByText("C 1", { exact: true })
+    .dblclick();
+  await field.fill("Circle");
+  await page.keyboard.press("Enter");
+  await expect(row(/^Circle, shape/)).toBeFocused();
+  await page.keyboard.press("F2");
+  await field.fill("C 1");
+  await page.keyboard.press("Enter");
+  await expect(row(/^C 1, shape/)).toBeFocused();
+
+  // The eye takes the group off the canvas and puts it back exactly.
+  const shown = await pixel(page, aInCanvas);
+  // A visible, unlocked row draws its buttons while hovered or focused.
+  await row(/^G 1, group/).hover();
+  await row(/^G 1, group/)
+    .getByRole("button", { name: "Hide G 1" })
+    .click();
+  await expect.poll(() => pixel(page, aInCanvas)).not.toEqual(shown);
+  await row(/^G 1, group, hidden/)
+    .getByRole("button", { name: "Show G 1" })
+    .click();
+  await expect.poll(() => pixel(page, aInCanvas)).toEqual(shown);
+
+  // The lock makes a click on it on the canvas select nothing.
+  await row(/^G 1, group/).hover();
+  await row(/^G 1, group/)
+    .getByRole("button", { name: "Lock G 1" })
+    .click();
+  await page.mouse.click(a[0], a[1]);
+  await selectionBecomes(page, []);
+  await row(/^G 1, group, locked/)
+    .getByRole("button", { name: "Unlock G 1" })
+    .click();
+  await page.mouse.click(a[0], a[1]);
+  await selectionBecomes(page, [ids.g]);
+
+  // The commands on C, the middle of the artboard's children (front to back: D, C, G),
+  // and Ungroup on G: from the menu bar, by shortcut and from the context menu.
+  const menus = page.getByRole("toolbar", { name: "Menus" });
+  const commands: { name: string; menu: string; keys: string; on: RegExp }[] = [
+    { name: "Duplicate", menu: "Edit", keys: "ControlOrMeta+d", on: /^C 1, shape/ },
+    { name: "Delete", menu: "Edit", keys: "Delete", on: /^C 1, shape/ },
+    { name: "Group", menu: "Arrange", keys: "ControlOrMeta+g", on: /^C 1, shape/ },
+    { name: "Ungroup", menu: "Arrange", keys: "ControlOrMeta+Shift+g", on: /^G 1, group/ },
+    {
+      name: "Bring to front",
+      menu: "Arrange",
+      keys: "ControlOrMeta+Shift+BracketRight",
+      on: /^C 1, shape/,
+    },
+    {
+      name: "Bring forward",
+      menu: "Arrange",
+      keys: "ControlOrMeta+BracketRight",
+      on: /^C 1, shape/,
+    },
+    {
+      name: "Send backward",
+      menu: "Arrange",
+      keys: "ControlOrMeta+BracketLeft",
+      on: /^C 1, shape/,
+    },
+    {
+      name: "Send to back",
+      menu: "Arrange",
+      keys: "ControlOrMeta+Shift+BracketLeft",
+      on: /^C 1, shape/,
+    },
+  ];
+  for (const command of commands) {
+    const item = page.getByRole("menuitem", { name: new RegExp(`^${command.name}`) });
+
+    await row(command.on).click();
+    let before = await tree(page);
+    await menus.getByRole("button", { name: command.menu }).click();
+    await item.click();
+    await undoesInOneStep(page, before, `${command.name} from the menu bar`);
+
+    await row(command.on).click();
+    before = await tree(page);
+    await page.keyboard.press(command.keys);
+    await undoesInOneStep(page, before, `${command.name} by shortcut`);
+
+    before = await tree(page);
+    await row(command.on).click({ button: "right" });
+    await expect(page.getByRole("menu", { name: "Layer actions" })).toBeVisible();
+    await item.click();
+    await undoesInOneStep(page, before, `${command.name} from the context menu`);
+  }
 });

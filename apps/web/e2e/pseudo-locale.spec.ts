@@ -34,12 +34,19 @@ async function untranslated(page: Page): Promise<string[]> {
   });
 }
 
-// Accessible names React Aria Components supplies internally (open question 6).
-const REACT_ARIA = new Set(["aria-label: Dismiss"]);
+// Accessible names and descriptions React Aria Components supplies internally (open
+// question 6): the dismiss buttons, and the layers panel's expanders and drag buttons with
+// their instructions (SPEC-EDT-005 FR-4, FR-25).
+const REACT_ARIA = [
+  /^aria-label: Dismiss$/,
+  /^aria-label: (Expand|Collapse)$/,
+  /^aria-label: Drag /,
+  /^text: (Click|Press Enter|Long press|Double tap) to start dragging\.$/,
+];
 
 async function expectTranslated(page: Page, label: string) {
   expect(
-    (await untranslated(page)).filter((entry) => !REACT_ARIA.has(entry)),
+    (await untranslated(page)).filter((entry) => !REACT_ARIA.some((known) => known.test(entry))),
     label,
   ).toEqual([]);
 }
@@ -110,4 +117,36 @@ test("t17 recovery dialog", async ({ page }) => {
     pre.setAttribute("translate", "no");
   });
   await expectTranslated(page, "recovery dialog");
+});
+
+test("t17 the layers panel filled, with its context menu (SPEC-EDT-005 T-16)", async ({ page }) => {
+  await page.goto(`/edit/new${PSEUDO}`);
+  await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
+  // Layer names are document data: shown with `translate="no"`, inside translated row names.
+  await page.evaluate(async () => {
+    const hooks = window.chromavelTestHooks;
+    const artboard = hooks?.stores().LayerTree.find((row) => row.kind === "artboard");
+    if (hooks === undefined || artboard === undefined) throw new Error("no artboard");
+    for (const name of ["One", "Two"]) {
+      await hooks.dispatch({
+        type: "InsertNode",
+        node: {
+          name,
+          kind: "shape",
+          geometry: { type: "rectangle", corner_radii: [0, 0, 0, 0] },
+          size: [10, 10],
+          transform: [1, 0, 0, 1, 0, 0],
+          fill: { type: "solid", color: [0, 0, 0, 1] },
+        },
+        parent: { node: artboard.id },
+      } as never);
+    }
+  });
+  const rows = page.getByRole("treegrid").getByRole("row");
+  await expect(rows).toHaveCount(3);
+  await expectTranslated(page, "layers panel filled");
+  await rows.nth(1).click();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expectTranslated(page, "layers context menu");
 });

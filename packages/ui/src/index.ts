@@ -64,6 +64,9 @@ export { ToggleButton, type ToggleButtonProps } from "./components/ToggleButton"
 export { Toolbar, type ToolbarProps } from "./components/Toolbar";
 export { Tooltip, type TooltipProps, TooltipTrigger } from "./components/Tooltip";
 export {
+  type DragAndDropOptions,
+  DropIndicator,
+  type DropTarget,
   type Key,
   ListLayout,
   type Selection,
@@ -76,6 +79,7 @@ export {
   type TreeItemContentProps,
   type TreeItemProps,
   type TreeProps,
+  useDragAndDrop,
   Virtualizer,
 } from "./components/Tree";
 export * from "./icons";

@@ -29,7 +29,8 @@ export type LayerActionKind =
   | "broughtForward"
   | "sentBackward"
   | "sentToBack"
-  | "renamed";
+  | "renamed"
+  | "movedLayers";
 
 export type ActionKind = TransformKind | LayerActionKind;
 

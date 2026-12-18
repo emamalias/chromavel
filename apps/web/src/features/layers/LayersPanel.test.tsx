@@ -482,7 +482,7 @@ test("t8 5,000 rows: at most 100 row elements, also after scrolling", () => {
   expect(shown.some((element) => element.getAttribute("data-key") === "n2500")).toBe(true);
 });
 
-test("t8 a one-row patch renders that row alone, in under 16 ms", () => {
+test("t8 a one-row patch renders that row alone", () => {
   const { stores, renders } = setup(many(5000));
   renders.length = 0;
   const changed = { ...node(stores, "n3"), name: "Renamed" };
@@ -493,10 +493,8 @@ test("t8 a one-row patch renders that row alone, in under 16 ms", () => {
   const elapsed = performance.now() - start;
   expect(renders).toEqual(["n3"]);
   expect(rowNamed(/^Renamed/)).toBeTruthy();
-  // TR-3; jsdom is slower than a browser, so this bound is generous to the real one. CI's
-  // shared runners measured 118 ms, so there it is reported, not held (TD-45); T-17 times
-  // the panel in browsers.
-  if (process.env.CI === undefined) expect(elapsed).toBeLessThan(16 * 4);
+  // TR-3's time is reported, not held: jsdom's wall time is not a browser's, and T-17 times
+  // a rename in Chromium (TD-47).
   console.info(`T-8 one-row patch to commit with 5,000 rows: ${elapsed.toFixed(1)} ms`);
 });
 

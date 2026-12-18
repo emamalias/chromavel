@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.7 (layers panel), not started: SPEC-EDT-005 is to be written (T-0063). M3.6 (in-canvas text editing) is done: entering by double-click, `Enter` and placement; caret and selection by pointer and keys; typing, deletion, line breaks and the clipboard; IME composition in place through the hidden `textarea` proxy (ADR-025); undo in bursts; empty text removed on leaving; the outlined wordmark and the artboard's soft shadow. The manual IME matrix is T-0210; NFR-01 on the reference document waits for T-0091.
+**Current milestone:** M3.7 (layers panel), spec ready: SPEC-EDT-005 is approved (T-0063) and its tasks are T-0212 – T-0214. M3.6 (in-canvas text editing) is done: entering by double-click, `Enter` and placement; caret and selection by pointer and keys; typing, deletion, line breaks and the clipboard; IME composition in place through the hidden `textarea` proxy (ADR-025); undo in bursts; empty text removed on leaving; the outlined wordmark and the artboard's soft shadow. The manual IME matrix is T-0210; NFR-01 on the reference document waits for T-0091.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -65,7 +65,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.4 | Transform: move, resize, rotate | v0.1 | L | M3.3 | [SPEC-EDT-002](../specifications/editor/selection-and-transform.md) | Done |
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | [SPEC-EDT-004](../specifications/editor/creation-tools.md), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | [SPEC-TYP-002](../specifications/typography/text-editing.md) | Done |
-| M3.7 | Layers panel | v0.1 | M | M3.3 | SPEC-EDT-005 (planned) | Not started |
+| M3.7 | Layers panel | v0.1 | M | M3.3 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | Spec ready |
 | M3.8 | Properties panel | v0.1 | M | M3.3 | SPEC-EDT-006 (planned) | Not started |
 | M3.9 | Alignment and distribution | v0.1 | S | M3.4 | SPEC-EDT-007 (planned) | Not started |
 | M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | SPEC-EDT-008 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-19 | M3.7 | Spec ready: SPEC-EDT-005 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0063): the tree bound to `LayerTree` and `Selection` on React Aria Components' `Tree`, virtualized; selection both ways with reveal; row buttons, renaming, a context menu, and drag and drop with a keyboard mode; eleven registry commands on existing engine commands, so no engine or protocol change; the expanded rows are not saved (KL-32); panel resizing moved to M3.8 (T-0105); SPEC-EDT-006 split off as T-0211; checklist mapped to T-0212 – T-0214. |
 | 2026-12-18 | M3.6 | Done (T-0062, T-0207 – T-0209, T-0191): every acceptance criterion of SPEC-TYP-002 verified, the IME criterion on T-14 as its open question 6 allows; ADR-025 accepted, OQ-23 closed; the outlined wordmark and the artboard's soft shadow (T-0191); the manual IME matrix stays T-0210; on CI the typing latency is reported, not held (TD-44); the next milestone is M3.7. |
 | 2026-12-18 | M3.5 | Done (T-0201 – T-0204): every acceptance criterion of SPEC-EDT-004 verified; T-0201 – T-0203 landed together in one pull request because the engine's new tools fail the editor's pseudo-locale and snapshot tests until the rail names them (maintainer's standing instruction, 2026-12-16); T-0191 (wordmark, artboard shadow) moved to M3.6; the next milestone is M3.6. |
 | 2026-12-17 | M3.5 | In progress: SPEC-EDT-004 written and approved under the maintainer's standing instruction of 2026-12-16 (T-0061): six creation tools, one target and order rule shared with `ImportImage`, the tool lock, `Enter` placement, images by picker, drop and paste; last-used styles per tool moved to M3.8 (T-0205) and the missing-image icon to M3.11 (T-0206); T-0074 split into T-0201 – T-0204. |

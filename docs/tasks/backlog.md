@@ -40,13 +40,16 @@ Milestone definitions: [phase-03-editor.md](../roadmap/phase-03-editor.md), [pha
 
 | ID | Task | Kind | Milestone | Reference | Size | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-0063 | Write SPEC-EDT-005 (layers panel) and SPEC-EDT-006 (properties panel) | spec | M3.7, M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
+| T-0211 | Write SPEC-EDT-006 (properties panel); split from T-0063, whose SPEC-EDT-005 half is done | spec | M3.8 | [specification index](../specifications/README.md) | M | T-0044 | Not started |
 | T-0064 | Write SPEC-EDT-007 (alignment and distribution) and SPEC-EDT-008 (clipboard, shortcuts, context menus) | spec | M3.9, M3.10 | [specification index](../specifications/README.md) | M | T-0060 | Not started |
 | T-0065 | Write SPEC-EDT-009 (project lifecycle and local storage); measure browser storage behavior | spec | M3.11 | [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) | M | T-0052 | Not started |
-| T-0105 | Panel resizing and remembered panel layout (deferred from M1.5) | build | M3.7, M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
+| T-0105 | Panel resizing and remembered panel layout (deferred from M1.5, and from M3.7 by SPEC-EDT-005 open question 6) | build | M3.8 | [SPEC-EDT-010](../specifications/editor/application-shell.md) §1 | S | T-0032 | Not started |
 | T-0210 | Manual IME matrix (SPEC-TYP-002 T-17): Japanese (Mozc), Chinese (Pinyin) and Korean (Hangul) input methods on Linux in Chromium and Firefox, typed by a person; record the results in the specification | test | M3.6 follow-up | [SPEC-TYP-002](../specifications/typography/text-editing.md) T-17 | S | T-0209 | Not started |
-| T-0076 | Implement the layers panel | build | M3.7 | SPEC-EDT-005 | L (split) | T-0063, T-0195 | Not started |
-| T-0077 | Implement the properties panel (schema-driven) | build | M3.8 | SPEC-EDT-006 | L (split) | T-0063, T-0073 | Not started |
+| T-0076 | Implement the layers panel | build | M3.7 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | L (split: T-0212 – T-0214) | T-0063, T-0195 | Not started |
+| T-0212 | SPEC-EDT-005 steps 1 – 3: `features/layers/tree.ts` and the `ui` store's expansion, renaming and action announcement; the panel on React Aria Components' `Tree`, measured on 5,000 rows first: rows, expansion, virtualization, controlled selection, reveal, row buttons, renaming, empty and read-only states; engine and CLI tests of hidden, locked, grouping and ungrouping (T-1, T-4 – T-6, T-8 – T-12) | build | M3.7 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) §13 | L | T-0063, T-0195 | Not started |
+| T-0213 | SPEC-EDT-005 steps 4 – 5: the eleven layer commands with shortcuts, enabled rules and announcements; the Edit and Arrange menus; `ContextMenu` in `packages/ui` and the layers context menu; end-to-end tests of renaming, buttons and commands (T-3, T-7, T-13) | build | M3.7 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) §13 | M | T-0212 | Not started |
+| T-0214 | SPEC-EDT-005 steps 6 – 8: `dropCommand`, pointer drag and drop and the keyboard drag mode; accessibility and 5,000-row scroll tests; acceptance criteria verified, M3.7 done (T-2, T-14 – T-17) | build | M3.7 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) §13 | L | T-0213 | Not started |
+| T-0077 | Implement the properties panel (schema-driven) | build | M3.8 | SPEC-EDT-006 | L (split) | T-0211, T-0073 | Not started |
 | T-0205 | Last-used style per creation tool (editor state): a style changed in the properties panel becomes the default for the next node of that tool (SPEC-EDT-004 open question 1) | build | M3.8 | [SPEC-EDT-004](../specifications/editor/creation-tools.md) | S | T-0077, T-0204 | Not started |
 | T-0078 | Implement alignment and distribution | build | M3.9 | SPEC-EDT-007 | M | T-0064, T-0073 | Not started |
 | T-0079 | Implement clipboard, shortcuts and context menus | build | M3.10 | SPEC-EDT-008 | L (split) | T-0064, T-0076 | Not started |
@@ -103,6 +106,7 @@ Not broken into tasks yet. When v0.1 ships, the next items are, in order: M3.13 
 
 | ID | Task | Completed |
 | --- | --- | --- |
+| T-0063 | SPEC-EDT-005 (layers panel) written and approved under the maintainer's standing instruction of 2026-12-16; the task narrowed to SPEC-EDT-005, with SPEC-EDT-006 as T-0211; T-0076 split into T-0212 – T-0214; T-0105 moved to M3.8; KL-32 added | 2026-12-19 |
 | T-0191 | The wordmark outlined from the bundled Inter (weight 600, kerned) as SVG; the artboard's soft shadow drawn by the engine in screen mode (`RendererConfig::artboard_shadow`), with the screen-mode golden references and the visual snapshot baselines regenerated | 2026-12-18 |
 | T-0209 | SPEC-TYP-002 steps 7 – 9: the text-input proxy in the canvas host (T-12); end-to-end, IME, accessibility and latency tests in three browsers (T-13 – T-16); a press that starts editing no longer leaves its tool in charge; ADR-025 accepted, OQ-23 closed; every acceptance criterion verified; SPEC-TYP-002 Implemented | 2026-12-18 |
 | T-0075 | In-canvas text editing (SPEC-TYP-002), in T-0207 – T-0209 | 2026-12-18 |

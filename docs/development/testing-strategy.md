@@ -173,6 +173,8 @@ A change cannot merge unless these pass. Gates apply from the milestone that int
 | Short fuzz run for changed parsers | M2.8 |
 | Server tests against PostgreSQL | M6.1 |
 
+A pull request that changes only Markdown files (specifications, plans, status documents) runs only the Markdown link check, the dependency policy and the sign-off check: the CI workflow's "Changed files" job finds no other file, and the Rust, WebAssembly, TypeScript, golden-image and browser jobs are skipped, which satisfies their required checks (maintainer, 2026-12-19). Pushes to `main` always run every job.
+
 Nightly: extended property tests, full fuzzing, full cross-backend goldens, performance baselines. A nightly failure opens a task automatically and is treated as a broken build.
 
 Total CI time for a typical change stays within 15 minutes ([NFR-92](../product/non-functional-requirements.md#maintainability)); when it does not, tests are moved to a slower tier deliberately rather than skipped.

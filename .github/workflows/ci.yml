@@ -22,8 +22,41 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  # Pull requests that change only Markdown skip the build and test jobs below; a skipped
+  # job satisfies its required check. The docs, dependency and sign-off checks still run.
+  # Pushes to main and merge queues always run everything.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only "$BASE...$HEAD")
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '\.md$'; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "Markdown only: $docs_only"
+
   rust:
     name: Rust
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -43,6 +76,8 @@ jobs:
 
   wasm:
     name: WebAssembly
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     # The tests in Node and in two browsers build the module four times: about 15 minutes
     # on main by December 2026, so 15 cancelled runs that were still passing.
@@ -115,6 +150,8 @@ jobs:
 
   web:
     name: TypeScript
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -141,6 +178,8 @@ jobs:
 
   golden:
     name: Golden images
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -174,6 +213,8 @@ jobs:
 
   e2e:
     name: Browser tests
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

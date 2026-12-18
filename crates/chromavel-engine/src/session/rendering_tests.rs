@@ -385,7 +385,7 @@ fn shape_changes_redraw_and_undo() {
 }
 
 /// The top-left pixel and the size of the first page drawn with its origin at
-/// (-8, -8), so that the pixel shows the pasteboard.
+/// (-32, -32), so that the pixel shows the pasteboard beyond the artboard's shadow.
 fn pasteboard_pixel(session: &mut Session) -> ([u8; 4], (u32, u32)) {
     let document = session.document().unwrap().clone();
     let page = document.pages()[0];
@@ -396,7 +396,7 @@ fn pasteboard_pixel(session: &mut Session) -> ([u8; 4], (u32, u32)) {
             document: &document,
             page,
             mode: chromavel_render::RenderMode::Screen {
-                viewport: Viewport::new(chromavel_core::Point::new(-8.0, -8.0), 1.0),
+                viewport: Viewport::new(chromavel_core::Point::new(-32.0, -32.0), 1.0),
             },
             text: &chromavel_render::chromavel_text::Typesetter::default(),
         })

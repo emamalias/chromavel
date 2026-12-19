@@ -2,12 +2,12 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.11](../../roadmap/phase-03-editor.md#m311--project-lifecycle-and-local-storage) |
 | **Features** | PL-03, PL-12, TP-08, IO-13 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`DocumentDirty`, `SetDocumentName`, the thumbnail picture, the project jobs in `jobs`), `chromavel-io` (`ProjectWriter`), `chromavel-render` (the missing-image icon), `chromavel-wasm` (the job worker's project functions, the thumbnail's worker message), `packages/engine-client` (generated types, `renderThumbnail`, `src/projects`: the project store in the job worker, the index, `ProjectsClient`), `apps/web/src/features/projects` (home screen, new-design dialog, size presets, autosave, the project lock, files, storage messages), `apps/web/src/features/notices` (engine notices), `apps/web/src/editor` (opening by route, the title, the banner), `apps/web/src/commands` (the File menu's commands), `apps/web/src/app` (routes, screens, the failure dialog) |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-20 |
 
 ## 1. Feature overview
 
@@ -357,7 +357,7 @@ All bridge additions are additive: the protocol version does not change (SPEC-EN
 | `ProjectsClient` | `@chromavel/engine-client` | One method per request, rejecting with `ProjectError`; `onChanged(listener)` for FR-10 |
 | `file.newDesign`, `file.openFile`, `file.saveToFile`, `file.rename`, `file.home` | Registry commands | The table of section 3 |
 | `NewDesignDialog`, `ProjectGrid`, `StorageBanner`, `NoticeToasts` | `apps/web` components | FR-63, FR-55, FR-42, FR-71 |
-| Test hooks (test-hooks build only): `projects.failWrites(kind \| null)`, `projects.pauseBeforeMove(on)`, `projects.setEstimate(usage, quota)`, `projects.collect(now)` | `window` hooks of `apps/web/src/app/test-hooks.ts` | Fault injection for T-23 – T-25 and T-28: writes fail with `QuotaExceededError` or an I/O error; a write stops after its partial file is flushed and reports that it did; the estimate is replaced; unused assets are collected as of a given time |
+| Test hooks (test-hooks build only): `projects.failWrites(kind \| null)`, `projects.pauseBeforeMove(on)`, `projects.paused()`, `projects.setEstimate(usage, quota)`, `projects.collect(now)`, `projects.list()`, `projects.raw(id)`, `projects.overwrite(id, bytes)`, `projects.create(name)` | `window` hooks of `apps/web/src/app/test-hooks.ts` | Fault injection for T-23 – T-25 and T-28: writes fail with `QuotaExceededError` or an I/O error; a write stops after its partial file is flushed and reports that it did; the estimate is replaced; unused assets are collected as of a given time; the records and the stored bytes are read, a stored document is replaced as damage would, and designs are stored without opening them (T-21, T-28, T-30) |
 
 Error codes introduced:
 
@@ -484,21 +484,21 @@ Engine tests are in `crates/chromavel-engine/src/session/` and `crates/chromavel
 
 The first five are the milestone's.
 
-- [ ] Closing the tab at any moment loses at most the autosave interval: a change is saved within 5 s without any action, and the stored document after a close is the last completed save (T-12, T-20, T-23).
-- [ ] A crash during save leaves the previous version intact (T-6, T-23).
-- [ ] A project exported to a file opens in another browser profile and in the CLI (T-26).
-- [ ] Storage errors are shown with a way to download the project (T-17, T-24).
-- [ ] Opening the same project in two tabs cannot silently overwrite work (T-8, T-13, T-25).
-- [ ] The home screen lists stored designs with thumbnails and times, and designs can be renamed, duplicated, deleted and downloaded (T-15, T-20, T-21).
-- [ ] A design can be created from every preset, from custom dimensions and from an image that covers its artboard (T-16, T-22).
-- [ ] A file written by the command-line tool opens in the browser, and files that cannot be read are refused with a message and never crash (T-4, T-11, T-26, T-27).
-- [ ] After the engine stops, reloading opens the design from its last autosave (T-28).
-- [ ] Unused assets are removed, and never one that a project names or that is younger than 24 h (T-10, T-21).
-- [ ] Autosave causes no main-thread task over 50 ms and no missed frame with 500 nodes, and the stored document opens within NFR-14's 2 s on the largest available document (T-30; the reference document with T-0091).
-- [ ] Engine notices are shown, the canvas says when it cannot draw, and a missing image carries its icon (T-18, T-19, T-27; lifts KL-27 and KL-21).
-- [ ] Everything is operable by keyboard, has no axe violation and no string outside the catalog (T-29).
-- [ ] The interface parses no document and no project file: bytes are opaque to it (TR-7, checked by reading `features/projects` and `engine-client/src/projects`).
-- [ ] The flows run in Chromium, Firefox and WebKit (T-20 – T-29; WebKit when CI returns, T-0215).
+- [x] Closing the tab at any moment loses at most the autosave interval: a change is saved within 5 s without any action, and the stored document after a close is the last completed save (T-12, T-20, T-23). *Verified by T-12 (unit) and T-20, T-23 in Chromium and Firefox: a page closed while its write was stopped before the move reopens with the version before it, a close six seconds after a change loses nothing, and one 200 ms after a change loses at most that change.*
+- [x] A crash during save leaves the previous version intact (T-6, T-23). *Verified by T-6 (unit, a write stopped at every step, with and without `move`) and T-23 in Chromium and Firefox.*
+- [x] A project exported to a file opens in another browser profile and in the CLI (T-26). *Verified by T-26 in Chromium (the save picker and the download) and Firefox (the download): the file opens in a fresh browser context, `chromavel validate` accepts it with its image, and `chromavel render` matches the editor's export within the cross-backend tolerance.*
+- [x] Storage errors are shown with a way to download the project (T-17, T-24). *Verified by T-17 (unit) and T-24 in Chromium and Firefox, for a full quota and an I/O failure: the downloaded copy holds the unsaved change and `chromavel validate` accepts it.*
+- [x] Opening the same project in two tabs cannot silently overwrite work (T-8, T-13, T-25). *Verified by T-8, T-13 (unit) and T-25 in Chromium and Firefox, with and without `navigator.locks`, and with the home screen's refusals.*
+- [x] The home screen lists stored designs with thumbnails and times, and designs can be renamed, duplicated, deleted and downloaded (T-15, T-20, T-21). *Verified by T-15 (unit) and T-20, T-21 in Chromium and Firefox.*
+- [x] A design can be created from every preset, from custom dimensions and from an image that covers its artboard (T-16, T-22). *Verified by T-16 (unit) and T-22 in Chromium and Firefox.*
+- [x] A file written by the command-line tool opens in the browser, and files that cannot be read are refused with a message and never crash (T-4, T-11, T-26, T-27). *Verified by T-4 (fuzz), T-11 and T-26, T-27 in Chromium and Firefox: the CLI's version 1 fixture opens and equals the CLI's own migration of it; a text file, a truncated file ("It is not a Chromavel design.": without the end of the archive there is no ZIP to read) and a file of format version 999 give their messages and store nothing.*
+- [x] After the engine stops, reloading opens the design from its last autosave (T-28). *Verified by T-28 in Chromium and Firefox.*
+- [x] Unused assets are removed, and never one that a project names or that is younger than 24 h (T-10, T-21). *Verified by T-10 (unit) and T-21 in Chromium and Firefox.*
+- [x] Autosave causes no main-thread task over 50 ms and no missed frame with 500 nodes, and the stored document opens within NFR-14's 2 s on the largest available document (T-30; the reference document with T-0091). *Verified by T-30 in Chromium on the development machine (radv): the first complete frame of a stored 500-node design 253 ms after navigation; no long task and no missed frame in 613 frames during ten saves; input to frame p95 17.9 ms plus one refresh during an 8 s pan across a save; 200 designs listed in 220 ms; `SerializeDocument` of 500 nodes 1.5 ms natively. The reference document is measured with T-0091.*
+- [x] Engine notices are shown, the canvas says when it cannot draw, and a missing image carries its icon (T-18, T-19, T-27; lifts KL-27 and KL-21). *Verified by T-18 (unit), T-19 (golden) and T-27 in Chromium and Firefox, where the opened file's missing image is drawn with the icon as `chromavel render` draws it.*
+- [x] Everything is operable by keyboard, has no axe violation and no string outside the catalog (T-29). *Verified by T-29 and the pseudo-locale test in Chromium; Firefox runs the keyboard paths, and its axe runs are skipped because axe-core crashes its content process (TD-28).*
+- [x] The interface parses no document and no project file: bytes are opaque to it (TR-7, checked by reading `features/projects` and `engine-client/src/projects`). *Verified by reading: the only `JSON.parse` in those folders and in `apps/web/src/editor` is the test fake of `projects/testing.ts`, which no build uses.*
+- [ ] The flows run in Chromium, Firefox and WebKit (T-20 – T-29; WebKit when CI returns, T-0215). *Verified in Chromium and Firefox; WebKit cannot be launched on the development machine (Playwright's system libraries are missing) and runs again with CI (T-0215).*
 
 ## 12. Dependencies
 
@@ -531,8 +531,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0065; T-
 - [x] 16. The new-design dialog with `size-presets.json`, the custom size and "From image…" (T-16).
 - [x] 17. Engine notices as toasts, the canvas message, the missing counts (T-18; T-0176; lifts KL-27).
 - [x] 18. The missing-image icon in the image producer, with its golden scene (T-19; T-0206; lifts KL-21).
-- [ ] 19. `apps/web/e2e/projects.spec.ts`, `autosave.spec.ts`, `project-files.spec.ts` and `project-storage.spec.ts` (T-20 – T-30), with the pseudo-locale test extended.
-- [ ] 20. Verify the acceptance criteria; confirm the per-browser table of KL-03 against what the tests observed; update this specification's status, the milestone, the feature inventory, SPEC-EDT-010 (FR-1 – FR-3), SPEC-EDT-008's shortcut map, data-model.md (preferences), the limitations (KL-03, KL-18, KL-21, KL-27, KL-44, KL-45) and debt registers (TD-04, TD-16), `CLAUDE.md` and the command table (`just test-e2e` gains the four files; `just test-rust` gains T-4's fuzz and T-30's time; `just test-golden` gains T-5 and T-19).
+- [x] 19. `apps/web/e2e/projects.spec.ts`, `autosave.spec.ts`, `project-files.spec.ts` and `project-storage.spec.ts` (T-20 – T-30), with the pseudo-locale test extended.
+- [x] 20. Verify the acceptance criteria; confirm the per-browser table of KL-03 against what the tests observed; update this specification's status, the milestone, the feature inventory, SPEC-EDT-010 (FR-1 – FR-3), SPEC-EDT-008's shortcut map, data-model.md (preferences), the limitations (KL-03, KL-18, KL-21, KL-27, KL-44, KL-45) and debt registers (TD-04, TD-16), `CLAUDE.md` and the command table (`just test-e2e` gains the four files; `just test-rust` gains T-4's fuzz and T-30's time; `just test-golden` gains T-5 and T-19).
 
 ## Open questions
 
@@ -564,5 +564,6 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Implemented (T-0238): steps 19 and 20, the browser tests of T-20 – T-30 and the acceptance criteria verified but WebKit's, which waits for CI (T-0215). Changed while building, under the maintainer's standing instruction of 2026-12-16: the test hooks gain `projects.raw`, `projects.overwrite` and `projects.create`; a truncated project file is refused as "not a Chromavel design", since without the end of the archive no ZIP is found |
 | 2026-12-19 | Approved under the maintainer's standing instruction of 2026-12-16 |
 | 2026-12-19 | Created (T-0065): projects stored as `projects/<id>/document.json` in OPFS beside the shared asset store, with an index in IndexedDB; atomic writes by a flushed partial file moved into place; autosave from `DocumentDirty` 1 s after the last change and at most 5 s after the first; a Web Lock per project with take-over and a save sequence against overwriting; the storage banner with "Download a copy"; `.chromavel` files packed and read in the job worker by the engine's code; the home screen, the new-design dialog with a preset catalog, custom sizes and "From image"; recovery from the last autosave; engine notices and the missing-image icon (T-0176, T-0206). OQ-17 resolved by measurement. T-0080 split into T-0231 – T-0238 |

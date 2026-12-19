@@ -89,6 +89,12 @@ export interface TestHooks {
     collect(now: string): Promise<{ assets: number; directories: number }>;
     /** The records, without their thumbnails' pixels. */
     list(): Promise<(Omit<ProjectRecord, "thumbnail"> & { thumbnail: number | null })[]>;
+    /** The stored document's bytes, `null` when there is none (T-20, T-21, T-23). */
+    raw(id: string): Promise<number[] | null>;
+    /** Replaces the stored document with `bytes`, as damage would (T-28). */
+    overwrite(id: string, bytes: number[]): Promise<void>;
+    /** Stores a new design of 1920 × 1080 named `name`, without opening it; its ID (T-30). */
+    create(name: string): Promise<string>;
   };
 }
 
@@ -133,6 +139,9 @@ function projectHooks(projects: ProjectsClient | null): TestHooks["projects"] {
       setEstimate: missing,
       collect: missing,
       list: missing,
+      raw: missing,
+      overwrite: missing,
+      create: missing,
     };
   }
   return {
@@ -147,6 +156,25 @@ function projectHooks(projects: ProjectsClient | null): TestHooks["projects"] {
         ...record,
         thumbnail: record.thumbnail?.size ?? null,
       })),
+    raw: async (id) => {
+      const bytes = await projects.raw(id);
+      return bytes === null ? null : Array.from(bytes);
+    },
+    overwrite: async (id, bytes) => {
+      const record = await projects.get(id);
+      if (record === null) throw new Error(`no project ${id}`);
+      await projects.save(id, record.saveSeq, new Uint8Array(bytes), record.formatVersion);
+    },
+    create: async (name) =>
+      (
+        await projects.create({
+          name,
+          pageName: "Page 1",
+          artboardName: "Artboard",
+          artboardSize: [1920, 1080],
+          background: { type: "solid", color: [1, 1, 1, 1] },
+        })
+      ).id,
   };
 }
 

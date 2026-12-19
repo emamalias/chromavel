@@ -7,7 +7,7 @@
 | **Features** | PL-16; groundwork for ED-12, ED-13 |
 | **Priority** | P1 (PL-16) |
 | **Owner crates and packages** | `packages/ui` (tokens, themes, base components, icons); `apps/web/src/app` (bootstrap, routes, error boundaries), `apps/web/src/editor` (layout, canvas host), `apps/web/src/commands`, `apps/web/src/i18n`, `apps/web/src/stores`, `apps/web/src/styles` |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-20 |
 
 ## 1. Feature overview
 
@@ -40,9 +40,9 @@ Out of scope, and where it is handled:
 
 | ID | Requirement |
 | --- | --- |
-| FR-1 | `/` must show the start screen: a heading with the product name, the empty state "No designs yet" with a short explanation, and a "New design" button. |
-| FR-2 | "New design" must navigate to `/edit/<id>`, where `<id>` is a new random identifier (`crypto.randomUUID()`). Nothing is stored; the editor shows the title "Untitled design". |
-| FR-3 | `/edit/:projectId` must show the editor shell for any `projectId`. Opening a stored project, and "project not found", arrive with M3.11. |
+| FR-1 | `/` must show the start screen: a heading with the product name, the empty state "No designs yet" with a short explanation, and a "New design" button. Since M3.11 the start screen is the home screen of [SPEC-EDT-009](project-lifecycle.md) (FR-55 – FR-62), which lists the stored designs and keeps this empty state when there are none. |
+| FR-2 | "New design" must navigate to `/edit/<id>`, where `<id>` is a new random identifier (`crypto.randomUUID()`). Nothing is stored; the editor shows the title "Untitled design". Replaced in M3.11 by [SPEC-EDT-009](project-lifecycle.md) FR-63 – FR-68: "New design" opens the new-design dialog, which stores a project and opens it. |
+| FR-3 | `/edit/:projectId` must show the editor shell for any `projectId`. Replaced in M3.11 by [SPEC-EDT-009](project-lifecycle.md) FR-20 – FR-23: the route opens the stored project of that ID, or shows "Design not found" or "This design can't be opened". |
 | FR-4 | Any other path must show a not-found screen with a link to the start screen. `/edit/` without an identifier is not found. A trailing slash is ignored. |
 | FR-5 | In development and test-hooks builds only, `/dev/components` must show the component gallery, `/dev/engine` the engine development panel of [SPEC-ENG-003](../engine/engine-bridge.md#8-ui-requirements) and `/dev/recovery` a deliberate render error, so that browser tests reach the recovery screen. In production builds these paths are not found, and their code is not in the build. |
 | FR-6 | On every navigation, the document title must name the screen (for example "Untitled design – Chromavel") and focus must move to the new screen's main heading. |
@@ -237,7 +237,7 @@ No engine command, query or event is added. The shell uses `GetEngineInfo` and t
 | F6 while a menu, popover or select list is open | Ignored; the overlay keeps its keyboard behavior |
 | F6 while a modal dialog is open | Ignored; focus stays in the dialog |
 | The browser reserves F6 (focus in the address bar) | Not the application's to handle; the View menu reaches the same commands; F6 behavior in each browser is verified by T-10 |
-| `/edit/<anything>` | The same empty editor; no validation of the identifier until M3.11 |
+| `/edit/<anything>` | The stored project of that ID, or "Design not found" (SPEC-EDT-009 FR-20 – FR-22, since M3.11) |
 | Reload on `/edit/<id>` | The same empty editor; nothing was stored |
 | Static hosting without fallback to `index.html` | Deep links return the host's 404. The deployed site must rewrite unknown paths to `index.html`; `vite preview` and the development server already do |
 | Engine still starting when About opens | The dialog shows "Starting the engine…" and updates when ready |
@@ -340,6 +340,7 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | FR-1 – FR-3 and the route table point to SPEC-EDT-009, which replaced FR-2 and FR-3 and made the start screen the home screen in M3.11 (T-0238) |
 | 2026-12-19 | FR-32: the number field no longer wraps React Aria's number field, which refuses expressions; it is extended for SPEC-EDT-006 (T-0218) under the maintainer's standing instruction of 2026-12-16, and its stepper buttons, where shown, are named from the catalog (open question 6) |
 | 2026-12-15 | Created (T-0030) |
 | 2026-12-15 | Approved by the maintainer with every open-question proposal accepted; checklist steps mapped to backlog tasks T-0098 – T-0104 and T-0031 – T-0033; panel resizing as T-0105 |

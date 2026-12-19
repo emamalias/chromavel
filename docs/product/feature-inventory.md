@@ -136,7 +136,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | TP-05 | Business cards | P2 | v0.4 | M6.6 | Print sizes need DPI metadata |
 | TP-06 | Posters | P2 | v0.4 | M6.6 | |
 | TP-07 | Flyers | P2 | v0.4 | M6.6 | |
-| TP-08 | Custom dimensions and size presets | P0 | v0.1 | M3.11 | |
+| TP-08 | Custom dimensions and size presets | P0 | v0.1 | M3.11 | Shipped in M3.11: the new-design dialog with ten presets in social, screen and print categories (data in `size-presets.json`), a custom width and height up to 16,384, and "From image…", whose artboard takes the image's size |
 | TP-09 | User-created templates | P1 | v0.4 | M6.6 | |
 | TP-10 | Template categories and search | P1 | v0.4 | M6.6 | |
 
@@ -171,7 +171,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | IO-10 | Export selected artboards | P1 | v0.5 | M7.1 | |
 | IO-11 | Export at different resolutions | P0 | v0.1 | M3.12 | Scale factor in the MVP; presets and batches in M7.1 |
 | IO-12 | Transparent backgrounds | P0 | v0.1 | M3.12 | PNG |
-| IO-13 | Native project file save and open *(added)* | P0 | v0.1 | M2.8, M3.11 | `.chromavel`: the format, `LoadDocument` and `SerializeDocument`, and `chromavel validate`, `convert` and `render` since M2.8; open and save in the editor in M3.11 |
+| IO-13 | Native project file save and open *(added)* | P0 | v0.1 | M2.8, M3.11 | `.chromavel`: the format, `LoadDocument` and `SerializeDocument`, and `chromavel validate`, `convert` and `render` since M2.8. Shipped in M3.11: "Save to file…" (`Mod`+`S`, the save dialog and the kept file in Chromium, a download elsewhere) and "Open file…" (`Mod`+`O`, and files dropped on the home screen), with files that round-trip with the CLI |
 
 ## J. AI features (`AI`)
 
@@ -222,7 +222,7 @@ All AI features go through the provider interface defined in [SPEC-AI-001](../sp
 | --- | --- | --- | --- | --- | --- |
 | PL-01 | User accounts | P1 | v0.4 | M6.2 | |
 | PL-02 | Authentication | P1 | v0.4 | M6.2 | Password and OpenID Connect |
-| PL-03 | Project management | P0 | v0.1 | M3.11, M6.3 | Local project list in the MVP; cloud in M6.3 |
+| PL-03 | Project management | P0 | v0.1 | M3.11, M6.3 | Local project list in the MVP; cloud in M6.3. Shipped in M3.11: the home screen with cards, thumbnails and times, and rename, duplicate, download and delete |
 | PL-04 | Organizations and teams | P1 | v0.4 | M6.7 | |
 | PL-05 | User permissions | P1 | v0.4 | M6.7 | |
 | PL-06 | Subscription-ready architecture | P2 | v0.4 | M6.9 | Plans and entitlements; no payment processing |
@@ -231,7 +231,7 @@ All AI features go through the provider interface defined in [SPEC-AI-001](../sp
 | PL-09 | Plugin management | P2 | v2.x | M12.3 | |
 | PL-10 | Admin dashboard | P2 | v0.4 | M6.9 | |
 | PL-11 | Self-hosted configuration | P1 | v0.4 | M6.9 | |
-| PL-12 | Local-first project storage *(added)* | P0 | v0.1 | M3.11 | Browser storage with autosave |
+| PL-12 | Local-first project storage *(added)* | P0 | v0.1 | M3.11 | Browser storage with autosave. Shipped in M3.11: designs in the browser's private file system with an index, autosaved within 5 s by atomic writes, one tab at a time, the storage banner with "Download a copy", the nearly-full warning, the persistence request and the collection of unused images |
 | PL-13 | Plugin runtime and API *(added)* | P2 | v2.x | M12.2 | |
 | PL-14 | Desktop application *(added)* | P2 | v2.x | M12.4 | |
 | PL-15 | Headless CLI and automation API *(added)* | P1 | v0.1 | M1.6, M12.5 | CLI from the MVP: M1.6 shipped `chromavel render` (then a built-in spike scene, removed in M3.2) and `chromavel compare` (golden comparison); documents from M2.4 and M2.8; public HTTP API in M12.5 |

@@ -213,11 +213,11 @@ flowchart LR
 - **Testing:** end-to-end J3 journey; kill-tab-during-save test; quota-exceeded simulation; two-tab conflict test; file round trip between browser and CLI.
 - **Performance:** [NFR-14](../product/non-functional-requirements.md#loading-and-size), [NFR-60](../product/non-functional-requirements.md#reliability-and-data-safety); autosave never causes a dropped frame.
 - **Acceptance criteria:**
-  - [ ] Closing the tab at any moment loses at most the autosave interval.
-  - [ ] A crash during save leaves the previous version intact.
-  - [ ] A project exported to a file opens in another browser profile and in the CLI.
-  - [ ] Storage errors are shown with a way to download the project.
-  - [ ] Opening the same project in two tabs cannot silently overwrite work.
+  - [x] Closing the tab at any moment loses at most the autosave interval.
+  - [x] A crash during save leaves the previous version intact.
+  - [x] A project exported to a file opens in another browser profile and in the CLI.
+  - [x] Storage errors are shown with a way to download the project.
+  - [x] Opening the same project in two tabs cannot silently overwrite work.
 - **Complexity:** Large
 
 ## M3.12 — Raster export: PNG and JPEG

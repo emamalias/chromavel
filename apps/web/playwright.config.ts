@@ -84,6 +84,8 @@ export default defineConfig({
         "context-menu.spec.ts",
         "project-storage.spec.ts",
         "project-files.spec.ts",
+        "projects.spec.ts",
+        "autosave.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

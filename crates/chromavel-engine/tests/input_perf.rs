@@ -12,7 +12,9 @@
 //! `Distribute` on the 999 shapes, with the view models, take at most 8 ms
 //! each, and the arrange availability of the selection at most 0.5 ms.
 //! SPEC-EDT-008 T-11 (TR-1, TR-2): copying 500 selected nodes takes at most
-//! 20 ms, and pasting them at most 30 ms. Run by `just test-rust`.
+//! 20 ms, and pasting them at most 30 ms. SPEC-EDT-009 T-30 (TR-2):
+//! `SerializeDocument` of a 500-node document takes at most 5 ms. Run by
+//! `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -657,4 +659,74 @@ fn spec_edt_008_t11_copying_and_pasting_500_nodes() {
     );
     assert!(copy <= 20.0, "SerializeSelection: {copy} ms");
     assert!(paste <= 30.0, "Paste: {paste} ms");
+}
+
+/// SPEC-EDT-009 T-30 (TR-2): `SerializeDocument` of a 500-node document
+/// (shapes and texts, the artboard included) takes at most 5 ms on average:
+/// the part of an autosave that runs on the engine's thread.
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_009_t30_serializing_500_nodes_takes_at_most_five_milliseconds() {
+    use chromavel_engine::core::{TextData, TextStyle};
+    use chromavel_engine::protocol::{Query, QueryResult};
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    let artboard = session
+        .dispatch(Command::NewDocument {
+            name: "Autosave".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [4000.0, 4000.0],
+            background: None,
+        })
+        .unwrap()
+        .created[0];
+    for index in 0..499_u32 {
+        let x = f64::from(index % 25) * 150.0;
+        let y = f64::from(index / 25) * 150.0;
+        let kind = if index % 5 == 0 {
+            NodeKind::Text(TextData::new(
+                format!("Caption {index}"),
+                TextStyle::new("Inter"),
+            ))
+        } else {
+            NodeKind::Shape(ShapeData::new(
+                ShapeGeometry::Rectangle {
+                    corner_radii: [0.0; 4],
+                },
+                Size::new(100.0, 100.0),
+            ))
+        };
+        session
+            .dispatch(Command::InsertNode {
+                node: NewNode {
+                    name: format!("Node {index}"),
+                    transform: [1.0, 0.0, 0.0, 1.0, x, y],
+                    opacity: 1.0,
+                    blend_mode: BlendMode::Normal,
+                    visible: true,
+                    locked: false,
+                    kind,
+                    extensions: ExtensionMap::new(),
+                },
+                parent: ParentRef::Node(artboard),
+                index: None,
+            })
+            .unwrap();
+    }
+    assert_eq!(session.document().unwrap().node_count(), 500);
+    session.drain_events();
+
+    let runs = 50_u32;
+    let mut length = 0;
+    let started = Instant::now();
+    for _ in 0..runs {
+        let Ok(QueryResult::Document { bytes, .. }) = session.query(&Query::SerializeDocument)
+        else {
+            panic!("no document");
+        };
+        length = bytes.len();
+    }
+    let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(runs);
+    println!("SerializeDocument of 500 nodes ({length} bytes): {mean:.3} ms");
+    assert!(mean <= 5.0, "SerializeDocument: {mean} ms");
 }

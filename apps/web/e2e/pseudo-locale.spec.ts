@@ -242,3 +242,47 @@ test("t17 the canvas's context menu and the shortcuts dialog (SPEC-EDT-008 T-24)
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectTranslated(page, "the shortcuts dialog");
 });
+
+test("t17 the home screen, its menu, the new-design dialog and the storage banner (SPEC-EDT-009 T-29)", async ({
+  page,
+}) => {
+  await openEditor(page, PSEUDO);
+  await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
+  // A failed save shows the banner.
+  await page.evaluate(() => window.chromavelTestHooks?.projects.failWrites("quota"));
+  await page.evaluate(() =>
+    window.chromavelTestHooks?.dispatch({ type: "SetDocumentName", name: "[Design]" }),
+  );
+  const banner = page.getByRole("alert").filter({ has: page.getByRole("button") });
+  await expect(banner).toBeVisible();
+  await expectTranslated(page, "storage banner");
+  await page.evaluate(() => window.chromavelTestHooks?.projects.failWrites(null));
+  await banner.getByRole("button").last().click();
+  await expect(banner).toHaveCount(0);
+
+  // The home screen with a design and the nearly-full note; a stored design read again
+  // through the hooks makes it read the estimate again.
+  await page.goto(`/${PSEUDO}`);
+  await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
+  await page.evaluate(async () => {
+    await window.chromavelTestHooks?.projects.setEstimate(95, 100);
+    await window.chromavelTestHooks?.projects.create("[Second]");
+  });
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("main").getByRole("status").first()).toBeVisible();
+  // Dates are formatted by the browser for the locale, not taken from the catalog.
+  await page.locator("time").evaluateAll((times) => {
+    for (const time of times) time.setAttribute("translate", "no");
+  });
+  await expectTranslated(page, "home screen");
+
+  await page.getByRole("main").getByRole("listitem").first().getByRole("button").click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expectTranslated(page, "card menu");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await page.getByRole("main").getByRole("button").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectTranslated(page, "new-design dialog");
+});

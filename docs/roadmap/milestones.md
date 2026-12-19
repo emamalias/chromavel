@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 25 |
+| v0.1 (MVP) | 29 | 26 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.11 (project lifecycle and local storage), in progress: its specification, [SPEC-EDT-009](../specifications/editor/project-lifecycle.md), is approved, and its implementation is T-0231 – T-0238 with T-0176 and T-0206. M3.10 (clipboard, shortcuts and context menus) is done: cut, copy, paste, paste in place and paste here, with the copied elements and their images carried through the system clipboard between designs of one browser, a picture of the selection for other applications, and images and plain text pasted from them; the complete shortcut map with platform variants and the "Keyboard shortcuts" reference dialog; the canvas's "Selection" and "Canvas" context menus and the layers panel's menu with the clipboard commands, all from the command registry and operable by keyboard. WebKit waits for CI (T-0215).
+**Current milestone:** M3.12 (raster export: PNG and JPEG), not started: its specification, [SPEC-EXP-001](../specifications/export/raster-export.md), is a Draft to complete and approve first (T-0081). M3.11 (project lifecycle and local storage) is done: designs are stored in the browser with a home screen of cards, thumbnails and times, created from size presets, a custom size or an image, autosaved within 5 s by atomic writes that survive a killed tab, guarded against two tabs, renamed, duplicated, downloaded and deleted; storage failures show a banner with "Download a copy"; `.chromavel` files are saved and opened and round-trip with the CLI; the engine's notices are toasts, and missing images carry an icon. WebKit waits for CI (T-0215).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -69,7 +69,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.8 | Properties panel | v0.1 | M | M3.3 | [SPEC-EDT-006](../specifications/editor/properties-panel.md) | Done |
 | M3.9 | Alignment and distribution | v0.1 | S | M3.4 | [SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md) | Done |
 | M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | [SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) | Done |
-| M3.11 | Project lifecycle and local storage | v0.1 | L | M1.5, M2.8 | [SPEC-EDT-009](../specifications/editor/project-lifecycle.md) | In progress |
+| M3.11 | Project lifecycle and local storage | v0.1 | L | M1.5, M2.8 | [SPEC-EDT-009](../specifications/editor/project-lifecycle.md) | Done |
 | M3.12 | Raster export: PNG and JPEG | v0.1 | M | M2.5, M2.6, M2.7 | [SPEC-EXP-001](../specifications/export/raster-export.md) | Not started |
 | M3.13 | Rulers, grid, guides, snapping, command palette | v0.2 | L | M3.4, M3.10 | SPEC-EDT-011 (planned) | Not started |
 | M3.14 | Multiple artboards and pages | v0.2 | M | M3.11 | SPEC-EDT-012 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-20 | M3.11 | Done (T-0231 – T-0238, T-0176, T-0206): fourteen of the fifteen acceptance criteria of SPEC-EDT-009 verified, natively and in Chromium and Firefox; a stored 500-node design draws its first complete frame 253 ms after navigation, and ten saves of it cause no long task and no missed frame in Chromium; not verified: WebKit, which cannot be launched on the development machine and runs again with CI (T-0215); the reference document's times wait for T-0091; the next milestone is M3.12. |
 | 2026-12-19 | M3.11 | Spec ready: SPEC-EDT-009 written and approved under the maintainer's standing instruction of 2026-12-16 (T-0065): projects stored as `projects/<id>/document.json` in the Origin Private File System beside the shared asset store, with an index in IndexedDB, all written in the job worker; atomic saves by a flushed partial file moved into place; autosave from the new `DocumentDirty` event 1 s after the last change and at most 5 s after the first; a Web Lock per project with take-over, and a save sequence claimed before every write, so that two tabs cannot overwrite each other; a storage banner with "Download a copy"; `.chromavel` files built and read in the job worker by the engine's code (`ProjectWriter`, additive); the home screen with thumbnails, the new-design dialog with a preset catalog, custom sizes and "From image"; recovery from the last autosave; engine notices and the missing-image icon (T-0176, T-0206) folded in; OQ-17 resolved by measurement in Chromium and Firefox, with the per-browser table in KL-03; T-0080 split into T-0231 – T-0238; KL-44 and KL-45 added. |
 | 2026-12-19 | M3.10 | Done (T-0225 – T-0229, T-0146): eleven of the twelve acceptance criteria of SPEC-EDT-008 verified, natively and in Chromium and Firefox; copying 500 nodes takes 9.3 ms in Chromium; not verified: WebKit, which cannot be launched on the development machine and runs again with CI (T-0215); the next milestone is M3.11. |
 | 2026-12-19 | M3.10 | Spec ready: SPEC-EDT-008 written and approved under the maintainer's standing instruction of 2026-12-16 (T-0064): the copied nodes as a fragment, an envelope around the `document.json` of SPEC-ENG-004 with asset entries and without asset bytes, carried in `text/html` beside plain text and a PNG picture; the query `SerializeSelection` and the submitted command `Paste { content, placement }` (new IDs, back into the source parents with 16-unit offsets, `InPlace`, `At`), with a `CheckAssets` job, all additive to the protocol; asynchronous clipboard writes, `paste` events for `Mod`+`V`, and the tab's internal clipboard as fallback; images and plain text from other applications, HTML never interpreted; the complete shortcut map with platform variants and the reference dialog generated from the registry; the canvas's context menus as registry menus with the engine query `GetContextTarget`, and the layers menu extended; 20 ms natively and 100 ms in Chromium for copying 500 nodes; T-0079 split into T-0225 – T-0229, T-0146 (Undo and Redo menu items) placed before T-0227; KL-40 – KL-43 added. |

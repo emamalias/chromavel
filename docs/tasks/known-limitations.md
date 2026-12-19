@@ -91,7 +91,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 Private windows were not measured in any browser; see [KL-45](#kl-45--no-designs-without-browser-storage).
 
-**Planned.** Cloud storage in v0.4. The behavior above is built by M3.11 ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md)), whose tests confirm the two measured columns; Safari's is verified when WebKit runs in CI again (T-0215).
+**Planned.** Cloud storage in v0.4. The behavior above is built by M3.11 ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md)); its browser tests confirmed the two measured columns where they can be observed (the save dialog and the kept file in Chromium, the download in Firefox, the nearly-full warning and the banner in both; SPEC-EDT-009 T-24, T-26). Safari's column is verified when WebKit runs in CI again (T-0215).
 
 ### KL-04 — Image size limit
 
@@ -208,6 +208,8 @@ Private windows were not measured in any browser; see [KL-45](#kl-45--no-designs
 **What you experience.** If a project is already open in another tab, a second tab does not open it: it asks whether to open it here instead. If you do, the first tab stops saving and offers a download of what it holds ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-36 – FR-40).
 
 **Why.** Without a server there is no merging of concurrent edits; a single-writer lock prevents one tab from overwriting the other ([TD-16](technical-debt.md)).
+
+Where the browser has no Web Locks, the second tab opens the project, and the first learns of it at its next save, which it refuses to write (FR-40; verified by SPEC-EDT-009 T-25 in Chromium and Firefox).
 
 **Planned.** Real-time collaboration (M9.5) removes the restriction for cloud projects.
 

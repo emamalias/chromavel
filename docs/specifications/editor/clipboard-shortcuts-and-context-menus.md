@@ -7,7 +7,7 @@
 | **Features** | ED-11, ED-12, ED-13 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-io` (`clipboard`: the fragment's envelope), `chromavel-engine` (`session::clipboard`: `SerializeSelection`, `Paste`, the context target, the selection's picture; the `CheckAssets` job), `chromavel-render` (export of a set of nodes), `chromavel-wasm` and `packages/engine-client` (generated types, the job, `renderSelection`), `packages/ui` (the shortcut's `kbd` rendering), `apps/web/src/features/clipboard` (the carrier, the system and internal clipboards, copy, cut and paste), `apps/web/src/commands` (the clipboard commands, platform variants, the shortcut map, the canvas's context menus), `apps/web/src/features/shortcuts` (the reference dialog), `apps/web/src/editor` (the canvas's context menu) |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-20 |
 
 ## 1. Feature overview
 
@@ -120,6 +120,9 @@ The shortcut map of FR-36. "—" means no shortcut. Where a row gives two shortc
 | --- | --- | --- | --- | --- |
 | `file.newDesign` | — | — | | The usual `Mod`+`N` belongs to the browser ([KL-08](../../tasks/known-limitations.md#kl-08--shortcuts-reserved-by-the-browser)) |
 | `file.placeImage` | ⇧⌘K | Ctrl+Shift+K | key | Existing |
+| `file.openFile` | ⌘O | Ctrl+O | key | Added by SPEC-EDT-009 (M3.11), on the home screen and in the editor |
+| `file.saveToFile` | ⌘S | Ctrl+S | key | Added by SPEC-EDT-009 (M3.11), in the editor |
+| `file.rename`, `file.home` | — | — | | Added by SPEC-EDT-009 (M3.11); in the File menu |
 | `edit.undo` | ⌘Z | Ctrl+Z | key | Registered by T-0146 |
 | `edit.redo` | ⇧⌘Z | Ctrl+Shift+Z; Ctrl+Y | key | Registered by T-0146; Ctrl+Y not on Apple platforms |
 | `edit.cut` | ⌘X | Ctrl+X | key | New |
@@ -464,6 +467,8 @@ The visual system is [apps/web/DESIGN.md](../../../apps/web/DESIGN.md); this sec
   | `Mod`+`D` | Bookmark the page | Prevented: duplicates |
   | `Mod`+`G`, `Mod`+`Shift`+`G` | Find next, previous | Prevented: group, ungroup |
   | `Mod`+`Shift`+`V` | Paste as plain text | Prevented: paste in place |
+  | `Mod`+`O` | Open a file | Prevented: "Open file…" (SPEC-EDT-009 T-26, T-29) |
+  | `Mod`+`S` | Save the page | Prevented: "Save to file…" (SPEC-EDT-009 T-26, T-29) |
   | `Mod`+`=`, `+`, `-`, `0` | Page zoom | Prevented: canvas zoom |
   | `Mod`+`Shift`+`K` | Firefox: web console | Prevented: place image |
   | `Mod`+`[`, `Mod`+`]` | Apple platforms: back, forward | Prevented where the browser allows |
@@ -654,6 +659,7 @@ All are resolved; none blocks implementation.
 | 2026-12-19 | Steps 8 – 9 built (T-0227). Decided while building, under the maintainer's standing instruction of 2026-12-16: the canvas keys' `keys` are alternatives of parts pressed together (`Shortcut[][]`: "Space + drag" is one alternative of two parts), and gestures are named keys of the catalog (`key.Drag`, `key.Scroll`, `key.Pinch`); named keys (`Delete`, `Page Up`) are shown through `key.<name>` messages so that they are translated; `?` is shown as "Shift+?" ("⇧?"), the character the key types with Shift; a command whose ID begins with a part none of the groups of FR-40 names is listed under Help, so that no command is left out; `help.shortcuts` opens the dialog for the screen it ran on (`shortcutsOpen` holds that scope) |
 | 2026-12-19 | T-0146 registered `edit.undo` and `edit.redo`, first in the Edit menu (FR-34); their menu titles name the step ("Undo Move layer") through a new optional `CommandSpec.title`. Ctrl+Y comes with `Shortcut.platform` in T-0227 |
 | 2026-12-19 | Steps 5 – 7 built (T-0226). Decided while building, under the maintainer's standing instruction of 2026-12-16: a pasted `text/html` that has the carrier's attribute with a value that cannot be decoded is treated as a fragment failing with `clipboard.unreadable` (FR-27: the next representation is tried, and the failure is reported when none follows), so that a damaged carrier is reported rather than ignored (T-22); image files read by `navigator.clipboard.read` are named `image.<subtype>`, as browsers name pasted images; `Shortcut.native` is added now and `Shortcut.platform` with `shortcutsFor` in T-0227; the internal clipboard is the module `features/clipboard/system-clipboard.ts`, so that it outlives an editor screen within the tab |
+| 2026-12-20 | The shortcut map gains `file.openFile` (`Mod`+`O`) and `file.saveToFile` (`Mod`+`S`), and `file.rename` and `file.home` without shortcuts, from SPEC-EDT-009 (M3.11, T-0238) |
 | 2026-12-19 | Steps 1 – 4 built (T-0225). Changed while building, under the maintainer's standing instruction of 2026-12-16: `Paste` is handled by `Session::submit` rather than registered as `CommandKind::Paste`; the fragment ID is the session's ID with a copy counter, since `SerializeSelection` is a query and cannot draw from the ID generator; `ExportArea::Nodes` borrows its IDs (`ExportArea<'a>`); the picture's worker message is answered on a `MessagePort`; `Paste` can also fail with `op.invalid_value` when a placement leaves the coordinate range (found by T-9) |
 | 2026-12-19 | Approved under the maintainer's standing instruction of 2026-12-16 |
 | 2026-12-19 | Created (T-0064): the fragment as an envelope around `document.json`, carried in `text/html` beside plain text and a PNG picture; the query `SerializeSelection` and the submitted command `Paste { content, placement }` with new IDs, the home rule, 16-unit offsets, `InPlace` and `At`; asset entries in the fragment and the `CheckAssets` job, without asset bytes on the clipboard; asynchronous writes started in the user's action, `paste` events for `Mod`+`V`, the asynchronous read for menus, and the internal clipboard as fallback; images and plain text from other applications; `edit.cut`, `edit.copy`, `edit.paste`, `edit.pasteInPlace`, `edit.pasteHere` and `help.shortcuts`; the complete shortcut map with `Shortcut.platform` and `Shortcut.native`; the reference dialog generated from the registry with the canvas keys; the canvas's context menus from registry `MenuSpec`s with `GetContextTarget`, and the layers menu extended; `ExportArea::Nodes` for the picture; codes `clipboard.unreadable`, `clipboard.too_new`, `clipboard.too_large`, `clipboard.empty` and `clipboard.assets_missing`; 20 ms natively and 100 ms in Chromium for copying 500 nodes; KL-40 – KL-43 recorded; open questions 1 – 17 resolved; checklist mapped to T-0225 – T-0229 |

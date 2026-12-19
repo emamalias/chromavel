@@ -9,6 +9,10 @@ test("the start screen opens an editor route for a new design", async ({ page })
   await expect(page.getByRole("heading", { level: 1, name: "Chromavel" })).toBeVisible();
 
   await page.getByRole("button", { name: "New design" }).click();
+  await page
+    .getByRole("dialog", { name: "New design" })
+    .getByRole("button", { name: "Create" })
+    .click();
   await expect(page).toHaveURL(/\/edit\/[0-9a-f-]{36}$/);
   await expect(page).toHaveTitle("Untitled design – Chromavel");
   const heading = page.getByRole("heading", { level: 1, name: "Untitled design" });

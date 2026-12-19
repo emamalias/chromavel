@@ -5,7 +5,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
 
 import { useServices } from "../app/services";
-import { createDesign } from "../editor/new-design";
 import { browserPickers, chooseProjectFiles, importProjectFiles } from "../editor/project-files";
 import { leaveCurrentSession } from "../editor/project-session";
 import type { CommandContext } from "./context";
@@ -21,12 +20,7 @@ export function useCommandContext(scope: Scope): CommandContext {
       scope,
       services,
       openNewDesign: () => {
-        void createDesign(services.projects).then(async (projectId) => {
-          if (projectId === null) return;
-          // The editor is left once the new project is stored (SPEC-EDT-009 FR-68).
-          await leaveCurrentSession();
-          await navigate({ to: "/edit/$projectId", params: { projectId } });
-        });
+        services.ui.getState().setNewDesignOpen(true);
       },
       openFile: () => {
         void chooseProjectFiles(browserPickers())

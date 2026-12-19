@@ -114,6 +114,27 @@ export async function placeImages(
   }
 }
 
+/**
+ * Places an image handed over by "From image…" (SPEC-EDT-009 FR-67): without a target, so
+ * centered on the first artboard, scaled down to fit it, and selected.
+ */
+export async function placeOnArtboard(
+  client: EngineClient,
+  ui: StoreApi<UiState>,
+  image: { bytes: Uint8Array; name: string },
+): Promise<void> {
+  if (!canPlace(client)) return;
+  ui.getState().beginPlacing();
+  try {
+    await client.dispatch({ type: "ImportImage", bytes: image.bytes, name: image.name });
+  } catch (reason) {
+    const code = reason instanceof EngineRequestError ? reason.error.code : "";
+    toast(failureMessage(code, image.name));
+  } finally {
+    ui.getState().endPlacing();
+  }
+}
+
 /** Shows a toast for each downscaled image the engine reports (FR-24). */
 export function connectPlacementNotices(client: EngineClient): () => void {
   return client.on("Notice", ({ notice }) => {

@@ -14,6 +14,7 @@ export function testServices(commands: CommandRegistry = createCommandRegistry()
     engine: createStore<EngineState>(() => ({ status: "starting", info: null, failure: null })),
     client: null,
     projects: null,
+    jobs: null,
     inspector: null,
     theme: createThemeStore(null, { dataset: {} }),
     preferences: createPreferencesStore(null),

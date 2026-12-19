@@ -164,6 +164,47 @@
     inline-size: 1em;
   }
 
+  /* A list box shown in place (ListBox): bordered and scrolled within its own height. */
+  .inlineList {
+    max-block-size: 18rem;
+    overflow-y: auto;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-surface);
+  }
+
+  .inlineList[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .listSection + .listSection {
+    margin-block-start: var(--space-2);
+  }
+
+  .listHeader {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-strong);
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .optionText {
+    display: grid;
+    padding-block: var(--space-1);
+  }
+
+  .optionDetail {
+    font-size: var(--font-size-s);
+    color: var(--color-text-muted);
+  }
+
+  .option[data-selected] {
+    background: var(--color-selected);
+  }
+
   .error {
     font-size: var(--font-size-s);
     color: var(--color-danger);

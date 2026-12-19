@@ -99,6 +99,7 @@ function startApplication(): Services {
     engine: createEngineStore(client),
     client,
     projects,
+    jobs,
     inspector: inspector?.store ?? null,
     theme,
     preferences: createPreferencesStore(browserStorage()),

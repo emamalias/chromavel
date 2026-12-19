@@ -1,5 +1,5 @@
 // Interface state that is not a preference (SPEC-EDT-010 section 6; which editor panels are
-// open, a preference, is in the preferences store): whether the About dialog is open, the
+// open, a preference, is in the preferences store): whether the About dialog and the new-design dialog are open, the
 // last action to announce (SPEC-EDT-002 section 8, SPEC-EDT-005 FR-33), how many image
 // placements run (SPEC-EDT-004 FR-25) and project files are built (SPEC-EDT-009), and the layers panel's expanded rows and the row
 // being renamed (SPEC-EDT-005 FR-4, FR-17), and whether the design's title is being renamed
@@ -79,6 +79,9 @@ export interface ActionAnnouncement {
 export interface UiState {
   aboutOpen: boolean;
   setAboutOpen: (open: boolean) => void;
+  /** Whether the dialog "New design" is open (SPEC-EDT-009 FR-63). */
+  newDesignOpen: boolean;
+  setNewDesignOpen: (open: boolean) => void;
   /** The screen whose shortcuts the reference dialog lists while it is open
    * (SPEC-EDT-008 FR-39, FR-42); `null`: closed. */
   shortcutsOpen: Scope | null;
@@ -119,6 +122,10 @@ export function createUiStore(): StoreApi<UiState> {
     aboutOpen: false,
     setAboutOpen: (aboutOpen) => {
       set({ aboutOpen });
+    },
+    newDesignOpen: false,
+    setNewDesignOpen: (newDesignOpen) => {
+      set({ newDesignOpen });
     },
     contextPoint: null,
     setContextPoint: (contextPoint) => {

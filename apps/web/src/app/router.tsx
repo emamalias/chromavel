@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-router";
 
 import { EditorScreen } from "../editor/EditorScreen";
+import { NewDesignRoot } from "../features/projects/NewDesignDialog";
 import { ShortcutsDialog } from "../features/shortcuts/ShortcutsDialog";
 import { t } from "../i18n/messages";
 import { AboutDialog } from "./AboutDialog";
@@ -26,6 +27,7 @@ function RootLayout() {
     <>
       <Outlet />
       <AboutDialog />
+      <NewDesignRoot />
       <ShortcutsDialog />
       <EngineFailureDialog />
       <ToastRegion label={t("toast.region")} closeLabel={t("toast.close")} />

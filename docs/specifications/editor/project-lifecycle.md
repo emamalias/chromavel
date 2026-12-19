@@ -513,9 +513,9 @@ The first five are the milestone's.
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0065; T-0080 is split into T-0231 (steps 1 – 3, the engine), T-0232 (steps 4 – 6, the project store), T-0233 (steps 7 – 9, the editor on stored projects with autosave), T-0234 (steps 10 – 11, two tabs, storage failures and recovery), T-0235 (steps 12 – 13, files), T-0236 (steps 14 – 15, the home screen), T-0237 (step 16, the new-design dialog) and T-0238 (steps 19 – 20, the browser tests and closing). Steps 17 and 18 are the existing T-0176 and T-0206.
 
-- [ ] 1. `DocumentDirty` (T-1) and `SetDocumentName` with its history label and error code (T-2); the wire types and the generated types; SPEC-ENG-003's tables updated.
-- [ ] 2. `jobs::new_document`, `jobs::rewrite_document` and `jobs::document_summary` (T-3); `chromavel_io::ProjectWriter` with `write_project` on it (T-4); the job worker's functions and the `ProjectPacker` and `ProjectArchive` classes in `chromavel-wasm`, with the fuzz test extended (T-4).
-- [ ] 3. `Session::render_thumbnail`, the `render_thumbnail` worker message and `EngineClient.renderThumbnail` (T-5).
+- [x] 1. `DocumentDirty` (T-1) and `SetDocumentName` with its history label and error code (T-2); the wire types and the generated types; SPEC-ENG-003's tables updated.
+- [x] 2. `jobs::new_document`, `jobs::rewrite_document` and `jobs::document_summary` (T-3); `chromavel_io::ProjectWriter` with `write_project` on it (T-4); the job worker's functions and the `ProjectPacker` and `ProjectArchive` classes in `chromavel-wasm`, with the fuzz test extended (T-4).
+- [x] 3. `Session::render_thumbnail`, the `render_thumbnail` worker message and `EngineClient.renderThumbnail` (T-5). Steps 1 – 3 done in [T-0231](../../tasks/backlog.md).
 - [ ] 4. `packages/engine-client/src/projects`: the in-memory OPFS for tests and `fake-indexeddb`; the store with the atomic write and its fallback (T-6); the index and the order of create and delete (T-7).
 - [ ] 5. The save sequence, the error mapping and the summary at every write (T-8); the requests in the job worker with their priority and the stepped pack; `ProjectsClient` and the `changed` channel (T-9).
 - [ ] 6. Rename, duplicate, delete, raw data and the collection of unused assets (T-10); import and pack with the real module (T-11); the test hooks' fault injection.

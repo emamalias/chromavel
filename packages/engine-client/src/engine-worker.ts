@@ -18,7 +18,8 @@
 // canvas's `getContext` returns the context it created first (`shareContexts`).
 //
 // The selection's picture for the clipboard (SPEC-EDT-008 FR-24) arrives as a
-// `render_selection` message with a `MessagePort`; the worker reads it back, one poll per
+// `render_selection` message with a `MessagePort`, and a stored project's thumbnail
+// (SPEC-EDT-009 FR-14) as `render_thumbnail`; the worker reads either back, one poll per
 // task, and answers on the port with the PNG's bytes, or without them.
 //
 // In the test-hooks build the worker also serves `debug_capture` (the canvas's frame read
@@ -66,6 +67,8 @@ export interface EngineBridgeLike {
   setFrameRequester(callback: () => void): void;
   /** Absent where there is no canvas (outside the browser). */
   renderSelection?(maxSide: number): SelectionPictureLike;
+  /** Absent where there is no canvas (outside the browser). */
+  renderThumbnail?(maxSide: number): SelectionPictureLike;
   /** Test-hooks builds only. */
   debugCaptureScreen?(
     width: number,
@@ -251,8 +254,8 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
     });
   }
 
-  /** `render_selection`: the selection's picture, after the messages queued before it. */
-  function renderSelection(maxSide: number, port: MessagePort): void {
+  /** `render_selection` or `render_thumbnail`: a picture, after the messages queued before it. */
+  function renderPicture({ kind, maxSide, port }: PictureMessage): void {
     queue = queue.then(async () => {
       const engine = await bridge;
       if (poisoned || engine === null || contextLost) {
@@ -261,7 +264,10 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
       }
       let picture: SelectionPictureLike | undefined;
       try {
-        picture = engine.renderSelection?.(maxSide);
+        picture =
+          kind === "render_selection"
+            ? engine.renderSelection?.(maxSide)
+            : engine.renderThumbnail?.(maxSide);
       } catch (reason) {
         fatal({ code: "engine.panic", severity: "fatal", debug: panicMessage ?? describe(reason) });
         answerPicture(port, undefined);
@@ -297,7 +303,7 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
     const message: unknown = event.data;
     const picture = pictureMessage(message);
     if (picture !== undefined) {
-      renderSelection(picture.maxSide, picture.port);
+      renderPicture(picture);
       return;
     }
     const debug = debugMessage(message);
@@ -356,22 +362,28 @@ async function readPicture(readback: SelectionReadbackLike, port: MessagePort): 
   }
 }
 
-/** Answers `render_selection`, moving the PNG's bytes. */
+/** Answers a picture message, moving the PNG's bytes. */
 function answerPicture(port: MessagePort, png: Uint8Array | undefined): void {
   const message: SelectionImageReply = png === undefined ? {} : { png };
   port.postMessage(message, png === undefined ? [] : [png.buffer]);
   port.close();
 }
 
-/** A `render_selection` message with its port; `undefined` otherwise. */
-function pictureMessage(message: unknown): { maxSide: number; port: MessagePort } | undefined {
+interface PictureMessage {
+  kind: "render_selection" | "render_thumbnail";
+  maxSide: number;
+  port: MessagePort;
+}
+
+/** A `render_selection` or `render_thumbnail` message with its port; `undefined` otherwise. */
+function pictureMessage(message: unknown): PictureMessage | undefined {
   if (typeof message !== "object" || message === null || !("kind" in message)) return undefined;
-  if (message.kind !== "render_selection" || !("port" in message) || !("maxSide" in message)) {
-    return undefined;
-  }
+  const { kind } = message;
+  if (kind !== "render_selection" && kind !== "render_thumbnail") return undefined;
+  if (!("port" in message) || !("maxSide" in message)) return undefined;
   const { port, maxSide } = message;
   if (!(port instanceof MessagePort) || typeof maxSide !== "number") return undefined;
-  return { maxSide, port };
+  return { kind, maxSide, port };
 }
 
 function reply(port: MessagePort, message: DebugReply, transfer: Transferable[] = []): void {

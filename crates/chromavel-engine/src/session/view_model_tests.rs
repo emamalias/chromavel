@@ -61,8 +61,10 @@ fn patches(session: &mut Session) -> Vec<ViewModelPatch> {
     session
         .drain_events()
         .into_iter()
-        .map(|event| match event {
-            EngineEvent::ViewModel { patch } => patch,
+        .filter_map(|event| match event {
+            EngineEvent::ViewModel { patch } => Some(patch),
+            // Autosave's signal (SPEC-EDT-009 FR-12), tested in dirty_tests.
+            EngineEvent::DocumentDirty { .. } => None,
             other => panic!("unexpected event {other:?}"),
         })
         .collect()

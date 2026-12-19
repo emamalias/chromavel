@@ -136,8 +136,27 @@ impl EngineBridge {
     /// Throws if the messages cannot be encoded.
     #[wasm_bindgen(js_name = renderSelection, unchecked_return_type = "SelectionPicture")]
     pub fn render_selection(&self, max_side: u32) -> Result<JsValue, JsValue> {
-        let (readback, replies) =
-            session_call(&self.bridge, |session| session.render_selection(max_side));
+        self.picture(|session| session.render_selection(max_side))
+    }
+
+    /// Starts reading back the thumbnail of a stored project (SPEC-EDT-009
+    /// FR-14): the first artboard of the first page with its background,
+    /// scaled down so that neither side exceeds `max_side`. Without a
+    /// renderer or an artboard there is no readback.
+    ///
+    /// # Errors
+    ///
+    /// Throws if the messages cannot be encoded.
+    #[wasm_bindgen(js_name = renderThumbnail, unchecked_return_type = "SelectionPicture")]
+    pub fn render_thumbnail(&self, max_side: u32) -> Result<JsValue, JsValue> {
+        self.picture(|session| session.render_thumbnail(max_side))
+    }
+
+    fn picture(
+        &self,
+        start: impl FnOnce(&mut Session) -> Option<render::PendingReadback>,
+    ) -> Result<JsValue, JsValue> {
+        let (readback, replies) = session_call(&self.bridge, start);
         let object = js_sys::Object::new();
         js_sys::Reflect::set(&object, &"replies".into(), &encode(&replies)?.into())?;
         if let Some(pending) = readback.flatten() {
@@ -151,7 +170,7 @@ impl EngineBridge {
     }
 }
 
-/// The selection's picture being read back: call `poll` once per browser task
+/// A picture (the selection's or a thumbnail) being read back: call `poll` once per browser task
 /// until it returns something other than `undefined`, then `free`.
 #[wasm_bindgen]
 pub struct SelectionReadback {

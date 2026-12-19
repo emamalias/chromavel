@@ -1,0 +1,90 @@
+{
+  "description": "SPEC-EDT-009 T-5: the thumbnail of a stored project. A 1,920 × 1,080 artboard with a pale background, a blue rectangle, a green ellipse and a heading, drawn by Session::render_thumbnail at 512 px: a 512 × 288 picture with the background.",
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Thumbnail",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [1920, 1080],
+        "background": {
+          "type": "solid",
+          "color": [0.95, 0.93, 0.88, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "blue",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [40, 40, 40, 40]
+          },
+          "size": [800, 600],
+          "fill": {
+            "type": "solid",
+            "color": [0.1, 0.3, 0.9, 1]
+          },
+          "transform": [1, 0, 0, 1, 120, 360]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "green",
+          "kind": "shape",
+          "geometry": {
+            "type": "ellipse"
+          },
+          "size": [600, 600],
+          "fill": {
+            "type": "solid",
+            "color": [0, 0.6, 0.3, 1]
+          },
+          "transform": [1, 0, 0, 1, 1160, 360]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "heading",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 120, 100],
+          "content": "Spring sale",
+          "style": {
+            "family": "Inter",
+            "weight": 700,
+            "italic": false,
+            "size": 180,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    }
+  ]
+}

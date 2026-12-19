@@ -879,3 +879,62 @@ fn selection_picture() {
         .unwrap();
     assert!(session.render_selection(4096).is_none());
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn thumbnail() {
+    // SPEC-EDT-009 T-5: `Session::render_thumbnail` of the first artboard.
+    let path = format!(
+        "{}/../../tests/golden/scenes/thumbnail.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let session = &mut scripted.session;
+    assert!(session.render_thumbnail(512).is_none(), "no renderer");
+    let renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    session.attach_renderer(renderer);
+    let image = session.render_thumbnail(512).unwrap().wait().unwrap();
+    assert_eq!((image.width, image.height), (512, 288));
+    if let Err(failure) =
+        Harness::for_repository().check("thumbnail", &image, Tolerance::SAME_BACKEND)
+    {
+        panic!("thumbnail: {failure}");
+    }
+    assert_eq!(pixel(&image, 2, 2)[3], 255, "the background is drawn");
+    // Never enlarged.
+    let full = session.render_thumbnail(4096).unwrap().wait().unwrap();
+    assert_eq!((full.width, full.height), (1920, 1080));
+    // No artboard: a document of one empty page.
+    let empty = chromavel_engine::jobs::new_document(
+        &chromavel_engine::protocol::NewDocumentParams {
+            name: "Empty".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [10.0, 10.0],
+            background: None,
+        },
+        Box::new(chromavel_engine::session::SequentialHost::new()),
+    )
+    .unwrap();
+    session
+        .dispatch(Command::LoadDocument {
+            bytes: empty,
+            format_version: None,
+        })
+        .unwrap();
+    let artboard = session
+        .document()
+        .unwrap()
+        .children(chromavel_engine::core::ParentRef::Page(
+            session.document().unwrap().pages()[0],
+        ))[0];
+    session
+        .dispatch(Command::DeleteNodes {
+            ids: Some(vec![artboard]),
+        })
+        .unwrap();
+    assert!(session.render_thumbnail(512).is_none(), "no artboard");
+}

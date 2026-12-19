@@ -604,3 +604,17 @@ test("renderSelection asks the worker on a port and resolves with the PNG or nul
   client.dispose();
   expect(await client.renderSelection(10)).toBeNull();
 });
+
+test("renderThumbnail asks the worker on a port for the thumbnail (SPEC-EDT-009 FR-14)", async () => {
+  const transport = new FakeTransport();
+  const client = EngineClient.start(transport, options);
+  transport.ready();
+  const thumbnail = client.renderThumbnail(512);
+  const message = transport.sent.at(-1);
+  if (message?.kind !== "render_thumbnail") throw new Error("no render_thumbnail");
+  expect(message.maxSide).toBe(512);
+  message.port.postMessage({ png: new Uint8Array([3]) });
+  expect(await thumbnail).toEqual(new Uint8Array([3]));
+  client.dispose();
+  expect(await client.renderThumbnail(512)).toBeNull();
+});

@@ -22,8 +22,8 @@ pub use clipboard::{
     fragment_from_json, fragment_from_json_with, fragment_to_json,
 };
 pub use container::{
-    AssetSource, LoadedProject, MANIFEST_FORMAT, Manifest, WriteSummary, asset_entry_name,
-    read_project, read_project_with, write_project,
+    AssetSource, LoadedProject, MANIFEST_FORMAT, Manifest, ProjectWriter, WriteSummary,
+    asset_entry_name, read_project, read_project_with, write_project,
 };
 pub use error::{FormatError, InvalidDocument};
 pub use json::{document_from_json, document_from_json_with, document_to_json};

@@ -133,40 +133,135 @@ pub fn write_project<W: Write + Seek>(
     thumbnail: Option<&[u8]>,
     writer: W,
 ) -> io::Result<(W, WriteSummary)> {
-    let deflated = SimpleFileOptions::default()
+    let mut project = ProjectWriter::new(doc, manifest, thumbnail, writer)?;
+    while let Some(&hash) = project.pending().first() {
+        let bytes = assets.asset(hash)?;
+        project.add_asset(hash, bytes.as_deref())?;
+    }
+    project.finish()
+}
+
+/// [`write_project`] in steps, for hosts whose asset reads are asynchronous
+/// (SPEC-EDT-009 FR-18): [`Self::new`] writes the manifest, the document and
+/// the thumbnail; each [`Self::add_asset`] adds the next referenced asset;
+/// [`Self::finish`] closes the archive. The bytes are those of
+/// [`write_project`] for the same inputs.
+pub struct ProjectWriter<W: Write + Seek> {
+    zip: ZipWriter<W>,
+    /// Referenced assets still to add, ascending, with their media types.
+    pending: Vec<AssetHash>,
+    media_types: BTreeMap<AssetHash, String>,
+    next: usize,
+    summary: WriteSummary,
+}
+
+impl<W: Write + Seek> std::fmt::Debug for ProjectWriter<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProjectWriter")
+            .field("pending", &self.pending())
+            .field("summary", &self.summary)
+            .finish_non_exhaustive()
+    }
+}
+
+fn deflated() -> SimpleFileOptions {
+    SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
         .last_modified_time(DateTime::default())
-        .unix_permissions(0o644);
-    let stored = deflated.compression_method(CompressionMethod::Stored);
-    let mut zip = ZipWriter::new(writer);
-    zip.start_file(MANIFEST, deflated)
-        .map_err(io::Error::from)?;
-    serde_json::to_writer_pretty(&mut zip, manifest)?;
-    zip.start_file(DOCUMENT, deflated)
-        .map_err(io::Error::from)?;
-    zip.write_all(&document_to_json(doc)?)?;
-    if let Some(thumbnail) = thumbnail {
-        zip.start_file(THUMBNAIL, stored).map_err(io::Error::from)?;
-        zip.write_all(thumbnail)?;
+        .unix_permissions(0o644)
+}
+
+fn stored() -> SimpleFileOptions {
+    deflated().compression_method(CompressionMethod::Stored)
+}
+
+impl<W: Write + Seek> ProjectWriter<W> {
+    /// Starts an archive of `doc` on `writer`.
+    ///
+    /// # Errors
+    ///
+    /// When `writer` fails or the document cannot be encoded.
+    pub fn new(
+        doc: &Document,
+        manifest: &Manifest,
+        thumbnail: Option<&[u8]>,
+        writer: W,
+    ) -> io::Result<Self> {
+        let mut zip = ZipWriter::new(writer);
+        zip.start_file(MANIFEST, deflated())
+            .map_err(io::Error::from)?;
+        serde_json::to_writer_pretty(&mut zip, manifest)?;
+        zip.start_file(DOCUMENT, deflated())
+            .map_err(io::Error::from)?;
+        zip.write_all(&document_to_json(doc)?)?;
+        if let Some(thumbnail) = thumbnail {
+            zip.start_file(THUMBNAIL, stored())
+                .map_err(io::Error::from)?;
+            zip.write_all(thumbnail)?;
+        }
+        let media_types: BTreeMap<AssetHash, String> = doc
+            .assets()
+            .filter(|asset| referenced(doc, asset.hash()))
+            .map(|asset| (asset.hash(), asset.media_type().to_owned()))
+            .collect();
+        Ok(Self {
+            zip,
+            pending: media_types.keys().copied().collect(),
+            media_types,
+            next: 0,
+            summary: WriteSummary::default(),
+        })
     }
-    let mut summary = WriteSummary::default();
-    for asset in doc.assets().filter(|asset| referenced(doc, asset.hash())) {
-        let Some(bytes) = assets.asset(asset.hash())? else {
-            summary.missing_assets.push(asset.hash());
-            continue;
+
+    /// The referenced assets still to add, ascending by hash.
+    #[must_use]
+    pub fn pending(&self) -> &[AssetHash] {
+        &self.pending[self.next..]
+    }
+
+    /// Adds the next pending asset, `hash`, or records it as missing when
+    /// `bytes` is `None`.
+    ///
+    /// # Errors
+    ///
+    /// `InvalidInput` when `hash` is not the next pending asset; when the
+    /// writer fails.
+    pub fn add_asset(&mut self, hash: AssetHash, bytes: Option<&[u8]>) -> io::Result<()> {
+        if self.pending().first() != Some(&hash) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{hash} is not the next asset to add"),
+            ));
+        }
+        self.next += 1;
+        let Some(bytes) = bytes else {
+            self.summary.missing_assets.push(hash);
+            return Ok(());
         };
-        let options = if precompressed(asset.media_type()) {
-            stored
+        let media_type = &self.media_types[&hash];
+        let options = if precompressed(media_type) {
+            stored()
         } else {
-            deflated
+            deflated()
         }
         .large_file(bytes.len() as u64 >= u64::from(u32::MAX));
-        zip.start_file(asset_entry_name(asset.hash(), asset.media_type()), options)
+        self.zip
+            .start_file(asset_entry_name(hash, media_type), options)
             .map_err(io::Error::from)?;
-        zip.write_all(&bytes)?;
+        self.zip.write_all(bytes)
     }
-    let writer = zip.finish().map_err(io::Error::from)?;
-    Ok((writer, summary))
+
+    /// Closes the archive. Assets still pending are recorded as missing.
+    ///
+    /// # Errors
+    ///
+    /// When the writer fails.
+    pub fn finish(mut self) -> io::Result<(W, WriteSummary)> {
+        let rest = self.pending().to_vec();
+        self.summary.missing_assets.extend(rest);
+        let writer = self.zip.finish().map_err(io::Error::from)?;
+        Ok((writer, self.summary))
+    }
 }
 
 /// Whether a node of `doc` uses the asset `hash`. Unreferenced assets are not

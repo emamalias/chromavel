@@ -31,6 +31,7 @@ use super::{
     Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
     ReadoutKind, TextInputState, TextUnit, ToolState, ViewportState, WheelUnit, ZoomDirection,
 };
+use super::{DocumentSummary, NewDocumentParams, RewriteParams};
 use super::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 
 #[cfg(feature = "test-hooks")]
@@ -98,6 +99,10 @@ fn generate() -> String {
     declare::<DistributeAxis>(&mut out, &cfg);
     declare::<PasteContent>(&mut out, &cfg);
     declare::<PastePlacement>(&mut out, &cfg);
+    // The project job functions (SPEC-EDT-009).
+    declare::<NewDocumentParams>(&mut out, &cfg);
+    declare::<RewriteParams>(&mut out, &cfg);
+    declare::<DocumentSummary>(&mut out, &cfg);
     // Host requests (SPEC-AST-001, ADR-023).
     declare::<HostRequestId>(&mut out, &cfg);
     declare::<HostRequest>(&mut out, &cfg);

@@ -5,7 +5,9 @@
 
 use std::collections::BTreeSet;
 
+use chromavel_core::{NodeKind, ParentRef};
 use chromavel_io::{FORMAT_VERSION, FormatError, Limits, document_from_json, document_to_json};
+use chromavel_render::{ExportArea, PendingReadback, RenderMode, RenderRequest};
 
 use super::Session;
 use super::errors::no_document;
@@ -63,6 +65,44 @@ impl Session {
         })
     }
 
+    /// The thumbnail of a stored project (SPEC-EDT-009 FR-14): starts reading
+    /// back the first artboard of the first page, with its background, scaled
+    /// so that neither side exceeds `max_side` pixels and never enlarged.
+    /// `None` without a document, an artboard or a renderer, and when the
+    /// renderer refuses the export.
+    pub fn render_thumbnail(&mut self, max_side: u32) -> Option<PendingReadback> {
+        let document = self.document.as_ref()?;
+        let page = *document.pages().first()?;
+        let (artboard, size) = document
+            .children(ParentRef::Page(page))
+            .iter()
+            .filter_map(|&id| document.node(id))
+            .find_map(|node| match node.kind() {
+                NodeKind::Artboard(artboard) => Some((node.id(), artboard.size())),
+                _ => None,
+            })?;
+        let longest = size.width.max(size.height);
+        let max_side = f64::from(max_side);
+        let scale = if longest > max_side {
+            max_side / longest
+        } else {
+            1.0
+        };
+        let renderer = self.renderer.renderer.as_mut()?;
+        renderer
+            .render_to_image(&RenderRequest {
+                document,
+                page,
+                mode: RenderMode::Export {
+                    area: ExportArea::Artboard(artboard),
+                    scale,
+                    background: None,
+                },
+                text: &self.typesetter,
+            })
+            .ok()
+    }
+
     /// `SerializeDocument`.
     pub(super) fn serialize_document(&self) -> Result<QueryResult, EngineError> {
         let document = self.document.as_ref().ok_or_else(no_document)?;
@@ -82,7 +122,7 @@ fn count(n: usize) -> u32 {
 
 /// The bridge error of a file that could not be read, with the parameters
 /// the UI needs (section 8): both versions for `format.too_new`.
-pub(crate) fn format_error(error: &FormatError) -> EngineError {
+pub fn format_error(error: &FormatError) -> EngineError {
     let base = EngineError::new(error.code(), Severity::Error).with_debug(error.to_string());
     match error {
         FormatError::TooNew { file, supported } => base

@@ -97,7 +97,8 @@ lint-web:
 # Rust tests, natively with and without optional features; then chromavel-core in release, with
 # the performance tests (ignored in debug builds; SPEC-ENG-001 T-7, SPEC-ENG-002 T-11) and the
 # SPEC-ENG-002 property tests at 10,000 cases; the decoder fuzz test; the import time and memory
-# tests (SPEC-AST-001 T-10, T-11); the paste fuzz test (SPEC-EDT-008 T-9).
+# tests (SPEC-AST-001 T-10, T-11); the paste fuzz test (SPEC-EDT-008 T-9); the project jobs fuzz
+# test (SPEC-EDT-009 T-4).
 test-rust:
     cargo test --workspace
     cargo test --workspace --all-features
@@ -106,6 +107,7 @@ test-rust:
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-imaging --release --test fuzz
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-io --release --test fuzz
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-engine --release --test fuzz t9_
+    CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-engine --release --test fuzz t4_project
     cargo test -p chromavel-io --release --test perf
     cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
     cargo test -p chromavel-engine --release --test input_perf -- --ignored

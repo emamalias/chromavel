@@ -146,7 +146,9 @@ fn a_font_the_host_cannot_load_is_a_notice() {
         .into_iter()
         .filter_map(|event| match event {
             EngineEvent::Notice { notice } => Some(notice),
-            EngineEvent::ViewModel { .. } | EngineEvent::FrameStats { .. } => None,
+            EngineEvent::ViewModel { .. }
+            | EngineEvent::FrameStats { .. }
+            | EngineEvent::DocumentDirty { .. } => None,
         })
         .collect();
     assert_eq!(notices.len(), 1);

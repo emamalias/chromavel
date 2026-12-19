@@ -36,6 +36,7 @@ export type ToWorker =
   | ToEngine
   | { kind: "attach_canvas"; canvas: OffscreenCanvas }
   | { kind: "render_selection"; maxSide: number; port: MessagePort }
+  | { kind: "render_thumbnail"; maxSide: number; port: MessagePort }
   | { kind: "debug_capture"; request: CaptureRequest; port: MessagePort }
   | { kind: "debug_lose_context"; port: MessagePort };
 
@@ -139,6 +140,7 @@ export class EngineClient {
     Notice: new Set(),
     ViewModel: new Set(),
     FrameStats: new Set(),
+    DocumentDirty: new Set(),
   };
   #readyTimer: ReturnType<typeof setTimeout> | undefined;
   #resolveReady: () => void = () => undefined;
@@ -279,6 +281,23 @@ export class EngineClient {
    * when the readback fails; never rejects.
    */
   renderSelection(maxSide: number): Promise<Uint8Array | null> {
+    return this.#picture("render_selection", maxSide);
+  }
+
+  /**
+   * The thumbnail of a stored project (SPEC-EDT-009 FR-14): the first artboard of the
+   * first page with its background, scaled down so that neither side exceeds `maxSide`,
+   * never enlarged, as an 8-bit RGBA PNG. `null` without a canvas or an artboard, and
+   * when the readback fails; never rejects.
+   */
+  renderThumbnail(maxSide: number): Promise<Uint8Array | null> {
+    return this.#picture("render_thumbnail", maxSide);
+  }
+
+  #picture(
+    kind: "render_selection" | "render_thumbnail",
+    maxSide: number,
+  ): Promise<Uint8Array | null> {
     if (this.#status === "failed" || this.#status === "disposed") return Promise.resolve(null);
     const channel = new MessageChannel();
     return new Promise((resolve) => {
@@ -286,7 +305,7 @@ export class EngineClient {
         channel.port1.close();
         resolve(event.data.png ?? null);
       };
-      this.#send({ kind: "render_selection", maxSide, port: channel.port2 }, [channel.port2]);
+      this.#send({ kind, maxSide, port: channel.port2 }, [channel.port2]);
     });
   }
 

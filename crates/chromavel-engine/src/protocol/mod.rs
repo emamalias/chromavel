@@ -16,6 +16,7 @@ mod bridge;
 mod host;
 mod input;
 mod params;
+mod project;
 mod view_model;
 mod viewport;
 
@@ -33,6 +34,7 @@ pub use input::{
     ToolState,
 };
 pub use params::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
+pub use project::{DocumentSummary, NewDocumentParams, RewriteParams};
 pub use view_model::{
     ArrangeState, ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo,
     SelectionState, ViewModelKind, ViewModelPatch, ViewRect,
@@ -374,6 +376,14 @@ pub enum Command {
         range: [u32; 2],
         /// The text to put in its place.
         insert: String,
+    },
+    /// Sets the document's name (SPEC-EDT-009 FR-13): one `SetDocumentProps`
+    /// op, one undo step. The name is trimmed; an empty one, or one over
+    /// 200 characters, fails with `document.invalid_name`; the same name
+    /// records nothing.
+    SetDocumentName {
+        /// The new name.
+        name: String,
     },
     /// Replaces the session's document with one read from `document.json`
     /// (SPEC-ENG-004): migrated, validated, with out-of-range cosmetic values
@@ -1192,6 +1202,14 @@ pub enum EngineEvent {
         /// Draw calls of the frame.
         draw_calls: u32,
     },
+    /// The document's content changed while the session handled a message
+    /// (SPEC-EDT-009 FR-12): the signal for autosave. Sent after the
+    /// message's view-model patches, at most once per message; never for
+    /// `NewDocument` and `LoadDocument`.
+    DocumentDirty {
+        /// The document's revision, as `DocumentInfo.revision` gives it.
+        revision: String,
+    },
 }
 
 /// An error or notice. The engine sends codes and parameters, never display text;
@@ -1290,6 +1308,12 @@ pub mod codes {
     pub const NO_INTERACTION: &str = "session.no_interaction";
     /// A document-changing command in a read-only session (FR-12).
     pub const READ_ONLY: &str = "session.read_only";
+    /// A document name that is empty after trimming or longer than 200
+    /// characters (SPEC-EDT-009 FR-13).
+    pub const INVALID_DOCUMENT_NAME: &str = "document.invalid_name";
+    /// A project file would exceed, or exceeds, the browser's 1 GiB bound
+    /// (SPEC-EDT-009 FR-18, FR-19).
+    pub const PROJECT_TOO_LARGE: &str = "project.too_large";
     /// `SetTool` names a tool that is not registered (SPEC-EDT-003).
     pub const TOOL_NOT_FOUND: &str = "tool.not_found";
     /// A tool is registered under an ID already registered (SPEC-EDT-003).

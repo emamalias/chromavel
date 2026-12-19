@@ -475,3 +475,84 @@ proptest! {
         let _ = session.query(&Query::GetContextTarget { canvas });
     }
 }
+
+/// SPEC-EDT-009 T-4 (TR-6): the project job functions on stored documents
+/// that the user or another build damaged: `document.json` bytes of a new
+/// design and of the version 1 fixture, mutated. No panic; a failure is one
+/// of the `format.*` codes.
+#[allow(clippy::expect_used, reason = "test fixture: a failure fails the test")]
+fn project_corpus() -> &'static [Vec<u8>] {
+    static CORPUS: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    CORPUS.get_or_init(|| {
+        let fixture: &[u8] =
+            include_bytes!("../../../tests/fixtures/format/v1/all-kinds.chromavel");
+        let project = chromavel_engine::io::read_project(
+            std::io::Cursor::new(fixture),
+            &chromavel_engine::io::Limits::default(),
+        )
+        .expect("the fixture opens");
+        let params = chromavel_engine::protocol::NewDocumentParams {
+            name: "Poster".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [1080.0, 1080.0],
+            background: None,
+        };
+        vec![
+            chromavel_engine::jobs::new_document(&params, Box::new(SequentialHost::new()))
+                .expect("made"),
+            chromavel_engine::io::document_to_json(&project.document).expect("encodes"),
+        ]
+    })
+}
+
+struct FarIds(u128);
+
+impl chromavel_core::IdGenerator for FarIds {
+    fn next_id(&mut self) -> u128 {
+        self.0 += 1;
+        self.0
+    }
+}
+
+fn format_code(error: &EngineError) -> bool {
+    error.code.starts_with("format.")
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(cases()))]
+
+    #[test]
+    fn t4_project_jobs_never_panic_on_damaged_documents(
+        index in 0..2usize,
+        edits in proptest::collection::vec((any::<usize>(), any::<u8>(), 0..3u8), 1..6),
+        new_id in any::<bool>(),
+    ) {
+        let mut bytes = project_corpus()[index].clone();
+        for (at, value, kind) in edits {
+            if bytes.is_empty() {
+                break;
+            }
+            let i = at % bytes.len();
+            match kind {
+                0 => bytes[i] ^= value | 1,
+                1 => bytes.truncate(i),
+                _ => bytes.insert(i, value),
+            }
+        }
+        if let Err(error) = chromavel_engine::jobs::document_summary(&bytes, 1) {
+            prop_assert!(format_code(&error), "{}", error.code);
+        }
+        let params = chromavel_engine::protocol::RewriteParams {
+            name: Some("Renamed".to_owned()),
+            new_id,
+        };
+        match chromavel_engine::jobs::rewrite_document(&bytes, 1, &params, &mut FarIds(1 << 100)) {
+            Ok(rewritten) => {
+                let summary = chromavel_engine::jobs::document_summary(&rewritten, 1);
+                prop_assert!(summary.is_ok(), "a rewritten document reads back");
+            }
+            Err(error) => prop_assert!(format_code(&error), "{}", error.code),
+        }
+    }
+}

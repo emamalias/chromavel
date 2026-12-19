@@ -52,7 +52,7 @@ fn save_scene(name: &str, path: &Path) {
 fn cli(arguments: &[&str]) -> Result<String, chromavel_cli::CliError> {
     let mut all = vec!["chromavel"];
     all.extend_from_slice(arguments);
-    run(&Cli::try_parse_from(all).unwrap().command)
+    run(&Cli::try_parse_from(all).unwrap().command).map(|report| report.output)
 }
 
 fn text(path: &Path) -> &str {

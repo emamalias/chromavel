@@ -11,9 +11,12 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(&cli.command) {
         Ok(report) => {
+            for warning in &report.warnings {
+                eprintln!("chromavel: warning: {warning}");
+            }
             #[expect(clippy::print_stdout, reason = "the CLI's output layer")]
             {
-                println!("{report}");
+                println!("{}", report.output);
             }
             ExitCode::SUCCESS
         }

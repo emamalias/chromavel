@@ -2,7 +2,9 @@
 //!
 //! `chromavel render` exports an artboard of a project file or of a document built by a
 //! command script ([`script`]) to a PNG with native `wgpu`, without a browser
-//! (SPEC-RND-001); `validate` and `convert` read and
+//! (SPEC-RND-001), as the golden harness draws it; `export` exports it through the
+//! session's export task in any registered format ([`export`], SPEC-EXP-001);
+//! `validate` and `convert` read and
 //! rewrite project files ([`project`], SPEC-ENG-004). The binary in `main.rs`
 //! only parses arguments and prints; everything else lives here so that tests can drive
 //! it.
@@ -10,6 +12,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod export;
 pub mod golden;
 pub mod image_file;
 pub mod project;
@@ -19,10 +22,13 @@ pub use chromavel_engine::script;
 use std::fmt;
 use std::path::PathBuf;
 
-use chromavel_engine::core::{Color, NodeKind};
+use chromavel_engine::core::{Color, Document, NodeId, NodeKind, PageId};
+use chromavel_engine::host::LocalHost;
+use chromavel_engine::protocol::{EngineError, ErrorParam};
 use chromavel_engine::render::{
     AdapterPreference, ExportArea, RenderError, RenderMode, RenderRequest, Renderer, RendererConfig,
 };
+use chromavel_engine::session::Session;
 use clap::{Parser, Subcommand, ValueEnum};
 
 /// The command line.
@@ -39,6 +45,8 @@ pub struct Cli {
 pub enum Command {
     /// Export an artboard of a project file or a scripted document to a PNG.
     Render(RenderArgs),
+    /// Export an artboard through the export task, as the editor does (PNG, JPEG).
+    Export(export::ExportArgs),
     /// Check that a project file opens, and report what loading noticed.
     Validate(ValidateArgs),
     /// Rewrite a project file at the current format version.
@@ -72,9 +80,9 @@ pub struct ConvertArgs {
 /// Arguments of `chromavel compare`.
 #[derive(Debug, clap::Args)]
 pub struct CompareArgs {
-    /// The reference PNG.
+    /// The reference image, PNG or JPEG.
     pub expected: PathBuf,
-    /// The PNG to check.
+    /// The image to check, PNG or JPEG.
     pub actual: PathBuf,
     /// Which tolerance class applies (testing-strategy.md, "Golden image tests").
     #[arg(long, value_enum, default_value_t = ToleranceClass::SameBackend)]
@@ -169,6 +177,44 @@ pub enum CliError {
     /// A project file could not be read or written; the message starts with the
     /// `format.*` code where there is one.
     Project(String),
+    /// The engine refused or failed the command; carries its error.
+    Engine(EngineError),
+}
+
+/// What a command reports: its output, and warnings that do not fail it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    /// Printed to standard output.
+    pub output: String,
+    /// Printed to standard error; the exit status stays success.
+    pub warnings: Vec<String>,
+}
+
+impl From<String> for Report {
+    fn from(output: String) -> Self {
+        Self {
+            output,
+            warnings: Vec::new(),
+        }
+    }
+}
+
+/// An engine error as one line: its code, its parameters and its detail.
+#[must_use]
+pub fn describe(error: &EngineError) -> String {
+    let mut line = error.code.clone();
+    for (name, value) in error.params.iter().flatten() {
+        let value = match value {
+            ErrorParam::Bool(value) => value.to_string(),
+            ErrorParam::Number(value) => value.to_string(),
+            ErrorParam::Text(value) => value.clone(),
+        };
+        line.push_str(&format!(" {name}={value}"));
+    }
+    if let Some(debug) = &error.debug {
+        line.push_str(&format!(" ({debug})"));
+    }
+    line
 }
 
 impl fmt::Display for CliError {
@@ -180,6 +226,7 @@ impl fmt::Display for CliError {
             Self::Script(error) => error.fmt(formatter),
             Self::NotFound(what) => write!(formatter, "cli.not_found: {what}"),
             Self::Project(message) => formatter.write_str(message),
+            Self::Engine(error) => formatter.write_str(&describe(error)),
         }
     }
 }
@@ -210,22 +257,24 @@ impl From<image_file::ImageFileError> for CliError {
 ///
 /// [`CliError`] if rendering fails, a file cannot be read or written, or `compare`
 /// finds the images different beyond the tolerance.
-pub fn run(command: &Command) -> Result<String, CliError> {
+pub fn run(command: &Command) -> Result<Report, CliError> {
     match command {
-        Command::Render(args) => render(args),
-        Command::Compare(args) => compare(args),
-        Command::Validate(args) => project::validate(&args.file),
+        Command::Render(args) => render(args).map(Report::from),
+        Command::Export(args) => export::export(args),
+        Command::Compare(args) => compare(args).map(Report::from),
+        Command::Validate(args) => project::validate(&args.file).map(Report::from),
         Command::Convert(args) => project::convert(
             &args.input,
             &args.output,
             (!args.no_thumbnail).then(|| adapter(args.adapter)),
-        ),
+        )
+        .map(Report::from),
     }
 }
 
 fn compare(args: &CompareArgs) -> Result<String, CliError> {
-    let expected = image_file::read_png(&args.expected)?;
-    let actual = image_file::read_png(&args.actual)?;
+    let expected = image_file::read_image(&args.expected)?;
+    let actual = image_file::read_image(&args.actual)?;
     let tolerance = args.tolerance.tolerance();
     let Some(difference) = golden::compare(&expected, &actual, tolerance) else {
         return Err(CliError::Mismatch(format!(
@@ -249,33 +298,38 @@ fn render(args: &RenderArgs) -> Result<String, CliError> {
     export(args, &args.script)
 }
 
-/// Exports an artboard of the project file or scripted document (SPEC-RND-001 FR-7).
-fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError> {
-    let (session, mut host) = if path
+/// The session and host of a project file (`.chromavel`) or of the document a
+/// command script builds.
+pub(crate) fn open_document(path: &std::path::Path) -> Result<(Session, LocalHost), CliError> {
+    if path
         .extension()
         .is_some_and(|extension| extension == "chromavel")
     {
         let opened = project::open(path)?;
-        (opened.session, opened.host)
-    } else {
-        let json = std::fs::read_to_string(path).map_err(|error| {
-            CliError::Script(script::ScriptError::Format(format!(
-                "{}: {error}",
-                path.display()
-            )))
-        })?;
-        let scripted = script::run(&json)?;
-        (scripted.session, scripted.host)
-    };
-    let document = session
-        .document()
-        .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
-    let page = *document
+        return Ok((opened.session, opened.host));
+    }
+    let json = std::fs::read_to_string(path).map_err(|error| {
+        CliError::Script(script::ScriptError::Format(format!(
+            "{}: {error}",
+            path.display()
+        )))
+    })?;
+    let scripted = script::run(&json)?;
+    Ok((scripted.session, scripted.host))
+}
+
+/// The page numbered `page` and its artboard numbered `artboard`, from 0.
+pub(crate) fn find_artboard(
+    document: &Document,
+    page: usize,
+    artboard: usize,
+) -> Result<(PageId, NodeId), CliError> {
+    let page_id = *document
         .pages()
-        .get(args.page)
-        .ok_or_else(|| CliError::NotFound(format!("page {}", args.page)))?;
-    let artboard = document
-        .page(page)
+        .get(page)
+        .ok_or_else(|| CliError::NotFound(format!("page {page}")))?;
+    let artboard_id = document
+        .page(page_id)
         .map(|page| page.children().iter().copied())
         .into_iter()
         .flatten()
@@ -284,10 +338,18 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
                 .node(*id)
                 .is_some_and(|node| matches!(node.kind(), NodeKind::Artboard(_)))
         })
-        .nth(args.artboard)
-        .ok_or_else(|| {
-            CliError::NotFound(format!("artboard {} of page {}", args.artboard, args.page))
-        })?;
+        .nth(artboard)
+        .ok_or_else(|| CliError::NotFound(format!("artboard {artboard} of page {page}")))?;
+    Ok((page_id, artboard_id))
+}
+
+/// Exports an artboard of the project file or scripted document (SPEC-RND-001 FR-7).
+fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError> {
+    let (session, mut host) = open_document(path)?;
+    let document = session
+        .document()
+        .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
+    let (page, artboard) = find_artboard(document, args.page, args.artboard)?;
     let mut renderer = Renderer::headless(adapter(args.adapter), RendererConfig::default())?;
     host.upload_images(&mut renderer, document)
         .map_err(|error| CliError::NotFound(format!("an image: {}", error.code)))?;
@@ -318,7 +380,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
     ))
 }
 
-fn adapter(adapter: Adapter) -> AdapterPreference {
+pub(crate) fn adapter(adapter: Adapter) -> AdapterPreference {
     match adapter {
         Adapter::Any => AdapterPreference::Any,
         Adapter::Software => AdapterPreference::Software,

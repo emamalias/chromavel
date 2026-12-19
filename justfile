@@ -172,6 +172,7 @@ test-golden:
     cargo test -p chromavel-render --lib --release -- --ignored --test-threads 1 vector_tests::perf_
     cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test project -- --ignored --test-threads 1
+    cargo test -p chromavel-cli --test export -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test format_fixtures -- --ignored --test-threads 1 t5_
     cargo test -p chromavel-engine --lib --features test-hooks -- --ignored --test-threads 1 rendering_tests export_tests
     cargo test -p chromavel-engine --release --test export_memory -- --ignored --test-threads 1

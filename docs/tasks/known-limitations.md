@@ -50,6 +50,9 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-34 | Turning a fill or stroke off forgets its color and width | v0.1 | Considered with M5.1 |
 | KL-35 | Fields that show "Mixed" cannot be stepped or scrubbed, only typed into | v0.1 | Not scheduled |
 | KL-36 | The style last used for a creation tool is forgotten when the page reloads | v0.1 | M3.11 or later |
+| KL-37 | Elements cannot be aligned to one chosen element of the selection, except by locking it | v0.1 | Not scheduled |
+| KL-38 | Alignment and distribution go by an element's box and ignore its stroke | v0.1 | Not scheduled; considered with M5.1 |
+| KL-39 | No tidy-up into a grid, and no distribution by a typed spacing, by centers or by edges | v0.1 | Not scheduled |
 
 ## Details
 
@@ -362,6 +365,36 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Style the first element again; later ones follow it.
 
 **Planned.** Considered with project storage (M3.11, SPEC-EDT-009), which decides where per-project interface state is kept.
+
+### KL-37 — No alignment to a chosen element
+
+**What you experience.** With several elements selected, the align commands bring them to the edge or center of the whole selection. You cannot click one of them to make it the element the others are aligned to, as some design tools allow.
+
+**Why.** The MVP's alignment has one rule for its reference ([SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md) FR-8); a key object needs a second kind of selection state and its own feedback on the canvas, which the milestone leaves out.
+
+**What to do.** Lock the element the others should follow (Arrange › Lock/Unlock, or the lock button in the layers panel), select it together with the others, and align: a locked element stays where it is and the others are aligned to it. Unlock it afterwards.
+
+**Planned.** Not scheduled.
+
+### KL-38 — Alignment ignores strokes
+
+**What you experience.** Elements are aligned and distributed by their box: the shape itself, without its stroke. Two shapes with strokes of different widths, aligned left, have their outlines at the same place and their painted edges half a stroke width apart; gaps made equal by distribution are measured between boxes, not between painted edges.
+
+**Why.** The box is what the selection outline shows and what the properties panel's X, Y, W and H describe, so aligned elements show equal numbers there ([SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md) FR-1, open question 1). An option to align by the painted bounds does not exist.
+
+**What to do.** For thick strokes, adjust the position by half the difference of the stroke widths in the properties panel.
+
+**Planned.** Not scheduled; considered with the stroke options of M5.1, which add strokes drawn inside or outside the outline.
+
+### KL-39 — No tidy-up or spacing by a typed value
+
+**What you experience.** "Distribute" keeps the two outer elements where they are and makes the gaps between the others equal. You cannot enter the gap you want, distribute by the elements' centers or edges, or arrange elements into rows and columns in one step. When the elements are together longer than the space between the outer two, their centers are spaced equally instead.
+
+**Why.** The milestone delivers the two distribution commands every tool has ([SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md) FR-11 – FR-13); the others need a field for the spacing and rules for rows, which are out of its scope.
+
+**What to do.** Move the outer elements to where the row should begin and end, then distribute. For an exact gap, set the positions in the properties panel; a calculation such as `120+16` is accepted there.
+
+**Planned.** Not scheduled.
 
 ## Limitations for self-hosters and integrators
 

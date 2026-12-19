@@ -36,11 +36,13 @@ async function untranslated(page: Page): Promise<string[]> {
 
 // Accessible names and descriptions React Aria Components supplies internally (open
 // question 6): the dismiss buttons, and the layers panel's expanders and drag buttons with
-// their instructions (SPEC-EDT-005 FR-4, FR-25).
+// their instructions (SPEC-EDT-005 FR-4, FR-25), and the role description the color area
+// appends to its name (SPEC-EDT-006's picker).
 const REACT_ARIA = [
   /^aria-label: Dismiss$/,
   /^aria-label: (Expand|Collapse)$/,
   /^aria-label: Drag /,
+  /^aria-label: \[.*\], Color picker$/,
   /^text: (Click|Press Enter|Long press|Double tap) to start dragging\.$/,
 ];
 
@@ -149,4 +151,42 @@ test("t17 the layers panel filled, with its context menu (SPEC-EDT-005 T-16)", a
   await page.keyboard.press("Shift+F10");
   await expect(page.getByRole("menu")).toBeVisible();
   await expectTranslated(page, "layers context menu");
+});
+
+test("t17 the properties panel filled, with the picker open (SPEC-EDT-006 T-24)", async ({
+  page,
+}) => {
+  await page.goto(`/edit/new${PSEUDO}`);
+  await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
+  await page.evaluate(async () => {
+    const hooks = window.chromavelTestHooks;
+    const artboard = hooks?.stores().LayerTree.find((row) => row.kind === "artboard");
+    if (hooks === undefined || artboard === undefined) throw new Error("no artboard");
+    const outcome = await hooks.dispatch({
+      type: "InsertNode",
+      node: {
+        name: "One",
+        kind: "shape",
+        geometry: { type: "rectangle", corner_radii: [0, 0, 0, 0] },
+        size: [100, 80],
+        transform: [1, 0, 0, 1, 0, 0],
+        fill: { type: "solid", color: [0, 0, 0, 1] },
+        stroke: {
+          paint: { type: "solid", color: [1, 0, 0, 1] },
+          width: 2,
+          cap: "butt",
+          join: "miter",
+          miter_limit: 4,
+        },
+      },
+      parent: { node: artboard.id },
+    } as never);
+    await hooks.dispatch({ type: "Select", ids: outcome.created, mode: "Replace" });
+  });
+  const panel = page.getByRole("complementary").filter({ has: page.getByRole("spinbutton") });
+  await expect(panel.getByRole("spinbutton").first()).toBeVisible();
+  await expectTranslated(page, "properties panel filled");
+  await panel.getByRole("button", { name: /#000000/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectTranslated(page, "color picker open");
 });

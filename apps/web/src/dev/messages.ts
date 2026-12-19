@@ -17,6 +17,7 @@ const en = {
   "gallery.quiet": "Quiet",
   "gallery.disabled": "Disabled",
   "gallery.delete": "Delete",
+  "gallery.unavailable": "Select a layer first.",
   "gallery.toggles": "Toggle buttons",
   "gallery.snap": "Snap to grid",
   "gallery.layersPanel": "Layers panel",

@@ -126,6 +126,14 @@ test("SPEC-EDT-002 the Arrange commands need a selection and announce what they 
     { key: "h", shift: true },
   ]);
   const arrange = appMenus.find((menu) => menu.id === "arrange");
-  // The flips and rotations end the menu, after the layer commands (SPEC-EDT-005 FR-31).
-  expect(arrange?.items.filter((item) => item !== "separator").slice(-ids.length)).toEqual(ids);
+  // The flips and rotations follow the layer commands (SPEC-EDT-005 FR-31); the alignment
+  // submenu ends the menu (SPEC-EDT-007 FR-23).
+  const commands = arrange?.items.filter(
+    (item) => typeof item === "string" && item !== "separator",
+  );
+  expect(commands?.slice(-ids.length)).toEqual(ids);
+  const last = arrange?.items.at(-1);
+  expect(typeof last === "object" && "submenu" in last ? last.submenu.id : last).toBe(
+    "arrange.align",
+  );
 });

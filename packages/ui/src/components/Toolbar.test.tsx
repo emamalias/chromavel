@@ -54,3 +54,23 @@ test("a vertical toolbar moves between its buttons with Up and Down", async () =
   await user.keyboard("{ArrowUp}");
   expect(document.activeElement?.textContent).toBe("Hand");
 });
+
+test("spec-edt-007 t16 Home and End go to the first and last enabled buttons", async () => {
+  const user = userEvent.setup();
+  render(
+    <Toolbar label="Align">
+      <Button variant="quiet">First</Button>
+      <Button variant="quiet">Middle</Button>
+      <Button variant="quiet">Last</Button>
+      <Button variant="quiet" isDisabled>
+        Off
+      </Button>
+    </Toolbar>,
+  );
+  const focused = () => document.activeElement?.textContent;
+  await user.tab();
+  await user.keyboard("{End}");
+  expect(focused()).toBe("Last");
+  await user.keyboard("{Home}");
+  expect(focused()).toBe("First");
+});

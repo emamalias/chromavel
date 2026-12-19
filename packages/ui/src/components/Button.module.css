@@ -27,7 +27,8 @@
     outline-offset: var(--focus-ring-offset);
   }
 
-  .button[data-disabled] {
+  .button[data-disabled],
+  .button[aria-disabled="true"] {
     color: var(--color-text-disabled);
   }
 
@@ -159,7 +160,8 @@
       background: Highlight;
     }
 
-    .button[data-disabled] {
+    .button[data-disabled],
+    .button[aria-disabled="true"] {
       border-color: GrayText;
       color: GrayText;
     }

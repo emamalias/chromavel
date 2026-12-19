@@ -55,6 +55,17 @@ export function actionMessage(
       return t("editor.action.renamed", { name: name ?? "" });
     case "invalidValue":
       return t("editor.action.invalidValue", { name: name ?? "" });
+    case "unavailable":
+      return name ?? null;
+    case "alignedLeft":
+    case "alignedHorizontalCenter":
+    case "alignedRight":
+    case "alignedTop":
+    case "alignedVerticalMiddle":
+    case "alignedBottom":
+    case "distributedHorizontal":
+    case "distributedVertical":
+      return t(`editor.action.${kind}`);
     default:
       return t(`editor.action.${kind}`, { count });
   }

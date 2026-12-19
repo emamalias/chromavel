@@ -36,6 +36,11 @@ export interface CommandSpec {
   /** Its shortcuts do nothing while focus is in a text field, where the keys type or edit. */
   suspendInTextFields?: boolean;
   isEnabled: (ctx: CommandContext) => boolean;
+  /**
+   * Why the command is disabled, localized (SPEC-EDT-007 FR-25); `null` when it is enabled
+   * or when there is nothing to say.
+   */
+  disabledReason?: (ctx: CommandContext) => string | null;
   /** Marks toggles and members of a choice, such as the selected theme, in menus. */
   isChecked?: (ctx: CommandContext) => boolean;
   run: (ctx: CommandContext) => void;

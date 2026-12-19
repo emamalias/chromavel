@@ -1,8 +1,8 @@
 // The commands and menus of M1.5 (SPEC-EDT-010 FR-16, FR-17, section 7), the zoom commands
 // of SPEC-EDT-001 (FR-6, section 8), the tool commands of SPEC-EDT-003 (FR-22) and the
 // Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out,
-// "Place image…" of SPEC-EDT-004 (FR-20), and the menus' layer commands of SPEC-EDT-005
-// (FR-31).
+// "Place image…" of SPEC-EDT-004 (FR-20), the menus' layer commands of SPEC-EDT-005
+// (FR-31), and the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23).
 
 import type { Command } from "@chromavel/engine-client";
 
@@ -10,6 +10,7 @@ import { canPlace, pickImages } from "../editor/place-images";
 import type { PanelSide } from "../stores/preferences";
 import type { ThemeChoice } from "../stores/theme";
 import type { TransformKind } from "../stores/ui";
+import { alignMenu, arrangeCommands as alignCommands } from "./arrange-commands";
 import type { CommandContext } from "./context";
 import { layerCommands } from "./layer-commands";
 import { moveToRegion } from "./regions";
@@ -327,6 +328,7 @@ export function registerAppCommands(registry: CommandRegistry) {
     ...commands,
     ...selectionCommands,
     ...arrangeCommands,
+    ...alignCommands,
     ...layerCommands,
     ...zoomCommands,
     ...Object.values(toolCommands),
@@ -369,6 +371,8 @@ export const appMenus: MenuSpec[] = [
       "separator",
       "arrange.rotateClockwise",
       "arrange.rotateCounterClockwise",
+      "separator",
+      { submenu: alignMenu },
     ],
   },
   {

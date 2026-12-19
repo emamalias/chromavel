@@ -194,6 +194,12 @@ export function GalleryRoute() {
         <Button isDisabled>{t("gallery.disabled")}</Button>
         <IconButton label={t("gallery.delete")} icon={Trash2} />
         <IconButton label={t("gallery.delete")} icon={Trash2} isDisabled />
+        <IconButton
+          label={t("gallery.delete")}
+          icon={Trash2}
+          shortcut="Alt+A"
+          unavailableReason={t("gallery.unavailable")}
+        />
       </Section>
 
       <Section id="gallery-toggles" title={t("gallery.toggles")}>

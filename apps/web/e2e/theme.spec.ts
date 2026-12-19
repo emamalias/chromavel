@@ -76,7 +76,7 @@ test("t12 reduced motion removes transitions", async ({ page }) => {
   await page.goto("/");
   const duration = () =>
     page
-      .getByRole("button", { name: "File" })
+      .getByRole("button", { name: "File", exact: true })
       .evaluate((button) => getComputedStyle(button).transitionDuration);
   expect(await duration()).not.toMatch(/^0s(, 0s)*$/);
   await page.emulateMedia({ reducedMotion: "reduce" });

@@ -1,7 +1,7 @@
 // Interface state that is not a preference (SPEC-EDT-010 section 6; which editor panels are
 // open, a preference, is in the preferences store): whether the About dialog is open, the
 // last action to announce (SPEC-EDT-002 section 8, SPEC-EDT-005 FR-33), how many image
-// placements run (SPEC-EDT-004 FR-25), and the layers panel's expanded rows and the row
+// placements run (SPEC-EDT-004 FR-25) and project files are built (SPEC-EDT-009), and the layers panel's expanded rows and the row
 // being renamed (SPEC-EDT-005 FR-4, FR-17), and whether the design's title is being renamed
 // (SPEC-EDT-009 FR-25). Not persisted.
 
@@ -94,6 +94,10 @@ export interface UiState {
   placing: number;
   beginPlacing: () => void;
   endPlacing: () => void;
+  /** Project files being built for "Save to file…" (SPEC-EDT-009 section 8). */
+  preparingFile: number;
+  beginPreparingFile: () => void;
+  endPreparingFile: () => void;
   /** The layers panel's expanded rows (SPEC-EDT-005 FR-4), for the document `layersDocument`. */
   expansion: Expansion;
   layersDocument: DocumentId | null;
@@ -141,6 +145,13 @@ export function createUiStore(): StoreApi<UiState> {
     },
     endPlacing: () => {
       set(({ placing }) => ({ placing: Math.max(0, placing - 1) }));
+    },
+    preparingFile: 0,
+    beginPreparingFile: () => {
+      set(({ preparingFile }) => ({ preparingFile: preparingFile + 1 }));
+    },
+    endPreparingFile: () => {
+      set(({ preparingFile }) => ({ preparingFile: Math.max(0, preparingFile - 1) }));
     },
     expansion: NO_EXPANSION,
     layersDocument: null,

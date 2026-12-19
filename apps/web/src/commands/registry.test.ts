@@ -142,33 +142,60 @@ test("SPEC-EDT-009 t14 the stored project's commands and the File menu's order",
   const services = testServices();
   registerAppCommands(services.commands);
   const goHome = vi.fn();
-  const ctx = { ...testContext("editor", services), goHome };
+  const openFile = vi.fn();
+  const ctx = { ...testContext("editor", services), goHome, openFile };
 
-  // Without an engine there is no document to rename.
+  // Without an engine there is no document to rename or save.
   expect(services.commands.getCommand("file.rename")?.isEnabled(ctx)).toBe(false);
+  expect(services.commands.getCommand("file.saveToFile")?.isEnabled(ctx)).toBe(false);
   services.commands.runCommand("file.rename", ctx);
   expect(services.ui.getState().renamingDesign).toBe(false);
   const documentInfo = createStore(() => ({ state: { readOnly: false } }));
   const client = { status: "ready", viewModels: { documentInfo } } as unknown as EngineClient;
   const withEngine = { ...ctx, services: { ...services, client } };
   expect(services.commands.getCommand("file.rename")?.isEnabled(withEngine)).toBe(true);
+  expect(services.commands.getCommand("file.saveToFile")?.isEnabled(withEngine)).toBe(true);
   services.commands.runCommand("file.rename", withEngine);
   expect(services.ui.getState().renamingDesign).toBe(true);
+  // A read-only design can be saved to a file, not renamed.
+  const readOnly = createStore(() => ({ state: { readOnly: true } }));
+  const viewing = {
+    ...ctx,
+    services: {
+      ...services,
+      client: {
+        status: "ready",
+        viewModels: { documentInfo: readOnly },
+      } as unknown as EngineClient,
+    },
+  };
+  expect(services.commands.getCommand("file.rename")?.isEnabled(viewing)).toBe(false);
+  expect(services.commands.getCommand("file.saveToFile")?.isEnabled(viewing)).toBe(true);
 
   services.commands.runCommand("file.home", ctx);
   expect(goHome).toHaveBeenCalledOnce();
-  // Both belong to the editor.
+  services.commands.runCommand("file.openFile", ctx);
+  expect(openFile).toHaveBeenCalledOnce();
+  // "Open file…" is on both screens; the rest belongs to the editor.
   const appIds = services.commands.getCommands("app").map((spec) => spec.id);
-  expect(appIds).not.toContain("file.rename");
-  expect(appIds).not.toContain("file.home");
+  expect(appIds).toContain("file.openFile");
+  for (const id of ["file.rename", "file.home", "file.saveToFile"])
+    expect(appIds).not.toContain(id);
 
-  expect(appMenus.find((menu) => menu.id === "file")?.items).toEqual([
+  const items = appMenus.find((menu) => menu.id === "file")?.items ?? [];
+  expect(items).toEqual([
     "file.newDesign",
+    "file.openFile",
     "separator",
+    "file.saveToFile",
     "file.rename",
     "separator",
     "file.placeImage",
     "separator",
     "file.home",
   ]);
+  // The home screen's File menu: the commands it offers, in the menu's order.
+  expect(
+    items.filter((item) => typeof item === "string" && (appIds as string[]).includes(item)),
+  ).toEqual(["file.newDesign", "file.openFile"]);
 });

@@ -1,7 +1,7 @@
 // The start screen, `/` (SPEC-EDT-010 FR-1, FR-2): the empty state and "New design".
-// Stored designs and the project list arrive with M3.11.
+// "Open file…" imports project files (SPEC-EDT-009 FR-51); the list comes with step 14.
 
-import { Button, Plus, Region } from "@chromavel/ui";
+import { Button, FolderOpen, Plus, Region } from "@chromavel/ui";
 
 import { appMenus } from "../../commands/app-commands";
 import { useCommandContext } from "../../commands/useCommands";
@@ -33,6 +33,10 @@ export function StartScreen() {
         >
           <Plus aria-hidden size="1em" />
           {t("start.newDesign")}
+        </Button>
+        <Button onPress={() => ctx.services.commands.runCommand("file.openFile", ctx)}>
+          <FolderOpen aria-hidden size="1em" />
+          {t("command.file.openFile")}
         </Button>
       </Region>
       <Region role="contentinfo" label={t("region.statusBar")} className={styles.footer}>

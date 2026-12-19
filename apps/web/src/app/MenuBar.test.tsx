@@ -60,7 +60,7 @@ test("t6 the menu bar is a toolbar of the registry's menus", async () => {
 
   await user.click(within(bar).getByRole("button", { name: "File" }));
   const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-  expect(items.map((item) => item.textContent)).toEqual(["New design"]);
+  expect(items.map((item) => item.textContent)).toEqual(["New design", "Open file…Ctrl+O"]);
 });
 
 test("t6 editor commands do not appear on other screens; empty menus are left out", async () => {

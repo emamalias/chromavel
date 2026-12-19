@@ -120,9 +120,12 @@ test("t19 the groups and their order; the columns", () => {
 
 test("t19 on a screen of scope app: no editor commands and no canvas keys", () => {
   const { dialog } = setup("app");
-  expect(headings(dialog)).toEqual(["View", "Help"]);
+  expect(headings(dialog)).toEqual(["View", "File", "Help"]);
   const actions = rows(dialog).map(([, action]) => action);
   expect(actions).not.toContain(t("command.edit.undo"));
+  // "Open file…" is on the home screen too (SPEC-EDT-009 section 3); "Save to file…" is not.
+  expect(actions).toContain(t("command.file.openFile"));
+  expect(actions).not.toContain(t("command.file.saveToFile"));
   expect(actions).toContain("Keyboard shortcuts");
 });
 

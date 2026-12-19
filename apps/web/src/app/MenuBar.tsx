@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
 import { useStore } from "zustand";
 
 import type { CommandContext } from "../commands/context";
-import type { CommandSpec, MenuSpec } from "../commands/registry";
+import { type CommandSpec, type MenuSpec, shortcutsFor } from "../commands/registry";
 import { formatShortcut } from "../commands/shortcuts";
 import { t } from "../i18n/messages";
 
@@ -43,7 +43,7 @@ function groups(menu: MenuSpec, ctx: CommandContext): Entry[][] {
 }
 
 function CommandItem({ spec, ctx }: { spec: CommandSpec; ctx: CommandContext }) {
-  const shortcut = spec.defaultShortcut?.[0];
+  const shortcut = shortcutsFor(spec, ctx.services.applePlatform)[0];
   return (
     <MenuItem
       id={spec.id}

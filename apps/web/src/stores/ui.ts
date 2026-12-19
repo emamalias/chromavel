@@ -7,6 +7,7 @@
 import type { DocumentId, NodeId } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import type { Scope } from "../commands/registry";
 import { type Expansion, NO_EXPANSION } from "../features/layers/tree";
 
 export type { PanelSide } from "./preferences";
@@ -77,6 +78,10 @@ export interface ActionAnnouncement {
 export interface UiState {
   aboutOpen: boolean;
   setAboutOpen: (open: boolean) => void;
+  /** The screen whose shortcuts the reference dialog lists while it is open
+   * (SPEC-EDT-008 FR-39, FR-42); `null`: closed. */
+  shortcutsOpen: Scope | null;
+  setShortcutsOpen: (scope: Scope | null) => void;
   action: ActionAnnouncement | null;
   /** Announces an action the engine has done, on `count` layers (default one). */
   announce: (kind: ActionKind, details?: { count?: number; name?: string }) => void;
@@ -99,6 +104,10 @@ export function createUiStore(): StoreApi<UiState> {
     aboutOpen: false,
     setAboutOpen: (aboutOpen) => {
       set({ aboutOpen });
+    },
+    shortcutsOpen: null,
+    setShortcutsOpen: (shortcutsOpen) => {
+      set({ shortcutsOpen });
     },
     action: null,
     announce: (kind, details) => {

@@ -1,0 +1,29 @@
+/* Kbd (SPEC-EDT-008 section 8): a key cap on the sunken surface. */
+@layer components {
+  .kbd {
+    display: inline-block;
+    padding-inline: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-s);
+    font-family: inherit;
+    font-size: var(--font-size-s);
+    white-space: nowrap;
+    color: var(--color-text);
+    background: var(--color-surface-sunken);
+  }
+
+  .spoken {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (forced-colors: active) {
+    .kbd {
+      border-color: CanvasText;
+    }
+  }
+}

@@ -2,10 +2,10 @@
 // matches the registry's shortcuts. Shortcuts do not apply inside a modal dialog or an
 // open menu, popover or list box, which keep their own keyboard behavior.
 
-import { t } from "../i18n/messages";
+import { messageOr, t } from "../i18n/messages";
 import type { CommandContext } from "./context";
 import { isOwnEvent } from "./regions";
-import type { CommandRegistry, Shortcut } from "./registry";
+import { type CommandRegistry, type Shortcut, shortcutsFor } from "./registry";
 
 /** Whether the platform's command modifier is Cmd (macOS, iOS) rather than Ctrl. */
 export function isApplePlatform(platform: string): boolean {
@@ -51,16 +51,37 @@ export function formatShortcut(shortcut: Shortcut, apple: boolean): string {
       displayKey(shortcut.key),
     ].join("");
   }
+  return [...modifierWords(shortcut), displayKey(shortcut.key)].join("+");
+}
+
+/**
+ * The shortcut read as words, for assistive technology: "Control plus Shift plus V",
+ * "Command plus V" (SPEC-EDT-008 FR-41).
+ */
+export function spokenShortcut(shortcut: Shortcut, apple: boolean): string {
+  const words = [
+    ...(shortcut.mod === true
+      ? [t(apple ? "shortcut.spoken.command" : "shortcut.spoken.control")]
+      : []),
+    ...(shortcut.alt === true ? [t(apple ? "shortcut.spoken.option" : "shortcut.alt")] : []),
+    ...(shortcut.shift === true ? [t("shortcut.shift")] : []),
+    displayKey(shortcut.key),
+  ];
+  return words.reduce((spoken, word) => t("shortcut.spoken.plus", { spoken, word }));
+}
+
+function modifierWords(shortcut: Shortcut): string[] {
   return [
     ...(shortcut.mod === true ? [t("shortcut.ctrl")] : []),
     ...(shortcut.alt === true ? [t("shortcut.alt")] : []),
     ...(shortcut.shift === true ? [t("shortcut.shift")] : []),
-    displayKey(shortcut.key),
-  ].join("+");
+  ];
 }
 
+/** A key as shown: letters upper case; named keys from the catalog (`key.<name>`), so that
+ * they are translated; anything else as it is. */
 function displayKey(key: string): string {
-  return key.length === 1 ? key.toUpperCase() : key;
+  return key.length === 1 ? key.toUpperCase() : messageOr(`key.${key}`, key);
 }
 
 // Elements that handle their own keys: modal and non-modal dialogs (popovers render as
@@ -88,7 +109,7 @@ export function handleShortcut(
   const typing = isTextField(document.activeElement);
   for (const spec of registry.getCommands(ctx.scope)) {
     if (spec.suspendInTextFields === true && typing) continue;
-    const matches = (spec.defaultShortcut ?? []).some(
+    const matches = shortcutsFor(spec, apple).some(
       (shortcut) => shortcut.native !== true && matchesShortcut(event, shortcut, apple),
     );
     if (!matches) continue;

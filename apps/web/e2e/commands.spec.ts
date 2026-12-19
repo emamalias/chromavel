@@ -22,6 +22,8 @@ test("menus run commands from the keyboard; About shows the engine", async ({ pa
   await expect(page.getByRole("status")).toContainText("Engine");
   await help.focus();
   await page.keyboard.press("Enter");
+  // About is last, after "Keyboard shortcuts" (SPEC-EDT-008 FR-34).
+  await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   const about = page.getByRole("dialog", { name: "About Chromavel" });
   await expect(about).toContainText("MIT License");

@@ -28,6 +28,7 @@ export {
   type ModalProps,
 } from "./components/Dialog";
 export { clamp, evaluateExpression, roundTo } from "./components/expression";
+export { Kbd, type KbdProps } from "./components/Kbd";
 export {
   Menu,
   MenuItem,

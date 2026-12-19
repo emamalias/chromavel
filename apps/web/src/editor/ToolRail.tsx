@@ -35,6 +35,7 @@ import {
   toolCommands,
 } from "../commands/app-commands";
 import type { CommandContext } from "../commands/context";
+import { shortcutsFor } from "../commands/registry";
 import { formatShortcut } from "../commands/shortcuts";
 import { type MessageId, t } from "../i18n/messages";
 import styles from "./Editor.module.css";
@@ -84,7 +85,8 @@ export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineC
         const known = KNOWN_TOOLS[id];
         const command = toolCommands[id];
         const name = known === undefined ? id : t(known.name);
-        const shortcut = command?.defaultShortcut?.[0];
+        const shortcut =
+          command === undefined ? undefined : shortcutsFor(command, ctx.services.applePlatform)[0];
         return (
           <ToggleButton
             key={id}
@@ -129,7 +131,7 @@ function PlaceImageButton({ ctx, client }: { ctx: CommandContext; client: Engine
   const spec = ctx.services.commands.getCommand("file.placeImage");
   if (spec === undefined) return null;
   const name = t(spec.titleKey);
-  const shortcut = spec.defaultShortcut?.[0];
+  const shortcut = shortcutsFor(spec, ctx.services.applePlatform)[0];
   return (
     <ToggleButton
       icon={ImagePlus}

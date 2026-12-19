@@ -94,6 +94,7 @@ test("t10 Next region from the View menu; F6 is ignored in open menus and dialog
   await page.keyboard.press("Shift+F6");
   await page.getByRole("button", { name: "Help" }).focus();
   await page.keyboard.press("Enter");
+  await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   const about = page.getByRole("dialog", { name: "About Chromavel" });
   await expect(about).toBeVisible();

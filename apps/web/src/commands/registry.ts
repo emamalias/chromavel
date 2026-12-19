@@ -28,6 +28,9 @@ export interface Shortcut {
    * shortcut handler leaves the key alone, and menus show it.
    */
   native?: boolean;
+  /** Only on Apple platforms, or only on the others; absent: on every platform
+   * (SPEC-EDT-008 FR-35). */
+  platform?: "apple" | "other";
 }
 
 /** Command IDs are namespaced by their menu, for example `file.newDesign`. */
@@ -79,6 +82,15 @@ export interface CommandRegistry {
   getCommands: (scope: Scope) => CommandSpec[];
   /** Runs a command if the screen offers it and it is enabled; returns whether it ran. */
   runCommand: (id: string, ctx: CommandContext) => boolean;
+}
+
+/** The shortcuts of `spec` on this platform, in order; menus show the first (SPEC-EDT-008
+ * FR-35, FR-37). */
+export function shortcutsFor(spec: CommandSpec, apple: boolean): Shortcut[] {
+  const platform = apple ? "apple" : "other";
+  return (spec.defaultShortcut ?? []).filter(
+    (shortcut) => shortcut.platform === undefined || shortcut.platform === platform,
+  );
 }
 
 /** Whether a screen of `scope` offers `spec`. */

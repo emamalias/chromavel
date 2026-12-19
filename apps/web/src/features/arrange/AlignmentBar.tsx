@@ -24,7 +24,7 @@ import { useStore } from "zustand";
 
 import { ALIGN_IDS, DISTRIBUTE_IDS } from "../../commands/arrange-commands";
 import type { CommandContext } from "../../commands/context";
-import type { CommandId } from "../../commands/registry";
+import { type CommandId, shortcutsFor } from "../../commands/registry";
 import { formatShortcut } from "../../commands/shortcuts";
 import { t } from "../../i18n/messages";
 import styles from "./AlignmentBar.module.css";
@@ -69,7 +69,7 @@ function Bar({ ctx, client }: { ctx: CommandContext; client: EngineClient }) {
 function CommandButton({ id, ctx }: { id: CommandId; ctx: CommandContext }) {
   const spec = ctx.services.commands.getCommand(id);
   if (spec === undefined) throw new Error(`unknown command ${id}`);
-  const shortcut = spec.defaultShortcut?.[0];
+  const shortcut = shortcutsFor(spec, ctx.services.applePlatform)[0];
   const enabled = spec.isEnabled(ctx);
   const reason = enabled ? null : (spec.disabledReason?.(ctx) ?? null);
   return (

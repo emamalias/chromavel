@@ -4,6 +4,9 @@
 // `chromavel-wasm`); this file does the store I/O around them.
 
 import type { EngineError, HostReply, HostRequest } from "../generated/protocol";
+import { projectError, type ProjectResult } from "../projects/messages";
+import { performProject, type ProjectStorage } from "../projects/serve";
+import { noFaults, type StorageFaults } from "../projects/store";
 import type { FromJobs, ToJobs } from "./messages";
 import { type AssetStore, storeConformance } from "./store";
 
@@ -25,6 +28,13 @@ export interface JobServices {
   store(): Promise<AssetStore>;
   /** A fresh, empty store of the same kind for the conformance run, and its removal. */
   scratchStore(): Promise<{ store: AssetStore; remove(): Promise<void> }>;
+  /**
+   * Opens project storage (SPEC-EDT-009) with `faults`; a rejection fails every project
+   * request with `project.storage_unavailable` (FR-11). Without it, so do they all.
+   */
+  projects?(faults: StorageFaults): Promise<ProjectStorage>;
+  /** Whether `faults` and `paused` messages are honored: the test-hooks build only. */
+  testHooks?: boolean;
 }
 
 function failed(code: string, debug: string, params?: EngineError["params"]): HostReply {
@@ -84,18 +94,106 @@ function transferables(reply: HostReply): Transferable[] {
   return reply.type === "Imported" || reply.type === "Decoded" ? [reply.image.pixels.buffer] : [];
 }
 
+/** One step of work; a step that is not the last answers the next one. */
+type Step = () => Promise<Step | null>;
+
+/** The buffers of a project answer that are transferred rather than copied. */
+function projectTransfer(result: ProjectResult): Transferable[] {
+  if (!result.ok) return [];
+  const value = result.value;
+  if (value instanceof Uint8Array) return [value.buffer];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.values(value)
+    .filter((field): field is Uint8Array => field instanceof Uint8Array)
+    .map((field) => field.buffer);
+}
+
+function unavailable(reason: unknown): ProjectResult {
+  const error = projectError(reason);
+  return {
+    ok: false,
+    error:
+      error.code === "project.storage_unavailable"
+        ? error
+        : { code: "project.storage_unavailable", ...(error.debug && { debug: error.debug }) },
+  };
+}
+
 /**
- * Answers each message of `scope`, one at a time, in arrival order. The module and the
- * store load with the first message that needs them, so an idle worker holds neither.
+ * Answers each message of `scope`, one step at a time. Project requests are taken before
+ * queued jobs and after the step in progress; a request with several steps (a pack, an
+ * import) goes back behind the project requests that arrived meanwhile after each step
+ * (SPEC-EDT-009 FR-9). Jobs are answered in arrival order. The module and the stores load
+ * with the first message that needs them, so an idle worker holds none of them.
  */
 export function serveJobs(scope: JobScope, services: JobServices): void {
   let module: Promise<JobModule> | undefined;
   let store: Promise<AssetStore> | undefined;
+  let projects: Promise<ProjectStorage> | undefined;
   const loadModule = (): Promise<JobModule> => (module ??= services.module());
   const loadStore = (): Promise<AssetStore> => (store ??= services.store());
-  let queue = Promise.resolve();
+  const storage: Step[] = [];
+  const jobs: Step[] = [];
+  let running = false;
 
-  async function handle(message: ToJobs): Promise<void> {
+  let paused = false;
+  const pauseWaiters: (() => void)[] = [];
+  const faults: StorageFaults = {
+    ...noFaults(),
+    paused: () => {
+      paused = true;
+      for (const waiter of pauseWaiters.splice(0)) waiter();
+    },
+  };
+  const loadProjects = (): Promise<ProjectStorage> =>
+    (projects ??=
+      services.projects?.(faults) ??
+      Promise.reject(new Error("no project storage in this worker")));
+
+  async function pump(): Promise<void> {
+    if (running) return;
+    running = true;
+    for (let step = storage.shift() ?? jobs.shift(); step; step = storage.shift() ?? jobs.shift()) {
+      const next = await step();
+      if (next !== null) storage.push(next);
+    }
+    running = false;
+  }
+
+  function enqueue(queue: Step[], step: Step): void {
+    queue.push(step);
+    void pump();
+  }
+
+  function project(message: Extract<ToJobs, { kind: "project" }>): Step {
+    const answer = (result: ProjectResult): null => {
+      scope.postMessage({ kind: "project", id: message.id, result }, projectTransfer(result));
+      return null;
+    };
+    let steps: AsyncGenerator<void, unknown> | undefined;
+    const step: Step = async () => {
+      try {
+        if (steps === undefined) {
+          let opened: ProjectStorage;
+          try {
+            opened = await loadProjects();
+          } catch (reason) {
+            return answer(unavailable(reason));
+          }
+          steps = performProject(message.request, opened);
+        }
+        const next = await steps.next();
+        return next.done === true ? answer({ ok: true, value: next.value }) : step;
+      } catch (reason) {
+        return answer({ ok: false, error: projectError(reason) });
+      }
+    };
+    return step;
+  }
+
+  async function handle(
+    message: Exclude<ToJobs, { kind: "project" | "faults" | "paused" }>,
+  ): Promise<void> {
     switch (message.kind) {
       case "request": {
         let reply: HostReply;
@@ -131,6 +229,35 @@ export function serveJobs(scope: JobScope, services: JobServices): void {
 
   scope.addEventListener("message", (event) => {
     const message = event.data;
-    queue = queue.then(() => handle(message));
+    switch (message.kind) {
+      case "project":
+        enqueue(storage, project(message));
+        return;
+      case "faults":
+        if (services.testHooks === true) {
+          const { failWrites, pauseBeforeMove, estimate } = message.faults;
+          if (failWrites !== undefined) faults.failWrites = failWrites;
+          if (pauseBeforeMove !== undefined) {
+            faults.pauseBeforeMove = pauseBeforeMove;
+            paused = false;
+          }
+          if (estimate !== undefined) faults.estimate = estimate;
+        }
+        scope.postMessage({ kind: "faults", id: message.id });
+        return;
+      case "paused":
+        if (services.testHooks !== true) return;
+        if (paused) scope.postMessage({ kind: "paused", id: message.id });
+        else
+          pauseWaiters.push(() => {
+            scope.postMessage({ kind: "paused", id: message.id });
+          });
+        return;
+      default:
+        enqueue(jobs, async () => {
+          await handle(message);
+          return null;
+        });
+    }
   });
 }

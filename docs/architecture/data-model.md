@@ -148,8 +148,9 @@ example.chromavel
 
 | Store | Contents |
 | --- | --- |
-| IndexedDB | Project index: ID, name, modified time, thumbnail, size; application preferences |
-| Origin Private File System | Per project: `document.json` and a shared `assets/` directory keyed by hash |
+| IndexedDB | The project index: the database `chromavel`, object store `projects`, one record per project with its name, times, size, artboard size, format version, asset hashes, thumbnail and save sequence ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) section 6) |
+| Origin Private File System | Per project: `projects/<projectId>/document.json`; a shared `assets/` directory keyed by hash |
+| `localStorage` | Application preferences (`apps/web/src/stores/preferences.ts`) |
 
 The local layout mirrors the container so that "save as file" is a packaging step. Autosave rewrites only `document.json` and adds new assets. Unreferenced assets are collected when no local project references them. Limits and eviction: [OQ-17](open-questions.md#oq-17-browser-storage-limits).
 

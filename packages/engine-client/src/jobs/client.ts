@@ -2,6 +2,7 @@
 // host requests there (`EngineClientOptions.host`) and answers with their replies.
 
 import type { HostReply, HostRequest } from "../generated/protocol";
+import type { ProjectFaults, ProjectRequest, ProjectResult } from "../projects/messages";
 import type { FromJobs, ToJobs } from "./messages";
 
 /** A channel to the job worker; a fake in unit tests. */
@@ -100,6 +101,30 @@ export class JobHost {
   async conformance(): Promise<string | null> {
     const answer = await this.#send((id) => ({ kind: "conformance", id }));
     return answer.kind === "conformance" ? answer.failure : (this.#failure ?? "no answer");
+  }
+
+  /**
+   * Performs a project storage request (SPEC-EDT-009 section 6); never rejects. A worker
+   * that failed answers `project.storage_failed`. `transfer` moves the request's buffers.
+   */
+  async project(request: ProjectRequest, transfer: Transferable[] = []): Promise<ProjectResult> {
+    const answer = await this.#send((id) => ({ kind: "project", id, request }), transfer);
+    return answer.kind === "project"
+      ? answer.result
+      : {
+          ok: false,
+          error: { code: "project.storage_failed", debug: this.#failure ?? "no answer" },
+        };
+  }
+
+  /** Test hooks: sets the faults the project store injects. */
+  async faults(faults: ProjectFaults): Promise<void> {
+    await this.#send((id) => ({ kind: "faults", id, faults }));
+  }
+
+  /** Test hooks: resolves once a write stopped by `pauseBeforeMove` has flushed its partial file. */
+  async paused(): Promise<void> {
+    await this.#send((id) => ({ kind: "paused", id }));
   }
 
   terminate(): void {

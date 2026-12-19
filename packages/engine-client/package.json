@@ -20,5 +20,8 @@
   },
   "dependencies": {
     "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9"
   }
 }

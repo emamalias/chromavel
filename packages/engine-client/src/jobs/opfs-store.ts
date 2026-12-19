@@ -49,6 +49,11 @@ export class OpfsAssetStore implements AssetStore {
     this.#directory = directory;
   }
 
+  /** A store over `directory`; the project store shares it (SPEC-EDT-009 FR-1). */
+  static over(directory: FileSystemDirectoryHandle): OpfsAssetStore {
+    return new OpfsAssetStore(directory);
+  }
+
   /** Opens (creating it if needed) the directory `name` at the root of OPFS. */
   static async open(name: string = ASSETS_DIRECTORY): Promise<OpfsAssetStore> {
     const root = await navigator.storage.getDirectory();

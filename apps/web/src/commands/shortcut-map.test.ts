@@ -12,6 +12,8 @@ import { formatShortcut } from "./shortcuts";
 /** The map, as menus show it: [Apple platforms, Windows and Linux]. Commands not listed
  * have no shortcut. */
 const MAP: Record<string, [string[], string[]]> = {
+  "file.openFile": [["⌘O"], ["Ctrl+O"]],
+  "file.saveToFile": [["⌘S"], ["Ctrl+S"]],
   "file.placeImage": [["⇧⌘K"], ["Ctrl+Shift+K"]],
   "edit.undo": [["⌘Z"], ["Ctrl+Z"]],
   "edit.redo": [["⇧⌘Z"], ["Ctrl+Shift+Z", "Ctrl+Y"]],

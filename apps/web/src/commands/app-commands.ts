@@ -3,11 +3,14 @@
 // Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out,
 // "Place image…" of SPEC-EDT-004 (FR-20), the menus' layer commands of SPEC-EDT-005
 // (FR-31), the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23), and the
-// clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34).
+// clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34), and the project
+// commands and the File menu of SPEC-EDT-009 (section 3).
 
-import type { Command, Label } from "@chromavel/engine-client";
+import type { Command, EngineClient, Label } from "@chromavel/engine-client";
 
 import { canPlace, pickImages } from "../editor/place-images";
+import { browserPickers, saveToFile } from "../editor/project-files";
+import { currentSession } from "../editor/project-session";
 import { labelMessage, t } from "../i18n/messages";
 import type { PanelSide } from "../stores/preferences";
 import type { ThemeChoice } from "../stores/theme";
@@ -22,6 +25,11 @@ import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registr
 const always = () => true;
 /** Renaming needs what placing does: a ready engine with an editable document. */
 const canRename = canPlace;
+
+/** Saving to a file needs a ready engine with a document, read-only or not (FR-47). */
+function canSaveToFile(client: EngineClient | null): client is EngineClient {
+  return client?.status === "ready" && client.viewModels.documentInfo.getState().state !== null;
+}
 
 function themeCommand(theme: ThemeChoice, titleKey: CommandSpec["titleKey"]): CommandSpec {
   return {
@@ -336,6 +344,30 @@ const commands: CommandSpec[] = [
     },
   },
   {
+    id: "file.openFile",
+    titleKey: "command.file.openFile",
+    scope: "app",
+    defaultShortcut: [{ key: "o", mod: true }],
+    isEnabled: always,
+    run: (ctx) => {
+      ctx.openFile();
+    },
+  },
+  {
+    id: "file.saveToFile",
+    titleKey: "command.file.saveToFile",
+    scope: "editor",
+    defaultShortcut: [{ key: "s", mod: true }],
+    isEnabled: (ctx) => canSaveToFile(ctx.services.client),
+    run: (ctx) => {
+      const { client, ui } = ctx.services;
+      const session = currentSession();
+      if (!canSaveToFile(client) || session === null) return;
+      const name = client.viewModels.documentInfo.getState().state?.name ?? "";
+      void saveToFile({ session, name, ui, pickers: browserPickers() });
+    },
+  },
+  {
     id: "file.rename",
     titleKey: "command.file.rename",
     scope: "editor",
@@ -455,10 +487,12 @@ export const appMenus: MenuSpec[] = [
   {
     id: "file",
     titleKey: "menu.file",
-    // SPEC-EDT-009 section 3; "Open file…" and "Save to file…" join in step 12 and 13.
+    // SPEC-EDT-009 section 3; commands of the editor are left out on the home screen.
     items: [
       "file.newDesign",
+      "file.openFile",
       "separator",
+      "file.saveToFile",
       "file.rename",
       "separator",
       "file.placeImage",

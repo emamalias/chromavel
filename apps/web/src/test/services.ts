@@ -24,5 +24,11 @@ export function testServices(commands: CommandRegistry = createCommandRegistry()
 }
 
 export function testContext(scope: Scope, services: Services = testServices()): CommandContext {
-  return { scope, services, openNewDesign: () => undefined, goHome: () => undefined };
+  return {
+    scope,
+    services,
+    openNewDesign: () => undefined,
+    openFile: () => undefined,
+    goHome: () => undefined,
+  };
 }

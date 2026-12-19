@@ -303,7 +303,7 @@ test("t11 the canvas is a described application and the zoom control works by ke
   await expect(canvas).toHaveAccessibleName("Canvas");
   await expect(canvas).toHaveAccessibleDescription(/Layers panel/);
   // F6 reaches the canvas, with focus visible.
-  await page.getByRole("button", { name: "File" }).focus();
+  await page.getByRole("button", { name: "File", exact: true }).focus();
   for (
     let step = 0;
     step < 6 && !(await canvas.evaluate((e) => e === document.activeElement));

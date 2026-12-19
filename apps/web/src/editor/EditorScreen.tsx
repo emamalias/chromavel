@@ -44,6 +44,7 @@ import { LayersPanel } from "../features/layers/LayersPanel";
 import { PropertiesPanel } from "../features/properties/PropertiesPanel";
 import { t } from "../i18n/messages";
 import { PANEL_LIMITS } from "../stores/preferences";
+import type { UiState } from "../stores/ui";
 import { CanvasHost } from "./CanvasHost";
 import { DesignTitle } from "./DesignTitle";
 import styles from "./Editor.module.css";
@@ -311,7 +312,8 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
         <RegionBoundary>
           <EngineStatus />
           <SaveStatus session={loading ? null : session} />
-          <PlacingStatus />
+          <BusyStatus busy={(state) => state.preparingFile > 0} message="file.preparing" />
+          <BusyStatus busy={(state) => state.placing > 0} message="place.busy" />
           {client !== null && <ZoomControl ctx={ctx} client={client} />}
         </RegionBoundary>
       </Region>
@@ -330,10 +332,19 @@ function SaveStatus({ session }: { session: ProjectSession | null }) {
   );
 }
 
-/** "Placing images…" once placements have run for 300 ms, announced politely (FR-25). */
-function PlacingStatus() {
+/**
+ * "Placing images…" (SPEC-EDT-004 FR-25) or "Preparing the file…" (SPEC-EDT-009 section 8)
+ * once the work has run for 300 ms, announced politely.
+ */
+function BusyStatus({
+  busy,
+  message,
+}: {
+  busy: (state: UiState) => boolean;
+  message: "place.busy" | "file.preparing";
+}) {
   const { ui } = useServices();
-  const placing = useStore(ui, (state) => state.placing > 0);
+  const placing = useStore(ui, busy);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!placing) return;
@@ -346,11 +357,15 @@ function PlacingStatus() {
     };
   }, [placing]);
   return (
-    <p aria-live="polite" className={styles.placing} data-testid="placing-status">
+    <p
+      aria-live="polite"
+      className={styles.placing}
+      data-testid={message === "place.busy" ? "placing-status" : "preparing-status"}
+    >
       {placing && shown && (
         <>
           <span aria-hidden className={styles.busy} />
-          {t("place.busy")}
+          {t(message)}
         </>
       )}
     </p>

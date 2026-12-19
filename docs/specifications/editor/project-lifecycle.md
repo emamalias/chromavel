@@ -524,8 +524,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0065; T-
 - [x] 9. The title's rename and `file.rename`, `file.home`; leaving the editor (T-14 in part, T-17). Steps 7 – 9 done in [T-0233](../../tasks/backlog.md), with the `window` test hooks of section 7; the lock's part of leaving (FR-26) comes with step 10, and a conflict shows "Changes not saved" until its dialog does.
 - [x] 10. The project lock: the "open in another tab" screen, "Open here", the lost-lock dialog, the conflict as a lost lock (T-13).
 - [x] 11. The storage banner and "Download a copy"; the nearly-full warning; the failure dialog's line about the last save (T-17). Steps 10 – 11 done in [T-0234](../../tasks/backlog.md), with `project-storage.spec.ts` begun (T-24's banner and T-25's two tabs); the home screen's warning and refusals come with steps 14 – 15.
-- [ ] 12. `file.saveToFile` with the picker, the kept handle and the download; file names (T-14).
-- [ ] 13. `file.openFile` on both screens with the picker and the file input, import messages (T-11's messages in the interface); the File menu's order (T-14).
+- [x] 12. `file.saveToFile` with the picker, the kept handle and the download; file names (T-14).
+- [x] 13. `file.openFile` on both screens with the picker and the file input, import messages (T-11's messages in the interface); the File menu's order (T-14). Steps 12 – 13 done in [T-0235](../../tasks/backlog.md), with `project-files.spec.ts` begun (T-26 without the command-line tool, T-27's file that is not a project); dropping files on the home screen comes with step 14.
 - [ ] 14. The home screen: the list, cards, relative times, loading and empty states, refresh from other tabs, dropped files (T-15).
 - [ ] 15. The card menu: rename, duplicate, download, delete; the refusals for locked projects; the persistence request, the notes of FR-11 and FR-46 and the storage in use; collecting unused assets when idle (T-15).
 - [ ] 16. The new-design dialog with `size-presets.json`, the custom size and "From image…" (T-16).

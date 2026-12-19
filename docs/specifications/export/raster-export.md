@@ -247,10 +247,11 @@ type Command =
   | { type: "Export"; request: ExportRequest }          // submitted; FR-9
   | { type: "CancelTask"; task: number };               // the request ID of the Export
 
-type CommandOutcome =
-  | …
-  | { type: "Exported"; bytes: Uint8Array; mediaType: string; extension: string;
-      size: [number, number]; warnings: EngineError[] };
+type CommandOutcome = {
+  …;
+  exported?: { bytes: Uint8Array; mediaType: string; extension: string;   // Export's answer
+               size: [number, number]; warnings: EngineError[] };
+};
 
 type Query =
   | …
@@ -465,11 +466,11 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification's completion 
 - [x] 2. `chromavel-imaging`: the JPEG encoder on `jpeg-encoder` (added with its license check) with flattening, quality and the subsampling rule (T-3, T-4's JPEG part); the determinism test natively and in WebAssembly (T-14). Task: T-0239.
 - [x] 3. `chromavel-engine`: the `Exporter` trait, `Registries::exporters` with `exporters::builtin()`, the PNG and JPEG exporters with their schemas, defaults, plans and estimates; option validation and the limits (T-9, T-13). Task: T-0239.
 - [x] 4. `ListExporters` and `EstimateExport` with their wire types, the generated types, and SPEC-ENG-003's tables; the calibration of the estimate recorded (T-9). Task: T-0239.
-- [ ] 5. `chromavel-render`: `omit_artboard_background` and `tile` in export mode, the size rule of FR-2 in one function; SPEC-RND-001 amended (T-2's golden part, T-5's renderer part). Task: T-0240.
-- [ ] 6. The export task in `session::export`: `Export` as a submitted command, the snapshot, the reserved buffer, tiles with read-back and stitching, `Session::step_export`, `Progress`; TD-36 closed (T-1 natively, T-5, T-16). Task: T-0240.
-- [ ] 7. Settling, and the warnings for missing images and fonts (T-15). Task: T-0240.
-- [ ] 8. `Job::EncodeImage` and `HostReply::Encoded` in `jobs::run` and `LocalHost`, with `LocalHost::run_export`; `CancelTask`, `export.busy`, and the failures of FR-24 (T-6, T-7, T-17). Task: T-0240.
-- [ ] 9. The wire types of `Export` and `CancelTask`, the generated types, SPEC-ENG-003's and SPEC-AST-001's tables; `stepExport` and `encodeJob` in `chromavel-wasm` with their tests in Node. Task: T-0240.
+- [x] 5. `chromavel-render`: `omit_artboard_background` and `tile` in export mode, the size rule of FR-2 in one function; SPEC-RND-001 amended (T-2's golden part, T-5's renderer part). Task: T-0240.
+- [x] 6. The export task in `session::export`: `Export` as a submitted command, the snapshot, the reserved buffer, tiles with read-back and stitching, `Session::step_export`, `Progress`; TD-36 closed (T-1 natively, T-5, T-16). Task: T-0240.
+- [x] 7. Settling, and the warnings for missing images and fonts (T-15). Task: T-0240.
+- [x] 8. `Job::EncodeImage` and `HostReply::Encoded` in `jobs::run` and `LocalHost`, with `LocalHost::run_export`; `CancelTask`, `export.busy`, and the failures of FR-24 (T-6, T-7, T-17). Task: T-0240.
+- [x] 9. The wire types of `Export` and `CancelTask`, the generated types, SPEC-ENG-003's and SPEC-AST-001's tables; `stepExport` and `encodeJob` in `chromavel-wasm` with their tests in Node. Task: T-0240.
 - [ ] 10. `chromavel export`, and JPEG input for `chromavel compare` (T-8's CLI part, T-18); the command tables of `CLAUDE.md` and the development guidelines. Task: T-0241.
 - [ ] 11. `packages/engine-client`: the engine worker steps the task once per macrotask; `EngineClient.export`, `listExporters` and `estimateExport`; the encode worker and its routing (T-20's client part). Task: T-0242.
 - [ ] 12. `ProgressBar` in `packages/ui`; `file.export` with its menu entry, shortcut and header button; the dialog generated from the schemas with the summary and validity (T-19). Task: T-0242.
@@ -514,3 +515,4 @@ All are resolved for this milestone; none blocks implementation.
 | 2026-12-20 | T-0239: steps 1 – 4 done. The estimate table of section 6 corrected from 1.0 bytes per pixel for PNG (× 1.25 fast, × 0.9 small) and 0.12 – 1.8 for JPEG to the values measured on the golden references; `jpeg-encoder` 0.7.1 is "(MIT OR Apache-2.0) AND IJG": the IJG license is permissive and asks for an acknowledgement, given in `README.md`, with a named exception in `deny.toml` |
 | 2026-12-20 | Completed (T-0081): the export task as a submitted command stepped by the engine worker, with its snapshot, settling, tiles of 2,048 px stitched into one buffer, progress and cancellation; encoders in `chromavel-imaging` and the exporter registry in `chromavel-engine` (ADR-026), JPEG through `jpeg-encoder`; limits of 16,384 px per side and 64 Mpx (KL-46); encoding in a worker of its own per export; `ListExporters`, `EstimateExport` with a stated heuristic (KL-48), `export.busy`, `export.unknown_format` and `export.device_lost` (KL-47, replacing the draft's retry); missing images exported as placeholders; the dialog, delivery, file names and remembered settings specified; FR-15 – FR-33, TR-7 – TR-15 and T-13 – T-21 added. Changed from the draft: TR-5 is about twice the output without row streaming (TD-49); the JPEG background defaults to white; `suggested_name` left the result; `Exporter::encode` returns bytes instead of writing to a sink. T-0081 split into T-0239 – T-0243 |
 | 2026-12-15 | Created |
+| 2026-12-20 | T-0240 (steps 5 – 9): the renderer's `omit_artboard_background` and `tile`, the export task in `session::export` with `Session::step_export`, settling, the warnings, `Job::EncodeImage` with `HostReply::Encoded`, `LocalHost::run_export`, `CancelTask`, `export.busy`, the failures of FR-24, the wire and generated types, and `stepExport` and `encodeJob` in `chromavel-wasm`. Three choices made while building, by the maintainer's standing instruction, 2026-12-16: `Export` is answered in the field `exported` of `CommandOutcome`, which is one struct on the wire, rather than as a variant of its own (section 6 updated); the stage of `Progress` is the type `TaskStage`; and until the encode worker of T-0242 exists, the job worker answers `EncodeImage` with `export.encode_failed`, so that no encoding runs there (section 5). T-5 forces the tile limit small (32 and 64 px) rather than the device's maximum texture dimension, which no adapter lets a test lower; the task takes the smaller of the two, so the same code path is tested. T-15 found a renderer fault, fixed in the same change (SPEC-RND-001 change log): under a small asset budget a texture shown by cached content was evicted by the frame that drew it. T-16's peak for a 16 Mpx PNG export natively is 111 MiB, within the bound of 144 MiB (two outputs, one tile and the file); 31 MiB of the renderer's reusable memory stays after the answer and does not grow with a second export. T-11's times and the estimate's calibration on the 500-node design move to T-0243, where that design exists (the browser tests) |

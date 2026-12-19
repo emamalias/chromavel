@@ -86,6 +86,10 @@ export async function performRequest(
       }
       return { type: "AssetsChecked", present };
     }
+    case "EncodeImage":
+      // SPEC-EXP-001 FR-23: an export encodes in a worker of its own, never here,
+      // so that autosave and decodes are not held up behind it.
+      return failed("export.encode_failed", "the job worker does not encode exports");
   }
 }
 

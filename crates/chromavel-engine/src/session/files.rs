@@ -97,6 +97,8 @@ impl Session {
                     area: ExportArea::Artboard(artboard),
                     scale,
                     background: None,
+                    omit_artboard_background: false,
+                    tile: None,
                 },
                 text: &self.typesetter,
             })

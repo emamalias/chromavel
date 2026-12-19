@@ -241,6 +241,8 @@ fn t5_every_fixture_renders_to_its_golden_image() {
                     area: ExportArea::Artboard(artboard),
                     scale: 1.0,
                     background: None,
+                    omit_artboard_background: false,
+                    tile: None,
                 },
                 text: opened.session.typesetter(),
             })

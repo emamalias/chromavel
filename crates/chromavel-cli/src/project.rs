@@ -301,6 +301,8 @@ pub fn thumbnail(
                 area: ExportArea::Artboard(artboard),
                 scale,
                 background: None,
+                omit_artboard_background: false,
+                tile: None,
             },
             text: session.typesetter(),
         })?

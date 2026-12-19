@@ -29,7 +29,7 @@ use chromavel_core::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
-pub use export::{ExportRequest, ExportTarget, ExporterInfo};
+pub use export::{ExportRequest, ExportTarget, Exported, ExporterInfo, TaskStage};
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
 pub use input::{
     Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, TextInputState, TextUnit,
@@ -504,6 +504,20 @@ pub enum Command {
         /// Where (FR-12 – FR-17).
         placement: PastePlacement,
     },
+    /// Exports an artboard as an image file (SPEC-EXP-001 FR-9 – FR-25): a
+    /// task answered with [`Exported`] in [`CommandOutcome::exported`] when it
+    /// ends, so it is passed to `Session::submit`. Changes nothing in the
+    /// document; its request ID names the task in `Progress` and `CancelTask`.
+    Export {
+        /// What to export, how large, and in which format.
+        request: ExportRequest,
+    },
+    /// Ends the export task whose `Export` had request ID `task` (SPEC-EXP-001
+    /// FR-9); succeeds and does nothing when no such task runs.
+    CancelTask {
+        /// The request ID of the `Export`.
+        task: u32,
+    },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
@@ -776,7 +790,7 @@ fn white() -> Option<Paint> {
 
 /// The answer to a successful command.
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "CommandOutcome")]
 pub struct CommandOutcome {
     /// Nodes the command created, in back-to-front document order; usually empty.
@@ -789,6 +803,10 @@ pub struct CommandOutcome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub report: Option<LoadReport>,
+    /// The file `Export` made (SPEC-EXP-001 FR-25); absent for other commands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub exported: Option<Exported>,
 }
 
 /// What loading a document noticed (SPEC-ENG-004 section 7, `LoadReport`),
@@ -1246,6 +1264,16 @@ pub enum EngineEvent {
     DocumentDirty {
         /// The document's revision, as `DocumentInfo.revision` gives it.
         revision: String,
+    },
+    /// How far a long-running task has come (SPEC-EXP-001 FR-9): one event
+    /// when a stage begins and one per tile read back.
+    Progress {
+        /// The request ID of the command that started the task.
+        task: u32,
+        /// From 0 to 1, never decreasing.
+        fraction: f64,
+        /// What the task is doing.
+        stage: TaskStage,
     },
 }
 

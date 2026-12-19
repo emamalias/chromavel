@@ -7,7 +7,7 @@
 //! [`crate::ProduceContext::asset`]; a miss is recorded as *wanted*, and the session asks
 //! for a decode of each wanted asset ([`crate::Renderer::take_wanted_assets`]).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chromavel_core::AssetHash;
 
@@ -94,14 +94,16 @@ impl AssetTextures {
         Some(old.texture.texture)
     }
 
-    /// Evicts least-recently-used textures not used in `frame` until the textures hold
-    /// at most `limit` bytes or only those of `frame` are left. Returns the textures
-    /// evicted, already freed.
+    /// Evicts least-recently-used textures not used in `frame` and not in `shown`
+    /// (shown by cached content the frame draws) until the textures hold at most
+    /// `limit` bytes or only those of `frame` are left. Returns the textures evicted,
+    /// already freed.
     pub(crate) fn evict(
         &mut self,
         store: &mut TextureStore,
         limit: u64,
         frame: u64,
+        shown: &HashSet<TextureHandle>,
     ) -> Vec<TextureHandle> {
         if self.bytes <= limit {
             return Vec::new();
@@ -109,7 +111,7 @@ impl AssetTextures {
         let mut candidates: Vec<(u64, AssetHash)> = self
             .entries
             .iter()
-            .filter(|(_, entry)| entry.last_used < frame)
+            .filter(|(_, entry)| entry.last_used < frame && !shown.contains(&entry.texture.texture))
             .map(|(hash, entry)| (entry.last_used, *hash))
             .collect();
         candidates.sort_unstable();

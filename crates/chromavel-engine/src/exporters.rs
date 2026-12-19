@@ -333,20 +333,11 @@ fn output_side(side: f64, scale: f64) -> Option<f64> {
 }
 
 /// The output's size in pixels for an artboard of `size` at `scale` (FR-2);
-/// `None` when a side does not fit in `u32` or is not a number.
+/// `None` when a side does not fit in `u32` or is not a number. The rule is
+/// the renderer's, so the task's buffer and the rendered output agree.
 #[must_use]
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "checked to be a whole number in 1..=u32::MAX"
-)]
 pub fn output_size(size: Size, scale: f64) -> Option<[u32; 2]> {
-    let side = |length| {
-        output_side(length, scale)
-            .filter(|whole| *whole <= f64::from(u32::MAX))
-            .map(|whole| whole as u32)
-    };
-    Some([side(size.width)?, side(size.height)?])
+    chromavel_render::export_output_size(size.width, size.height, scale)
 }
 
 /// The output's size within `limits`, or `export.too_large` with its params.
@@ -435,4 +426,4 @@ fn bytes_for([width, height]: [u32; 2], per_pixel: f64) -> u64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

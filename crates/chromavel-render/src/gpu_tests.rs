@@ -747,6 +747,8 @@ fn overlay_lands_on_device_pixels_and_is_never_exported() {
                     area: ExportArea::Artboard(artboard),
                     scale: 1.0,
                     background: None,
+                    omit_artboard_background: false,
+                    tile: None,
                 },
             })
             .unwrap()

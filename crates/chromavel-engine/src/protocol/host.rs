@@ -5,7 +5,9 @@
 use chromavel_core::{AssetHash, ImageMeta};
 use serde::{Deserialize, Serialize};
 
-use super::EngineError;
+use std::collections::BTreeMap;
+
+use super::{EngineError, ParamValue};
 
 /// Correlates a host request with its reply. Chosen by the engine.
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -62,6 +64,24 @@ pub enum Job {
         /// The assets asked about.
         hashes: Vec<AssetHash>,
     },
+    /// Encode an export's pixels as a file (SPEC-EXP-001 FR-23); answered by
+    /// [`HostReply::Encoded`] or [`HostReply::Failed`] (`export.encode_failed`,
+    /// `export.out_of_memory`).
+    EncodeImage {
+        /// Width in pixels.
+        width: u32,
+        /// Height in pixels.
+        height: u32,
+        /// RGBA8, premultiplied, rows top to bottom without padding:
+        /// `width × height × 4` bytes.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        pixels: Vec<u8>,
+        /// The exporter's ID.
+        format: String,
+        /// Its options, every one given.
+        options: BTreeMap<String, ParamValue>,
+    },
 }
 
 /// The host's answer to a [`HostRequest`].
@@ -92,6 +112,13 @@ pub enum HostReply {
     AssetsChecked {
         /// The asked assets the store holds.
         present: Vec<AssetHash>,
+    },
+    /// `EncodeImage` succeeded.
+    Encoded {
+        /// The file's bytes.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
     },
     /// The request failed.
     Failed {

@@ -113,6 +113,16 @@ impl ContentCache {
         self.remove(store, &keys);
     }
 
+    /// The textures shown by content used in `frame`, owned or not: asset
+    /// textures among them must outlive the frame.
+    pub(crate) fn shown_in(&self, frame: u64) -> HashSet<TextureHandle> {
+        self.entries
+            .values()
+            .filter(|entry| entry.last_used == frame)
+            .filter_map(|entry| entry.content.map(|content| content.texture))
+            .collect()
+    }
+
     /// Drops the entries whose content shows `texture`, which they do not own: an
     /// asset texture that was evicted or replaced.
     pub(crate) fn remove_showing(&mut self, store: &mut TextureStore, texture: TextureHandle) {

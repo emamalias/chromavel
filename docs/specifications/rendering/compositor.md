@@ -99,8 +99,17 @@ pub struct RenderRequest<'a> {
 
 pub enum RenderMode<'a> {
     Screen { viewport: Viewport },   // size and device-pixel ratio from resize()
-    Export { area: ExportArea<'a>, scale: f64, background: Option<Color> },
+    Export {
+        area: ExportArea<'a>,
+        scale: f64,
+        background: Option<Color>,
+        omit_artboard_background: bool, // leaves the exported artboard's background out
+        tile: Option<PixelRect>,         // a whole-pixel part of the output as the target
+    },
 }
+
+/// Part of an export's output, in output pixels (SPEC-EXP-001 FR-22).
+pub struct PixelRect { pub x: u32, pub y: u32, pub width: u32, pub height: u32 }
 
 pub enum ExportArea<'a> {
     Artboard(NodeId),                // that artboard and its descendants only
@@ -175,6 +184,9 @@ enum DrawItem {
 | `Renderer::apply_changes(&ChangeSet)` | Rust | Invalidation |
 | `Renderer::render(request) -> Result<FrameOutcome, RenderError>` | Rust | Screen mode to the surface: `Complete`, `Refining` (content pending) or `Skipped` |
 | `Renderer::render_to_image(request) -> Result<PendingReadback, RenderError>` | Rust | Either mode into an offscreen target with read-back (FR-8); polled in browsers, `wait()` natively |
+| `Renderer::render_to_image_settled(request) -> Result<(PendingReadback, bool), RenderError>` | Rust | The same, and whether content was still loading when the target was drawn: the export task draws such a tile again (SPEC-EXP-001 FR-20) |
+| `export_output_size(width, height, scale) -> Option<[u32; 2]>` | Rust | An export's output size: each side times the scale, rounded up, except that a product within 0.000001 of a whole number is that number; at least 1 (SPEC-EXP-001 FR-2) |
+| `PendingReadback::block()` | Rust, native | Waits until the read-back has completed, so that the next `poll` has the image |
 | `Renderer::register_producer(Box<dyn ContentProducer>)` | Rust | Extension point |
 | `Renderer::memory_stats()` | Rust | Cache and pool bytes |
 | `Renderer::stats()` | Rust | Draw calls, content productions and evictions of the last frame, and whether it exceeded the budget after eviction, for T-8 – T-11 and `FrameStats` (M3.1) |
@@ -294,3 +306,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0064) plans one addition to export mode, built by T-0225: `ExportArea::Nodes`, a set of subtrees drawn alone with their page transforms over the union of their visual bounds, for the picture of the selection on the clipboard; M3.12 can use it for exporting a selection |
 | 2026-12-19 | `ExportArea::Nodes(&'a [NodeId])` built (T-0225), so `RenderMode` and `ExportArea` take a lifetime: the nodes are drawn with their ancestors' transforms but without their ancestors' opacity or clipping, nodes that are hidden or have a hidden ancestor are left out, and a set with nothing to draw is `render.invalid_request`. Golden `selection` (SPEC-EDT-008 T-13) |
 | 2026-12-20 | [SPEC-EXP-001](../export/raster-export.md) (T-0081) plans two additions to export mode, built by T-0240 and taken into section 6 then: `omit_artboard_background`, which leaves the exported artboard's background paint out (the transparent PNG), and `tile`, a whole-pixel rectangle of the output that becomes the target, so that the export task renders outputs of any size in tiles of at most 2,048 px and stitches them (TR-7, TD-36). The export size rounds up, except that a product within 0.000001 of a whole number is that number. An untiled request above the device's limit still fails with `render.target_too_large` |
+| 2026-12-20 | T-0240 builds the two additions to export mode in section 6: `omit_artboard_background` leaves the background paint of an exported artboard out, and `tile` renders one whole-pixel rectangle of the output into a target of its size, the page-to-pixel transform moved by the tile's origin, so that stitched tiles are the untiled picture (SPEC-EXP-001 T-5). The output size is `export_output_size`; a tile outside the output is `render.invalid_request`. `render_to_image_settled` also reports whether content was loading. TR-7 holds through the export task, which never asks for a target above the device's limit; TD-36 is resolved. Asset textures shown by cached content are no longer evicted by the frame that draws that content, which drew a freed texture under a small asset budget (found by SPEC-EXP-001 T-15) |

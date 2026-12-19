@@ -78,6 +78,12 @@ impl Session {
                 self.typesetter.layout(id, text);
             }
         }
+        self.request_wanted_fonts();
+    }
+
+    /// Queues a `LoadFont` request for each bundled file the layouts asked
+    /// for that was not asked for before.
+    pub(super) fn request_wanted_fonts(&mut self) {
         for font in self.typesetter.take_wanted() {
             if self.imports.fonts.insert(font.file) {
                 let id = self.imports.request(HostRequest::LoadFont {
@@ -118,7 +124,8 @@ impl Session {
             }
             HostReply::Imported { .. }
             | HostReply::Decoded { .. }
-            | HostReply::AssetsChecked { .. } => {
+            | HostReply::AssetsChecked { .. }
+            | HostReply::Encoded { .. } => {
                 EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error)
                     .with_debug("another reply to a font request")
             }
@@ -138,6 +145,7 @@ impl Session {
             created: Vec::new(),
             fonts: faces.iter().map(face).collect(),
             report: None,
+            exported: None,
         })
     }
 

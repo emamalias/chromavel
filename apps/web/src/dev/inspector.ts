@@ -66,7 +66,9 @@ function receivedDetail(message: FromEngine): [number | null, string | null] {
             ? message.event.notice.code
             : message.event.type === "DocumentDirty"
               ? `dirty ${message.event.revision}`
-              : `frame ${String(message.event.frame)}`,
+              : message.event.type === "Progress"
+                ? `progress ${message.event.stage} ${String(message.event.fraction)}`
+                : `frame ${String(message.event.frame)}`,
       ];
     case "fatal":
       return [null, message.error.code];

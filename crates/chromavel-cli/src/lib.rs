@@ -299,6 +299,8 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
                 area: ExportArea::Artboard(artboard),
                 scale: args.scale,
                 background: args.background,
+                omit_artboard_background: false,
+                tile: None,
             },
             text: session.typesetter(),
         })?

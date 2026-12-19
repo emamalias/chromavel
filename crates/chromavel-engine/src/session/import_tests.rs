@@ -294,7 +294,8 @@ fn t6_oversized_images_emit_the_downscale_notice() {
             EngineEvent::Notice { notice } => Some(notice),
             EngineEvent::ViewModel { .. }
             | EngineEvent::FrameStats { .. }
-            | EngineEvent::DocumentDirty { .. } => None,
+            | EngineEvent::DocumentDirty { .. }
+            | EngineEvent::Progress { .. } => None,
         })
         .collect();
     assert_eq!(notices.len(), 1);

@@ -36,6 +36,8 @@ pub(super) enum Pending {
     Font(&'static BundledFont),
     /// The asset check of a paste (SPEC-EDT-008 FR-11).
     Paste(Box<super::clipboard::PendingPaste>),
+    /// The encoding of the export task with this ticket (SPEC-EXP-001 FR-23).
+    Export(u32),
 }
 
 #[derive(Debug)]
@@ -60,7 +62,7 @@ pub(super) struct Imports {
     /// Assets whose bytes the store does not have (`asset.missing`).
     pub(super) missing: BTreeSet<AssetHash>,
     /// Assets whose decode failed otherwise; not asked for again.
-    failed: BTreeSet<AssetHash>,
+    pub(super) failed: BTreeSet<AssetHash>,
     /// Bundled font files asked for, each once per session.
     pub(super) fonts: BTreeSet<&'static str>,
 }
@@ -92,7 +94,7 @@ fn base_name(name: &str) -> &str {
 
 impl Session {
     /// Executes `command` like [`Session::dispatch`], except that a command
-    /// answered later (`ImportImage`, `Paste` with assets to check) returns `None`; its result arrives in
+    /// answered later (`ImportImage`, `Paste` with assets to check, `Export`) returns `None`; its result arrives in
     /// [`Self::take_completed`] under `ticket`, chosen by the caller.
     pub fn submit(
         &mut self,
@@ -121,6 +123,7 @@ impl Session {
                     .map(Err)
             }
             Command::Paste { content, placement } => self.submit_paste(ticket, content, placement),
+            Command::Export { request } => self.start_export(ticket, &request).err().map(Err),
             command => Some(self.dispatch(command)),
         }
     }
@@ -146,6 +149,7 @@ impl Session {
             Pending::Decode(hash) => self.decoded(hash, reply),
             Pending::Font(font) => self.font_loaded(font, reply),
             Pending::Paste(paste) => self.paste_checked(&paste, reply),
+            Pending::Export(ticket) => self.export_encoded(ticket, id, reply),
             Pending::Import(import) => {
                 let ticket = import.ticket;
                 let result = match reply {
@@ -155,7 +159,8 @@ impl Session {
                     HostReply::Failed { error } => Err(error),
                     HostReply::Decoded { .. }
                     | HostReply::Font { .. }
-                    | HostReply::AssetsChecked { .. } => {
+                    | HostReply::AssetsChecked { .. }
+                    | HostReply::Encoded { .. } => {
                         Err(EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error)
                             .with_debug("another reply to an import request"))
                     }
@@ -212,7 +217,8 @@ impl Session {
             }
             HostReply::Imported { .. }
             | HostReply::Font { .. }
-            | HostReply::AssetsChecked { .. } => {}
+            | HostReply::AssetsChecked { .. }
+            | HostReply::Encoded { .. } => {}
         }
     }
 
@@ -362,6 +368,7 @@ impl Session {
             created: vec![id],
             fonts: Vec::new(),
             report: None,
+            exported: None,
         })
     }
 

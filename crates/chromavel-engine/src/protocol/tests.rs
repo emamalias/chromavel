@@ -519,6 +519,7 @@ fn t1_from_engine_variants_round_trip() {
                 created: vec![NodeId::from_raw(0x1f)],
                 fonts: Vec::new(),
                 report: None,
+                exported: None,
             },
         ),
         json!({
@@ -884,6 +885,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
                 created: vec![artboard],
                 fonts: Vec::new(),
                 report: None,
+                exported: None,
             }
         )
     );
@@ -1146,5 +1148,110 @@ fn spec_edt_008_clipboard_messages_on_the_wire() {
             present: vec![hash],
         },
         json!({ "type": "AssetsChecked", "present": [hash.to_string()] }),
+    );
+}
+
+#[test]
+fn spec_exp_001_export_messages_on_the_wire() {
+    let artboard = chromavel_core::NodeId::from_raw(0x2a);
+    let mut options = std::collections::BTreeMap::new();
+    options.insert(
+        "chromavel.export.jpeg.quality".to_owned(),
+        ParamValue::Number(80.0),
+    );
+    let request = ExportRequest {
+        target: ExportTarget::Artboard { id: artboard },
+        scale: 2.0,
+        format: "chromavel.export.jpeg".to_owned(),
+        options: options.clone(),
+    };
+    let request_wire = json!({
+        "target": { "type": "Artboard", "id": artboard.to_string() },
+        "scale": 2.0,
+        "format": "chromavel.export.jpeg",
+        "options": { "chromavel.export.jpeg.quality": 80.0 }
+    });
+    round_trip(
+        &Command::Export {
+            request: request.clone(),
+        },
+        json!({ "type": "Export", "request": request_wire }),
+    );
+    round_trip(
+        &Command::CancelTask { task: 7 },
+        json!({ "type": "CancelTask", "task": 7 }),
+    );
+    // Without options, the field is absent.
+    round_trip(
+        &ExportRequest {
+            options: std::collections::BTreeMap::new(),
+            ..request.clone()
+        },
+        json!({
+            "target": { "type": "Artboard", "id": artboard.to_string() },
+            "scale": 2.0,
+            "format": "chromavel.export.jpeg"
+        }),
+    );
+    round_trip(
+        &CommandOutcome {
+            exported: Some(Exported {
+                bytes: vec![0xff, 0xd8],
+                media_type: "image/jpeg".to_owned(),
+                extension: "jpg".to_owned(),
+                size: [20, 10],
+                warnings: vec![
+                    EngineError::new(codes::EXPORT_MISSING_FONTS, Severity::Warning)
+                        .with_param("count", ErrorParam::Number(1.0)),
+                ],
+            }),
+            ..CommandOutcome::default()
+        },
+        json!({
+            "type": "CommandOutcome",
+            "created": [],
+            "exported": {
+                "bytes": [255, 216],
+                "mediaType": "image/jpeg",
+                "extension": "jpg",
+                "size": [20, 10],
+                "warnings": [{
+                    "code": "export.missing_fonts",
+                    "params": { "count": 1.0 },
+                    "severity": "warning"
+                }]
+            }
+        }),
+    );
+    round_trip(
+        &EngineEvent::Progress {
+            task: 7,
+            fraction: 0.35,
+            stage: TaskStage::Render,
+        },
+        json!({ "type": "Progress", "task": 7, "fraction": 0.35, "stage": "render" }),
+    );
+    round_trip(
+        &HostRequest::Job {
+            job: Job::EncodeImage {
+                width: 1,
+                height: 1,
+                pixels: vec![1, 2, 3, 4],
+                format: "chromavel.export.jpeg".to_owned(),
+                options,
+            },
+        },
+        json!({
+            "type": "Job",
+            "job": {
+                "type": "EncodeImage", "width": 1, "height": 1, "pixels": [1, 2, 3, 4],
+                "format": "chromavel.export.jpeg",
+                "options": { "chromavel.export.jpeg.quality": 80.0 }
+            }
+        }),
+    );
+    round_trip(
+        &HostReply::Encoded { bytes: vec![5] },
+        json!({ "type": "Encoded", "bytes": [5] }),
     );
 }

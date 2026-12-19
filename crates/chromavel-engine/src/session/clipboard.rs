@@ -835,6 +835,8 @@ impl Session {
                     area: ExportArea::Nodes(&self.selection),
                     scale,
                     background: None,
+                    omit_artboard_background: false,
+                    tile: None,
                 },
                 text: &self.typesetter,
             })

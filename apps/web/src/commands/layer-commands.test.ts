@@ -242,6 +242,11 @@ const flat = (menu: MenuSpec | undefined) =>
 
 test("t3 FR-20, FR-31: the context menu, Edit and Arrange menus in order", () => {
   expect(flat(layersContextMenu)).toEqual([
+    "edit.cut",
+    "edit.copy",
+    "edit.paste",
+    "edit.pasteInPlace",
+    "separator",
     "edit.rename",
     "edit.duplicate",
     "edit.delete",

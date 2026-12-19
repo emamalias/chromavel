@@ -186,11 +186,16 @@ export const layerCommands: CommandSpec[] = [
   }),
 ];
 
-/** The layers panel's context menu (FR-20). */
+/** The layers panel's context menu (FR-20), with the clipboard first (SPEC-EDT-008 FR-44). */
 export const layersContextMenu: MenuSpec = {
   id: "layers.context",
   titleKey: "layers.menu",
   items: [
+    "edit.cut",
+    "edit.copy",
+    "edit.paste",
+    "edit.pasteInPlace",
+    "separator",
     "edit.rename",
     "edit.duplicate",
     "edit.delete",

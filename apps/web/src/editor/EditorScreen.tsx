@@ -138,7 +138,7 @@ export function EditorScreen() {
               {client !== null ? <LayersPanel client={client} ctx={ctx} /> : undefined}
             </Panel>
           )}
-          <CanvasHost ref={canvasHost} />
+          <CanvasHost ref={canvasHost} ctx={ctx} />
           {panels.right.open && (
             <Panel
               side="right"

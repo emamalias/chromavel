@@ -6,19 +6,32 @@
 // (SPEC-EDT-002 FR-16) and keyboard transforms; a transform gesture shows its readout next
 // to the pointer (FR-31). Dropped and pasted images are placed (SPEC-EDT-004 FR-21, FR-22). Wheel, pinch, pointer and key input over the
 // canvas go to the engine, and the canvas shows the engine's cursor (`canvas-input.ts`). Without an engine client (component
-// tests) it draws nothing. The forwarded ref is the focusable element.
+// tests) it draws nothing. The forwarded ref is the focusable element. The canvas's context
+// menu shows the "Selection" or "Canvas" menu of the registry (SPEC-EDT-008 FR-45 – FR-49).
 
 import type { EngineClient, Readout } from "@chromavel/engine-client";
-import { Region } from "@chromavel/ui";
-import { type Ref, useEffect, useId, useImperativeHandle, useRef } from "react";
+import { ContextMenu, type ContextMenuAnchor, Region } from "@chromavel/ui";
+import {
+  type Ref,
+  type RefObject,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { useStore } from "zustand";
 
+import { MenuEntries } from "../app/MenuBar";
 import { RegionBoundary } from "../app/RegionBoundary";
 import { useServices } from "../app/services";
+import type { CommandContext } from "../commands/context";
+import { canvasMenu, canvasSelectionMenu } from "../commands/context-menus";
 import { connectClipboard } from "../features/clipboard/clipboard";
 import { t } from "../i18n/messages";
 import { connectCanvas } from "./canvas-host";
 import { connectCursor, connectInput } from "./canvas-input";
+import { connectCanvasMenu } from "./canvas-menu";
 import styles from "./Editor.module.css";
 import { connectPlacement, connectPlacementNotices } from "./place-images";
 import { connectAnnouncer } from "./selection-announcer";
@@ -59,7 +72,51 @@ function GestureReadout({ client }: { client: EngineClient }) {
   );
 }
 
-export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
+/** The canvas's context menu (FR-45 – FR-49): opened by `connectCanvasMenu` at the point
+ * the engine answered; closing it forgets the context point and returns focus to the
+ * canvas, unless an item moved focus on, as "Rename" does. */
+export function CanvasContextMenu({
+  layer,
+  client,
+  ctx,
+}: {
+  layer: RefObject<HTMLDivElement | null>;
+  client: EngineClient;
+  ctx: CommandContext;
+}) {
+  const { ui } = ctx.services;
+  const [menu, setMenu] = useState<{ anchor: ContextMenuAnchor; empty: boolean } | null>(null);
+  useEffect(() => {
+    const element = layer.current;
+    if (element === null) return;
+    return connectCanvasMenu(element, client, ui, ({ anchor, empty }) => {
+      const bounds = element.getBoundingClientRect();
+      setMenu({ anchor: { x: bounds.left + anchor[0], y: bounds.top + anchor[1] }, empty });
+    });
+  }, [layer, client, ui]);
+  const returnFocus = useRef(false);
+  useEffect(() => {
+    if (menu !== null || !returnFocus.current) return;
+    returnFocus.current = false;
+    if (ui.getState().renaming === null) layer.current?.focus({ preventScroll: true });
+  }, [menu, layer, ui]);
+  const spec = menu?.empty === true ? canvasMenu : canvasSelectionMenu;
+  return (
+    <ContextMenu
+      anchor={menu?.anchor ?? null}
+      onClose={() => {
+        returnFocus.current = true;
+        ui.getState().setContextPoint(null);
+        setMenu(null);
+      }}
+      aria-label={t(spec.titleKey)}
+    >
+      <MenuEntries menu={spec} ctx={ctx} />
+    </ContextMenu>
+  );
+}
+
+export function CanvasHost({ ref, ctx }: { ref?: Ref<HTMLElement>; ctx?: CommandContext }) {
   const { engine, client, theme, ui, applePlatform } = useServices();
   const starting = useStore(engine, (state) => state.status === "starting");
   const layer = useRef<HTMLDivElement>(null);
@@ -127,6 +184,9 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
           {t("editor.canvas.description")}
         </p>
         {client !== null && <GestureReadout client={client} />}
+        {client !== null && ctx !== undefined && (
+          <CanvasContextMenu layer={layer} client={client} ctx={ctx} />
+        )}
         <div ref={live} aria-live="polite" className={styles.liveRegion} />
         {starting && (
           <p aria-hidden className={styles.loading}>

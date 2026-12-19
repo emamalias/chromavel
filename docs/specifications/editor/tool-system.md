@@ -47,7 +47,7 @@ Out of scope: the select tool and its overlays (SPEC-EDT-002, M3.3 and M3.4), cr
 | FR-9 | A press within 500 ms and 4 CSS px of the previous press with the same button continues a click series (`clickCount` 2, 3, …); otherwise its count is 1. Times come from the `input` message's `time`; input without a time never continues a series. |
 | FR-10 | Pointer moves with no gesture are hover; `PointerLeave` ends hover. |
 | FR-11 | Modifier changes during a gesture or hover, from key input or a pointer event's modifiers, reach the tool at once, so constraints follow Shift without waiting for the next move. |
-| FR-12 | The secondary button never starts a tool gesture (context menus come with M3.10). |
+| FR-12 | The secondary button never starts a tool gesture; it opens the canvas's context menu of [SPEC-EDT-008](clipboard-shortcuts-and-context-menus.md), except during a gesture or while a text is edited. |
 
 ### Tools
 
@@ -312,3 +312,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 | 2026-12-17 | SPEC-EDT-002 (T-0194): a cancelled gesture (FR-17) also restores the selection as it was before the gesture's press; an interrupted one (FR-18) keeps it. `ToolView` gained `text`, the typesetter, for the bounds of text nodes in overlays. The recorded-input helper (`tests/input/replay.rs`) gained `bind` and per-model comparison for SPEC-EDT-002 T-9 |
 | 2026-12-17 | SPEC-EDT-002 (T-0199): `Tool::readout`, reported in the `Tool` view model's optional `readout`; `ToolContext::time` and `ToolContext::interaction_active`, for interactions that outlive a gesture (nudge bursts) |
 | 2026-12-19 | [SPEC-EDT-008](clipboard-shortcuts-and-context-menus.md) (T-0064) brings the context menus FR-12 waits for: a secondary press on the canvas asks the engine with the query `GetContextTarget` and opens a registry menu; it still starts no tool gesture, and opens nothing during a gesture or while a text is edited. Built by T-0228 |
+| 2026-12-19 | FR-12 updated for what T-0228 built: the canvas host handles `contextmenu`, asks `GetContextTarget` and opens the "Selection" or "Canvas" menu |

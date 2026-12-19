@@ -319,7 +319,8 @@ test("t12 mixed: a divided swatch, the word, and a typed code gives every target
 test("t12 no value: the field is disabled", () => {
   renderField({ value: null });
   expect(hexField().disabled).toBe(true);
-  expect(screen.getByRole("button", { name: /Fill color/ }).hasAttribute("disabled")).toBe(true);
+  // Named for its parameter alone: no color, and not mixed.
+  expect(screen.getByRole("button", { name: "Fill color" }).hasAttribute("disabled")).toBe(true);
 });
 
 test("t12 recent swatches are shown and pressed", async () => {

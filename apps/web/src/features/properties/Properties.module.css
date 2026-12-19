@@ -1,0 +1,76 @@
+/* The properties panel (SPEC-EDT-006 section 8): sections that scroll below the heading,
+   each a group with its heading and its controls in two columns; wide controls take a row. */
+@layer features {
+  .sections {
+    display: grid;
+    align-content: start;
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+
+  .section {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+  }
+
+  .section + .section {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .title {
+    margin: 0;
+    font-size: var(--font-size-s);
+    font-weight: var(--font-weight-strong);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .cell,
+  .wide {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  /* The fields of the panel are narrow: no minimum width of their own. */
+  .grid :where(div) {
+    min-inline-size: 0;
+  }
+
+  .withSlider {
+    display: grid;
+    grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  .note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--font-size-s);
+    color: var(--color-text-muted);
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+}

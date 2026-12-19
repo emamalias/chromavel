@@ -44,7 +44,8 @@ export interface ColorFieldProps {
   label: string;
   /** The accessible name of the field and the picker; defaults to the label. */
   accessibleName?: string;
-  /** The swatch button's name for a hex code, or for `null` when mixed. */
+  /** The swatch button's name for a hex code, or for `null` when mixed; without a value it
+   * is `accessibleName`. */
   swatchName?: (hex: string | null) => string;
   labels: ColorFieldLabels;
   /** The color; `null` for none (the field is disabled unless mixed). */
@@ -202,6 +203,11 @@ export function ColorField({
   const shown = live !== null ? toRgba(live) : isMixed ? null : value;
   const pickerColor = live ?? toColor(isMixed || value === null ? WHITE : value);
   const hex = shown === null ? null : formatHex(shown);
+  // A color, or "mixed"; a field without a value is named for its parameter alone.
+  const swatchLabel =
+    hex === null && !isMixed
+      ? name
+      : (swatchName ?? ((code) => `${name}, ${code ?? mixedLabel ?? ""}`))(hex);
 
   const clearBurst = () => {
     if (burst.current !== null) {
@@ -360,7 +366,7 @@ export function ColorField({
         >
           <Button
             className={cx(styles.swatchButton)}
-            aria-label={(swatchName ?? ((code) => `${name}, ${code ?? mixedLabel ?? ""}`))(hex)}
+            aria-label={swatchLabel}
             isDisabled={disabled}
           >
             <span

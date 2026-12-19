@@ -53,6 +53,8 @@ export function actionMessage(
       return t("editor.action.ungrouped");
     case "renamed":
       return t("editor.action.renamed", { name: name ?? "" });
+    case "invalidValue":
+      return t("editor.action.invalidValue", { name: name ?? "" });
     default:
       return t(`editor.action.${kind}`, { count });
   }

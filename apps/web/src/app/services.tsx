@@ -8,6 +8,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { CommandRegistry } from "../commands/registry";
 import type { InspectorState } from "../dev/inspector";
 import type { EngineState } from "../stores/engine";
+import type { PreferencesState } from "../stores/preferences";
 import type { ThemeState } from "../stores/theme";
 import type { UiState } from "../stores/ui";
 
@@ -18,6 +19,8 @@ export interface Services {
   /** The bridge inspector's records: development and test-hooks builds only, else `null`. */
   inspector: StoreApi<InspectorState> | null;
   theme: StoreApi<ThemeState>;
+  /** Preferences kept on this device (SPEC-EDT-006 FR-39). */
+  preferences: StoreApi<PreferencesState>;
   ui: StoreApi<UiState>;
   commands: CommandRegistry;
   /** Whether the command modifier is Cmd rather than Ctrl. */

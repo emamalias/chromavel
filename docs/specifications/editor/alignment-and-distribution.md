@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.9](../../roadmap/phase-03-editor.md#m39--alignment-and-distribution) |
 | **Features** | ED-09 |
 | **Priority** | P0 |
@@ -335,15 +335,15 @@ Engine tests are in `crates/chromavel-engine/src/session/arrange/tests.rs` unles
 
 ## 11. Acceptance criteria
 
-- [ ] Results match this specification for rotated and grouped nodes: a rotated node is aligned by the bounds of its rotated box and keeps its rotation and size; a group moves as a unit; nodes in different parents are aligned in page space (T-3, T-4, T-7, T-10, T-11, T-17).
-- [ ] One command is one undo step, whatever the number of nodes it moves; undo restores them exactly; a command that has nothing to move adds no step (T-8, T-10, T-17).
-- [ ] Controls are disabled with an explanation when the selection is insufficient: in the bar each unavailable button gives its reason in its tooltip and to assistive technology, and the menu entries and shortcuts are disabled (T-9, T-14 – T-17, T-19).
-- [ ] A single node is aligned to its artboard, and a locked node is the reference for the others and does not move (T-5, T-6, T-17).
-- [ ] Distribution leaves the outer nodes in place and makes the gaps equal (T-7, T-11, T-17).
-- [ ] Aligning twice equals aligning once, and distributing twice equals distributing once (T-10, T-11).
-- [ ] Aligning 1,000 nodes stays within one frame: TR-1's native bound holds, and the browser time is held on a developer machine (T-13, T-20).
-- [ ] Every command runs from its shortcut in Chromium, Firefox and WebKit, from the Arrange menu and from the bar, by keyboard alone, and is announced (T-14, T-18, T-19).
-- [ ] The interface contains no alignment logic: the availability and its reasons come from the `Selection` view model (T-9, T-16; TR-8 checked by reading `features/arrange` and `commands/arrange-commands.ts`).
+- [x] Results match this specification for rotated and grouped nodes: a rotated node is aligned by the bounds of its rotated box and keeps its rotation and size; a group moves as a unit; nodes in different parents are aligned in page space (T-3, T-4, T-7, T-10, T-11, T-17).
+- [x] One command is one undo step, whatever the number of nodes it moves; undo restores them exactly; a command that has nothing to move adds no step (T-8, T-10, T-17).
+- [x] Controls are disabled with an explanation when the selection is insufficient: in the bar each unavailable button gives its reason in its tooltip and to assistive technology, and the menu entries and shortcuts are disabled (T-9, T-14 – T-17, T-19).
+- [x] A single node is aligned to its artboard, and a locked node is the reference for the others and does not move (T-5, T-6, T-17).
+- [x] Distribution leaves the outer nodes in place and makes the gaps equal (T-7, T-11, T-17).
+- [x] Aligning twice equals aligning once, and distributing twice equals distributing once (T-10, T-11).
+- [ ] Aligning 1,000 nodes stays within one frame: TR-1's native bound holds, and the browser time is held on a developer machine (T-13, T-20). *Not yet: the native bound holds (under 1 ms for 999 shapes, T-13); in Chromium `Align` answers in 17 – 28 ms at the median, as `MoveBy` does, against 16 ms, and `Distribute` in 4 – 6 ms, with no task over 50 ms (T-20). Recorded as TD-48, for T-0216.*
+- [ ] Every command runs from its shortcut in Chromium, Firefox and WebKit, from the Arrange menu and from the bar, by keyboard alone, and is announced (T-14, T-18, T-19). *Verified in Chromium and Firefox; WebKit cannot be launched on the development machine (Playwright's system libraries are missing) and runs again with CI (T-0215).*
+- [x] The interface contains no alignment logic: the availability and its reasons come from the `Selection` view model (T-9, T-16; TR-8 checked by reading `features/arrange` and `commands/arrange-commands.ts`).
 
 ## 12. Dependencies
 
@@ -364,8 +364,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0221; T-
 - [x] 4. `CommandSpec.disabledReason`; the eight commands in `commands/arrange-commands.ts` with their shortcuts; the Arrange submenu; the announcement kinds; the catalog messages (T-14).
 - [x] 5. `IconButton`'s unavailable state in `packages/ui`, shown in `/dev/components` (T-15).
 - [x] 6. `features/arrange/AlignmentBar`, mounted in the right panel (T-16).
-- [ ] 7. `apps/web/e2e/alignment.spec.ts`: alignment and distribution end to end, the shortcuts in three browsers, keyboard-only operation and accessibility, the browser timing (T-17 – T-20).
-- [ ] 8. Verify the acceptance criteria; update this specification's status, the milestone, the feature inventory, the limitations (KL-08's note on these shortcuts, KL-37 – KL-39), `CLAUDE.md` and the command table (`just test-e2e` gains `alignment.spec.ts`; `just test-rust` gains T-13).
+- [x] 7. `apps/web/e2e/alignment.spec.ts`: alignment and distribution end to end, the shortcuts in three browsers, keyboard-only operation and accessibility, the browser timing (T-17 – T-20).
+- [x] 8. Verify the acceptance criteria; update this specification's status, the milestone, the feature inventory, the limitations (KL-08's note on these shortcuts, KL-37 – KL-39), `CLAUDE.md` and the command table (`just test-e2e` gains `alignment.spec.ts`; `just test-rust` gains T-13).
 
 ## Open questions
 
@@ -393,6 +393,7 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Implemented (T-0224): steps 7 – 8; `alignment.spec.ts` (T-17 – T-20) passes in Chromium and Firefox, and the pseudo-locale test covers the bar with a tooltip; the bar and the properties panel stacked in the right panel so that the sections no longer cover the bar; seven acceptance criteria verified, the browser time (TD-48) and WebKit (until CI returns, T-0215) not |
 | 2026-12-19 | Steps 4 – 6 done (T-0223): the eight commands, the Align submenu, `IconButton`'s unavailable state, `Home` and `End` in the base `Toolbar`, and the alignment bar; T-14 – T-16 pass |
 | 2026-12-19 | Steps 1 – 3 done (T-0222): the engine's commands, availability, shared-script steps and performance tests; T-1 – T-13 pass |
 | 2026-12-19 | Created; written and approved under the maintainer's standing instruction of 2026-12-16 (T-0221): `Align { alignment }` and `Distribute { axis }` as registered commands resolving to `SetProps` through `Plan::ops`; bounds from the box of SPEC-EDT-002 FR-22; movers, anchors and ignored nodes; the reference (anchors, else the movers, else the containing artboard); distribution by equal gaps in runs between fixed nodes, by centers when a run does not fit; a 1e-6 tolerance and no history step when nothing moves; availability as error codes in `SelectionState.arrange`; codes `selection.no_artboard`, `selection.too_few` and `selection.mixed_pages`; eight registry commands with `Alt` shortcuts, the Arrange submenu and the alignment bar at the top of the right panel with unavailable buttons that give their reason; 8 ms for 1,000 nodes; KL-37 – KL-39 recorded; open questions 1 – 15 resolved; checklist mapped to T-0222 – T-0224 |

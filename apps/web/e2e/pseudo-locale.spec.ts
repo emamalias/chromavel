@@ -190,3 +190,33 @@ test("t17 the properties panel filled, with the picker open (SPEC-EDT-006 T-24)"
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectTranslated(page, "color picker open");
 });
+
+test("t17 the alignment bar with a tooltip open (SPEC-EDT-007 T-19)", async ({ page }) => {
+  await page.goto(`/edit/new${PSEUDO}`);
+  await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
+  await page.evaluate(async () => {
+    const hooks = window.chromavelTestHooks;
+    const artboard = hooks?.stores().LayerTree.find((row) => row.kind === "artboard");
+    if (hooks === undefined || artboard === undefined) throw new Error("no artboard");
+    const outcome = await hooks.dispatch({
+      type: "InsertNode",
+      node: {
+        name: "One",
+        kind: "shape",
+        geometry: { type: "rectangle", corner_radii: [0, 0, 0, 0] },
+        size: [100, 80],
+        transform: [1, 0, 0, 1, 0, 0],
+        fill: { type: "solid", color: [0, 0, 0, 1] },
+      },
+      parent: { node: artboard.id },
+    } as never);
+    await hooks.dispatch({ type: "Select", ids: outcome.created, mode: "Replace" });
+  });
+  // One layer: the distribute buttons are unavailable and give their reason.
+  const bar = page.getByRole("toolbar").filter({ has: page.getByRole("separator") });
+  const last = bar.getByRole("button").last();
+  await expect(last).toHaveAttribute("aria-disabled", "true");
+  await last.focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await expectTranslated(page, "alignment bar with a tooltip");
+});

@@ -74,6 +74,10 @@ pub struct Session {
     registry: Registry,
     /// The parameter sets of the properties panel (SPEC-EDT-006).
     params: ParamRegistry,
+    /// The output formats (SPEC-EXP-001 FR-14).
+    exporters: crate::exporters::ExporterRegistry,
+    /// The limits of an export (SPEC-EXP-001 FR-15, FR-22).
+    export_limits: crate::exporters::ExportLimits,
     view_models: view_models::ViewModels,
     interaction: Option<interactions::Active>,
     /// Events not yet drained, in order.
@@ -137,6 +141,8 @@ impl Session {
             selection: Vec::new(),
             registry,
             params,
+            exporters: crate::exporters::builtin(),
+            export_limits: crate::exporters::ExportLimits::default(),
             view_models: view_models::ViewModels::new(tools.state()),
             interaction: None,
             events: Vec::new(),
@@ -160,6 +166,30 @@ impl Session {
     #[must_use]
     pub fn typesetter(&self) -> &Typesetter {
         &self.typesetter
+    }
+
+    /// Registers an exporter after the built-in ones (SPEC-EXP-001 FR-14).
+    ///
+    /// # Errors
+    ///
+    /// `param.duplicate` when an exporter of its ID is registered.
+    pub fn register_exporter(
+        &mut self,
+        exporter: Box<dyn crate::exporters::Exporter>,
+    ) -> Result<(), EngineError> {
+        self.exporters.register(exporter)
+    }
+
+    /// The session's exporters.
+    #[must_use]
+    pub fn exporters(&self) -> &crate::exporters::ExporterRegistry {
+        &self.exporters
+    }
+
+    /// Replaces the limits of an export; tests make them small (SPEC-EXP-001
+    /// section 6).
+    pub fn set_export_limits(&mut self, limits: crate::exporters::ExportLimits) {
+        self.export_limits = limits;
     }
 
     /// Registers a parameter set after the others (SPEC-EDT-006 FR-6); before
@@ -636,6 +666,13 @@ impl Session {
             }),
             Query::SerializeSelection => self.serialize_selection(),
             Query::GetContextTarget { canvas } => self.context_target(*canvas),
+            Query::ListExporters => Ok(self.exporters.list()),
+            Query::EstimateExport { request } => {
+                let document = self.document.as_ref().ok_or_else(no_document)?;
+                Ok(self
+                    .exporters
+                    .estimate(request, document, &self.export_limits))
+            }
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),

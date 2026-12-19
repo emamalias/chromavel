@@ -190,10 +190,10 @@ The estimate of FR-18, in bytes per output pixel, before rounding to a whole num
 
 | Exporter | Bytes per pixel |
 | --- | --- |
-| PNG | 1.0, multiplied by 1.25 with `transparent`, and by 1.25 for `fast` or 0.9 for `small` |
-| JPEG | Linear between these points of quality: 1 → 0.03, 50 → 0.12, 75 → 0.2, 90 → 0.5, 100 → 1.8 |
+| PNG | 0.5, multiplied by 1.25 with `transparent`, and by 1.6 for `fast` or 0.95 for `small` |
+| JPEG | Linear between these points of quality: 1 → 0.03, 50 → 0.1, 75 → 0.15, 90 → 0.3, 100 → 0.8 |
 
-The numbers are a calibration for designs that mix flat areas, text and photos; a flat design gives a much smaller PNG and a full-bleed photo a larger one. The task that builds the encoders records what the golden scenes and the 500-node design give and may correct the table through this specification's change log ([KL-48](../../tasks/known-limitations.md#kl-48--the-estimated-file-size-of-an-export-is-rough)).
+The numbers are a calibration for designs that mix flat areas, text and photos; a flat design gives a much smaller PNG and a full-bleed photo a larger one. T-0239 measured the 32 golden references, which are flat synthetic scenes of 128 – 800 px: PNG at `balanced` gave 0.01 – 0.29 bytes per pixel (median about 0.07), `fast` about 1.6 times that, `small` about 0.95 times; JPEG gave 0.02 – 0.17 at quality 50, 0.03 – 0.36 at 90 and 0.03 – 0.75 at 100. The table sits above those numbers because photos, which the scenes lack, give several times more; the 500-node design is measured with the export task (T-0240), and the table may be corrected again through this change log ([KL-48](../../tasks/known-limitations.md#kl-48--the-estimated-file-size-of-an-export-is-rough)).
 
 The encoders (`chromavel-imaging`; illustrative):
 
@@ -461,10 +461,10 @@ The first seven are the milestone's.
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification's completion and approval is part of T-0081, which is split into T-0239 (steps 1 – 4, the encoders and the exporter registry), T-0240 (steps 5 – 9, the renderer and the export task), T-0241 (step 10, the CLI), T-0242 (steps 11 – 14, the engine client and the dialog) and T-0243 (steps 15 – 16, the browser tests and closing).
 
-- [ ] 1. `chromavel-imaging`: the PNG encoder on the `png` crate with straight alpha in place, RGB or RGBA, the `sRGB` chunk, the three compression levels and no other metadata; `encode_png` kept on the shared un-premultiplication (T-2's unit part, T-4's PNG part). Task: T-0239.
-- [ ] 2. `chromavel-imaging`: the JPEG encoder on `jpeg-encoder` (added with its license check) with flattening, quality and the subsampling rule (T-3, T-4's JPEG part); the determinism test natively and in WebAssembly (T-14). Task: T-0239.
-- [ ] 3. `chromavel-engine`: the `Exporter` trait, `Registries::exporters` with `exporters::builtin()`, the PNG and JPEG exporters with their schemas, defaults, plans and estimates; option validation and the limits (T-9, T-13). Task: T-0239.
-- [ ] 4. `ListExporters` and `EstimateExport` with their wire types, the generated types, and SPEC-ENG-003's tables; the calibration of the estimate recorded (T-9). Task: T-0239.
+- [x] 1. `chromavel-imaging`: the PNG encoder on the `png` crate with straight alpha in place, RGB or RGBA, the `sRGB` chunk, the three compression levels and no other metadata; `encode_png` kept on the shared un-premultiplication (T-2's unit part, T-4's PNG part). Task: T-0239.
+- [x] 2. `chromavel-imaging`: the JPEG encoder on `jpeg-encoder` (added with its license check) with flattening, quality and the subsampling rule (T-3, T-4's JPEG part); the determinism test natively and in WebAssembly (T-14). Task: T-0239.
+- [x] 3. `chromavel-engine`: the `Exporter` trait, `Registries::exporters` with `exporters::builtin()`, the PNG and JPEG exporters with their schemas, defaults, plans and estimates; option validation and the limits (T-9, T-13). Task: T-0239.
+- [x] 4. `ListExporters` and `EstimateExport` with their wire types, the generated types, and SPEC-ENG-003's tables; the calibration of the estimate recorded (T-9). Task: T-0239.
 - [ ] 5. `chromavel-render`: `omit_artboard_background` and `tile` in export mode, the size rule of FR-2 in one function; SPEC-RND-001 amended (T-2's golden part, T-5's renderer part). Task: T-0240.
 - [ ] 6. The export task in `session::export`: `Export` as a submitted command, the snapshot, the reserved buffer, tiles with read-back and stitching, `Session::step_export`, `Progress`; TD-36 closed (T-1 natively, T-5, T-16). Task: T-0240.
 - [ ] 7. Settling, and the warnings for missing images and fonts (T-15). Task: T-0240.
@@ -511,5 +511,6 @@ All are resolved for this milestone; none blocks implementation.
 | Date | Change |
 | --- | --- |
 | 2026-12-20 | Approved under the maintainer's standing instruction, 2026-12-16 |
+| 2026-12-20 | T-0239: steps 1 – 4 done. The estimate table of section 6 corrected from 1.0 bytes per pixel for PNG (× 1.25 fast, × 0.9 small) and 0.12 – 1.8 for JPEG to the values measured on the golden references; `jpeg-encoder` 0.7.1 is "(MIT OR Apache-2.0) AND IJG": the IJG license is permissive and asks for an acknowledgement, given in `README.md`, with a named exception in `deny.toml` |
 | 2026-12-20 | Completed (T-0081): the export task as a submitted command stepped by the engine worker, with its snapshot, settling, tiles of 2,048 px stitched into one buffer, progress and cancellation; encoders in `chromavel-imaging` and the exporter registry in `chromavel-engine` (ADR-026), JPEG through `jpeg-encoder`; limits of 16,384 px per side and 64 Mpx (KL-46); encoding in a worker of its own per export; `ListExporters`, `EstimateExport` with a stated heuristic (KL-48), `export.busy`, `export.unknown_format` and `export.device_lost` (KL-47, replacing the draft's retry); missing images exported as placeholders; the dialog, delivery, file names and remembered settings specified; FR-15 – FR-33, TR-7 – TR-15 and T-13 – T-21 added. Changed from the draft: TR-5 is about twice the output without row streaming (TD-49); the JPEG background defaults to white; `suggested_name` left the result; `Exporter::encode` returns bytes instead of writing to a sink. T-0081 split into T-0239 – T-0243 |
 | 2026-12-15 | Created |

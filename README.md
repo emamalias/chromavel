@@ -23,3 +23,5 @@ The complete index is [docs/README.md](docs/README.md).
 ## License
 
 [MIT](LICENSE). The decision is recorded as [ADR-019](docs/architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project).
+
+This software is based in part on the work of the Independent JPEG Group: the JPEG export uses the `jpeg-encoder` crate, whose forward DCT derives from it.

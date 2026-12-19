@@ -41,6 +41,7 @@ pub(crate) fn register_builtin(registry: &mut Registry) {
     registry.register(CommandKind::SetProps, Box::new(SetProps));
     registry.register(CommandKind::Reorder, Box::new(Reorder));
     registry.register(CommandKind::EditText, Box::new(EditText));
+    registry.register(CommandKind::SetParam, Box::new(super::params::SetParam));
     super::structure::register(registry);
     super::transform_commands::register(registry);
 }

@@ -48,6 +48,8 @@ pub(crate) struct Sources<'a> {
     pub(crate) viewport: ViewportState,
     /// The tools and the cursor.
     pub(crate) tool: ToolState,
+    /// The parameter sets, for the selection's values.
+    pub(crate) params: &'a super::params::ParamRegistry,
 }
 
 impl ViewModels {
@@ -84,7 +86,7 @@ impl ViewModels {
             patches.push(patch);
         }
 
-        let selection = selection_state(sources.document, sources.selection, sources.text);
+        let selection = selection_state(sources);
         if reset || selection != self.selection {
             self.selection = selection;
             self.selection_revision += 1;
@@ -244,11 +246,8 @@ fn kind_tag(kind: &NodeKind) -> NodeKindTag {
 
 /// The selection with its page-space bounds: the union of the selected
 /// nodes' visual bounds, text with its laid-out size.
-fn selection_state(
-    doc: Option<&Document>,
-    selection: &[NodeId],
-    text: &Typesetter,
-) -> SelectionState {
+fn selection_state(sources: &Sources<'_>) -> SelectionState {
+    let (doc, selection, text) = (sources.document, sources.selection, sources.text);
     let bounds = doc.and_then(|doc| {
         let first = doc.page_of(*selection.first()?);
         if selection.iter().any(|&id| doc.page_of(id) != first) {
@@ -260,9 +259,31 @@ fn selection_state(
             .reduce(|a, b| a.union(b))
             .map(view_rect)
     });
+    let values = doc
+        .map(|doc| {
+            let extents = text.extents(doc);
+            let mut cx = super::params::ParamContext {
+                document: doc,
+                text: &extents,
+                fonts: None,
+            };
+            let mut values = sources.params.selection_values(&cx, selection);
+            let fonts = text.registry();
+            cx.fonts = Some(&fonts);
+            sources
+                .params
+                .selection_choices(&cx, selection, &mut values);
+            values
+        })
+        .unwrap_or_default();
     SelectionState {
         ids: selection.to_vec(),
         bounds,
+        schemas: values.schemas,
+        common: values.common,
+        mixed: values.mixed,
+        choices: values.choices,
+        notes: values.notes,
     }
 }
 

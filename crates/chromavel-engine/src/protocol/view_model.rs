@@ -1,6 +1,10 @@
 //! View models on the wire (SPEC-ENG-003 section 6, "View models").
 
+use std::collections::BTreeMap;
+
 use chromavel_core::{AssetHash, DocumentId, Label, NodeId, PageId, ParentRef};
+
+use super::ParamValue;
 use serde::{Deserialize, Serialize};
 
 /// One row of the layers panel.
@@ -130,8 +134,8 @@ pub enum ViewModelPatch {
     },
 }
 
-/// The selection as the UI sees it. `common`, `mixed` and `schemas` arrive
-/// with the properties panel (M3.8).
+/// The selection as the UI sees it, with the values of its parameters for
+/// the properties panel (SPEC-EDT-006 FR-7, FR-8, FR-15).
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SelectionState {
@@ -140,6 +144,22 @@ pub struct SelectionState {
     /// Page-space bounds; `null` when the selection is empty, spread over
     /// pages, or without extent.
     pub bounds: Option<ViewRect>,
+    /// IDs of the parameter sets that apply to every selected node, in
+    /// registration order.
+    #[serde(default)]
+    pub schemas: Vec<String>,
+    /// Parameter ID → the value every selected node that has one shares.
+    #[serde(default)]
+    pub common: BTreeMap<String, ParamValue>,
+    /// Parameters whose values differ, in ID order.
+    #[serde(default)]
+    pub mixed: Vec<String>,
+    /// Parameter ID → its choices for this selection.
+    #[serde(default)]
+    pub choices: BTreeMap<String, Vec<ParamValue>>,
+    /// Parameter ID → a note shown with its control.
+    #[serde(default)]
+    pub notes: BTreeMap<String, Label>,
 }
 
 /// An axis-aligned rectangle.

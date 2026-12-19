@@ -13,6 +13,7 @@ import {
   type NodeId,
   type ViewModelStores,
 } from "@chromavel/engine-client";
+import { emptySelection } from "@chromavel/engine-client";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
@@ -71,7 +72,10 @@ function setRows(stores: ViewModelStores, rows: readonly LayerRow[]) {
 
 function setSelection(stores: ViewModelStores, ids: NodeId[]) {
   const { revision } = stores.selection.getState();
-  stores.selection.setState({ revision: revision + 1, state: { ids, bounds: null } });
+  stores.selection.setState({
+    revision: revision + 1,
+    state: { ...emptySelection(ids), bounds: null },
+  });
 }
 
 /** Replaces one row, as an `upsert` patch does: the other rows keep their identity. */

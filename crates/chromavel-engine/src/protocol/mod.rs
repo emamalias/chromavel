@@ -15,6 +15,7 @@
 mod bridge;
 mod host;
 mod input;
+mod params;
 mod view_model;
 mod viewport;
 
@@ -31,6 +32,7 @@ pub use input::{
     Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, TextInputState, TextUnit,
     ToolState,
 };
+pub use params::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 pub use view_model::{
     ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
     ViewModelKind, ViewModelPatch, ViewRect,
@@ -262,6 +264,24 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         rotation: Option<f64>,
+    },
+    /// Gives every target the value of one parameter (SPEC-EDT-006 section
+    /// 7): the nodes of `ids` (absent: the selection) that the parameter's set
+    /// applies to. With `interaction`, replaces that client interaction's
+    /// preview instead of recording a step.
+    SetParam {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The parameter's ID.
+        param: String,
+        /// Its new value.
+        value: ParamValue,
+        /// The active client interaction whose preview this replaces.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        interaction: Option<u32>,
     },
     /// Changes the selection; not a document change and not undoable.
     Select {
@@ -756,6 +776,9 @@ pub enum Query {
     /// ones that load at first use, in name order; answered with
     /// [`QueryResult::Fonts`].
     ListFonts,
+    /// The schema of every registered parameter set, in registration order
+    /// (SPEC-EDT-006); answered with [`QueryResult::ParamSchemas`].
+    GetParamSchemas,
     /// Test hook: panics on purpose. Exists only with the `test-hooks` feature and
     /// is honoured only when [`SessionConfig::debug`] is set.
     #[cfg(feature = "test-hooks")]
@@ -954,6 +977,11 @@ pub enum QueryResult {
     Fonts {
         /// The families.
         families: Vec<FontFamily>,
+    },
+    /// Answer to [`Query::GetParamSchemas`].
+    ParamSchemas {
+        /// The schemas, in registration order.
+        schemas: Vec<ParamSchema>,
     },
 }
 
@@ -1155,6 +1183,15 @@ pub mod codes {
     /// A transform command's values are not finite, a size is not positive,
     /// a scale is zero, or `SetTransform` names a node that does not exist.
     pub const SELECTION_INVALID: &str = "selection.invalid";
+    /// `SetParam` names a parameter no registered set has (SPEC-EDT-006).
+    pub const PARAM_UNKNOWN: &str = "param.unknown";
+    /// A parameter value of the wrong type, not finite, out of range or not
+    /// one of the choices.
+    pub const PARAM_INVALID: &str = "param.invalid";
+    /// The parameter's set applies to none of the targets.
+    pub const PARAM_NOT_APPLICABLE: &str = "param.not_applicable";
+    /// A parameter set or parameter ID is already registered.
+    pub const PARAM_DUPLICATE: &str = "param.duplicate";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

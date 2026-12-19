@@ -31,6 +31,7 @@ use super::{
     Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
     ReadoutKind, TextInputState, TextUnit, ToolState, ViewportState, WheelUnit, ZoomDirection,
 };
+use super::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 
 #[cfg(feature = "test-hooks")]
 const OUTPUT: &str = concat!(
@@ -107,6 +108,11 @@ fn generate() -> String {
     declare::<LayerRow>(&mut out, &cfg);
     declare::<NodeKindTag>(&mut out, &cfg);
     declare::<SelectionState>(&mut out, &cfg);
+    declare::<ParamSchema>(&mut out, &cfg);
+    declare::<ParamSpec>(&mut out, &cfg);
+    declare::<ParamKind>(&mut out, &cfg);
+    declare::<ParamUnit>(&mut out, &cfg);
+    declare::<ParamValue>(&mut out, &cfg);
     declare::<ViewRect>(&mut out, &cfg);
     declare::<HistoryView>(&mut out, &cfg);
     declare::<DocumentInfo>(&mut out, &cfg);

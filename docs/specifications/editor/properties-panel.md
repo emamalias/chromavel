@@ -431,9 +431,9 @@ Component tests run with a mock engine client, as SPEC-EDT-005's do: its view-mo
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0211; T-0077 is split into T-0217 (steps 1 – 3), T-0218 (steps 4 – 5), T-0219 (steps 6 – 8) and T-0220 (steps 11 – 12); step 9 is T-0105 and step 10 is T-0205.
 
-- [ ] 1. `protocol/params.rs` with the wire types, `SetParam` and `GetParamSchemas` in the protocol, the five `SelectionState` members, the generated types and the client store's initial state; `session::params` with `ParamSet`, `ParamRegistry` and the selection's values in the view-model builder (T-1, and T-2 and T-3 with a test set).
-- [ ] 2. The built-in sets, one at a time with their tests: `layout`, `appearance`, `rectangle`, `polygon`, `star`, `text` with its choices and note, `fill`, `stroke` (T-2 – T-5).
-- [ ] 3. The `SetParam` resolver, its preview inside a client interaction, the error codes with catalog messages, the shared script's steps, the property and performance tests (T-5 – T-8); SPEC-ENG-003 and the architecture documents updated for what was built.
+- [x] 1. `protocol/params.rs` with the wire types, `SetParam` and `GetParamSchemas` in the protocol, the five `SelectionState` members, the generated types and the client store's initial state; `session::params` with `ParamSet`, `ParamRegistry` and the selection's values in the view-model builder (T-1, and T-2 and T-3 with a test set).
+- [x] 2. The built-in sets, one at a time with their tests: `layout`, `appearance`, `rectangle`, `polygon`, `star`, `text` with its choices and note, `fill`, `stroke` (T-2 – T-5).
+- [x] 3. The `SetParam` resolver, its preview inside a client interaction, the error codes with catalog messages, the shared script's steps, the property and performance tests (T-5 – T-8); SPEC-ENG-003 and the architecture documents updated for what was built.
 - [ ] 4. `evaluateExpression` and the extended `NumberField` in `packages/ui`, shown in `/dev/components` (T-10, T-11).
 - [ ] 5. `ColorField` with its picker, and `Switch`, in `packages/ui`, shown in `/dev/components` (T-12).
 - [ ] 6. `features/properties`: the schemas fetched once, sections and controls generated from them, the throttled values, the empty and read-only states (T-13, T-14, T-16).
@@ -469,4 +469,5 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0211; T-
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Steps 1 – 3 done (T-0217): the wire types, `SelectionState`'s new members, `session::params` with the eight built-in sets, `SetParam` with previews resolved against the state at begin (through the interaction's rebase), `GetParamSchemas`, the `param.*` codes with catalog messages, the shared script's steps; T-1 – T-8 pass (T-8: 0.23 ms for 1,000 shapes in release) |
 | 2026-12-19 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0211): sections generated from parameter-set schemas registered in the engine; `SelectionState.schemas`, `common`, `mixed`, `choices` and `notes`; `SetParam` with previews inside client interactions and `GetParamSchemas`, all additive; eight built-in sets; number fields with expressions, stepping and scrubbing, the color field with its picker and recent colors; updates throttled to 100 ms during gestures; last-used styles per creation tool (T-0205); panel resizing and the remembered layout in a `localStorage` preferences store (T-0105); SPEC-ENG-003 open question 2 resolved; KL-33 – KL-36 recorded; open questions 1 – 16 resolved; checklist mapped to T-0217 – T-0220, T-0105 and T-0205 |

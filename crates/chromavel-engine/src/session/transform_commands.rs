@@ -221,36 +221,68 @@ impl CommandResolver for SetTransform {
         if ids.is_empty() {
             return Err(EngineError::new(codes::SELECTION_LOCKED, Severity::Warning));
         }
-        let Some(mut bounds) = transform::node_box(doc, *id, cx.text) else {
-            return Ok(unchanged(LABELS[MOVE], 1));
-        };
-        let mut gesture = Affine::IDENTITY;
-        let mut label = LABELS[MOVE];
-        if let Some(degrees) = rotation {
-            let turn =
-                Affine::rotate_about(degrees.to_radians() - bounds.rotation(), bounds.center());
-            bounds.frame = turn * bounds.frame;
-            gesture = turn * gesture;
-            label = LABELS[ROTATE];
-        }
-        if let Some(size) = size {
-            gesture = transform::scale_about(
-                &bounds,
-                Point::ORIGIN,
-                factor(size.width, bounds.size.width),
-                factor(size.height, bounds.size.height),
-            ) * gesture;
-            if rotation.is_none() {
-                label = LABELS[RESIZE];
-            }
-        }
-        if let Some([x, y]) = position {
-            // Resizing keeps the top left corner, so the box starts there.
-            let corner = bounds.at(Point::ORIGIN);
-            gesture = Affine::translate(Point::new(*x, *y) - corner) * gesture;
-        }
-        Ok(resolution(cx, &ids, gesture, counted(label, 1)))
+        let (ops, label) = set_transform(
+            doc,
+            cx.text,
+            &ids,
+            position.map(|[x, y]| Point::new(x, y)),
+            size,
+            *rotation,
+        );
+        Ok(Resolution {
+            ops,
+            label: counted(label, 1),
+            selection: None,
+            created: Vec::new(),
+        })
     }
+}
+
+/// The ops and label of `SetTransform` on the transformable node `ids[0]`:
+/// its box turned about its center to `rotation` degrees, resized from its top
+/// left corner to `size` (an axis without extent keeps it), then moved so
+/// that the corner is at the page point `position`. Shared with the layout
+/// parameters of the properties panel (SPEC-EDT-006 FR-12).
+pub(super) fn set_transform(
+    doc: &chromavel_core::Document,
+    text: &dyn chromavel_core::TextExtents,
+    ids: &[NodeId],
+    position: Option<Point>,
+    size: Option<Size>,
+    rotation: Option<f64>,
+) -> (Vec<chromavel_core::Op>, &'static str) {
+    let Some(mut bounds) = ids
+        .first()
+        .and_then(|&id| transform::node_box(doc, id, text))
+    else {
+        return (Vec::new(), LABELS[MOVE]);
+    };
+    let mut gesture = Affine::IDENTITY;
+    let mut label = LABELS[MOVE];
+    if let Some(degrees) = rotation {
+        let turn = Affine::rotate_about(degrees.to_radians() - bounds.rotation(), bounds.center());
+        bounds.frame = turn * bounds.frame;
+        gesture = turn * gesture;
+        label = LABELS[ROTATE];
+    }
+    if let Some(size) = size {
+        gesture = transform::scale_about(
+            &bounds,
+            Point::ORIGIN,
+            factor(size.width, bounds.size.width),
+            factor(size.height, bounds.size.height),
+        ) * gesture;
+        if rotation.is_none() {
+            label = LABELS[RESIZE];
+        }
+    }
+    if let Some(point) = position {
+        // Resizing keeps the top left corner, so the box starts there.
+        let corner = bounds.at(Point::ORIGIN);
+        gesture = Affine::translate(point - corner) * gesture;
+    }
+    let plan = Plan::new(doc, ids, text);
+    (plan.ops(transform::snap(gesture)), label)
 }
 
 #[cfg(test)]

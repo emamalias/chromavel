@@ -3,6 +3,7 @@
 // empty selection, and changes within the delay announced once with the final state; the
 // announcements after keyboard transforms (section 8) and the readout's text (FR-31).
 import type { NodeId, SelectionState } from "@chromavel/engine-client";
+import { emptySelection } from "@chromavel/engine-client";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 
@@ -44,12 +45,15 @@ test("t11 changes within the delay are announced once, with the final state", ()
   vi.useFakeTimers();
   const store = createStore<{ revision: number; state: SelectionState }>(() => ({
     revision: 0,
-    state: { ids: [], bounds: null },
+    state: { ...emptySelection([]), bounds: null },
   }));
   const region = document.createElement("div");
   const stop = connectAnnouncer(region, store, nameOf);
   const select = (ids: NodeId[]) => {
-    store.setState({ revision: store.getState().revision + 1, state: { ids, bounds: null } });
+    store.setState({
+      revision: store.getState().revision + 1,
+      state: { ...emptySelection(ids), bounds: null },
+    });
   };
   select(["a"]);
   select(["a", "b"]);
@@ -75,7 +79,7 @@ test("keyboard transforms are announced: the new position after nudges, or the c
   vi.useFakeTimers();
   const store = createStore<{ revision: number; state: SelectionState }>(() => ({
     revision: 0,
-    state: { ids: ["a"], bounds: { x: 10, y: 20, width: 5, height: 5 } },
+    state: { ...emptySelection(["a"]), bounds: { x: 10, y: 20, width: 5, height: 5 } },
   }));
   const ui = createUiStore();
   const region = document.createElement("div");
@@ -86,7 +90,7 @@ test("keyboard transforms are announced: the new position after nudges, or the c
   ui.getState().announce("moved");
   store.setState({
     revision: 1,
-    state: { ids: ["a"], bounds: { x: 13.25, y: 20, width: 5, height: 5 } },
+    state: { ...emptySelection(["a"]), bounds: { x: 13.25, y: 20, width: 5, height: 5 } },
   });
   vi.advanceTimersByTime(ANNOUNCE_DELAY);
   expect(region.textContent).toBe("Moved to 13.3, 20");
@@ -101,7 +105,7 @@ test("keyboard transforms are announced: the new position after nudges, or the c
     );
   expect(action("rotateClockwise")).toBe("Rotated 90° clockwise");
   expect(
-    actionMessage({ kind: "moved", count: 1, serial: 1 }, { ids: [], bounds: null }),
+    actionMessage({ kind: "moved", count: 1, serial: 1 }, { ...emptySelection([]), bounds: null }),
   ).toBeNull();
   // SPEC-EDT-005 FR-33: layer actions, with the count where it is not one.
   expect(action("duplicated", 2)).toBe("Duplicated 2 layers");

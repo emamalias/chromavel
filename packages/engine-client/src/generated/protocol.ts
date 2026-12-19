@@ -271,6 +271,25 @@ export type Command =
       rotation?: number;
     }
   | {
+      type: "SetParam";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The parameter's ID.
+       */
+      param: string;
+      /**
+       * Its new value.
+       */
+      value: ParamValue;
+      /**
+       * The active client interaction whose preview this replaces.
+       */
+      interaction?: number;
+    }
+  | {
       type: "Select";
       /**
        * The nodes; each must exist.
@@ -500,6 +519,7 @@ export type Query =
   | { type: "GetMemoryStats" }
   | { type: "SerializeDocument" }
   | { type: "ListFonts" }
+  | { type: "GetParamSchemas" }
   | { type: "DebugPanic" };
 
 /**
@@ -680,6 +700,13 @@ export type QueryResult =
        * The families.
        */
       families: Array<FontFamily>;
+    }
+  | {
+      type: "ParamSchemas";
+      /**
+       * The schemas, in registration order.
+       */
+      schemas: Array<ParamSchema>;
     };
 
 /**
@@ -1259,8 +1286,8 @@ export type LayerRow = {
 export type NodeKindTag = "artboard" | "group" | "shape" | "image" | "text" | "unknown";
 
 /**
- * The selection as the UI sees it. `common`, `mixed` and `schemas` arrive
- * with the properties panel (M3.8).
+ * The selection as the UI sees it, with the values of its parameters for
+ * the properties panel (SPEC-EDT-006 FR-7, FR-8, FR-15).
  */
 export type SelectionState = {
   /**
@@ -1272,7 +1299,122 @@ export type SelectionState = {
    * pages, or without extent.
    */
   bounds: Rect | null;
+  /**
+   * IDs of the parameter sets that apply to every selected node, in
+   * registration order.
+   */
+  schemas: Array<string>;
+  /**
+   * Parameter ID → the value every selected node that has one shares.
+   */
+  common: { [key in string]: ParamValue };
+  /**
+   * Parameters whose values differ, in ID order.
+   */
+  mixed: Array<string>;
+  /**
+   * Parameter ID → its choices for this selection.
+   */
+  choices: { [key in string]: Array<ParamValue> };
+  /**
+   * Parameter ID → a note shown with its control.
+   */
+  notes: { [key in string]: Label };
 };
+
+/**
+ * The schema of one parameter set: a section of the properties panel.
+ */
+export type ParamSchema = {
+  /**
+   * The set's ID, namespaced: `chromavel.props.stroke`.
+   */
+  id: string;
+  /**
+   * Its parameters, in display order.
+   */
+  params: Array<ParamSpec>;
+  /**
+   * The toggle drawn in the section's heading (FR-16), by parameter ID.
+   */
+  switch?: string;
+};
+
+/**
+ * One parameter of a [`ParamSchema`].
+ */
+export type ParamSpec = {
+  /**
+   * The parameter's ID, namespaced: `chromavel.props.stroke.width`.
+   */
+  id: string;
+  /**
+   * What kind of value it takes, with its limits.
+   */
+  kind: ParamKind;
+  /**
+   * Whether its control takes the whole row instead of half of it.
+   */
+  wide: boolean;
+};
+
+/**
+ * The kind of a parameter's value, which picks its control (FR-16).
+ */
+export type ParamKind =
+  | {
+      type: "number";
+      /**
+       * Smallest value.
+       */
+      min: number;
+      /**
+       * Largest value.
+       */
+      max: number;
+      /**
+       * One step of the arrow keys and of scrubbing.
+       */
+      step: number;
+      /**
+       * Decimals kept.
+       */
+      precision: number;
+      /**
+       * How the value is shown.
+       */
+      unit: ParamUnit;
+      /**
+       * Whether a slider is shown beside the field.
+       */
+      slider: boolean;
+    }
+  | { type: "toggle" }
+  | {
+      type: "color";
+      /**
+       * Whether it may be transparent.
+       */
+      alpha: boolean;
+    }
+  | {
+      type: "choice";
+      /**
+       * The values offered.
+       */
+      choices: Array<ParamValue>;
+    };
+
+/**
+ * How a number is shown.
+ */
+export type ParamUnit = "none" | "length" | "degrees" | "percent";
+
+/**
+ * A parameter's value: a JSON number, boolean, string, or four numbers (sRGB
+ * and straight alpha, `0 – 1`).
+ */
+export type ParamValue = number | boolean | string | [number, number, number, number];
 
 /**
  * An axis-aligned rectangle.

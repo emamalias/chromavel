@@ -42,6 +42,8 @@ pub enum CommandKind {
     Flip,
     /// `SetTransform`.
     SetTransform,
+    /// `SetParam` without `interaction` (SPEC-EDT-006).
+    SetParam,
 }
 
 impl CommandKind {
@@ -63,6 +65,7 @@ impl CommandKind {
             Command::RotateBy { .. } => Some(Self::RotateBy),
             Command::Flip { .. } => Some(Self::Flip),
             Command::SetTransform { .. } => Some(Self::SetTransform),
+            Command::SetParam { .. } => Some(Self::SetParam),
             _ => None,
         }
     }
@@ -78,6 +81,8 @@ pub struct ResolveContext<'a> {
     pub ids: &'a mut dyn IdGenerator,
     /// The laid-out size of text nodes, for their boxes (SPEC-EDT-002).
     pub text: &'a dyn TextExtents,
+    /// The parameter sets (SPEC-EDT-006).
+    pub params: &'a super::params::ParamRegistry,
 }
 
 /// What a command does: the ops of its transaction and what follows from it.

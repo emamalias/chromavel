@@ -528,7 +528,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0065; T-
 - [x] 13. `file.openFile` on both screens with the picker and the file input, import messages (T-11's messages in the interface); the File menu's order (T-14). Steps 12 – 13 done in [T-0235](../../tasks/backlog.md), with `project-files.spec.ts` begun (T-26 without the command-line tool, T-27's file that is not a project); dropping files on the home screen comes with step 14.
 - [x] 14. The home screen: the list, cards, relative times, loading and empty states, refresh from other tabs, dropped files (T-15).
 - [x] 15. The card menu: rename, duplicate, download, delete; the refusals for locked projects; the persistence request, the notes of FR-11 and FR-46 and the storage in use; collecting unused assets when idle (T-15). Steps 14 – 15 done in [T-0236](../../tasks/backlog.md); the home screen's end-to-end tests come with step 19.
-- [ ] 16. The new-design dialog with `size-presets.json`, the custom size and "From image…" (T-16).
+- [x] 16. The new-design dialog with `size-presets.json`, the custom size and "From image…" (T-16).
 - [ ] 17. Engine notices as toasts, the canvas message, the missing counts (T-18; T-0176; lifts KL-27).
 - [ ] 18. The missing-image icon in the image producer, with its golden scene (T-19; T-0206; lifts KL-21).
 - [ ] 19. `apps/web/e2e/projects.spec.ts`, `autosave.spec.ts`, `project-files.spec.ts` and `project-storage.spec.ts` (T-20 – T-30), with the pseudo-locale test extended.

@@ -177,6 +177,12 @@
     gap: var(--space-3);
   }
 
+  .sizeFields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+
   .fieldError {
     margin: 0;
     font-size: var(--font-size-s);

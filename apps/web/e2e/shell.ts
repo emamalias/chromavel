@@ -22,7 +22,7 @@ export async function expectNoAxeViolations(page: Page, label: string, skip: str
 }
 
 /**
- * Stores a new design from the start screen's "New design" and waits until the editor has
+ * Stores a new design from the start screen's "New design", at the dialog's default size, and waits until the editor has
  * opened it (SPEC-EDT-009 step 7); resolves with the editor's URL. `search` is kept, as
  * the start screen applies it (a locale, for example).
  */
@@ -30,6 +30,8 @@ export async function newDesign(page: Page, search = ""): Promise<string> {
   await page.goto(`/${search}`);
   // The start screen's one button, whatever the locale.
   await page.getByRole("main").getByRole("button").first().click();
+  // The dialog's default size, the "Presentation" preset (SPEC-EDT-009 FR-63).
+  await page.getByRole("dialog").locator('button[type="submit"]').click();
   await expect(page).toHaveURL(/\/edit\/[0-9a-f-]{36}(\?.*)?$/);
   await expect(page.getByTestId("save-status")).not.toBeEmpty();
   return page.url();

@@ -48,9 +48,10 @@ import type { UiState } from "../stores/ui";
 import { CanvasHost } from "./CanvasHost";
 import { DesignTitle } from "./DesignTitle";
 import styles from "./Editor.module.css";
+import { takeImage } from "./new-design";
 import { Panel } from "./Panel";
 import { type LayoutMetrics, measureLayout, panelLayout, sameMetrics } from "./panel-layout";
-import { BUSY_DELAY_MS } from "./place-images";
+import { BUSY_DELAY_MS, placeOnArtboard } from "./place-images";
 import {
   acquireSession,
   currentSession,
@@ -202,6 +203,13 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
   const resizable = metrics !== null && layout.docked;
   const canvasHost = useRef<HTMLElement>(null);
   const focusCanvas = () => canvasHost.current?.focus();
+  // The image of "From image…", once the new project is open (SPEC-EDT-009 FR-67).
+  const opened = info !== null && session !== null;
+  useEffect(() => {
+    if (!opened || client === null) return;
+    const image = takeImage(session.id);
+    if (image !== null) void placeOnArtboard(client, ui, image);
+  }, [opened, client, session, ui]);
   // The title's field does not outlive the editor.
   useEffect(
     () => () => {

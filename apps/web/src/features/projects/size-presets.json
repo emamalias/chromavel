@@ -1,0 +1,16 @@
+{
+  "default": "presentation",
+  "categories": ["social", "screen", "print"],
+  "presets": [
+    { "id": "square-post", "category": "social", "width": 1080, "height": 1080 },
+    { "id": "portrait-post", "category": "social", "width": 1080, "height": 1350 },
+    { "id": "story", "category": "social", "width": 1080, "height": 1920 },
+    { "id": "wide-post", "category": "social", "width": 1200, "height": 630 },
+    { "id": "presentation", "category": "screen", "width": 1920, "height": 1080 },
+    { "id": "video-thumbnail", "category": "screen", "width": 1280, "height": 720 },
+    { "id": "a4", "category": "print", "width": 2480, "height": 3508 },
+    { "id": "us-letter", "category": "print", "width": 2550, "height": 3300 },
+    { "id": "poster", "category": "print", "width": 5400, "height": 7200 },
+    { "id": "business-card", "category": "print", "width": 1050, "height": 600 }
+  ]
+}

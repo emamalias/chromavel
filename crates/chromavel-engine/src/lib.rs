@@ -11,6 +11,7 @@
 #![warn(missing_docs)]
 
 pub mod assets;
+pub mod exporters;
 pub mod host;
 pub mod jobs;
 pub mod protocol;

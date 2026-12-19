@@ -27,7 +27,12 @@ allow = [
     "Zlib",
 ]
 # Exceptions name one crate and one license, with the reason, in a reviewed change.
-exceptions = []
+exceptions = [
+    # `jpeg-encoder` (SPEC-EXP-001 FR-4): "(MIT OR Apache-2.0) AND IJG"; its forward DCT
+    # is derived from the Independent JPEG Group's software. The IJG license is permissive
+    # and asks for an acknowledgement in the documentation, which README.md gives.
+    { allow = ["IJG"], crate = "jpeg-encoder" },
+]
 unused-allowed-license = "allow"
 
 [bans]

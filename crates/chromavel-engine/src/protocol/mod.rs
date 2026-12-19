@@ -13,6 +13,7 @@
 //! op format encoding from `chromavel-core` (SPEC-ENG-003 section 5).
 
 mod bridge;
+mod export;
 mod host;
 mod input;
 mod params;
@@ -28,6 +29,7 @@ use chromavel_core::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use bridge::Bridge;
+pub use export::{ExportRequest, ExportTarget, ExporterInfo};
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
 pub use input::{
     Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, TextInputState, TextUnit,
@@ -888,6 +890,18 @@ pub enum Query {
         #[cfg_attr(test, ts(optional))]
         canvas: Option<[f64; 2]>,
     },
+    /// Every registered exporter in registration order (SPEC-EXP-001
+    /// FR-17); answered with [`QueryResult::Exporters`]. Allowed without a
+    /// document.
+    ListExporters,
+    /// The output size, validity, largest scale and a rough file size of an
+    /// export request, without rendering (SPEC-EXP-001 FR-18); answered with
+    /// [`QueryResult::ExportEstimate`]. An invalid request is not an error:
+    /// the failure is the answer's `error`.
+    EstimateExport {
+        /// The request.
+        request: ExportRequest,
+    },
     /// Test hook: panics on purpose. Exists only with the `test-hooks` feature and
     /// is honoured only when [`SessionConfig::debug`] is set.
     #[cfg(feature = "test-hooks")]
@@ -1091,6 +1105,29 @@ pub enum QueryResult {
     ParamSchemas {
         /// The schemas, in registration order.
         schemas: Vec<ParamSchema>,
+    },
+    /// Answer to [`Query::ListExporters`] (SPEC-EXP-001 FR-17).
+    Exporters {
+        /// The exporters, in registration order.
+        exporters: Vec<ExporterInfo>,
+    },
+    /// Answer to [`Query::EstimateExport`] (SPEC-EXP-001 FR-18).
+    ExportEstimate {
+        /// The output's size in pixels (FR-2); `null` without a valid target
+        /// or scale.
+        size: Option<[u32; 2]>,
+        /// A rough size of the file in bytes; `null` when the request is
+        /// invalid.
+        #[cfg_attr(test, ts(type = "number | null"))]
+        bytes: Option<u64>,
+        /// The largest scale, to two decimals rounded down, at which the
+        /// artboard stays within the limits and FR-1; `null` without a valid
+        /// target or when no scale fits.
+        max_scale: Option<f64>,
+        /// What `Export` would fail with at once.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        error: Option<EngineError>,
     },
     /// Answer to [`Query::SerializeSelection`] (SPEC-EDT-008 FR-1 – FR-5).
     Fragment {
@@ -1302,6 +1339,31 @@ pub mod codes {
     pub const ENGINE_PANIC: &str = "engine.panic";
     /// The command needs a document and none is open.
     pub const NO_DOCUMENT: &str = "session.no_document";
+    /// The export's target is not an artboard of the document (SPEC-EXP-001).
+    pub const EXPORT_TARGET_NOT_FOUND: &str = "export.target_not_found";
+    /// The output exceeds the export limits (SPEC-EXP-001 FR-15); params
+    /// `width`, `height`, `maxSide`, `maxPixels` and `maxScale`.
+    pub const EXPORT_TOO_LARGE: &str = "export.too_large";
+    /// An option or the scale fails the exporter's schema (SPEC-EXP-001
+    /// FR-16); param `option`.
+    pub const EXPORT_INVALID_OPTIONS: &str = "export.invalid_options";
+    /// No exporter of that ID is registered.
+    pub const EXPORT_UNKNOWN_FORMAT: &str = "export.unknown_format";
+    /// An export task is already running (SPEC-EXP-001 FR-19).
+    pub const EXPORT_BUSY: &str = "export.busy";
+    /// The export was cancelled (SPEC-EXP-001 FR-9); never shown as an error.
+    pub const EXPORT_CANCELLED: &str = "export.cancelled";
+    /// The GPU device was lost during the export (SPEC-EXP-001 FR-24).
+    pub const EXPORT_DEVICE_LOST: &str = "export.device_lost";
+    /// The encoder or its worker failed.
+    pub const EXPORT_ENCODE_FAILED: &str = "export.encode_failed";
+    /// The output's buffer or the encoder's could not be reserved.
+    pub const EXPORT_OUT_OF_MEMORY: &str = "export.out_of_memory";
+    /// Images exported as placeholders (SPEC-EXP-001 FR-21); param `count`.
+    pub const EXPORT_MISSING_ASSETS: &str = "export.missing_assets";
+    /// Texts exported with a substitute font (SPEC-EXP-001 FR-21); param
+    /// `count`.
+    pub const EXPORT_MISSING_FONTS: &str = "export.missing_fonts";
     /// The command defaults to the selection, which is empty.
     pub const NOTHING_SELECTED: &str = "session.nothing_selected";
     /// An interaction command names an interaction that is not active.

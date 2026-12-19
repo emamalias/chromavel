@@ -32,6 +32,7 @@ use super::{
     ReadoutKind, TextInputState, TextUnit, ToolState, ViewportState, WheelUnit, ZoomDirection,
 };
 use super::{DocumentSummary, NewDocumentParams, RewriteParams};
+use super::{ExportRequest, ExportTarget, ExporterInfo};
 use super::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 
 #[cfg(feature = "test-hooks")]
@@ -99,6 +100,10 @@ fn generate() -> String {
     declare::<DistributeAxis>(&mut out, &cfg);
     declare::<PasteContent>(&mut out, &cfg);
     declare::<PastePlacement>(&mut out, &cfg);
+    // Export (SPEC-EXP-001).
+    declare::<ExportTarget>(&mut out, &cfg);
+    declare::<ExportRequest>(&mut out, &cfg);
+    declare::<ExporterInfo>(&mut out, &cfg);
     // The project job functions (SPEC-EDT-009).
     declare::<NewDocumentParams>(&mut out, &cfg);
     declare::<RewriteParams>(&mut out, &cfg);

@@ -9,6 +9,11 @@ license.workspace = true
 [dependencies]
 chromavel-core = { path = "../chromavel-core", version = "0.1.0" }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+# Baseline JPEG with selectable chroma subsampling (SPEC-EXP-001 FR-4), which the
+# `image` crate's encoder does not offer; pure Rust, no dependencies.
+jpeg-encoder = { version = "0.7.1", default-features = false, features = ["std"] }
+# PNG encoding with the `sRGB` chunk and compression levels (SPEC-EXP-001 FR-8, FR-26).
+png = { version = "0.18.1", default-features = false }
 sha2 = { version = "0.11.1", default-features = false }
 thiserror = "2.0.21"
 

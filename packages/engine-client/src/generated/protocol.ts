@@ -564,6 +564,14 @@ export type Query =
        */
       canvas?: [number, number];
     }
+  | { type: "ListExporters" }
+  | {
+      type: "EstimateExport";
+      /**
+       * The request.
+       */
+      request: ExportRequest;
+    }
   | { type: "DebugPanic" };
 
 /**
@@ -751,6 +759,36 @@ export type QueryResult =
        * The schemas, in registration order.
        */
       schemas: Array<ParamSchema>;
+    }
+  | {
+      type: "Exporters";
+      /**
+       * The exporters, in registration order.
+       */
+      exporters: Array<ExporterInfo>;
+    }
+  | {
+      type: "ExportEstimate";
+      /**
+       * The output's size in pixels (FR-2); `null` without a valid target
+       * or scale.
+       */
+      size: [number, number] | null;
+      /**
+       * A rough size of the file in bytes; `null` when the request is
+       * invalid.
+       */
+      bytes: number | null;
+      /**
+       * The largest scale, to two decimals rounded down, at which the
+       * artboard stays within the limits and FR-1; `null` without a valid
+       * target or when no scale fits.
+       */
+      max_scale: number | null;
+      /**
+       * What `Export` would fail with at once.
+       */
+      error?: EngineError;
     }
   | {
       type: "Fragment";
@@ -1098,6 +1136,69 @@ export type PastePlacement =
        */
       canvas: [number, number];
     };
+
+/**
+ * What an export draws; one artboard in this milestone (FR-1).
+ */
+export type ExportTarget = {
+  type: "Artboard";
+  /**
+   * The artboard.
+   */
+  id: NodeId;
+};
+
+/**
+ * An export request (SPEC-EXP-001 section 6).
+ */
+export type ExportRequest = {
+  /**
+   * What to draw.
+   */
+  target: ExportTarget;
+  /**
+   * Output pixels per document unit, 0.5 – 4 (FR-1).
+   */
+  scale: number;
+  /**
+   * An exporter's ID, such as `chromavel.export.png`.
+   */
+  format: string;
+  /**
+   * Option values by parameter ID; the defaults for the rest (FR-16).
+   */
+  options?: { [key in string]: ParamValue };
+};
+
+/**
+ * One registered exporter, as `ListExporters` gives it (FR-17).
+ */
+export type ExporterInfo = {
+  /**
+   * Its ID, such as `chromavel.export.png`.
+   */
+  id: string;
+  /**
+   * The media type of its files, such as `image/png`.
+   */
+  mediaType: string;
+  /**
+   * The extension of its files without the dot, such as `png`.
+   */
+  extension: string;
+  /**
+   * Its options; the schema's ID is the exporter's.
+   */
+  schema: ParamSchema;
+  /**
+   * A value for every option.
+   */
+  defaults: { [key in string]: ParamValue };
+  /**
+   * Whether its files can hold transparency.
+   */
+  alpha: boolean;
+};
 
 /**
  * What `newDocument` makes: the document `NewDocument` would create.

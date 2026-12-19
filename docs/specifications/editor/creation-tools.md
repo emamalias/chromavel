@@ -7,7 +7,7 @@
 | **Features** | VG-01, AS-01; the creation side of LY-01 – LY-03 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`session::creation`, the creation tools in `session::tools`, `ImportImage` placement), `apps/web/src/editor` (tool rail, drop and paste in the canvas host, image picker, messages) |
-| **Last updated** | 2026-12-18 |
+| **Last updated** | 2026-12-19 |
 
 ## 1. Feature overview
 
@@ -54,7 +54,7 @@ Positions are canvas CSS pixels unless stated otherwise; sizes of nodes are page
 | FR-13 | **Drag.** A drag with a shape tool other than the line must draw the box between the press and the pointer, in page space, axis-aligned on the page. `Shift` makes it a square of the larger side, in the direction of the pointer; `Alt` makes the press the box's center; both combine, and both can change during the drag. Each side is at least 1 page unit. |
 | FR-14 | **Click.** A click (press and release within the drag threshold) with a shape tool other than the line must create the shape at its default size, 100 × 100 page units, centered at the click. |
 | FR-15 | **Line.** A drag with the line tool must draw a line from the press to the pointer (`Alt`: from the point opposite the pointer through the press, which becomes the line's center). `Shift` snaps the angle to 45° steps. The line's geometry is the SPEC-VEC-001 line (width = length, height 0), its local transform a rotation by the drawn angle; its length is at least 1 page unit. A click creates a horizontal line 100 units long centered at the click. |
-| FR-16 | **Defaults.** New shapes must have: rectangle, no corner radii; polygon, 3 sides; star, 5 points with an inner ratio of 0.382; rectangle, ellipse, polygon and star, a solid `#D9D9D9` fill and no stroke; line, no fill and a solid `#000000` stroke 1 unit wide with butt caps and miter joins. Their base names are "Rectangle", "Ellipse", "Line", "Polygon" and "Star", numbered as `InsertNode` numbers them (SPEC-ENG-003 FR-13). |
+| FR-16 | **Defaults.** New shapes must have: rectangle, no corner radii; polygon, 3 sides; star, 5 points with an inner ratio of 0.382; rectangle, ellipse, polygon and star, a solid `#D9D9D9` fill and no stroke; line, no fill and a solid `#000000` stroke 1 unit wide with butt caps and miter joins. Their base names are "Rectangle", "Ellipse", "Line", "Polygon" and "Star", numbered as `InsertNode` numbers them (SPEC-ENG-003 FR-13). From M3.8, a tool whose style was last set in the properties panel uses that fill, stroke and geometry parameters instead ([SPEC-EDT-006](properties-panel.md) FR-33 – FR-35). |
 
 ### Text
 
@@ -62,7 +62,7 @@ Positions are canvas CSS pixels unless stated otherwise; sizes of nodes are page
 | --- | --- |
 | FR-17 | **Click.** A click with the text tool must create an auto-width text node whose box's top left corner is at the click. |
 | FR-18 | **Drag.** A drag with the text tool must create a fixed-width text node whose width is the drag's horizontal extent (at least 1 unit) and whose box's top left corner is the top left corner of the dragged rectangle; its height follows its content. `Shift` and `Alt` have no effect. |
-| FR-19 | **Defaults.** A new text node must be empty, in the bundled default family (Inter), regular, 32 units, black, start-aligned; its base name is "Text". Editing starts at once and an empty node is removed when it ends ([SPEC-TYP-002](../typography/text-editing.md) FR-6, FR-10). |
+| FR-19 | **Defaults.** A new text node must be empty, in the bundled default family (Inter), regular, 32 units, black, start-aligned; its base name is "Text". From M3.8, a text style and alignment last set in the properties panel replace these (SPEC-EDT-006 FR-33 – FR-35). Editing starts at once and an empty node is removed when it ends ([SPEC-TYP-002](../typography/text-editing.md) FR-6, FR-10). |
 
 ### Images
 
@@ -229,7 +229,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-
 
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
-| 1 | Default styles from the last-used style per tool (M3.5 technical considerations)? | M3.5 | Resolved 2026-12-17 (maintainer's standing instruction, 2026-12-16): deferred to the properties panel (M3.8), the first place a user can change a style; until then fixed defaults (FR-16, FR-19). Backlog T-0205 |
+| 1 | Default styles from the last-used style per tool (M3.5 technical considerations)? | M3.5 | Resolved 2026-12-17 (maintainer's standing instruction, 2026-12-16): deferred to the properties panel (M3.8), the first place a user can change a style; until then fixed defaults (FR-16, FR-19). Backlog T-0205. Specified 2026-12-19 in [SPEC-EDT-006](properties-panel.md) FR-33 – FR-35 |
 | 2 | Is a click's default-size node centered at the click or placed with its top left corner there? | Step 2 | Resolved 2026-12-17 (maintainer's standing instruction, 2026-12-16): centered (FR-14), which makes the keyboard placement of FR-8 the same rule; text is the exception (FR-17), since a caret goes where one clicks |
 | 3 | How is the tool lock reached? | Step 6 | Resolved 2026-12-17 (maintainer's standing instruction, 2026-12-16): a "Keep tool active" toggle on the rail, reachable by keyboard in the rail's toolbar; no double-click gesture, which keyboard users could not perform |
 | 4 | Does the editor offer to downscale images over the working limit (J1)? | Step 7 | Resolved 2026-12-17 (maintainer's standing instruction, 2026-12-16): it downscales automatically, as SPEC-AST-001 does, and says so (FR-24); the original bytes are kept in the store |
@@ -246,3 +246,4 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0061; T-
 | 2026-12-17 | Step 6 done (T-0203): the rail's creation tools with icons, names and the shortcuts `R`, `O`, `L`, `Y`, `Shift`+`Y` and `T`; the "Keep tool active" toggle after the tools; the rail scrolls in a short window; the `length` readout. T-11 in `ToolRail.test.tsx` and `selection-announcer.test.ts`, T-12 and T-14 in `e2e/creation.spec.ts` |
 | 2026-12-18 | Steps 7 and 8 done (T-0204): "Place image…" in the File menu (`Mod`+`Shift`+`K`) and the rail's "Image" item; drop with the 24 CSS px cascade, counted per file submitted, so a failing file keeps its place; paste of image files outside text fields; a toast per failed file and per downscaled image; "Placing images…" in the status bar after 300 ms. T-11 in `place-images.test.ts` and `ToolRail.test.tsx`, T-13 in `e2e/creation.spec.ts` in Chromium and Firefox (paste in Chromium only: the other browsers do not give a script-made clipboard's files to the page; not in WebKit, whose test sessions have no OPFS, KL-22). Acceptance criteria verified: one undo step (T-4, T-12), selection and return to select (T-5, T-12, T-14), drop position inside the artboard (T-13), shortcuts and `Enter` (T-14), messages (T-11, T-13), drawing time 0.09 ms per move (T-10) and a 9,000 × 2,000 PNG placed with the busy indicator shown while the editor kept rendering (T-13). Status Implemented |
 | 2026-12-18 | FR-19 changed by SPEC-TYP-002 (T-0208): a new text node is empty and edited at once; T-7 expects the empty content, editing after placement, and the creation recorded with the first edit; KL-29 lifted |
+| 2026-12-19 | FR-16 and FR-19 amended by SPEC-EDT-006 (T-0211): from M3.8 a creation tool uses the style last set for it in the properties panel, kept in the session (its FR-33 – FR-35); open question 1 points there. Built by T-0205 |

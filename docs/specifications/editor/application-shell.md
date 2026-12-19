@@ -15,7 +15,7 @@ The frame of the application, with no editing features: the routes, the start sc
 
 Out of scope, and where it is handled:
 
-- Panel content (layers, properties): M3.7, M3.8. Panel resizing and remembered panel layout: M3.8 ([T-0105](../../tasks/backlog.md)).
+- Panel content (layers, properties): M3.7, M3.8. Panel resizing and remembered panel layout: M3.8, specified in [SPEC-EDT-006](properties-panel.md) FR-36 – FR-40 ([T-0105](../../tasks/backlog.md)), which also moves the open state of the panels (FR-9) into the remembered preferences.
 - Drawing on the canvas, transferring it to the engine, and canvas input: M2.4 and M3.1 ([SPEC-EDT-001](viewport-navigation.md)).
 - Stored projects, the project list and the new-design dialog with size presets: M3.11.
 - Shortcut customization, context menus and the command palette: M3.10 (SPEC-EDT-008, planned), v0.3 for customization.
@@ -356,3 +356,4 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 | 2026-12-17 | Visual redesign in the arrangement of common design editors (maintainer, 2026-12-17; T-0190): plum header with the mark, category rail with icon-over-caption items, the Layers toggle moved from the menu bar to the rail (FR-8, FR-10), Properties as a card on the canvas ground, slim bottom bar; new palette and tokens (`--color-chrome`, the mark colors, `--font-size-xs`, `--font-weight-medium`, `--shadow-floating`, `[data-scheme="dark"]` for regions drawn dark in either theme). The visual system is recorded in `apps/web/DESIGN.md` |
 | 2026-12-17 | FR-5 loses `/dev/render-spike`: the M1.4 rendering spike is removed (T-0177, TD-35), as is `/dev/compositor`, whose golden scenes now run through the editor's session. |
 | 2026-12-19 | Section 1: panel resizing and the remembered panel layout (T-0105) move from M3.7 and M3.8 to M3.8 alone ([SPEC-EDT-005](layers-panel.md) open question 6) |
+| 2026-12-19 | Section 1: panel resizing and the remembered layout are specified in SPEC-EDT-006 FR-36 – FR-40 (T-0211): resize handles on the docked panels, widths and open panels kept in a `localStorage` preferences store beside the theme (open question 2's exception extended), a "Reset panel sizes" command in the View menu. Built by T-0105 |

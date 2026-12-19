@@ -157,9 +157,9 @@ flowchart LR
 - **Objective:** users can inspect and edit properties of the selection numerically.
 - **Scope:** sections shown according to selection: position, size, rotation; opacity; fill and stroke (solid color, stroke width); corner radius; text (family from bundled set, size, weight, italic, color, alignment); mixed-value display for multi-selection; number fields with keyboard stepping, scrubbing and simple arithmetic; color input with hex and sliders, recent colors; schema-driven section generation for registered parameter sets. Out of scope: gradients (M5.1), eyedropper (M8.7), document swatches (M9.6).
 - **Features:** LY-08, LY-09, VG-07, TY-05.
-- **Technical considerations:** write SPEC-EDT-006 first; controls use the draft-and-interaction pattern from [frontend-architecture.md](../architecture/frontend-architecture.md#state); values displayed are always the engine's; position is shown relative to the containing artboard.
+- **Technical considerations:** follow [SPEC-EDT-006](../specifications/editor/properties-panel.md); controls use the draft-and-interaction pattern from [frontend-architecture.md](../architecture/frontend-architecture.md#state); values displayed are always the engine's; position is shown relative to the containing artboard; sections are generated from parameter-set schemas registered in the engine, and an edit is the `SetParam` command, which resolves to `SetProps` ops; panel resizing with the remembered layout (T-0105) and the last-used style per creation tool (T-0205) are part of this milestone.
 - **Dependencies:** M3.3.
-- **Deliverables:** properties feature; number field and color field components in `packages/ui`; `SetProps` usage with interaction coalescing.
+- **Deliverables:** properties feature; number field and color field components in `packages/ui`; the parameter-set registry with `SetParam` (`SetProps` ops with interaction coalescing); panel resize handles and the preferences store.
 - **Testing:** component tests for mixed values, arithmetic input and invalid input; end-to-end test that scrubbing yields one undo step; accessibility checks.
 - **Performance:** [NFR-04](../product/non-functional-requirements.md#interaction); during a canvas drag the panel updates at a throttled rate without affecting frame rate.
 - **Acceptance criteria:**

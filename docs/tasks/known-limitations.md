@@ -46,6 +46,10 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-30 | Caret movement and selection in right-to-left and complex scripts are not verified | v0.1 | v0.3 (M5.5) |
 | KL-31 | While you edit a text, the caret does not follow edits other people make to it | v0.1 | M9.1 |
 | KL-32 | The layers panel does not remember which groups and artboards were expanded when a project is reopened | v0.1 | M3.11 or later |
+| KL-33 | The properties panel sets all four corner radii of a rectangle together | v0.1 | Not scheduled; considered with M5.1 |
+| KL-34 | Turning a fill or stroke off forgets its color and width | v0.1 | Considered with M5.1 |
+| KL-35 | Fields that show "Mixed" cannot be stepped or scrubbed, only typed into | v0.1 | Not scheduled |
+| KL-36 | The style last used for a creation tool is forgotten when the page reloads | v0.1 | M3.11 or later |
 
 ## Details
 
@@ -316,6 +320,46 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **Why.** Which rows are expanded is interface state, not part of the document ([SPEC-EDT-005](../specifications/editor/layers-panel.md) FR-4): the project file holds the design only, and projects are not stored between sessions until M3.11.
 
 **What to do.** Nothing; selecting an element on the canvas opens the groups around it in the panel.
+
+**Planned.** Considered with project storage (M3.11, SPEC-EDT-009), which decides where per-project interface state is kept.
+
+### KL-33 — The properties panel sets all four corner radii together
+
+**What you experience.** A rectangle has one "Corner radius" field. A rectangle whose corners differ (from a file made elsewhere) shows "Mixed", and typing a value rounds all four corners alike.
+
+**Why.** The model stores four radii, but the panel of the MVP offers one control per parameter ([SPEC-EDT-006](../specifications/editor/properties-panel.md) open question 5).
+
+**What to do.** Nothing in the editor; differing corners in a loaded file are kept until you type a radius.
+
+**Planned.** Not scheduled; considered with the stroke options of M5.1, which revisits the shape sections of the panel.
+
+### KL-34 — Turning a fill or stroke off forgets its color
+
+**What you experience.** When you switch a shape's fill or stroke off in the properties panel and on again, it comes back with the default color (and, for a stroke, the default width), not the one it had.
+
+**Why.** The document stores a fill or stroke only while it is on ([SPEC-EDT-006](../specifications/editor/properties-panel.md) FR-14); keeping a paint that is not drawn needs a change to the model, which M5.1 makes for several fills and strokes.
+
+**What to do.** Use undo right after switching off, or pick the color again from the recent colors in the picker.
+
+**Planned.** Considered with M5.1, which gives a node several fills and strokes and can keep one that is switched off.
+
+### KL-35 — Mixed values cannot be stepped or scrubbed
+
+**What you experience.** With several elements selected whose values differ, a number field shows "Mixed". You can type a value, which all of them take, but the arrow keys and dragging on the label do nothing, and you cannot make every element "10 wider".
+
+**Why.** Stepping needs a value to start from, and changing each element relative to its own value needs a command the engine does not have ([SPEC-EDT-006](../specifications/editor/properties-panel.md) FR-22, open question 10).
+
+**What to do.** Type the value, or change the elements one at a time. To move or scale several elements together, use the handles, the arrow keys on the canvas or the Arrange commands.
+
+**Planned.** Not scheduled.
+
+### KL-36 — The last-used style is forgotten when the page reloads
+
+**What you experience.** After you style a shape or a text in the properties panel, the next one you draw with the same tool looks the same. After a reload, or in another tab, the tools draw with their original defaults again.
+
+**Why.** The last-used style of each tool is state of the editing session ([SPEC-EDT-006](../specifications/editor/properties-panel.md) FR-35); it is not part of the project file, and projects are not stored between sessions until M3.11.
+
+**What to do.** Style the first element again; later ones follow it.
 
 **Planned.** Considered with project storage (M3.11, SPEC-EDT-009), which decides where per-project interface state is kept.
 

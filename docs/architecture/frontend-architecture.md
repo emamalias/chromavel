@@ -87,7 +87,7 @@ Protocol: [SPEC-ENG-003](../specifications/engine/engine-bridge.md).
 | Document | Engine | Nodes, properties |
 | Engine view models | Zustand stores written only by `EngineClient` | Layer tree, selection properties, history, viewport, tool |
 | UI state | Zustand stores or component state | Open panels, expanded layer groups, dialog state, theme |
-| Persistent preferences | IndexedDB through a small preferences store; the theme override alone in `localStorage`, which is synchronous, so that it applies before first paint ([SPEC-EDT-010](../specifications/editor/application-shell.md)) | Shortcut overrides, panel layout, units; theme |
+| Persistent preferences | IndexedDB through a small preferences store; in `localStorage`, which is synchronous, what must apply before first paint and stays small: the theme override ([SPEC-EDT-010](../specifications/editor/application-shell.md)), and the panel layout with the recent colors ([SPEC-EDT-006](../specifications/editor/properties-panel.md)) | Shortcut overrides, units; theme, panel layout, recent colors |
 | Server state (Phase 6+) | TanStack Query | Project lists, assets, templates, user |
 
 Rules:

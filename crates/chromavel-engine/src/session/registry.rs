@@ -48,6 +48,8 @@ pub enum CommandKind {
     Align,
     /// `Distribute` (SPEC-EDT-007).
     Distribute,
+    /// `SetDocumentName` (SPEC-EDT-009).
+    SetDocumentName,
 }
 
 impl CommandKind {
@@ -72,6 +74,7 @@ impl CommandKind {
             Command::SetParam { .. } => Some(Self::SetParam),
             Command::Align { .. } => Some(Self::Align),
             Command::Distribute { .. } => Some(Self::Distribute),
+            Command::SetDocumentName { .. } => Some(Self::SetDocumentName),
             _ => None,
         }
     }

@@ -203,6 +203,15 @@ impl Document {
         self.id
     }
 
+    /// The same document under another identifier: a copy made outside any
+    /// session, such as a duplicated local project (SPEC-EDT-009 FR-16).
+    /// Not an edit: copies are new documents, so no op exists for it.
+    #[must_use]
+    pub fn with_id(mut self, id: DocumentId) -> Self {
+        self.id = id;
+        self
+    }
+
     /// Current revision; 0 for a new document.
     #[must_use]
     pub fn revision(&self) -> Revision {

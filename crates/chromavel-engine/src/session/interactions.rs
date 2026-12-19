@@ -102,6 +102,7 @@ impl Session {
             interaction, param, ..
         } = active;
         if let Some(tx) = interaction.commit(&mut self.history, self.selection.clone()) {
+            self.mark_committed();
             self.observers.notify(&tx);
             if let Some((ids, param)) = param {
                 self.remember_styles(ids.as_deref(), &param);

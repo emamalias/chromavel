@@ -18,7 +18,7 @@ use crate::protocol::{Command, CommandOutcome, EngineError, NewNode, ReorderTarg
 /// History label codes of the commands, message codes in the UI's catalog
 /// (SPEC-ENG-003 section 7). Exported to TypeScript so that a test can check
 /// that the catalog has each.
-pub const LABELS: [&str; 16] = [
+pub const LABELS: [&str; 17] = [
     "command.insert_node",
     "command.delete_nodes",
     "command.set_props",
@@ -35,6 +35,7 @@ pub const LABELS: [&str; 16] = [
     "command.align",
     "command.distribute",
     "command.paste",
+    "command.set_document_name",
 ];
 
 /// Registers the resolvers of the initial commands.
@@ -44,6 +45,7 @@ pub(crate) fn register_builtin(registry: &mut Registry) {
     registry.register(CommandKind::SetProps, Box::new(SetProps));
     registry.register(CommandKind::Reorder, Box::new(Reorder));
     registry.register(CommandKind::EditText, Box::new(EditText));
+    registry.register(CommandKind::SetDocumentName, Box::new(SetDocumentName));
     registry.register(CommandKind::SetParam, Box::new(super::params::SetParam));
     super::structure::register(registry);
     super::transform_commands::register(registry);
@@ -251,6 +253,57 @@ impl CommandResolver for EditText {
                 insert: insert.clone(),
             }],
             label: Label::new(LABELS[8]),
+            selection: None,
+            created: Vec::new(),
+        })
+    }
+}
+
+/// The longest document name, in characters (SPEC-EDT-009 FR-13).
+pub(crate) const MAX_DOCUMENT_NAME: usize = 200;
+
+/// `name` trimmed, if it is a valid document name (FR-13).
+///
+/// # Errors
+///
+/// `document.invalid_name`.
+pub(crate) fn document_name(name: &str) -> Result<&str, EngineError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > MAX_DOCUMENT_NAME {
+        return Err(EngineError::new(
+            crate::protocol::codes::INVALID_DOCUMENT_NAME,
+            crate::protocol::Severity::Warning,
+        ));
+    }
+    Ok(trimmed)
+}
+
+/// `SetDocumentName`: one `SetDocumentProps` op, or none for the same name.
+struct SetDocumentName;
+
+impl CommandResolver for SetDocumentName {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::SetDocumentName { name } = command else {
+            return Err(wrong_command());
+        };
+        let name = document_name(name)?;
+        let ops = if name == cx.document.name() {
+            Vec::new()
+        } else {
+            vec![Op::SetDocumentProps {
+                patch: chromavel_core::DocumentPatch {
+                    name: Some(name.to_owned()),
+                    ..chromavel_core::DocumentPatch::default()
+                },
+            }]
+        };
+        Ok(Resolution {
+            ops,
+            label: Label::new(LABELS[16]),
             selection: None,
             created: Vec::new(),
         })

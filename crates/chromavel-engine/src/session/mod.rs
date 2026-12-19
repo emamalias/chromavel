@@ -44,11 +44,13 @@ use chromavel_core::{
 
 #[cfg(feature = "test-hooks")]
 pub use capture::Capture;
+pub use files::format_error;
 pub use host::{Host, SequentialHost};
 pub use params::{ParamContext, ParamRead, ParamRegistry, ParamSet};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
 pub use remote::TransactionObserver;
 pub use resolvers::LABELS;
+pub(crate) use resolvers::document_name;
 pub use tools::{HandTool, SelectTool, Tool, ToolContext, ToolInput, ToolView, Trigger};
 
 use self::errors::{no_document, op_error, read_only, unknown};
@@ -97,6 +99,17 @@ pub struct Session {
     pasted: Option<(u128, u32)>,
     /// Fragments copied so far, for their IDs (SPEC-EDT-008 section 6).
     copies: std::cell::Cell<u64>,
+    /// What `DocumentDirty` compares against (SPEC-EDT-009 FR-12).
+    dirty: Dirty,
+}
+
+/// The document's revision at the last `DocumentDirty` or document open,
+/// and whether an interaction was committed since: a commit records the
+/// preview as a step without changing the content's revision.
+#[derive(Debug, Default)]
+struct Dirty {
+    revision: Option<chromavel_core::Revision>,
+    committed: bool,
 }
 
 impl Session {
@@ -138,6 +151,7 @@ impl Session {
             format_version: chromavel_io::FORMAT_VERSION,
             pasted: None,
             copies: std::cell::Cell::new(0),
+            dirty: Dirty::default(),
         }
     }
 
@@ -280,7 +294,32 @@ impl Session {
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
+        self.mark_dirty(reset);
         self.refresh_overlay();
+    }
+
+    /// Notes that an interaction was committed as a history step (FR-12).
+    pub(super) fn mark_committed(&mut self) {
+        self.dirty.committed = true;
+    }
+
+    /// Queues `DocumentDirty` when the content changed since the last one
+    /// (FR-12); a newly opened document is the new baseline.
+    fn mark_dirty(&mut self, reset: bool) {
+        let revision = self.document.as_ref().map(Document::revision);
+        let committed = std::mem::take(&mut self.dirty.committed);
+        if reset || revision.is_none() {
+            self.dirty.revision = revision;
+            return;
+        }
+        if revision != self.dirty.revision || committed {
+            self.dirty.revision = revision;
+            if let Some(revision) = revision {
+                self.events.push(EngineEvent::DocumentDirty {
+                    revision: revision.0.to_string(),
+                });
+            }
+        }
     }
 
     fn execute(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
@@ -749,3 +788,6 @@ mod font_tests;
 
 #[cfg(test)]
 mod file_tests;
+
+#[cfg(test)]
+mod document_tests;

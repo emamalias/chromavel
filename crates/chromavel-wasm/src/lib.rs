@@ -25,6 +25,12 @@ mod canvas;
 mod jobs;
 pub use jobs::{decode_job, import_job};
 
+mod projects;
+pub use projects::{
+    MAX_PROJECT_FILE, ProjectArchive, ProjectPacker, document_summary, new_document,
+    rewrite_document,
+};
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

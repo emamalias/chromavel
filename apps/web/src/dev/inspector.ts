@@ -46,6 +46,7 @@ function sentDetail(message: ToWorker): [number | null, string | null] {
     case "dispose":
     case "attach_canvas":
     case "render_selection":
+    case "render_thumbnail":
     case "debug_capture":
     case "debug_lose_context":
       return [null, null];
@@ -63,7 +64,9 @@ function receivedDetail(message: FromEngine): [number | null, string | null] {
           ? message.event.patch.model
           : message.event.type === "Notice"
             ? message.event.notice.code
-            : `frame ${String(message.event.frame)}`,
+            : message.event.type === "DocumentDirty"
+              ? `dirty ${message.event.revision}`
+              : `frame ${String(message.event.frame)}`,
       ];
     case "fatal":
       return [null, message.error.code];

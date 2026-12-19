@@ -365,3 +365,64 @@ fn asset_entries_may_omit_the_extension() {
         Some(PNG.to_vec())
     );
 }
+
+/// SPEC-EDT-009 T-4: the stepped writer gives `write_project`'s bytes, with
+/// all, some and none of the assets and without a thumbnail.
+#[test]
+fn project_writer_gives_the_bytes_of_write_project() {
+    let doc = document();
+    let manifest = manifest(&doc);
+    let available = [None, Some(sha256(PNG))];
+    for only in available {
+        for thumbnail in [Some(&b"thumbnail bytes"[..]), None] {
+            let mut assets = |hash: AssetHash| -> io::Result<Option<Vec<u8>>> {
+                match only {
+                    Some(only) if only != hash => Ok(None),
+                    _ => source(hash),
+                }
+            };
+            let (expected, expected_summary) = write_project(
+                &doc,
+                &manifest,
+                &mut assets,
+                thumbnail,
+                Cursor::new(Vec::new()),
+            )
+            .expect("writes");
+            let mut writer =
+                ProjectWriter::new(&doc, &manifest, thumbnail, Cursor::new(Vec::new()))
+                    .expect("starts");
+            assert_eq!(writer.pending(), {
+                let mut both = [sha256(PNG), sha256(BLOB)];
+                both.sort();
+                both
+            });
+            while let Some(&hash) = writer.pending().first() {
+                writer
+                    .add_asset(hash, assets(hash).unwrap().as_deref())
+                    .expect("adds");
+            }
+            let (bytes, summary) = writer.finish().expect("finishes");
+            assert_eq!(bytes.into_inner(), expected.into_inner());
+            assert_eq!(summary, expected_summary);
+        }
+    }
+}
+
+#[test]
+fn project_writer_refuses_assets_out_of_order_and_counts_the_rest_missing() {
+    let doc = document();
+    let manifest = manifest(&doc);
+    let mut writer =
+        ProjectWriter::new(&doc, &manifest, None, Cursor::new(Vec::new())).expect("starts");
+    let second = writer.pending()[1];
+    let error = writer
+        .add_asset(second, Some(b"x"))
+        .expect_err("out of order");
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    assert_eq!(writer.pending().len(), 2, "nothing was added");
+    let (bytes, summary) = writer.finish().expect("finishes");
+    assert_eq!(summary.missing_assets.len(), 2);
+    let project = read(bytes.get_ref()).expect("opens");
+    assert_eq!(project.report.missing_assets.len(), 2);
+}

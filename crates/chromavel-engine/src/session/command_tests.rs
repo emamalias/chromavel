@@ -590,7 +590,8 @@ fn t14_labels_are_the_documented_codes() {
             "command.flip",
             "command.align",
             "command.distribute",
-            "command.paste"
+            "command.paste",
+            "command.set_document_name"
         ]
     );
 }

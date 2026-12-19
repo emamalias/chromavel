@@ -23,6 +23,7 @@ export const HISTORY_LABELS = [
   "command.align",
   "command.distribute",
   "command.paste",
+  "command.set_document_name",
 ] as const;
 
 /**
@@ -398,6 +399,13 @@ export type Command =
        * The text to put in its place.
        */
       insert: string;
+    }
+  | {
+      type: "SetDocumentName";
+      /**
+       * The new name.
+       */
+      name: string;
     }
   | {
       type: "LoadDocument";
@@ -913,6 +921,13 @@ export type EngineEvent =
        * Draw calls of the frame.
        */
       drawCalls: number;
+    }
+  | {
+      type: "DocumentDirty";
+      /**
+       * The document's revision, as `DocumentInfo.revision` gives it.
+       */
+      revision: string;
     };
 
 /**
@@ -1083,6 +1098,73 @@ export type PastePlacement =
        */
       canvas: [number, number];
     };
+
+/**
+ * What `newDocument` makes: the document `NewDocument` would create.
+ */
+export type NewDocumentParams = {
+  /**
+   * The document's name.
+   */
+  name: string;
+  /**
+   * The first page's name.
+   */
+  pageName: string;
+  /**
+   * The artboard's base name.
+   */
+  artboardName: string;
+  /**
+   * The artboard's size in page units.
+   */
+  artboardSize: [number, number];
+  /**
+   * The artboard's background; none is transparent.
+   */
+  background?: Paint;
+};
+
+/**
+ * What `rewriteDocument` changes; both absent rewrites the document at the
+ * current format version.
+ */
+export type RewriteParams = {
+  /**
+   * A new name, under the rules of `SetDocumentName`.
+   */
+  name?: string;
+  /**
+   * Give the document a new `DocumentId`.
+   */
+  newId?: boolean;
+};
+
+/**
+ * What the project index caches of a stored document (FR-4, FR-17).
+ */
+export type DocumentSummary = {
+  /**
+   * The document's ID.
+   */
+  documentId: DocumentId;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * The format version the bytes were read from.
+   */
+  formatVersion: number;
+  /**
+   * The size of the first artboard of the first page.
+   */
+  artboard?: [number, number];
+  /**
+   * Every entry of the asset table, ascending.
+   */
+  assets: Array<AssetHash>;
+};
 
 /**
  * Correlates a host request with its reply. Chosen by the engine.

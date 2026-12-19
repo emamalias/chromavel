@@ -5,6 +5,10 @@
 //! browser's job worker calls around its asynchronous store; [`run`] composes
 //! them with a native [`AssetStore`].
 
+pub mod project;
+
+pub use project::{document_summary, new_document, rewrite_document};
+
 use chromavel_core::AssetHash;
 use chromavel_imaging::{ImageError, Limits};
 

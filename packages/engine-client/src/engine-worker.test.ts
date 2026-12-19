@@ -56,8 +56,10 @@ interface FakeCanvasCalls {
   trapFrame: boolean;
   /** Answers of `debugCaptureScreen`, in turn; without it the bridge has no capture. */
   captures?: DebugCaptureLike[];
-  /** Answers of `renderSelection`, in turn; without it the bridge has no canvas. */
+  /** Answers of `renderSelection` and `renderThumbnail`, in turn; without it the bridge has no canvas. */
   pictures?: SelectionPictureLike[];
+  /** The sizes `renderThumbnail` was asked for. */
+  thumbnails: number[];
 }
 
 afterEach(() => {
@@ -72,6 +74,7 @@ function fakeModule(
     frames: 0,
     requestFrame: () => undefined,
     trapFrame: false,
+    thumbnails: [],
   },
 ): EngineModule {
   let report: (message: string) => void = () => undefined;
@@ -125,6 +128,12 @@ function fakeModule(
               if (next === undefined) throw new Error("no picture");
               return next;
             },
+            renderThumbnail: (maxSide: number) => {
+              canvas.thumbnails.push(maxSide);
+              const next = canvas.pictures?.shift();
+              if (next === undefined) throw new Error("no picture");
+              return next;
+            },
           }),
       ...(canvas.captures === undefined
         ? {}
@@ -140,7 +149,13 @@ function fakeModule(
 }
 
 function canvasCalls(): FakeCanvasCalls {
-  return { attached: [], frames: 0, requestFrame: () => undefined, trapFrame: false };
+  return {
+    attached: [],
+    frames: 0,
+    requestFrame: () => undefined,
+    trapFrame: false,
+    thumbnails: [],
+  };
 }
 
 /** The notice codes of `posted`, in order. */
@@ -422,8 +437,11 @@ test("a capture fails in a build without test hooks and on an engine error", asy
   });
 });
 
-/** Sends a `render_selection` and resolves with the worker's answer. */
-function requestPicture(scope: FakeScope): Promise<SelectionImageReply> {
+/** Sends a `render_selection` (or `kind`) and resolves with the worker's answer. */
+function requestPicture(
+  scope: FakeScope,
+  kind: "render_selection" | "render_thumbnail" = "render_selection",
+): Promise<SelectionImageReply> {
   const channel = new MessageChannel();
   const answer = new Promise<SelectionImageReply>((resolve) => {
     channel.port1.onmessage = (event: MessageEvent<SelectionImageReply>) => {
@@ -431,7 +449,7 @@ function requestPicture(scope: FakeScope): Promise<SelectionImageReply> {
       resolve(event.data);
     };
   });
-  scope.deliver({ kind: "render_selection", maxSide: 4096, port: channel.port2 });
+  scope.deliver({ kind, maxSide: kind === "render_selection" ? 4096 : 512, port: channel.port2 });
   return answer;
 }
 
@@ -478,4 +496,20 @@ test("the selection's picture is polled until read back and answered on the port
   const bare = new FakeScope();
   serveEngine(bare, () => Promise.resolve(fakeModule([])));
   expect(await requestPicture(bare)).toEqual({});
+});
+
+test("a thumbnail is asked of the bridge with its size and answered on the port", async () => {
+  // SPEC-EDT-009 FR-14.
+  const scope = new FakeScope();
+  const canvas = canvasCalls();
+  const png = new Uint8Array([137, 80]);
+  canvas.pictures = [{ replies: [], readback: { poll: () => png, free: () => undefined } }];
+  serveEngine(scope, () => Promise.resolve(fakeModule([], canvas)));
+  expect(await requestPicture(scope, "render_thumbnail")).toEqual({
+    png: new Uint8Array([137, 80]),
+  });
+  expect(canvas.thumbnails).toEqual([512]);
+  const bare = new FakeScope();
+  serveEngine(bare, () => Promise.resolve(fakeModule([])));
+  expect(await requestPicture(bare, "render_thumbnail")).toEqual({});
 });

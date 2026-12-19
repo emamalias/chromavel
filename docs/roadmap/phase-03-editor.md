@@ -196,10 +196,10 @@ flowchart LR
 - **Testing:** headless copy and paste round trips including across documents; end-to-end tests with real clipboard permissions where supported; shortcut tests per platform mapping.
 - **Performance:** copying 500 nodes under 100 ms.
 - **Acceptance criteria:**
-  - [ ] Copy and paste between two open projects carries nodes and their assets (until M3.11: between two engine sessions on one asset store, and between two tabs with a design each; SPEC-EDT-008 section 11).
-  - [ ] Pasting an image from another application creates an image node.
-  - [ ] Every command in menus shows its shortcut, and every shortcut appears in the reference dialog.
-  - [ ] Context menus are operable by keyboard.
+  - [x] Copy and paste between two open projects carries nodes and their assets (until M3.11: between two engine sessions on one asset store, and between two tabs with a design each; SPEC-EDT-008 section 11).
+  - [x] Pasting an image from another application creates an image node.
+  - [x] Every command in menus shows its shortcut, and every shortcut appears in the reference dialog.
+  - [x] Context menus are operable by keyboard.
 - **Complexity:** Medium
 
 ## M3.11 — Project lifecycle and local storage

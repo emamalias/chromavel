@@ -149,6 +149,11 @@
       color: HighlightText;
       background: Highlight;
     }
+
+    /* The shortcut's own color would be forced to CanvasText on Highlight. */
+    .menuItem[data-focused] .shortcut {
+      color: inherit;
+    }
   }
 
   @keyframes fade-in {

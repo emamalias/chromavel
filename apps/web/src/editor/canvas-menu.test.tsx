@@ -182,6 +182,37 @@ test("t20 from the keyboard no point is sent, and the selection stays", async ()
   expect(dispatched).toEqual([]);
 });
 
+test("t20 Shift+F10 and the context-menu key open it; the browser's echo is ignored", async () => {
+  const { queries, canvas } = setup({ selection: ["a"] });
+  const key = new KeyboardEvent("keydown", {
+    key: "F10",
+    shiftKey: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  act(() => {
+    canvas.dispatchEvent(key);
+    // The `contextmenu` event a browser may send for the same key.
+    canvas.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 0 }),
+    );
+  });
+  expect(key.defaultPrevented).toBe(true);
+  await screen.findByRole("menu", { name: "Selection" });
+  expect(queries).toEqual([{ type: "GetContextTarget" }]);
+  for (const init of [
+    { key: "ContextMenu" },
+    { key: "F10", shiftKey: true, ctrlKey: true },
+    { key: "F10" },
+  ]) {
+    const event = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
+    act(() => {
+      canvas.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented, init.key).toBe(init.key === "ContextMenu");
+  }
+});
+
 test("t20 Paste here pastes at the context point; closing returns focus and clears it", async () => {
   const { canvas, services, user, dispatched } = setup({
     answers: [Promise.resolve({ type: "ContextTarget", anchor: [7, 8] })],

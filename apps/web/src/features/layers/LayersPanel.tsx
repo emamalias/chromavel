@@ -54,7 +54,7 @@ import { MenuEntries } from "../../app/MenuBar";
 import { useServices } from "../../app/services";
 import type { CommandContext } from "../../commands/context";
 import { layersContextMenu } from "../../commands/layer-commands";
-import { isTextField } from "../../commands/shortcuts";
+import { fromKeyboard, isMenuKey, isTextField, KEY_ECHO_MS } from "../../commands/shortcuts";
 import { t } from "../../i18n/messages";
 import type { LayerActionKind } from "../../stores/ui";
 import styles from "./Layers.module.css";
@@ -158,14 +158,16 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
 
   // Selections the panel itself sent are not revealed (FR-5): their rows are already shown.
   const fromPanel = useRef(false);
-  const select = (ids: NodeId[] | "all") => {
+  /** Selects `ids`; resolves once the selection has changed or the command failed. */
+  const select = (ids: NodeId[] | "all"): Promise<void> => {
     fromPanel.current = true;
     const command =
       ids === "all"
         ? ({ type: "SelectAll" } as const)
         : ({ type: "Select", ids, mode: "Replace" } as const);
-    client
+    return client
       .dispatch(command)
+      .then(() => undefined)
       .catch(() => undefined)
       .finally(() => {
         fromPanel.current = false;
@@ -184,15 +186,15 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
     const pressed = press.current;
     press.current = null;
     if (keys === "all") {
-      select("all");
+      void select("all");
       return;
     }
     if (pressed?.shift === true) {
-      select(range(shown, anchor.current ?? pressed.row, pressed.row));
+      void select(range(shown, anchor.current ?? pressed.row, pressed.row));
       return;
     }
     anchor.current = pressed?.row ?? rowOf(document.activeElement);
-    select([...keys].map(String));
+    void select([...keys].map(String));
   };
 
   // FR-5: a selection made elsewhere opens the rows above it and scrolls to it.
@@ -260,13 +262,19 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
   // first. It opens at the pointer, or at the focused row from the keyboard.
   const [menu, setMenu] = useState<{ anchor: ContextMenuAnchor; row: NodeId } | null>(null);
   const openMenu = (id: NodeId, at: ContextMenuAnchor) => {
-    if (!selectionIds.includes(id)) {
-      anchor.current = id;
-      select([id]);
-    }
     // The menu gives focus back to where it was when it opened: the row (FR-20).
     if (!(at instanceof HTMLElement)) rowElement(tree.current, id)?.focus();
-    setMenu({ anchor: at, row: id });
+    const show = () => {
+      setMenu({ anchor: at, row: id });
+    };
+    if (selectionIds.includes(id)) {
+      show();
+      return;
+    }
+    // The menu opens on the new selection, so that its items' states and the item focused
+    // first are the selection's (FR-19).
+    anchor.current = id;
+    void select([id]).then(show);
   };
   // Focus returns to the row once the menu is gone (the rest of the page is inert while it
   // is open), unless an item moved it on, as "Rename" does.
@@ -281,10 +289,17 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
     returnFocus.current = null;
     if (ui.getState().renaming === null) rowElement(tree.current, row)?.focus();
   }, [menu, ui]);
+  /** When a key last opened the menu, ms. */
+  const keyedAt = useRef(-Infinity);
   const onContextMenu = (event: MouseEvent<HTMLDivElement>) => {
     const id = rowOf(event.target);
     if (id === null) return;
     event.preventDefault();
+    // The event Chromium sends for the key that has just opened the menu would open it again
+    // without its focused item.
+    if (fromKeyboard(event.nativeEvent) && event.timeStamp - keyedAt.current < KEY_ECHO_MS) {
+      return;
+    }
     openMenu(id, { x: event.clientX, y: event.clientY });
   };
 
@@ -292,16 +307,17 @@ export function LayersPanel({ client, ctx }: { client: EngineClient; ctx: Comman
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as Element;
     if (target.closest('[role="row"]') !== null) return;
-    if (selectionIds.length > 0) select([]);
+    if (selectionIds.length > 0) void select([]);
   };
   // FR-17: F2 on the focused row starts renaming it.
   const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
     press.current = null;
     const id = rowOf(event.target);
     if (id === null || isTextField(event.target)) return;
-    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+    if (isMenuKey(event.nativeEvent)) {
       event.preventDefault();
       event.stopPropagation();
+      keyedAt.current = event.timeStamp;
       const element = rowElement(tree.current, id);
       if (element !== null) openMenu(id, element);
       return;

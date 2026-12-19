@@ -119,3 +119,24 @@ export function handleShortcut(
   }
   return false;
 }
+
+// Opening context menus from the keyboard (SPEC-EDT-005 FR-19, SPEC-EDT-008 FR-45).
+
+/** Whether a `contextmenu` event comes from the keyboard rather than a pointer: browsers
+ * report the secondary button for a pointer's, and no pointer type for the keyboard's. */
+export function fromKeyboard(event: MouseEvent): boolean {
+  if (event.button === 2) return false;
+  const pointerType = (event as Partial<PointerEvent>).pointerType;
+  return pointerType !== "touch" && pointerType !== "pen";
+}
+
+/** How long after a key opened a context menu a keyboard `contextmenu` event is taken to
+ * be that key's, ms: browsers that send one for `Shift`+`F10` (Chromium, even when the key's
+ * default is prevented) send it at once. */
+export const KEY_ECHO_MS = 500;
+
+/** Whether `event` is `Shift`+`F10` or the context-menu key, without other modifiers. */
+export function isMenuKey(event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.altKey || event.metaKey) return false;
+  return event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+}

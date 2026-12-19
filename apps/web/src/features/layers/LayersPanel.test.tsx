@@ -431,12 +431,22 @@ test("t7 a secondary click on a selected row keeps the selection", async () => {
 
 test("t7 Shift+F10 and the context-menu key open the menu at the focused row", async () => {
   const { user, dispatched } = setup();
+  const photo = rowNamed(/^Photo/);
   act(() => {
-    rowNamed(/^Photo/).focus();
+    photo.focus();
   });
   await user.keyboard("{Shift>}{F10}{/Shift}");
   expect(dispatched).toEqual([{ type: "Select", ids: ["I"], mode: "Replace" }]);
   expect(screen.getByRole("menu", { name: "Layer actions" })).toBeTruthy();
+  const first = document.activeElement;
+  expect(first?.getAttribute("role")).toBe("menuitem");
+  // The `contextmenu` event Chromium sends for the same key leaves the open menu as it is.
+  const echo = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 0 });
+  act(() => {
+    photo.dispatchEvent(echo);
+  });
+  expect(echo.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(first);
   await user.keyboard("{Escape}");
   expect(document.activeElement?.getAttribute("data-key")).toBe("I");
 

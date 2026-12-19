@@ -73,6 +73,14 @@ const en = {
   "editor.save.saving": "Saving…",
   "editor.save.saved": "All changes saved",
   "editor.save.failed": "Changes not saved",
+  "notice.missingImages":
+    "{count, plural, one {# image is missing from this browser} other {# images are missing from this browser}}",
+  "notice.missingFonts":
+    "{count, plural, one {# font is not available; another font is shown} other {# fonts are not available; another font is shown}}",
+  "canvas.failed.title": "The canvas can't be drawn",
+  "canvas.failed.body":
+    "Chromavel needs a current browser with hardware acceleration turned on to draw your design. Your design and its edits are kept.",
+  "canvas.failed.reload": "Reload",
   "editor.report.title": "This design was opened with changes",
   "editor.report.migrated": "It was updated from an older version of Chromavel.",
   "editor.report.fonts":
@@ -533,6 +541,19 @@ const en = {
   "error.param.invalid": "That value is not allowed for this property.",
   "error.param.not_applicable": "That property does not apply to the selected layers.",
   "error.param.duplicate": "A property set with that name is already registered.",
+  "error.gpu.unavailable": "This browser cannot draw the canvas.",
+  "error.font.unavailable": "A font could not be loaded; another font is shown.",
+  "error.font.invalid": "A font file could not be read; another font is shown.",
+  "error.font.too_large": "A font file is too large to load; another font is shown.",
+  "error.asset.unsupported_format": "An image is in a format Chromavel can't open.",
+  "error.asset.too_large": "An image is too large to open.",
+  "error.asset.decode_failed": "An image could not be read; it may be damaged.",
+  "error.asset.storage_failed": "The browser could not store or read an image.",
+  "error.asset.missing": "An image is missing from this browser.",
+  "error.asset.animation_unsupported": "Only the first frame of the animated image is used.",
+  "error.asset.color_profile_ignored": "The image's color profile is ignored.",
+  "error.asset.cmyk_converted": "The CMYK image was converted to RGB.",
+  "error.bridge.timeout": "The engine is taking longer than usual to answer.",
   "error.gpu.error": "The graphics device reported an error. Reload the page to continue.",
   "error.gpu.device_lost": "The graphics device was lost and could not be recovered.",
 } as const;

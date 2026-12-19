@@ -10,7 +10,7 @@
 // menu shows the "Selection" or "Canvas" menu of the registry (SPEC-EDT-008 FR-45 – FR-49).
 
 import type { EngineClient, Readout } from "@chromavel/engine-client";
-import { ContextMenu, type ContextMenuAnchor, Region } from "@chromavel/ui";
+import { Button, ContextMenu, type ContextMenuAnchor, Region } from "@chromavel/ui";
 import {
   type Ref,
   type RefObject,
@@ -33,6 +33,7 @@ import { connectCanvas } from "./canvas-host";
 import { connectCursor, connectInput } from "./canvas-input";
 import { connectCanvasMenu } from "./canvas-menu";
 import styles from "./Editor.module.css";
+import { connectNotices } from "./notices";
 import { connectPlacement, connectPlacementNotices } from "./place-images";
 import { connectAnnouncer } from "./selection-announcer";
 import { connectTextProxy } from "./text-proxy";
@@ -116,6 +117,24 @@ export function CanvasContextMenu({
   );
 }
 
+/** The message over a canvas that cannot draw (SPEC-EDT-009 FR-72), announced as it
+ * appears; editing commands keep working. */
+export function CanvasFailed({
+  reload = () => {
+    location.reload();
+  },
+}: {
+  reload?: () => void;
+}) {
+  return (
+    <div role="alert" className={styles.canvasFailed}>
+      <h2>{t("canvas.failed.title")}</h2>
+      <p>{t("canvas.failed.body")}</p>
+      <Button onPress={reload}>{t("canvas.failed.reload")}</Button>
+    </div>
+  );
+}
+
 export function CanvasHost({
   ref,
   ctx,
@@ -132,6 +151,16 @@ export function CanvasHost({
   const live = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => layer.current as HTMLElement, []);
   const description = useId();
+  // The canvas cannot draw (SPEC-EDT-009 FR-72).
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (client === null) return;
+    return connectNotices(client, {
+      onCanvasFailure: () => {
+        setFailed(true);
+      },
+    });
+  }, [client]);
   useEffect(() => {
     const element = layer.current;
     if (element === null || client === null) return;
@@ -197,6 +226,7 @@ export function CanvasHost({
           <CanvasContextMenu layer={layer} client={client} ctx={ctx} />
         )}
         <div ref={live} aria-live="polite" className={styles.liveRegion} />
+        {failed && <CanvasFailed />}
         {(starting || loading) && (
           <p aria-hidden className={styles.loading}>
             {t(starting ? "engine.starting" : "editor.opening")}

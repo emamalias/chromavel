@@ -15,6 +15,7 @@ import { useStore } from "zustand";
 
 import { RegionBoundary } from "../app/RegionBoundary";
 import { useServices } from "../app/services";
+import { connectClipboard } from "../features/clipboard/clipboard";
 import { t } from "../i18n/messages";
 import { connectCanvas } from "./canvas-host";
 import { connectCursor, connectInput } from "./canvas-input";
@@ -87,6 +88,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
     });
     const disconnectPlacement = connectPlacement(element, client, ui);
     const disconnectNotices = connectPlacementNotices(client);
+    const disconnectClipboard = connectClipboard(client, ui);
     const region = live.current;
     const disconnectAnnouncer =
       region === null
@@ -99,6 +101,7 @@ export function CanvasHost({ ref }: { ref?: Ref<HTMLElement> }) {
           );
     return () => {
       disconnectAnnouncer();
+      disconnectClipboard();
       disconnectNotices();
       disconnectPlacement();
       disconnectTextProxy();

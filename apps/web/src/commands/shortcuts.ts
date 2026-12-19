@@ -88,9 +88,10 @@ export function handleShortcut(
   const typing = isTextField(document.activeElement);
   for (const spec of registry.getCommands(ctx.scope)) {
     if (spec.suspendInTextFields === true && typing) continue;
-    if (!(spec.defaultShortcut ?? []).some((shortcut) => matchesShortcut(event, shortcut, apple))) {
-      continue;
-    }
+    const matches = (spec.defaultShortcut ?? []).some(
+      (shortcut) => shortcut.native !== true && matchesShortcut(event, shortcut, apple),
+    );
+    if (!matches) continue;
     if (!registry.runCommand(spec.id, ctx)) return false;
     event.preventDefault();
     return true;

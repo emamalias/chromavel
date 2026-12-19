@@ -51,6 +51,8 @@ export function actionMessage(
       return t(`editor.transform.${kind}`);
     case "ungrouped":
       return t("editor.action.ungrouped");
+    case "pastedText":
+      return t("editor.action.pastedText");
     case "renamed":
       return t("editor.action.renamed", { name: name ?? "" });
     case "invalidValue":

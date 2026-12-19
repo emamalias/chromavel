@@ -135,6 +135,15 @@ export class Autosave {
     if (stored) await this.#deps.thumbnail();
   }
 
+  /** The lock went to another tab (FR-39): no more saves, and the state is failed. */
+  markLost(): void {
+    if (this.#lost) return;
+    this.#lost = true;
+    this.#cancelTimer();
+    this.#onChange();
+    this.#settle();
+  }
+
   /** Stops saving without a save (after leaving, or once the engine failed: FR-69). */
   dispose(): void {
     this.#closed = true;

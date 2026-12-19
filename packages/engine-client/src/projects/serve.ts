@@ -256,17 +256,18 @@ async function collect(storage: ProjectStorage, now: number): Promise<ProjectAns
 /** Builds a project file of `bytes`, one asset per step (FR-18). */
 async function* pack(
   storage: ProjectStorage,
-  found: ProjectRecord,
+  found: ProjectRecord | null,
   bytes: Uint8Array,
   formatVersion: number,
 ): AsyncGenerator<void, ProjectAnswers["pack"]> {
   const thumbnail =
-    found.thumbnail === null ? undefined : new Uint8Array(await found.thumbnail.arrayBuffer());
+    found?.thumbnail == null ? undefined : new Uint8Array(await found.thumbnail.arrayBuffer());
+  const now = storage.now().toISOString();
   const packer = storage.module.packer(
     bytes,
     formatVersion,
-    found.created,
-    found.modified,
+    found?.created ?? now,
+    found?.modified ?? now,
     thumbnail,
   );
   try {
@@ -276,7 +277,9 @@ async function* pack(
     }
     const { file, missing } = packer.finish();
     if (file.length > storage.maxProjectFile) throw tooLarge(file.length);
-    await storage.index.update(found.id, { exported: true });
+    // The file is made whether or not the record can be written (FR-43).
+    if (found !== null)
+      await storage.index.update(found.id, { exported: true }).catch(() => undefined);
     return { file, missing: missing.length };
   } finally {
     packer.free();
@@ -382,11 +385,13 @@ export async function* performProject(
       await storage.files.remove(request.id);
       return null;
     case "pack": {
-      const found = await record(storage, request.id);
       if (request.bytes !== undefined) {
+        // The editor's document, also when its record is gone (FR-43).
+        const found = await storage.index.get(request.id);
         const version = request.formatVersion ?? module.formatVersion();
         return yield* pack(storage, found, request.bytes, version);
       }
+      const found = await record(storage, request.id);
       return yield* pack(storage, found, await stored(storage, found), found.formatVersion);
     }
     case "import":

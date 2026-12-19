@@ -1,19 +1,32 @@
 // @vitest-environment jsdom
 // SPEC-EDT-009 T-17, the editor's interface for stored projects: the title's rename with
 // `Enter`, `Escape` and a rejected name; "Design not found"; "This design can't be opened"
-// for a damaged document and one from a newer version, with the download of the stored data.
+// for a damaged document and one from a newer version, with the download of the stored data;
+// "open in another tab"; the storage banner on a failed save, gone after a successful one;
+// the nearly-full warning; the lost-lock dialog; the engine failure dialog's line with and
+// without a save time. T-14 in part: file names (FR-49).
 
 import { EngineRequestError } from "@chromavel/engine-client";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { createRef } from "react";
 import { expect, test, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 
+import { EngineFailureDialog } from "../app/EngineFailureDialog";
 import { ServicesContext } from "../app/services";
-import { testServices } from "../test/services";
+import { testContext, testServices } from "../test/services";
 import { DesignTitle } from "./DesignTitle";
-import { CannotOpenScreen, DesignNotFoundScreen } from "./ProjectScreens";
+import { projectFileName } from "./file-name";
+import {
+  acquireSession,
+  type ProjectSession,
+  releaseSession,
+  type SessionState,
+} from "./project-session";
+import { CannotOpenScreen, DesignNotFoundScreen, OpenElsewhereScreen } from "./ProjectScreens";
+import { LostLockDialog, StorageNotices } from "./StorageNotices";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
@@ -129,4 +142,143 @@ test("a design from a newer version names both versions", () => {
       "It was saved by a newer version of Chromavel (format version 3); this version opens up to format version 1.",
     ),
   ).toBeDefined();
+});
+
+/** A session whose state the test sets. */
+function stubSession(state: Partial<SessionState> = {}) {
+  const store = createStore<SessionState>(() => ({
+    view: { phase: "open", record: {} as never },
+    save: "saved",
+    failure: null,
+    lost: false,
+    lastSaved: null,
+    nearlyFull: false,
+    ...state,
+  }));
+  const retry = vi.fn();
+  const copy = vi.fn(() => Promise.resolve({ file: new Uint8Array([1]), missing: 2 }));
+  const session = {
+    id: "00000000-0000-4000-8000-000000000001",
+    store,
+    retry,
+    copy,
+    holders: 0,
+    left: false,
+    open: () => Promise.resolve(),
+    leave: () => Promise.resolve(),
+  } as unknown as ProjectSession;
+  return { session, store, retry, copy };
+}
+
+function withServices(node: ReactNode, services = testServices()) {
+  return render(<ServicesContext value={services}>{node}</ServicesContext>);
+}
+
+test("open in another tab offers Open here", async () => {
+  const user = userEvent.setup();
+  const openHere = vi.fn();
+  render(<OpenElsewhereScreen openHere={openHere} />);
+  expect(
+    screen.getByRole("heading", { level: 1, name: "This design is open in another tab" }),
+  ).toBeDefined();
+  await user.click(screen.getByRole("button", { name: "Open here" }));
+  expect(openHere).toHaveBeenCalledOnce();
+  expect(screen.getByRole("link", { name: "Back to your designs" })).toBeDefined();
+});
+
+test("the storage banner shows on a failed save and goes after a successful one", async () => {
+  const user = userEvent.setup();
+  URL.createObjectURL = vi.fn(() => "blob:copy");
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  const { session, store, retry, copy } = stubSession();
+  withServices(<StorageNotices session={session} name="Poster: draft" />);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toBe("");
+
+  act(() => {
+    store.setState({ save: "failed", failure: "project.quota_exceeded" });
+  });
+  expect(alert.textContent).toContain("Your changes can't be saved in this browser.");
+  expect(alert.textContent).toContain("The browser's storage for this site is full.");
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(retry).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Download a copy" }));
+  expect(copy).toHaveBeenCalledOnce();
+  expect(click).toHaveBeenCalledOnce();
+  expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("Poster- draft.chromavel");
+
+  act(() => {
+    store.setState({ save: "saved", failure: null });
+  });
+  expect(screen.getByRole("alert").textContent).toBe("");
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  click.mockRestore();
+});
+
+test("the nearly-full warning is dismissed for the tab", async () => {
+  const user = userEvent.setup();
+  const services = testServices();
+  const { session } = stubSession({ nearlyFull: true });
+  const { unmount } = withServices(<StorageNotices session={session} name="Poster" />, services);
+  expect(screen.getByRole("status").textContent).toContain("Browser storage is almost full.");
+  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByRole("status")).toBeNull();
+  unmount();
+  withServices(<StorageNotices session={session} name="Poster" />, services);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("the lost-lock dialog cannot be dismissed and leads home", async () => {
+  const user = userEvent.setup();
+  const services = testServices();
+  const goHome = vi.fn();
+  const ctx = { ...testContext("editor", services), goHome };
+  const { session, store } = stubSession();
+  withServices(<LostLockDialog session={session} name="Poster" ctx={ctx} />, services);
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  act(() => {
+    store.setState({ lost: true, save: "failed" });
+  });
+  const dialog = screen.getByRole("alertdialog", { name: "This design was opened in another tab" });
+  expect(dialog.textContent).toContain("Changes made here are no longer saved.");
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("alertdialog")).toBeDefined();
+  await user.click(screen.getByRole("button", { name: "Back to your designs" }));
+  expect(goHome).toHaveBeenCalledOnce();
+});
+
+test("the engine failure dialog says when the open design was last saved", () => {
+  const services = testServices();
+  services.engine.setState({
+    status: "failed",
+    failure: { code: "engine.panic", severity: "fatal" },
+  });
+  const saved = new Date();
+  saved.setHours(9, 41, 0, 0);
+  const { session, store } = stubSession({ lastSaved: saved.getTime() });
+  const current = acquireSession(session.id, () => session);
+  const time = new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(saved);
+  withServices(<EngineFailureDialog />, services);
+  expect(
+    screen.getByText(`Your design was last saved at ${time}. Reloading opens that version.`),
+  ).toBeDefined();
+  act(() => {
+    store.setState({ lastSaved: null });
+  });
+  expect(screen.getByText("Your design was never saved.")).toBeDefined();
+  releaseSession(current);
+});
+
+test("t14 file names replace refused characters and keep 100 characters", () => {
+  expect(projectFileName("Poster", "Untitled design")).toBe("Poster.chromavel");
+  expect(projectFileName('a/b\\c:d*e?f"g<h>i|j\u0007k', "Untitled design")).toBe(
+    "a-b-c-d-e-f-g-h-i-j-k.chromavel",
+  );
+  expect(projectFileName("   ", "Untitled design")).toBe("Untitled design.chromavel");
+  expect(projectFileName("x".repeat(150), "Untitled design")).toBe(`${"x".repeat(100)}.chromavel`);
+  // Characters, not code units: an emoji counts once.
+  expect(projectFileName("👩‍🎨".repeat(101), "Untitled design")).toBe(
+    `${"👩‍🎨".repeat(100)}.chromavel`,
+  );
 });

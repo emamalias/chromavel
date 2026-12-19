@@ -1,7 +1,7 @@
 // SPEC-EDT-009 T-7, T-8 and T-10: the project requests of the job worker on the
 // in-memory OPFS, `fake-indexeddb` and the fake engine functions of `testing.ts`. The
 // real module runs in `wasm.test.ts` (T-11).
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { ProjectRecord } from "./index-db";
 import type { ProjectAnswers, ProjectRequest } from "./messages";
@@ -412,6 +412,26 @@ describe("pack and import with the fake module (FR-18, FR-52)", () => {
     const bytes = encodeJson({ documentId: "doc-1", name: "Held", assets: [], artboard: null });
     const packed = await run(storage, { type: "pack", id: created.id, bytes, formatVersion: 1 });
     expect(decodeJson(packed.file)).toMatchObject({ document: { name: "Held" } });
+  });
+
+  test("pack of given bytes works without the record and when the index fails (FR-43)", async () => {
+    const { storage } = await memoryStorage();
+    const bytes = encodeJson({ documentId: "doc-1", name: "Kept", assets: [], artboard: null });
+    const id = "00000000-0000-4000-8000-0000000000ff";
+    const packed = await run(storage, { type: "pack", id, bytes, formatVersion: 1 });
+    expect(decodeJson(packed.file)).toMatchObject({ document: { name: "Kept" } });
+
+    const created = await run(storage, { type: "create", params: PARAMS });
+    vi.spyOn(storage.index, "update").mockRejectedValue(
+      new DOMException("full", "QuotaExceededError"),
+    );
+    const copy = await run(storage, {
+      type: "pack",
+      id: created.id,
+      bytes: encodeJson({ documentId: "doc-2", name: "Copy", assets: [], artboard: null }),
+      formatVersion: 1,
+    });
+    expect(decodeJson(copy.file)).toMatchObject({ document: { name: "Copy" } });
   });
 
   test("import stores the assets and a record with the file's times and thumbnail", async () => {

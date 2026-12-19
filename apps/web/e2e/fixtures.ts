@@ -8,18 +8,21 @@ import { test as base } from "@playwright/test";
 
 export { expect, type Locator, type Page } from "@playwright/test";
 
+/** The stand-in, for pages a test opens itself. */
+export function standInGraphics() {
+  if ("gpu" in navigator) return;
+  const probe = document.createElement("canvas").getContext("webgl2");
+  if (probe !== null) {
+    probe.getExtension("WEBGL_lose_context")?.loseContext();
+    return;
+  }
+  Object.defineProperty(Navigator.prototype, "gpu", { value: {}, configurable: true });
+}
+
 export const test = base.extend<{ standInGraphics: undefined }>({
   standInGraphics: [
     async ({ page }, use) => {
-      await page.addInitScript(() => {
-        if ("gpu" in navigator) return;
-        const probe = document.createElement("canvas").getContext("webgl2");
-        if (probe !== null) {
-          probe.getExtension("WEBGL_lose_context")?.loseContext();
-          return;
-        }
-        Object.defineProperty(Navigator.prototype, "gpu", { value: {}, configurable: true });
-      });
+      await page.addInitScript(standInGraphics);
       await use(undefined);
     },
     { auto: true },

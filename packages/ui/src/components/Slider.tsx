@@ -19,15 +19,21 @@ export interface SliderProps extends Omit<
 > {
   /** The visible label and accessible name; from the catalog. */
   label: string;
+  /** Draws neither the label nor the value, as beside a number field for the same value. */
+  labelHidden?: boolean;
 }
 
-export function Slider({ label, ...props }: SliderProps) {
+export function Slider({ label, labelHidden = false, ...props }: SliderProps) {
   return (
     <AriaSlider {...props} className={cx(styles.field)}>
-      <div className={cx(styles.labelRow)}>
-        <Label className={cx(styles.label)}>{label}</Label>
-        <SliderOutput className={cx(styles.output)} />
-      </div>
+      {labelHidden ? (
+        <Label className={cx(styles.visuallyHidden)}>{label}</Label>
+      ) : (
+        <div className={cx(styles.labelRow)}>
+          <Label className={cx(styles.label)}>{label}</Label>
+          <SliderOutput className={cx(styles.output)} />
+        </div>
+      )}
       <SliderTrack className={cx(styles.track)}>
         <SliderThumb className={cx(styles.thumb)} />
       </SliderTrack>

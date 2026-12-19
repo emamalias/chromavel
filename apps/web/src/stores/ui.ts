@@ -32,7 +32,10 @@ export type LayerActionKind =
   | "renamed"
   | "movedLayers";
 
-export type ActionKind = TransformKind | LayerActionKind;
+/** A value a field did not accept (SPEC-EDT-006 FR-21); `name` is the field's. */
+export type FieldActionKind = "invalidValue";
+
+export type ActionKind = TransformKind | LayerActionKind | FieldActionKind;
 
 /** The last action done, numbered so that a repeat is a change: how many layers it acted
  * on, and the new name of a rename. */

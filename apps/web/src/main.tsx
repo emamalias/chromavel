@@ -25,6 +25,7 @@ import { createInspector } from "./dev/inspector";
 import { applyLocale } from "./i18n/locale";
 import { locales } from "./i18n/messages";
 import { createEngineStore } from "./stores/engine";
+import { createPreferencesStore } from "./stores/preferences";
 import { browserStorage, createThemeStore, syncThemeAcrossTabs } from "./stores/theme";
 import { createUiStore } from "./stores/ui";
 
@@ -92,6 +93,7 @@ function startApplication(): Services {
     client,
     inspector: inspector?.store ?? null,
     theme,
+    preferences: createPreferencesStore(browserStorage()),
     ui: createUiStore(),
     commands,
     applePlatform: isApplePlatform(navigator.platform),

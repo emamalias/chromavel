@@ -31,5 +31,6 @@ export {
   Star,
   Trash2,
   Triangle,
+  TriangleAlert,
   Type,
 } from "lucide-react";

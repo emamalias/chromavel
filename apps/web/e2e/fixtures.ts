@@ -6,7 +6,7 @@
 // `compositor.spec.ts` uses it too and skips where no renderer starts (TD-29).
 import { test as base } from "@playwright/test";
 
-export { expect, type Page } from "@playwright/test";
+export { expect, type Locator, type Page } from "@playwright/test";
 
 export const test = base.extend<{ standInGraphics: undefined }>({
   standInGraphics: [

@@ -11,8 +11,8 @@ Code in this document is **illustrative**: it fixes names, responsibilities and 
 | `chromavel-core` | Document model, ops, transactions, history, geometry, hit testing, schema and migrations | `kurbo`, `serde`, `thiserror` | M2.1 |
 | `chromavel-render` | GPU device management, content caches, compositor, passes, overlay | `wgpu`, rasterizer | M1.4 |
 | `chromavel-text` | Font registry, shaping, layout, caret and selection geometry | `parley`, `skrifa` | M2.7 |
-| `chromavel-imaging` | Decode and encode, resampling, CPU pixel algorithms | `image`, `fast_image_resize` | M2.5 |
-| `chromavel-io` | `.chromavel` container, importers, exporters | `zip`, `serde_json`, `sha2` | M2.8 |
+| `chromavel-imaging` | Decode and encode (the PNG and JPEG encoders of export, [ADR-026](technical-decisions.md#adr-026-raster-encoders-in-chromavel-imaging-the-exporter-registry-in-chromavel-engine)), resampling, CPU pixel algorithms | `image`, `png`, `jpeg-encoder` | M2.5 |
+| `chromavel-io` | `.chromavel` container, clipboard envelope | `zip`, `serde_json`, `sha2` | M2.8 |
 | `chromavel-engine` | `Session`, commands, tools, selection, viewport, view models, registries; the bridge protocol types | all of the above | M1.3 (protocol module only), M2.3 (session) |
 | `chromavel-wasm` | Bindings and browser host | `wasm-bindgen`, `web-sys` | M1.3 |
 | `chromavel-cli` | Headless commands | `clap` | M1.6 |
@@ -230,7 +230,7 @@ pub struct Registries {
 }
 ```
 
-Built-in features register themselves the same way plugins eventually will ([plugin-architecture.md](plugin-architecture.md)). Identifiers are namespaced strings such as `chromavel.adjust.exposure`; unknown identifiers found in a file are preserved and rendered as pass-through so that documents survive missing plugins.
+Exporters, their trait and their registry live in this crate and encode through `chromavel-imaging` (ADR-026; [SPEC-EXP-001](../specifications/export/raster-export.md)). Built-in features register themselves the same way plugins eventually will ([plugin-architecture.md](plugin-architecture.md)). Identifiers are namespaced strings such as `chromavel.adjust.exposure`; unknown identifiers found in a file are preserved and rendered as pass-through so that documents survive missing plugins.
 
 ## Errors
 

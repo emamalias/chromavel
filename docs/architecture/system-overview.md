@@ -107,9 +107,9 @@ chromavel/
 │   ├── chromavel-core/          # M2.1  document, ops, history, geometry
 │   ├── chromavel-render/        # M1.4  wgpu compositor
 │   ├── chromavel-text/          # M2.7  fonts, shaping, layout
-│   ├── chromavel-imaging/       # M2.5  codecs, CPU image operations
-│   ├── chromavel-io/            # M2.8  project container, importers, exporters
-│   ├── chromavel-engine/        # M1.3  bridge protocol; M2.3 session, commands, tools, registries
+│   ├── chromavel-imaging/       # M2.5  codecs (decoders; M3.12 PNG and JPEG encoders), CPU image operations
+│   ├── chromavel-io/            # M2.8  project container, clipboard envelope
+│   ├── chromavel-engine/        # M1.3  bridge protocol; M2.3 session, commands, tools, registries; M3.12 exporters
 │   ├── chromavel-wasm/          # M1.3  wasm-bindgen bindings
 │   ├── chromavel-cli/           # M1.6  headless tool
 │   └── chromavel-server/        # M6.1  HTTP API and jobs

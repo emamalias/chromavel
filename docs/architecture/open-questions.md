@@ -24,7 +24,7 @@ Do not silently resolve one of these while implementing a feature. Raise it, dec
 | [OQ-14](#oq-14-lossy-webp-encoding) | Lossy WebP encoding | M7.1 | WebP export |
 | [OQ-15](#oq-15-font-embedding-in-project-files) | Font embedding in project files | M5.6 | Portability |
 | [OQ-16](#oq-16-font-catalog-hosting) | Font catalog hosting | M5.6 | Font catalog |
-| [OQ-17](#oq-17-browser-storage-limits) | Browser storage limits | M3.11 | Local projects |
+| [OQ-17](#oq-17-browser-storage-limits) | Browser storage limits | **Resolved: measured; OPFS with moved partial files, Web Locks** | — |
 | [OQ-18](#oq-18-child-ordering-representation) | Child ordering representation | M9.1 | Collaboration |
 | [OQ-19](#oq-19-desktop-webview-gpu-support) | Desktop webview GPU support | M12.4 | Desktop |
 | [OQ-20](#oq-20-local-ai-model-licensing) | Local AI model licensing | M10.2 | AI features |
@@ -203,6 +203,24 @@ The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL-to-GLSL tra
 **Proposal:** build a catalog from the openly licensed font repository, host the files with the application (hosted service and self-hosted alike), and let operators choose the subset. **Unknowns:** storage size of the full catalog, update process, subsetting. **Decide by:** M5.6.
 
 ## OQ-17: Browser storage limits
+
+**Resolved 2026-12-19:** measured for T-0065 under the maintainer's standing instruction of 2026-12-16, and designed on in [SPEC-EDT-009](../specifications/editor/project-lifecycle.md). No ADR was needed: the choices lie inside the browser host and change no crate boundary, format or protocol. The table of what users can expect per browser is in [KL-03](../tasks/known-limitations.md#kl-03--browser-storage-is-not-a-backup). The question as planned is kept below for the record.
+
+Measured on Linux with Playwright 1.65.1, headless, each run in a fresh context (a new profile) on a secure origin, in Chromium 159.0.8154.6 and Firefox 159.0:
+
+| Question | Chromium | Firefox |
+| --- | --- | --- |
+| Quota of an empty profile (`navigator.storage.estimate()`) | 10,737,418,240 bytes (10 GiB); grows with the disk | 1,634,915,123 bytes (about 1.6 GB), its limit for one site's best-effort storage |
+| Usage after writing 64 MiB to OPFS | The 64 MiB are reported (`usageDetails.fileSystem`) | The 64 MiB are reported |
+| `navigator.storage.persisted()` at first | `false` | `false` |
+| `navigator.storage.persist()` | Resolves `false` at once, without asking; granted only by the browser's own heuristics (engagement, an installed application, a bookmark) | Asks the user; the promise stays pending until the answer (never resolved within 3 s headless) |
+| OPFS from a dedicated worker: `createSyncAccessHandle` | Works; a second handle on the same file fails with `NoModificationAllowedError` | The same |
+| `FileSystemFileHandle.move(name)`, on the page and in workers | Exists; moving onto an existing name replaces it (the destination held the source's content) | The same |
+| Web Locks (`navigator.locks`) | `ifAvailable` gives `null` while another holder has the lock; `steal` takes it, and the earlier holder's request rejects with `AbortError` | The same |
+| `BroadcastChannel` | Works | Works |
+| File System Access pickers (`showSaveFilePicker`, `showOpenFilePicker`) | Exist | Absent: download and file input instead |
+
+Outcome: projects are stored in OPFS and indexed in IndexedDB; a save writes a flushed partial file and moves it into place; one Web Lock per open project, with a save sequence in the index as a second line; persistence is requested at the first creation or import and never awaited; quota exhaustion shows a banner with a download, and is tested by fault injection rather than by filling a disk. Safari could not be measured (no macOS device): its documented behavior (OPFS with synchronous access handles in workers, Web Locks, no file pickers, script-written storage removed after seven days without a visit unless the site is installed) is marked unverified in KL-03 and is checked when WebKit runs in CI again (T-0215).
 
 **Why it matters:** local-first projects depend on OPFS and IndexedDB quotas and eviction behavior, which differ by browser, particularly Safari.
 

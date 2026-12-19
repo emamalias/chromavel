@@ -104,6 +104,15 @@ pub fn run(request: HostRequest, store: &mut dyn AssetStore, limits: &Limits) ->
                 .with_param("hash", crate::protocol::ErrorParam::Text(hash.to_string()))),
             Err(e) => Err(store_error(&e)),
         },
+        Job::CheckAssets { hashes } => hashes
+            .into_iter()
+            .filter_map(|hash| match store.contains(hash) {
+                Ok(true) => Some(Ok(hash)),
+                Ok(false) => None,
+                Err(e) => Some(Err(store_error(&e))),
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(|present| HostReply::AssetsChecked { present }),
     };
     result.unwrap_or_else(|error| HostReply::Failed { error })
 }

@@ -581,3 +581,26 @@ test("attachCanvas moves the canvas, queued until ready like the other messages"
   client.attachCanvas(canvas);
   expect(transport.sent.at(-1)?.kind).toBe("dispose");
 });
+
+test("renderSelection asks the worker on a port and resolves with the PNG or null", async () => {
+  // SPEC-EDT-008 FR-24.
+  const transport = new FakeTransport();
+  const client = EngineClient.start(transport, options);
+  transport.ready();
+  const picture = client.renderSelection(4096);
+  const message = transport.sent.at(-1);
+  if (message?.kind !== "render_selection") throw new Error("no render_selection");
+  expect(message.maxSide).toBe(4096);
+  expect(transport.transfers.at(-1)).toEqual([message.port]);
+  message.port.postMessage({ png: new Uint8Array([1, 2]) });
+  expect(await picture).toEqual(new Uint8Array([1, 2]));
+
+  const none = client.renderSelection(10);
+  const second = transport.sent.at(-1);
+  if (second?.kind !== "render_selection") throw new Error("no render_selection");
+  second.port.postMessage({});
+  expect(await none).toBeNull();
+
+  client.dispose();
+  expect(await client.renderSelection(10)).toBeNull();
+});

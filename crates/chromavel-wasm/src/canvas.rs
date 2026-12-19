@@ -114,3 +114,66 @@ async fn create_renderer(canvas: web_sys::OffscreenCanvas) -> Result<Renderer, R
 fn notice(error: &RenderError, severity: Severity) -> FromEngine {
     FromEngine::notice(EngineError::new(error.code(), severity).with_debug(error.detail()))
 }
+
+#[wasm_bindgen(typescript_custom_section)]
+const SELECTION_TYPES: &str = r#"
+/** `renderSelection`'s messages to post, and its picture being read back. */
+export interface SelectionPicture {
+  replies: FromEngine[];
+  readback?: SelectionReadback;
+}
+"#;
+
+#[wasm_bindgen]
+impl EngineBridge {
+    /// Starts reading back the selection's picture (SPEC-EDT-008 FR-24): the
+    /// selected nodes on a transparent background at one pixel per page unit,
+    /// scaled down so that neither side exceeds `max_side`. Without a
+    /// renderer, or with nothing to draw, there is no readback.
+    ///
+    /// # Errors
+    ///
+    /// Throws if the messages cannot be encoded.
+    #[wasm_bindgen(js_name = renderSelection, unchecked_return_type = "SelectionPicture")]
+    pub fn render_selection(&self, max_side: u32) -> Result<JsValue, JsValue> {
+        let (readback, replies) =
+            session_call(&self.bridge, |session| session.render_selection(max_side));
+        let object = js_sys::Object::new();
+        js_sys::Reflect::set(&object, &"replies".into(), &encode(&replies)?.into())?;
+        if let Some(pending) = readback.flatten() {
+            js_sys::Reflect::set(
+                &object,
+                &"readback".into(),
+                &SelectionReadback { pending }.into(),
+            )?;
+        }
+        Ok(object.into())
+    }
+}
+
+/// The selection's picture being read back: call `poll` once per browser task
+/// until it returns something other than `undefined`, then `free`.
+#[wasm_bindgen]
+pub struct SelectionReadback {
+    pending: render::PendingReadback,
+}
+
+#[wasm_bindgen]
+impl SelectionReadback {
+    /// The picture as an 8-bit RGBA PNG once read back; `null` if the readback
+    /// or the encoding failed; `undefined` before.
+    #[wasm_bindgen(unchecked_return_type = "Uint8Array | null | undefined")]
+    #[must_use]
+    pub fn poll(&self) -> JsValue {
+        match self.pending.poll() {
+            None => JsValue::UNDEFINED,
+            Some(Ok(image)) => {
+                chromavel_engine::imaging::encode_png(image.width, image.height, &image.rgba)
+                    .map_or(JsValue::NULL, |png| {
+                        js_sys::Uint8Array::from(png.as_slice()).into()
+                    })
+            }
+            Some(Err(_)) => JsValue::NULL,
+        }
+    }
+}

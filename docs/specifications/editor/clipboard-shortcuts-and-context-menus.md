@@ -207,7 +207,7 @@ The canvas keys of FR-39, each with a catalog message; they are defined by the s
 | TR-3 | **Untrusted input.** A fragment, pasted text, pasted HTML and every bridge message of section 7 are untrusted: no input makes the engine panic or allocate memory proportional to an unchecked value. The size limits are checked before parsing: 16 MiB for a fragment, on the carrier's length before decoding and on the bytes in the engine; 1,000,000 bytes for text; the limits of SPEC-AST-001 TR-3 for images. The fragment's `document` is read by the loader of SPEC-ENG-004 with its limits (nesting depth, node count, numeric ranges), and the fuzz test of that loader gains the envelope (T-9). |
 | TR-4 | **One implementation.** The fragment is written and read only in Rust (`chromavel-io` and `chromavel-engine`). TypeScript never parses, inspects or builds a fragment: it wraps the bytes into the carrier and unwraps them, which is base64url and string scanning. The interface holds no placement rule, no ID generation and no hit testing. |
 | TR-5 | **Compatibility.** A fragment carries the format version of SPEC-ENG-004 and its own envelope version (1). A fragment of an older format version pastes through the same migrations as a file of that version ([file format compatibility](../../development/release-strategy.md#file-format-compatibility)); a newer one is refused with both versions reported. Unknown members of the envelope are ignored, so that members can be added without a new envelope version. Fragments are never stored in project files, so no migration of saved data arises. |
-| TR-6 | **Determinism.** The same fragment pasted into the same document with the same placement, viewport and ID generator gives the same ops natively and in WebAssembly. `SerializeSelection` gives the same bytes for the same document and selection on every platform, except for the fragment ID, which the session's ID generator supplies. |
+| TR-6 | **Determinism.** The same fragment pasted into the same document with the same placement, viewport and ID generator gives the same ops natively and in WebAssembly. `SerializeSelection` gives the same bytes for the same document and selection on every platform, except for the fragment ID, which the session supplies (section 6). |
 | TR-7 | The protocol changes are additive (section 7): `PROTOCOL_VERSION` does not change, and `just gen-types-check` passes with the regenerated types committed. The op set, the document model and the file format do not change: a paste is `AddAsset` and `InsertSubtree` ops naming new IDs, a cut is `RemoveSubtree` ops, all by stable ID ([SPEC-COL-001](../collaboration/collaboration-readiness.md)). |
 | TR-8 | **Clipboard access.** The system clipboard is written only by "Copy", "Cut" and the existing "Copy details" (SPEC-EDT-010 FR-31), and read only by a `paste` event or by FR-28, each in response to a user action. Nothing from the clipboard is sent anywhere but to the engine of the same tab. The picture and the fragment hold only what the user selected. |
 | TR-9 | **Browsers.** Chromium and Firefox are verified on Linux (section 10). In both, copying and cutting write through the asynchronous Clipboard API, `Mod`+`V` reads through the `paste` event, and the menu's paste reads through the asynchronous API. Custom clipboard formats (`web `-prefixed types) are not used, because only Chromium has them. WebKit is implemented by the same code and cannot be run on the development machine; it is verified when CI returns (T-0215). No requirement depends on a device that is not Linux. |
@@ -264,7 +264,7 @@ The fragment (`chromavel-io`, `clipboard`), as JSON with keys in a stable order:
 | Member | Meaning |
 | --- | --- |
 | `chromavel_clipboard` | The envelope version, 1. A reader refuses a greater one (`clipboard.too_new`) |
-| `id` | The fragment ID: 32 hexadecimal characters from the session's ID generator, new for every `SerializeSelection`. Used only to count repeated pastes (FR-14, FR-15) |
+| `id` | The fragment ID: 32 hexadecimal characters, the session's ID in the high 64 bits and a per-session copy counter in the low 64 bits, new for every `SerializeSelection`. Used only to count repeated pastes (FR-14, FR-15) |
 | `format_version` | The format version of `document` (SPEC-ENG-004) |
 | `source.document`, `source.page` | The IDs of the document and the page the nodes were copied from |
 | `source.parents` | For each root, in order, the ID of its parent node in the source, or `null` when its parent was the page |
@@ -367,17 +367,17 @@ pub fn context_target(doc: &Document, selection: &Selection, view: &View, canvas
     -> (Option<Vec<NodeId>>, Point);
 ```
 
-`CommandKind` gains `Paste`; `resolvers::LABELS` gains `command.paste`. The session keeps `(fragment id, count)` of the fragment it pasted last (FR-20).
+`Paste` is a submitted command handled by `Session::submit`, as `ImportImage` is, rather than a resolver of the command registry, because its answer can wait for the host; `resolvers::LABELS` gains `command.paste`. The session keeps `(fragment id, count)` of the fragment it pasted last (FR-20).
 
 In `chromavel-render`:
 
 ```rust
-pub enum ExportArea {
+pub enum ExportArea<'a> {
     Region(Rect),
     Artboard(NodeId),
     /// These subtrees alone, each with its page transform; the area is the union of
     /// their visual bounds (SPEC-EDT-008 FR-24).
-    Nodes(Vec<NodeId>),
+    Nodes(&'a [NodeId]),
 }
 ```
 
@@ -420,15 +420,14 @@ All additions are additive: the protocol version does not change (SPEC-ENG-003 s
 | Interface | Kind | Description |
 | --- | --- | --- |
 | `SerializeSelection` | Query | FR-1 – FR-7. No parameters; acts on the selection. Answered with `Fragment { bytes, ids, text }`. Allowed in read-only sessions. Errors: `selection.empty`, `session.no_document`, `clipboard.too_large` |
-| `Paste { content, placement }` | Command | FR-8 – FR-20. `content` is `Fragment { bytes }` or `Text { text }`; `placement` is `Auto`, `InPlace` or `At { canvas }`. Resolves to one `AddAsset` op per asset entry the table lacks and one `InsertSubtree` op per root (for text, one `InsertNode`-like `InsertSubtree` of the text node); one transaction, one history step labeled `command.paste` `{count}`. `CommandOutcome.created` holds the pasted roots, which become the selection. A submitted command (`Session::submit`; `Session::dispatch` refuses it with `session.deferred_command`): answered at once when no asset needs checking, otherwise when `CheckAssets` is answered; the target and the placement are computed when it is answered, the canvas point of `At` is converted when it is submitted. Errors: `session.read_only`, `session.no_document`, `clipboard.too_large`, `clipboard.unreadable`, `clipboard.too_new`, `clipboard.empty`, `clipboard.assets_missing`, `text.too_long` |
+| `Paste { content, placement }` | Command | FR-8 – FR-20. `content` is `Fragment { bytes }` or `Text { text }`; `placement` is `Auto`, `InPlace` or `At { canvas }`. Resolves to one `AddAsset` op per asset entry the table lacks and one `InsertSubtree` op per root (for text, one `InsertNode`-like `InsertSubtree` of the text node); one transaction, one history step labeled `command.paste` `{count}`. `CommandOutcome.created` holds the pasted roots, which become the selection. A submitted command (`Session::submit`; `Session::dispatch` refuses it with `session.deferred_command`): answered at once when no asset needs checking, otherwise when `CheckAssets` is answered; the target and the placement are computed when it is answered, the canvas point of `At` is converted when it is submitted. Errors: `session.read_only`, `session.no_document`, `clipboard.too_large`, `clipboard.unreadable`, `clipboard.too_new`, `clipboard.empty`, `clipboard.assets_missing`, `text.too_long`, and `op.invalid_value` when a placed node would fall outside the coordinate range of SPEC-ENG-001 |
 | `GetContextTarget { canvas? }` | Query | FR-46. Answered with `ContextTarget { select?, anchor }`. Changes nothing. Without a document: `session.no_document` |
 | `Job::CheckAssets { hashes }`, `HostReply::AssetsChecked { present }` | Host request and reply | FR-11. Run by the job worker against the OPFS store, natively by `LocalHost` against its `AssetStore` (the existence check of SPEC-AST-001 FR-2). A failed job is answered with `HostReply::Failed`, and the paste then treats every asked asset as missing |
-| `CommandKind::Paste` | Command registry | The resolver, registered by `clipboard::register` |
 | `chromavel_io::clipboard` | Rust API | Section 6: the envelope |
 | `session::clipboard` | Rust API | Section 6: copy, home, placement, the context target |
 | `ExportArea::Nodes` | Renderer API | FR-24, TR-10 |
 | `Session::render_selection(max_side)` | Engine API | Starts the export of the selection's nodes at one pixel per page unit, scaled down to `max_side`; gives a pending readback, or nothing when there is no renderer or nothing to draw |
-| `{ kind: "render_selection"; id; maxSide }` → `{ kind: "selection_image"; id; png? }` | Worker message | Outside `ToEngine`, taken by the worker's adapter as `attach_canvas` is; the PNG's bytes are transferred. Without a picture, `png` is absent |
+| `{ kind: "render_selection"; maxSide; port }` → on `port`: `{ png? }` | Worker message | Outside `ToEngine`, taken by the worker's adapter as `attach_canvas` is, and answered on the `MessagePort` it carries, as the test hooks' `debug_capture` is; the PNG's bytes are transferred. Without a picture, `png` is absent |
 | `EngineClient.renderSelection(maxSide)` | Client | `Promise<Uint8Array \| null>` |
 | `JobHost` | Client | Runs `CheckAssets` in the job worker, which answers from the OPFS store |
 | `edit.cut`, `edit.copy`, `edit.paste`, `edit.pasteInPlace`, `edit.pasteHere`, `help.shortcuts` | Registry commands | The first table of section 3 |
@@ -608,10 +607,10 @@ Envelope tests are in `crates/chromavel-io/src/clipboard/tests.rs`; engine tests
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0064; T-0079 is split into T-0225 (steps 1 – 4, the engine), T-0226 (steps 5 – 7, the clipboard in the browser), T-0227 (steps 8 – 9, the shortcut map and the reference dialog), T-0228 (steps 10 – 11, the context menus) and T-0229 (steps 12 – 13, the browser tests and closing).
 
-- [ ] 1. `chromavel_io::clipboard`: the envelope, its versions and limit (T-1). The wire types `SerializeSelection`, `Paste`, `PasteContent`, `PastePlacement`, `GetContextTarget`, their answers, `Job::CheckAssets` and `HostReply::AssetsChecked`, the five error codes, `CommandKind::Paste`, the generated types (the wire format of T-10).
-- [ ] 2. `session::clipboard`: `copy` and the `SerializeSelection` query (T-2); `Paste` of a fragment with new IDs, the home rule, the three placements, the order and the paste count (T-3 – T-5, T-8).
-- [ ] 3. Assets on paste: the `CheckAssets` job natively (`LocalHost`) and in the job worker with `JobHost`, the submitted `Paste`, the notice (T-6); `Paste` of text (T-7); the fuzz test, the shared script's steps and the performance tests (T-9 – T-11).
-- [ ] 4. `GetContextTarget` (T-12); `ExportArea::Nodes`, `Session::render_selection`, the worker message and `EngineClient.renderSelection` (T-13); SPEC-ENG-003's, SPEC-AST-001's and SPEC-RND-001's tables and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md) updated for what was built.
+- [x] 1. `chromavel_io::clipboard`: the envelope, its versions and limit (T-1). The wire types `SerializeSelection`, `Paste`, `PasteContent`, `PastePlacement`, `GetContextTarget`, their answers, `Job::CheckAssets` and `HostReply::AssetsChecked`, the five error codes, the generated types (the wire format of T-10).
+- [x] 2. `session::clipboard`: `copy` and the `SerializeSelection` query (T-2); `Paste` of a fragment with new IDs, the home rule, the three placements, the order and the paste count (T-3 – T-5, T-8).
+- [x] 3. Assets on paste: the `CheckAssets` job natively (`LocalHost`) and in the job worker with `JobHost`, the submitted `Paste`, the notice (T-6); `Paste` of text (T-7); the fuzz test, the shared script's steps and the performance tests (T-9 – T-11).
+- [x] 4. `GetContextTarget` (T-12); `ExportArea::Nodes`, `Session::render_selection`, the worker message and `EngineClient.renderSelection` (T-13); SPEC-ENG-003's, SPEC-AST-001's and SPEC-RND-001's tables and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md) updated for what was built.
 - [ ] 5. `features/clipboard`: the carrier (T-14); the system clipboard's write with promise values, the picture, the retry and the internal clipboard; "Copy" and "Cut" (T-15).
 - [ ] 6. Paste: the `paste` listener moved from `editor/place-images.ts`, the order of representations and its fallbacks, the read for commands, the placements, the messages, the text-editing case (T-16).
 - [ ] 7. `commands/clipboard-commands.ts`: the commands with `Shortcut.native`, their enabled rules, the Edit menu's order, the announcements and catalog messages (the clipboard part of T-17).
@@ -650,5 +649,6 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Steps 1 – 4 built (T-0225). Changed while building, under the maintainer's standing instruction of 2026-12-16: `Paste` is handled by `Session::submit` rather than registered as `CommandKind::Paste`; the fragment ID is the session's ID with a copy counter, since `SerializeSelection` is a query and cannot draw from the ID generator; `ExportArea::Nodes` borrows its IDs (`ExportArea<'a>`); the picture's worker message is answered on a `MessagePort`; `Paste` can also fail with `op.invalid_value` when a placement leaves the coordinate range (found by T-9) |
 | 2026-12-19 | Approved under the maintainer's standing instruction of 2026-12-16 |
 | 2026-12-19 | Created (T-0064): the fragment as an envelope around `document.json`, carried in `text/html` beside plain text and a PNG picture; the query `SerializeSelection` and the submitted command `Paste { content, placement }` with new IDs, the home rule, 16-unit offsets, `InPlace` and `At`; asset entries in the fragment and the `CheckAssets` job, without asset bytes on the clipboard; asynchronous writes started in the user's action, `paste` events for `Mod`+`V`, the asynchronous read for menus, and the internal clipboard as fallback; images and plain text from other applications; `edit.cut`, `edit.copy`, `edit.paste`, `edit.pasteInPlace`, `edit.pasteHere` and `help.shortcuts`; the complete shortcut map with `Shortcut.platform` and `Shortcut.native`; the reference dialog generated from the registry with the canvas keys; the canvas's context menus from registry `MenuSpec`s with `GetContextTarget`, and the layers menu extended; `ExportArea::Nodes` for the picture; codes `clipboard.unreadable`, `clipboard.too_new`, `clipboard.too_large`, `clipboard.empty` and `clipboard.assets_missing`; 20 ms natively and 100 ms in Chromium for copying 500 nodes; KL-40 – KL-43 recorded; open questions 1 – 17 resolved; checklist mapped to T-0225 – T-0229 |

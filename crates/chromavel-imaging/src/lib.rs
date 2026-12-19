@@ -1,6 +1,7 @@
 //! Chromavel imaging (SPEC-AST-001): asset hashing, format sniffing, header
 //! probing with limits, and decoding to premultiplied RGBA8 with the EXIF
-//! orientation applied, a working-size downscale and the full mip chain.
+//! orientation applied, a working-size downscale and the full mip chain; and
+//! the PNG encoding of rendered pictures (SPEC-EDT-008 TR-10).
 //!
 //! Every function takes untrusted bytes and returns an [`ImageError`] instead
 //! of panicking; declared dimensions are checked before anything is
@@ -8,12 +9,14 @@
 //! the engine thread.
 
 mod decode;
+mod encode;
 mod error;
 mod mips;
 mod probe;
 mod sniff;
 
 pub use decode::{DecodedImage, decode};
+pub use encode::encode_png;
 pub use error::ImageError;
 pub use mips::{level_count, level_size};
 pub use probe::{Probe, probe};

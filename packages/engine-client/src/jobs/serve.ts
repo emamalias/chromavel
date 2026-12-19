@@ -66,6 +66,16 @@ export async function performRequest(
       }
       return module.decodeJob(job.hash, bytes, job.maxDimension);
     }
+    case "CheckAssets": {
+      // SPEC-EDT-008 FR-11: which of a pasted fragment's images the store holds.
+      const present: string[] = [];
+      try {
+        for (const hash of job.hashes) if (await store.contains(hash)) present.push(hash);
+      } catch (reason) {
+        return failed("asset.storage_failed", describe(reason));
+      }
+      return { type: "AssetsChecked", present };
+    }
   }
 }
 

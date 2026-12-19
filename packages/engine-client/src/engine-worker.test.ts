@@ -2,7 +2,7 @@
 // handling while the module loads, a trap turned into `fatal` `engine.panic`, and a
 // poisoned session that never calls the module again; and the canvas and frame loop of
 // SPEC-EDT-001 section 5; a lost WebGL2 context (TD-42) and the test-hooks capture
-// (SPEC-RND-001 T-13). The real module is exercised in the browser by T-11 and T-12, and
+// (SPEC-RND-001 T-13); the selection's picture (SPEC-EDT-008 FR-24). The real module is exercised in the browser by T-11 and T-12, and
 // by `compositor.spec.ts`.
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -10,6 +10,8 @@ import type { DebugReply } from "./client";
 import {
   type DebugCaptureLike,
   type EngineModule,
+  type SelectionImageReply,
+  type SelectionPictureLike,
   serveEngine,
   type WorkerScope,
 } from "./engine-worker";
@@ -54,6 +56,8 @@ interface FakeCanvasCalls {
   trapFrame: boolean;
   /** Answers of `debugCaptureScreen`, in turn; without it the bridge has no capture. */
   captures?: DebugCaptureLike[];
+  /** Answers of `renderSelection`, in turn; without it the bridge has no canvas. */
+  pictures?: SelectionPictureLike[];
 }
 
 afterEach(() => {
@@ -113,6 +117,15 @@ function fakeModule(
       setFrameRequester(callback) {
         canvas.requestFrame = callback;
       },
+      ...(canvas.pictures === undefined
+        ? {}
+        : {
+            renderSelection: () => {
+              const next = canvas.pictures?.shift();
+              if (next === undefined) throw new Error("no picture");
+              return next;
+            },
+          }),
       ...(canvas.captures === undefined
         ? {}
         : {
@@ -407,4 +420,62 @@ test("a capture fails in a build without test hooks and on an engine error", asy
     ok: false,
     error: "Error: render.invalid_request: no renderer",
   });
+});
+
+/** Sends a `render_selection` and resolves with the worker's answer. */
+function requestPicture(scope: FakeScope): Promise<SelectionImageReply> {
+  const channel = new MessageChannel();
+  const answer = new Promise<SelectionImageReply>((resolve) => {
+    channel.port1.onmessage = (event: MessageEvent<SelectionImageReply>) => {
+      channel.port1.close();
+      resolve(event.data);
+    };
+  });
+  scope.deliver({ kind: "render_selection", maxSide: 4096, port: channel.port2 });
+  return answer;
+}
+
+test("the selection's picture is polled until read back and answered on the port", async () => {
+  const scope = new FakeScope();
+  const canvas = canvasCalls();
+  let polls = 0;
+  let freed = 0;
+  const png = new Uint8Array([137, 80, 78, 71]);
+  canvas.pictures = [
+    {
+      replies: [
+        { kind: "event", event: { type: "Notice", notice: { code: "n", severity: "info" } } },
+      ],
+      readback: {
+        poll: () => {
+          polls += 1;
+          return polls < 3 ? undefined : png;
+        },
+        free: () => {
+          freed += 1;
+        },
+      },
+    },
+    { replies: [] },
+    {
+      replies: [],
+      readback: {
+        poll: () => null,
+        free: () => {
+          freed += 1;
+        },
+      },
+    },
+  ];
+  serveEngine(scope, () => Promise.resolve(fakeModule([], canvas)));
+  expect(await requestPicture(scope)).toEqual({ png: new Uint8Array([137, 80, 78, 71]) });
+  expect(notices(scope.posted)).toEqual(["n"]);
+  // Nothing to draw, and a failed readback: no picture.
+  expect(await requestPicture(scope)).toEqual({});
+  expect(await requestPicture(scope)).toEqual({});
+  expect(freed).toBe(2);
+  // Without a canvas in the build.
+  const bare = new FakeScope();
+  serveEngine(bare, () => Promise.resolve(fakeModule([])));
+  expect(await requestPicture(bare)).toEqual({});
 });

@@ -8,6 +8,7 @@
 pub mod arrange;
 #[cfg(feature = "test-hooks")]
 mod capture;
+pub mod clipboard;
 pub mod creation;
 mod errors;
 mod files;
@@ -91,6 +92,11 @@ pub struct Session {
     /// The file format version the document was read from; the current one
     /// for a new document (SPEC-ENG-004).
     format_version: u32,
+    /// The fragment pasted last and its number of `Auto` pastes
+    /// (SPEC-EDT-008 FR-20): editor state, not undoable.
+    pasted: Option<(u128, u32)>,
+    /// Fragments copied so far, for their IDs (SPEC-EDT-008 section 6).
+    copies: std::cell::Cell<u64>,
 }
 
 impl Session {
@@ -130,6 +136,8 @@ impl Session {
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
             format_version: chromavel_io::FORMAT_VERSION,
+            pasted: None,
+            copies: std::cell::Cell::new(0),
         }
     }
 
@@ -181,10 +189,10 @@ impl Session {
     /// # Errors
     ///
     /// The command's [`EngineError`]; a failed command changes nothing.
-    /// A command answered later (`ImportImage`) fails with
+    /// A command answered later (`ImportImage`, `Paste`) fails with
     /// `session.deferred_command`; pass it to [`Self::submit`].
     pub fn dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
-        if matches!(command, Command::ImportImage { .. }) {
+        if matches!(command, Command::ImportImage { .. } | Command::Paste { .. }) {
             return Err(EngineError::new(
                 crate::protocol::codes::DEFERRED_COMMAND,
                 Severity::Error,
@@ -587,6 +595,8 @@ impl Session {
             Query::GetParamSchemas => Ok(QueryResult::ParamSchemas {
                 schemas: self.params.schemas().to_vec(),
             }),
+            Query::SerializeSelection => self.serialize_selection(),
+            Query::GetContextTarget { canvas } => self.context_target(*canvas),
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),
@@ -683,6 +693,7 @@ fn changes_document(command: &Command) -> bool {
             Command::Undo
                 | Command::Redo
                 | Command::ImportImage { .. }
+                | Command::Paste { .. }
                 | Command::BeginInteraction { .. }
                 | Command::UpdateInteraction { .. }
                 | Command::CommitInteraction { .. }

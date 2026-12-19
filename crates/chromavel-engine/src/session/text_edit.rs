@@ -113,7 +113,7 @@ pub(super) fn editable(doc: &Document, id: NodeId) -> bool {
 }
 
 /// FR-11: line breaks normalized, control characters but `\n` and `\t` dropped.
-fn normalize(text: &str) -> String {
+pub(super) fn normalize(text: &str) -> String {
     text.replace("\r\n", "\n")
         .replace('\r', "\n")
         .chars()

@@ -93,6 +93,7 @@ function summary(reply: HostReply): DecodeSummary {
     case "Failed":
       return { type: "Failed", code: reply.error.code };
     case "Font":
+    case "AssetsChecked":
       return { type: "Failed", code: "bridge.malformed_message" };
   }
 }

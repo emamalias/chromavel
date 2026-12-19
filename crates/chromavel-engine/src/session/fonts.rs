@@ -116,7 +116,9 @@ impl Session {
                         error.debug.unwrap_or_default()
                     ))
             }
-            HostReply::Imported { .. } | HostReply::Decoded { .. } => {
+            HostReply::Imported { .. }
+            | HostReply::Decoded { .. }
+            | HostReply::AssetsChecked { .. } => {
                 EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error)
                     .with_debug("another reply to a font request")
             }

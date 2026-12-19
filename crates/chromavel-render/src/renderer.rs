@@ -724,7 +724,7 @@ impl Renderer {
                 if !(scale.is_finite() && scale > 0.0) {
                     return Err(RenderError::InvalidRequest(format!("export scale {scale}")));
                 }
-                let (region, only) = export_region(request, area)?;
+                let (region, only) = export_region(request, &area)?;
                 let size = export_size(region, scale, self.gpu.info.max_texture_dimension_2d)?;
                 let page_to_pixels =
                     Affine::scale(scale) * Affine::translate(-region.origin().to_vec2());
@@ -1138,27 +1138,42 @@ async fn surface_gpu(
     Ok((Gpu::new(&adapter).await?, config))
 }
 
-/// The page region of an export and the only node to draw, if it is an artboard export.
-fn export_region(
-    request: &RenderRequest<'_>,
-    area: ExportArea,
-) -> Result<(Rect, Option<NodeId>), RenderError> {
+/// The page region of an export and the only nodes to draw, unless it is a region
+/// export.
+fn export_region<'r>(
+    request: &'r RenderRequest<'_>,
+    area: &'r ExportArea<'_>,
+) -> Result<(Rect, Option<&'r [NodeId]>), RenderError> {
+    let document = request.document;
     match area {
-        ExportArea::Region(region) => Ok((region, None)),
+        ExportArea::Region(region) => Ok((*region, None)),
         ExportArea::Artboard(id) => {
-            let document = request.document;
             let artboard = document
-                .node(id)
-                .filter(|_| document.page_of(id) == Some(request.page));
-            match (artboard.map(Node::kind), document.local_to_page(id)) {
-                (Some(NodeKind::Artboard(data)), Some(to_page)) => {
-                    Ok((to_page.transform_rect_bbox(data.size().to_rect()), Some(id)))
-                }
+                .node(*id)
+                .filter(|_| document.page_of(*id) == Some(request.page));
+            match (artboard.map(Node::kind), document.local_to_page(*id)) {
+                (Some(NodeKind::Artboard(data)), Some(to_page)) => Ok((
+                    to_page.transform_rect_bbox(data.size().to_rect()),
+                    Some(std::slice::from_ref(id)),
+                )),
                 _ => Err(RenderError::InvalidRequest(format!(
                     "{id} is not an artboard on page {}",
                     request.page
                 ))),
             }
+        }
+        ExportArea::Nodes(ids) => {
+            let text = request.text.extents(document);
+            ids.iter()
+                .filter(|&&id| {
+                    document.page_of(id) == Some(request.page)
+                        && document.node(id).is_some_and(Node::visible)
+                        && crate::scene::shown_parent_to_page(document, id).is_some()
+                })
+                .filter_map(|&id| document.visual_bounds(id, &text))
+                .reduce(|a, b| a.union(b))
+                .map(|region| (region, Some(*ids)))
+                .ok_or_else(|| RenderError::InvalidRequest("nothing to draw".to_owned()))
         }
     }
 }

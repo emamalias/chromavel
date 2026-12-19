@@ -205,3 +205,34 @@ test("the module loads with the first job and the store with the first message",
   });
   expect(loaded).toEqual(["store", "module"]);
 });
+
+test("an asset check answers with the stored hashes (SPEC-EDT-008 FR-11)", async () => {
+  const store = new MemoryAssetStore();
+  await store.put(HASH, new Uint8Array([9]));
+  const { scope } = serve(store);
+  const missing = "ef".repeat(32);
+  const answer = await scope.deliver({
+    kind: "request",
+    id: 1,
+    request: { type: "Job", job: { type: "CheckAssets", hashes: [missing, HASH] } },
+  });
+  expect(reply(answer)).toEqual({ type: "AssetsChecked", present: [HASH] });
+
+  const failing: AssetStore = {
+    put: () => Promise.resolve(),
+    get: () => Promise.resolve(null),
+    contains: () => Promise.reject(new Error("no storage")),
+    delete: () => Promise.resolve(),
+    list: () => Promise.resolve([]),
+  };
+  const broken = serve(failing).scope;
+  const failed = await broken.deliver({
+    kind: "request",
+    id: 2,
+    request: { type: "Job", job: { type: "CheckAssets", hashes: [HASH] } },
+  });
+  expect(reply(failed)).toMatchObject({
+    type: "Failed",
+    error: { code: "asset.storage_failed" },
+  });
+});

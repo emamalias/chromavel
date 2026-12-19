@@ -10,8 +10,9 @@
 //! 2,000-character text node, with layout, view models and overlay, takes
 //! under 8 ms per `TextInput`. SPEC-EDT-007 T-13 (TR-1, TR-2): `Align` and
 //! `Distribute` on the 999 shapes, with the view models, take at most 8 ms
-//! each, and the arrange availability of the selection at most 0.5 ms. Run by
-//! `just test-rust`.
+//! each, and the arrange availability of the selection at most 0.5 ms.
+//! SPEC-EDT-008 T-11 (TR-1, TR-2): copying 500 selected nodes takes at most
+//! 20 ms, and pasting them at most 30 ms. Run by `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -500,4 +501,160 @@ fn spec_edt_007_t13_aligning_1000_nodes_takes_under_eight_milliseconds() {
     assert!(align <= 8.0, "align: {align} ms");
     assert!(distribute <= 8.0, "distribute: {distribute} ms");
     assert!(availability <= 0.5, "availability: {availability} ms");
+}
+
+/// SPEC-EDT-008 T-11 (TR-1, TR-2): `SerializeSelection` on 500 selected
+/// nodes (shapes, texts, images and groups) takes at most 20 ms on average,
+/// and `Paste` of that fragment into the same document, with its view-model
+/// update, at most 30 ms.
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_008_t11_copying_and_pasting_500_nodes() {
+    use chromavel_engine::core::{TextData, TextStyle};
+    use chromavel_engine::protocol::{PasteContent, PastePlacement, Query, QueryResult};
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    let mut host = chromavel_engine::host::LocalHost::default();
+    let artboard = session
+        .dispatch(Command::NewDocument {
+            name: "Clipboard".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [4000.0, 4000.0],
+            background: None,
+        })
+        .unwrap()
+        .created[0];
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(64, 64, image::Rgba([200, 40, 40, 255]))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    assert!(
+        session
+            .submit(
+                1,
+                Command::ImportImage {
+                    bytes: png.into_inner(),
+                    name: "photo.png".to_owned(),
+                    target: None,
+                    at: None,
+                    canvas: None,
+                },
+            )
+            .is_none()
+    );
+    host.run(&mut session);
+    let image = session.take_completed().remove(0).1.unwrap().created[0];
+    let node = |name: &str, kind: NodeKind, x: f64| NewNode {
+        name: name.to_owned(),
+        transform: [1.0, 0.0, 0.0, 1.0, x, 300.0],
+        opacity: 1.0,
+        blend_mode: BlendMode::Normal,
+        visible: true,
+        locked: false,
+        kind,
+        extensions: ExtensionMap::new(),
+    };
+    let shape = || {
+        NodeKind::Shape(ShapeData::new(
+            ShapeGeometry::Rectangle {
+                corner_radii: [0.0; 4],
+            },
+            Size::new(80.0, 60.0),
+        ))
+    };
+    let text = || NodeKind::Text(TextData::new("Caption", TextStyle::new("Inter")));
+    let insert = |session: &mut Session, node: NewNode| {
+        session
+            .dispatch(Command::InsertNode {
+                node,
+                parent: ParentRef::Node(artboard),
+                index: None,
+            })
+            .unwrap()
+            .created[0]
+    };
+    let rect = insert(&mut session, node("Shape", shape(), 200.0));
+    let label = insert(&mut session, node("Text", text(), 400.0));
+    let inner = insert(&mut session, node("Inner", shape(), 600.0));
+    let caption = insert(&mut session, node("Caption", text(), 700.0));
+    let group = session
+        .dispatch(Command::Group {
+            ids: Some(vec![inner, caption]),
+            name: "Group".to_owned(),
+        })
+        .unwrap()
+        .created[0];
+    session
+        .dispatch(Command::Select {
+            ids: vec![image, rect, label, group],
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    // 125 sets of four roots.
+    for _ in 0..124 {
+        session.dispatch(Command::Duplicate { ids: None }).unwrap();
+    }
+    host.run(&mut session);
+    let roots = session
+        .document()
+        .unwrap()
+        .children(ParentRef::Node(artboard))
+        .to_vec();
+    assert_eq!(roots.len(), 500);
+    session
+        .dispatch(Command::Select {
+            ids: roots,
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [1600.0, 1000.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [1600, 1000],
+        })
+        .unwrap();
+    session.drain_events();
+
+    let runs = 20_u32;
+    let started = Instant::now();
+    let mut bytes = Vec::new();
+    for _ in 0..runs {
+        let Ok(QueryResult::Fragment { bytes: copied, .. }) =
+            session.query(&Query::SerializeSelection)
+        else {
+            panic!("no fragment");
+        };
+        bytes = copied;
+    }
+    let copy = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(runs);
+
+    let mut total = 0.0;
+    for run in 0..runs {
+        let started = Instant::now();
+        let outcome = session
+            .submit(
+                run,
+                Command::Paste {
+                    content: PasteContent::Fragment {
+                        bytes: bytes.clone(),
+                    },
+                    placement: PastePlacement::Auto,
+                },
+            )
+            .expect("answered at once")
+            .unwrap();
+        session.drain_events();
+        total += started.elapsed().as_secs_f64();
+        assert_eq!(outcome.created.len(), 500);
+        session.dispatch(Command::Undo).unwrap();
+        session.drain_events();
+    }
+    let paste = total * 1_000.0 / f64::from(runs);
+    println!(
+        "500 selected nodes ({} bytes): copy {copy:.3} ms, paste {paste:.3} ms",
+        bytes.len()
+    );
+    assert!(copy <= 20.0, "SerializeSelection: {copy} ms");
+    assert!(paste <= 30.0, "Paste: {paste} ms");
 }

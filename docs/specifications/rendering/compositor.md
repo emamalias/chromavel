@@ -94,17 +94,20 @@ pub struct Viewport {
 pub struct RenderRequest<'a> {
     pub document: &'a Document,
     pub page: PageId,
-    pub mode: RenderMode,
+    pub mode: RenderMode<'a>,
 }
 
-pub enum RenderMode {
+pub enum RenderMode<'a> {
     Screen { viewport: Viewport },   // size and device-pixel ratio from resize()
-    Export { area: ExportArea, scale: f64, background: Option<Color> },
+    Export { area: ExportArea<'a>, scale: f64, background: Option<Color> },
 }
 
-pub enum ExportArea {
+pub enum ExportArea<'a> {
     Artboard(NodeId),                // that artboard and its descendants only
     Region(Rect),                    // everything on the page within a page-space rectangle
+    Nodes(&'a [NodeId]),             // these subtrees alone, in order, with their ancestors'
+                                     // transforms, over the union of their visual bounds;
+                                     // hidden ones left out (SPEC-EDT-008 FR-24)
 }
 
 pub enum FrameOutcome { Complete, Refining, Skipped }  // Skipped: zero-size target or nothing dirty
@@ -289,3 +292,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-17 | T-0177: T-13 runs through the editor's live session in the test-hooks build (`Session::debug_capture`, `debugCaptureScreen` and `debugCaptureExport` in `chromavel-wasm`, the worker's `debug_capture` message); the session picks the backend, so WebGL2 is no longer forced where WebGPU exists. `CompositorHarness`, `/dev/compositor` and the M1.4 spike are removed (TD-24, TD-35, TD-37). A lost WebGL2 context is handled by the engine worker (TD-42), checked in `compositor.spec.ts`. |
 | 2026-12-18 | T-0191: FR-2's screen-mode shadow is drawn: rings of one device pixel outside the artboard outline, 12 CSS pixels wide, fading outward, in `RendererConfig::artboard_shadow` (never under the artboard, never in export mode); the screen-mode golden references are regenerated |
 | 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0064) plans one addition to export mode, built by T-0225: `ExportArea::Nodes`, a set of subtrees drawn alone with their page transforms over the union of their visual bounds, for the picture of the selection on the clipboard; M3.12 can use it for exporting a selection |
+| 2026-12-19 | `ExportArea::Nodes(&'a [NodeId])` built (T-0225), so `RenderMode` and `ExportArea` take a lifetime: the nodes are drawn with their ancestors' transforms but without their ancestors' opacity or clipping, nodes that are hidden or have a hidden ancestor are left out, and a set with nothing to draw is `render.invalid_request`. Golden `selection` (SPEC-EDT-008 T-13) |

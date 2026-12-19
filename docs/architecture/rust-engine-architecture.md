@@ -212,6 +212,8 @@ Implementations: browser worker (`chromavel-wasm`, with a job worker and the OPF
 
 Because WebAssembly in the engine worker is single-threaded and cannot block, every host call that may take time is **asynchronous by message**: a request in the session's outbox and a later reply ([ADR-023](technical-decisions.md#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging)), never a blocking call. The engine models pending work explicitly (for example an image node whose asset is still loading renders a placeholder).
 
+Commands whose answer waits for such a reply are *submitted* (`Session::submit`) rather than dispatched: `ImportImage` waits for its import job, and `Paste` for the `CheckAssets` job that tells it which of a fragment's images the store holds ([SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md)). The system clipboard itself stays with the interface, which only carries the bytes: the engine writes a copied selection as a fragment (`SerializeSelection`, the envelope of `chromavel_io::clipboard` around a one-page `document.json`) and reads it back as untrusted input (`Paste`), and draws the selection's picture through the renderer's export mode (`Session::render_selection`, `ExportArea::Nodes`).
+
 ## Registries
 
 Features plug into the engine through registries created at session start:

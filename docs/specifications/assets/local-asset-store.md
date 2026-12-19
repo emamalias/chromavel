@@ -107,8 +107,8 @@ pub trait AssetStore {              // native stores; the browser's OPFS store i
 }
 
 pub enum HostRequest { Job { job: Job } }
-pub enum Job { ImportAsset { bytes: ByteBuf, max_dimension: u32 }, DecodeImage { hash: AssetHash, max_dimension: u32 } }
-pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, Decoded { image: DecodedPixels }, Failed { error: EngineError } }
+pub enum Job { ImportAsset { bytes: ByteBuf, max_dimension: u32 }, DecodeImage { hash: AssetHash, max_dimension: u32 }, CheckAssets { hashes: Vec<AssetHash> } }
+pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, Decoded { image: DecodedPixels }, AssetsChecked { present: Vec<AssetHash> }, Failed { error: EngineError } }
 ```
 
 **File-format impact:** additive only. `AssetRef` gains the optional `name` and `image` members, omitted when absent; documents written before M2.5 load unchanged ([file format compatibility](../../development/release-strategy.md#file-format-compatibility)). They appear in the document's `assets` table and in `add_asset` ops.
@@ -120,6 +120,7 @@ pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, De
 | `ImportImage { bytes, name, target?, at? }` | Command | Starts an import job; its `result` is sent when the import finishes: `created` holds the new node, or the error of the table below. One undo step. `target` is an artboard or group (default: the first page's first artboard, else the page); `at` is a page point (default: the target's center) |
 | `ImportAsset { bytes, max_dimension }` | Host job | Hash, probe, decode and put; returns the probe and the pixels |
 | `DecodeImage { hash, max_dimension }` | Host job | Returns `DecodedImage` |
+| `CheckAssets { hashes }` | Host job | Returns `AssetsChecked { present }`: the asked hashes the store holds, by its existence check (FR-2); a store error is `Failed` with `asset.storage_failed`. Asked by `Paste` ([SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) FR-11) |
 | `host_request` / `host_reply` | Bridge | The job requests and their replies ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)) |
 | `DocumentInfo.missingAssets` | View model | Hashes in the asset table whose decode failed with `asset.missing`, in hash order; cleared for a new document or renderer, and for a hash whose pixels arrive later (an import of the same file) |
 | `Session::live_assets()` | Engine API | The live assets of FR-12, for saving |
@@ -229,3 +230,4 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | 2026-12-16 | T-0155: T-10 and T-11 in `crates/chromavel-engine/tests/imports.rs`, run in release by `just test-rust`; every acceptance criterion verified; status Implemented |
 | 2026-12-17 | T-0202 (SPEC-EDT-004 step 5): FR-9 extended: `ImportImage` gains `canvas`, a canvas point converted to a page point at submission; with a point and no target, the image goes into the artboard under the point, directly above the selected child, as SPEC-EDT-004 FR-2 and FR-3 |
 | 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0064) plans a third job, built by T-0225: `CheckAssets { hashes }`, answered with the hashes the store holds (the existence check of FR-2), so that a paste leaves out image nodes whose files are not in the store. A fragment carries asset entries, never asset bytes; pasting adds the entries with `AddAsset` in its transaction, so FR-12's live assets need no change |
+| 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0225): a third job, `CheckAssets { hashes }`, answered with `AssetsChecked { present }`, natively by `LocalHost` and in the job worker against the OPFS store, so that a paste learns which of its images the store holds |

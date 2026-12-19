@@ -17,6 +17,10 @@
 // transferred to a worker, where other browsers return the existing context, so the
 // canvas's `getContext` returns the context it created first (`shareContexts`).
 //
+// The selection's picture for the clipboard (SPEC-EDT-008 FR-24) arrives as a
+// `render_selection` message with a `MessagePort`; the worker reads it back, one poll per
+// task, and answers on the port with the PNG's bytes, or without them.
+//
 // In the test-hooks build the worker also serves `debug_capture` (the canvas's frame read
 // back for the browser goldens, SPEC-RND-001 T-13) and `debug_lose_context`; each answers
 // on the `MessagePort` the message carries.
@@ -36,12 +40,32 @@ export interface DebugCaptureLike {
   readback?: CaptureReadbackLike;
 }
 
+/** The selection's picture being read back. */
+export interface SelectionReadbackLike {
+  /** The PNG once read back; `null` if that failed; `undefined` before. */
+  poll(): Uint8Array | null | undefined;
+  free(): void;
+}
+
+/** `renderSelection`'s messages to post, and its readback when there is a picture. */
+export interface SelectionPictureLike {
+  replies: FromEngine[];
+  readback?: SelectionReadbackLike;
+}
+
+/** The worker's answer to `render_selection`, on the message's port. */
+export interface SelectionImageReply {
+  png?: Uint8Array;
+}
+
 /** The part of a `chromavel-wasm` `EngineBridge` the worker uses. */
 export interface EngineBridgeLike {
   handle(message: unknown): FromEngine[];
   attachCanvas(canvas: OffscreenCanvas): Promise<FromEngine[]>;
   renderFrame(): Promise<FromEngine[]>;
   setFrameRequester(callback: () => void): void;
+  /** Absent where there is no canvas (outside the browser). */
+  renderSelection?(maxSide: number): SelectionPictureLike;
   /** Test-hooks builds only. */
   debugCaptureScreen?(
     width: number,
@@ -227,6 +251,33 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
     });
   }
 
+  /** `render_selection`: the selection's picture, after the messages queued before it. */
+  function renderSelection(maxSide: number, port: MessagePort): void {
+    queue = queue.then(async () => {
+      const engine = await bridge;
+      if (poisoned || engine === null || contextLost) {
+        answerPicture(port, undefined);
+        return;
+      }
+      let picture: SelectionPictureLike | undefined;
+      try {
+        picture = engine.renderSelection?.(maxSide);
+      } catch (reason) {
+        fatal({ code: "engine.panic", severity: "fatal", debug: panicMessage ?? describe(reason) });
+        answerPicture(port, undefined);
+        return;
+      }
+      if (picture === undefined) {
+        answerPicture(port, undefined);
+        return;
+      }
+      const { replies, readback } = picture;
+      await run(() => replies);
+      if (readback === undefined) answerPicture(port, undefined);
+      else void readPicture(readback, port);
+    });
+  }
+
   /** `debug_lose_context`: loses the canvas's WebGL2 context and restores it soon after. */
   function loseContext(port: MessagePort): void {
     const context = contexts.get("webgl2") as WebGL2RenderingContext | undefined;
@@ -244,6 +295,11 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
 
   scope.addEventListener("message", (event) => {
     const message: unknown = event.data;
+    const picture = pictureMessage(message);
+    if (picture !== undefined) {
+      renderSelection(picture.maxSide, picture.port);
+      return;
+    }
     const debug = debugMessage(message);
     if (debug?.kind === "debug_capture") {
       capture(debug.request, debug.port, 0);
@@ -279,6 +335,43 @@ async function readBack(readback: CaptureReadbackLike, port: MessagePort): Promi
   } finally {
     readback.free();
   }
+}
+
+/** Polls the selection's picture once per task and answers on `port`. */
+async function readPicture(readback: SelectionReadbackLike, port: MessagePort): Promise<void> {
+  try {
+    for (let poll = 0; poll < READBACK_POLLS; poll++) {
+      const png = readback.poll();
+      if (png !== undefined) {
+        answerPicture(port, png ?? undefined);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    answerPicture(port, undefined);
+  } catch {
+    answerPicture(port, undefined);
+  } finally {
+    readback.free();
+  }
+}
+
+/** Answers `render_selection`, moving the PNG's bytes. */
+function answerPicture(port: MessagePort, png: Uint8Array | undefined): void {
+  const message: SelectionImageReply = png === undefined ? {} : { png };
+  port.postMessage(message, png === undefined ? [] : [png.buffer]);
+  port.close();
+}
+
+/** A `render_selection` message with its port; `undefined` otherwise. */
+function pictureMessage(message: unknown): { maxSide: number; port: MessagePort } | undefined {
+  if (typeof message !== "object" || message === null || !("kind" in message)) return undefined;
+  if (message.kind !== "render_selection" || !("port" in message) || !("maxSide" in message)) {
+    return undefined;
+  }
+  const { port, maxSide } = message;
+  if (!(port instanceof MessagePort) || typeof maxSide !== "number") return undefined;
+  return { maxSide, port };
 }
 
 function reply(port: MessagePort, message: DebugReply, transfer: Transferable[] = []): void {

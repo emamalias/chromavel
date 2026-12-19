@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.10 (clipboard, shortcuts and context menus), spec ready: [SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) is approved (T-0064) and its checklist is in the backlog as T-0225 (the engine's fragment, `SerializeSelection`, `Paste`, the context target and the selection's picture), T-0226 (the clipboard in the browser and its commands), T-0227 (the shortcut map and the reference dialog), T-0228 (the context menus) and T-0229 (browser tests and closing). M3.9 (alignment and distribution) is done: six align commands and two distribute commands in the engine, aligning to the selection, to locked elements or, for one element, to its artboard, one undo step each; the alignment bar at the top of the right panel with unavailable buttons that say why, the Arrange menu's submenu and `Alt` shortcuts. Its browser time on 1,000 shapes is not yet held (TD-48), and WebKit waits for CI (T-0215).
+**Current milestone:** M3.10 (clipboard, shortcuts and context menus), in progress: [SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) is approved (T-0064) and its checklist is in the backlog as T-0225 (the engine's fragment, `SerializeSelection`, `Paste`, the context target and the selection's picture; done), T-0226 (the clipboard in the browser and its commands), T-0227 (the shortcut map and the reference dialog), T-0228 (the context menus) and T-0229 (browser tests and closing). M3.9 (alignment and distribution) is done: six align commands and two distribute commands in the engine, aligning to the selection, to locked elements or, for one element, to its artboard, one undo step each; the alignment bar at the top of the right panel with unavailable buttons that say why, the Arrange menu's submenu and `Alt` shortcuts. Its browser time on 1,000 shapes is not yet held (TD-48), and WebKit waits for CI (T-0215).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -68,7 +68,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.7 | Layers panel | v0.1 | M | M3.3 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | Done |
 | M3.8 | Properties panel | v0.1 | M | M3.3 | [SPEC-EDT-006](../specifications/editor/properties-panel.md) | Done |
 | M3.9 | Alignment and distribution | v0.1 | S | M3.4 | [SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md) | Done |
-| M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | [SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) | Spec ready |
+| M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | [SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) | In progress |
 | M3.11 | Project lifecycle and local storage | v0.1 | L | M1.5, M2.8 | SPEC-EDT-009 (planned) | Not started |
 | M3.12 | Raster export: PNG and JPEG | v0.1 | M | M2.5, M2.6, M2.7 | [SPEC-EXP-001](../specifications/export/raster-export.md) | Not started |
 | M3.13 | Rulers, grid, guides, snapping, command palette | v0.2 | L | M3.4, M3.10 | SPEC-EDT-011 (planned) | Not started |

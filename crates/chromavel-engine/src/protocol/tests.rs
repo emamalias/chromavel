@@ -1047,3 +1047,104 @@ fn spec_edt_007_arrange_state_on_the_wire() {
         serde_json::from_value(json!({ "ids": [], "bounds": null })).unwrap();
     assert_eq!(decoded.arrange, ArrangeState::default());
 }
+
+/// SPEC-EDT-008 T-10: the clipboard's messages on the wire.
+#[test]
+fn spec_edt_008_clipboard_messages_on_the_wire() {
+    let a = NodeId::from_raw(0xa);
+    round_trip(
+        &Query::SerializeSelection,
+        json!({ "type": "SerializeSelection" }),
+    );
+    round_trip(
+        &QueryResult::Fragment {
+            bytes: vec![123, 125],
+            ids: vec![a],
+            text: "Rectangle 1".to_owned(),
+        },
+        json!({ "type": "Fragment", "bytes": [123, 125], "ids": [a.to_string()], "text": "Rectangle 1" }),
+    );
+    round_trip(
+        &Command::Paste {
+            content: PasteContent::Fragment { bytes: vec![1, 2] },
+            placement: PastePlacement::Auto,
+        },
+        json!({
+            "type": "Paste",
+            "content": { "type": "Fragment", "bytes": [1, 2] },
+            "placement": { "type": "Auto" }
+        }),
+    );
+    round_trip(
+        &Command::Paste {
+            content: PasteContent::Text {
+                text: "Hello".to_owned(),
+            },
+            placement: PastePlacement::At {
+                canvas: [10.0, 20.5],
+            },
+        },
+        json!({
+            "type": "Paste",
+            "content": { "type": "Text", "text": "Hello" },
+            "placement": { "type": "At", "canvas": [10.0, 20.5] }
+        }),
+    );
+    round_trip(
+        &Command::Paste {
+            content: PasteContent::Text {
+                text: String::new(),
+            },
+            placement: PastePlacement::InPlace,
+        },
+        json!({
+            "type": "Paste",
+            "content": { "type": "Text", "text": "" },
+            "placement": { "type": "InPlace" }
+        }),
+    );
+    // TR-7: an unknown placement or content is rejected when decoded.
+    for wire in [
+        json!({ "type": "Paste", "content": { "type": "Text", "text": "" }, "placement": { "type": "Beside" } }),
+        json!({ "type": "Paste", "content": { "type": "Html", "html": "" }, "placement": { "type": "Auto" } }),
+    ] {
+        assert!(serde_json::from_value::<Command>(wire).is_err());
+    }
+    round_trip(
+        &Query::GetContextTarget { canvas: None },
+        json!({ "type": "GetContextTarget" }),
+    );
+    round_trip(
+        &Query::GetContextTarget {
+            canvas: Some([4.0, 5.0]),
+        },
+        json!({ "type": "GetContextTarget", "canvas": [4.0, 5.0] }),
+    );
+    round_trip(
+        &QueryResult::ContextTarget {
+            select: Some(vec![a]),
+            anchor: [4.0, 5.0],
+        },
+        json!({ "type": "ContextTarget", "select": [a.to_string()], "anchor": [4.0, 5.0] }),
+    );
+    round_trip(
+        &QueryResult::ContextTarget {
+            select: None,
+            anchor: [0.0, 0.0],
+        },
+        json!({ "type": "ContextTarget", "anchor": [0.0, 0.0] }),
+    );
+    let hash = chromavel_core::AssetHash::from_bytes([7; 32]);
+    round_trip(
+        &HostRequest::Job {
+            job: Job::CheckAssets { hashes: vec![hash] },
+        },
+        json!({ "type": "Job", "job": { "type": "CheckAssets", "hashes": [hash.to_string()] } }),
+    );
+    round_trip(
+        &HostReply::AssetsChecked {
+            present: vec![hash],
+        },
+        json!({ "type": "AssetsChecked", "present": [hash.to_string()] }),
+    );
+}

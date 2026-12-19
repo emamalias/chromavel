@@ -34,6 +34,8 @@ pub(super) enum Pending {
     Decode(AssetHash),
     /// A bundled font file (SPEC-TYP-001 section 5).
     Font(&'static BundledFont),
+    /// The asset check of a paste (SPEC-EDT-008 FR-11).
+    Paste(Box<super::clipboard::PendingPaste>),
 }
 
 #[derive(Debug)]
@@ -52,7 +54,7 @@ pub(super) struct Imports {
     next: u32,
     outbox: Vec<(HostRequestId, HostRequest)>,
     pub(super) pending: BTreeMap<HostRequestId, Pending>,
-    completed: Vec<(u32, Result<CommandOutcome, EngineError>)>,
+    pub(super) completed: Vec<(u32, Result<CommandOutcome, EngineError>)>,
     /// Assets with a decode in flight.
     decoding: BTreeSet<AssetHash>,
     /// Assets whose bytes the store does not have (`asset.missing`).
@@ -90,7 +92,7 @@ fn base_name(name: &str) -> &str {
 
 impl Session {
     /// Executes `command` like [`Session::dispatch`], except that a command
-    /// answered later (`ImportImage`) returns `None`; its result arrives in
+    /// answered later (`ImportImage`, `Paste` with assets to check) returns `None`; its result arrives in
     /// [`Self::take_completed`] under `ticket`, chosen by the caller.
     pub fn submit(
         &mut self,
@@ -118,6 +120,7 @@ impl Session {
                     .err()
                     .map(Err)
             }
+            Command::Paste { content, placement } => self.submit_paste(ticket, content, placement),
             command => Some(self.dispatch(command)),
         }
     }
@@ -142,6 +145,7 @@ impl Session {
         match pending {
             Pending::Decode(hash) => self.decoded(hash, reply),
             Pending::Font(font) => self.font_loaded(font, reply),
+            Pending::Paste(paste) => self.paste_checked(&paste, reply),
             Pending::Import(import) => {
                 let ticket = import.ticket;
                 let result = match reply {
@@ -149,7 +153,9 @@ impl Session {
                         self.finish_import(&import, &asset, image)
                     }
                     HostReply::Failed { error } => Err(error),
-                    HostReply::Decoded { .. } | HostReply::Font { .. } => {
+                    HostReply::Decoded { .. }
+                    | HostReply::Font { .. }
+                    | HostReply::AssetsChecked { .. } => {
                         Err(EngineError::new(codes::MALFORMED_MESSAGE, Severity::Error)
                             .with_debug("another reply to an import request"))
                     }
@@ -200,7 +206,9 @@ impl Session {
                 self.imports.failed.insert(hash);
                 self.events.push(EngineEvent::Notice { notice: error });
             }
-            HostReply::Imported { .. } | HostReply::Font { .. } => {}
+            HostReply::Imported { .. }
+            | HostReply::Font { .. }
+            | HostReply::AssetsChecked { .. } => {}
         }
     }
 

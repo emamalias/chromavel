@@ -1,0 +1,150 @@
+{
+  "description": "SPEC-EDT-008 T-13: the picture of a selection. Two shapes, one turned by 45 degrees, and a text are selected on an artboard with a white background; a red rectangle between them is not selected, and a yellow rectangle behind them is selected but hidden. The picture holds the three visible selected nodes on a transparent background at the size of their visual bounds.",
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Selection",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [240, 160],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "blue",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [60, 40],
+          "fill": {
+            "type": "solid",
+            "color": [0, 0, 1, 1]
+          },
+          "transform": [1, 0, 0, 1, 20, 20]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["blue"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "green",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [40, 40],
+          "fill": {
+            "type": "solid",
+            "color": [0, 0.6, 0.2, 1]
+          },
+          "transform": [
+            0.7071067811865476, 0.7071067811865476, -0.7071067811865476, 0.7071067811865476, 140, 20
+          ]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["green"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "label",
+          "kind": "text",
+          "transform": [1, 0, 0, 1, 24, 84],
+          "content": "Copy",
+          "style": {
+            "family": "Inter",
+            "weight": 700,
+            "italic": false,
+            "size": 28,
+            "fill": {
+              "type": "solid",
+              "color": [0.1, 0.12, 0.2, 1]
+            }
+          },
+          "box": {
+            "mode": "auto_width"
+          },
+          "align": "start"
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["label"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "red",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [30, 30],
+          "fill": {
+            "type": "solid",
+            "color": [1, 0, 0, 1]
+          },
+          "transform": [1, 0, 0, 1, 90, 60]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["red"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "hidden",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [200, 140],
+          "fill": {
+            "type": "solid",
+            "color": [1, 0.8, 0, 1]
+          },
+          "transform": [1, 0, 0, 1, 10, 10],
+          "visible": false
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      },
+      "bind": ["hidden"]
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": ["@blue", "@green", "@label", "@hidden"],
+        "mode": "Replace"
+      }
+    }
+  ]
+}

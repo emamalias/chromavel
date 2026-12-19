@@ -56,6 +56,12 @@ pub enum Job {
         /// Longest side of the result in pixels.
         max_dimension: u32,
     },
+    /// Which of these assets the store holds (SPEC-EDT-008 FR-11); answered
+    /// by [`HostReply::AssetsChecked`] or [`HostReply::Failed`].
+    CheckAssets {
+        /// The assets asked about.
+        hashes: Vec<AssetHash>,
+    },
 }
 
 /// The host's answer to a [`HostRequest`].
@@ -81,6 +87,11 @@ pub enum HostReply {
         #[serde(with = "serde_bytes")]
         #[cfg_attr(test, ts(type = "Uint8Array"))]
         bytes: Vec<u8>,
+    },
+    /// `CheckAssets` succeeded.
+    AssetsChecked {
+        /// The asked assets the store holds.
+        present: Vec<AssetHash>,
     },
     /// The request failed.
     Failed {

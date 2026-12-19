@@ -117,9 +117,9 @@ export const layerCommands: CommandSpec[] = [
     run: (ctx) => {
       const [row] = selectedRows(ctx);
       if (row === undefined) return;
-      const ui = ctx.services.ui.getState();
-      if (!ui.panels.left) ui.togglePanel("left");
-      ui.setRenaming(row.id);
+      const preferences = ctx.services.preferences.getState();
+      if (!preferences.panels.left.open) preferences.togglePanel("left");
+      ctx.services.ui.getState().setRenaming(row.id);
     },
   },
   layerCommand({

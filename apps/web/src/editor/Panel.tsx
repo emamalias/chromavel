@@ -17,9 +17,21 @@ export interface PanelProps {
   children?: ReactNode;
   /** Called after the panel closed while it had focus. */
   onFocusLost: () => void;
+  /** The width the user resized it to, in CSS px; `null`: the default (SPEC-EDT-006 FR-37). */
+  width?: number | null;
+  /** Its resize handle, last in the panel (SPEC-EDT-006 FR-36). */
+  handle?: ReactNode;
 }
 
-export function Panel({ side, title, empty, children, onFocusLost }: PanelProps) {
+export function Panel({
+  side,
+  title,
+  empty,
+  children,
+  onFocusLost,
+  width = null,
+  handle,
+}: PanelProps) {
   const ref = useRef<HTMLElement>(null);
   const focusLost = useEffectEvent(onFocusLost);
   useLayoutEffect(() => {
@@ -36,6 +48,7 @@ export function Panel({ side, title, empty, children, onFocusLost }: PanelProps)
       ref={ref}
       role="complementary"
       label={title}
+      style={width === null ? undefined : { inlineSize: width }}
       className={cx(
         styles.panel,
         side === "left" ? styles.left : styles.right,
@@ -46,6 +59,7 @@ export function Panel({ side, title, empty, children, onFocusLost }: PanelProps)
         <h2 className={styles.panelTitle}>{title}</h2>
         {children ?? <p className={styles.empty}>{empty}</p>}
       </RegionBoundary>
+      {handle}
     </Region>
   );
 }

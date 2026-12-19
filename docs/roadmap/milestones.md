@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.8 (properties panel), in progress: SPEC-EDT-006 is approved (T-0211) and its checklist is in the backlog as T-0217 – T-0220 (T-0217, the engine side, T-0218, the number and color fields and the switch, and T-0219, the panel itself, done), with panel resizing (T-0105) and the last-used style per creation tool (T-0205). M3.7 (layers panel) is done: the virtualized tree with selection both ways, the row buttons, renaming, the eleven layer commands with shortcuts, the Edit and Arrange menus, the context menu, and drag and drop by pointer and keyboard; on 5,000 rows scrolling holds 60 fps, while the click and patch times are reported, not held (TD-47).
+**Current milestone:** M3.8 (properties panel), in progress: SPEC-EDT-006 is approved (T-0211) and its checklist is in the backlog as T-0217 – T-0220 (T-0217, the engine side, T-0218, the number and color fields and the switch, and T-0219, the panel itself, done), with panel resizing and the remembered layout (T-0105, done) and the last-used style per creation tool (T-0205, next). M3.7 (layers panel) is done: the virtualized tree with selection both ways, the row buttons, renaming, the eleven layer commands with shortcuts, the Edit and Arrange menus, the context menu, and drag and drop by pointer and keyboard; on 5,000 rows scrolling holds 60 fps, while the click and patch times are reported, not held (TD-47).
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 

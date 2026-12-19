@@ -41,6 +41,8 @@ const en = {
   "editor.region.layers": "Layers",
   "editor.region.properties": "Properties",
   "editor.region.canvas": "Canvas",
+  "editor.resize.left": "Resize Layers panel",
+  "editor.resize.right": "Resize Properties panel",
   "editor.layers.empty": "This design has no layers yet.",
   "layers.tree": "Layers",
   "layers.row":
@@ -77,6 +79,7 @@ const en = {
     "An image of {width, number} × {height, number} pixels is shown at {workingWidth, number} × {workingHeight, number}; the original is kept.",
   "command.view.toggleLayersPanel": "Layers panel",
   "command.view.togglePropertiesPanel": "Properties panel",
+  "command.view.resetPanels": "Reset panel sizes",
   "command.view.nextRegion": "Next region",
   "command.view.previousRegion": "Previous region",
   "command.view.theme.system": "System",

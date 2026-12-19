@@ -113,6 +113,7 @@
   }
 
   .panel {
+    position: relative;
     display: grid;
     align-content: start;
     gap: var(--space-4);
@@ -139,6 +140,59 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-l);
     box-shadow: var(--shadow-raised);
+  }
+
+  /* A docked panel's resize handle (SPEC-EDT-006 section 8): an 8 px pointer target
+     along the panel's edge toward the canvas, inside the panel; its 1 px border widens to
+     a 4 px accent bar on hover, focus and drag. */
+  .resizeHandle {
+    position: absolute;
+    z-index: 1;
+    inset-block: 0;
+    inline-size: 8px;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+
+  .resizeLeft {
+    inset-inline-end: 0;
+  }
+
+  .resizeRight {
+    inset-inline-start: 0;
+  }
+
+  .resizeHandle::after {
+    position: absolute;
+    inset-block: 0;
+    inline-size: 4px;
+    content: "";
+  }
+
+  .resizeLeft::after {
+    inset-inline-end: 0;
+  }
+
+  .resizeRight::after {
+    inset-inline-start: 0;
+  }
+
+  .resizeHandle:hover::after,
+  .resizeHandle[data-dragging]::after {
+    background: var(--color-accent);
+  }
+
+  .resizeHandle:focus-visible::after {
+    background: var(--color-focus);
+  }
+
+  @media (forced-colors: active) {
+    .resizeHandle:hover::after,
+    .resizeHandle:focus-visible::after,
+    .resizeHandle[data-dragging]::after {
+      background: Highlight;
+    }
   }
 
   /* A panel with content: the content fills the rest of the panel and scrolls itself. */
@@ -322,6 +376,11 @@
   }
 
   @container middle (inline-size < 800px) {
+    /* Overlaying panels have SPEC-EDT-010's widths and no handle (SPEC-EDT-006 FR-40). */
+    .resizeHandle {
+      display: none;
+    }
+
     .panel {
       position: absolute;
       z-index: 1;

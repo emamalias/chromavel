@@ -1,11 +1,13 @@
-// SPEC-EDT-006 T-17, its preferences part: recent colors are written and read back by a new
-// store; invalid, partial and oversized stored data fall back to defaults without an error;
-// twelve are kept, newest first, without duplicates. Panel widths arrive with T-0105.
+// SPEC-EDT-006 T-17, its preferences part: widths, open panels and recent colors are written
+// and read back by a new store; invalid, partial and oversized stored data fall back to
+// defaults without an error; twelve recent colors are kept, newest first, without
+// duplicates; widths stay within their limits.
 import { expect, test } from "vitest";
 
 import {
   createPreferencesStore,
   DEFAULT_PREFERENCES,
+  PANEL_LIMITS,
   parsePreferences,
   PREFERENCES_STORAGE_KEY,
   RECENT_COLORS,
@@ -42,8 +44,35 @@ test("t17 recent colors are written and read back by a new store", () => {
   expect(second.getState().recentColors).toEqual(["#00ff0080", "#ff0000ff"]);
   expect(JSON.parse(storage.getItem(PREFERENCES_STORAGE_KEY) ?? "")).toEqual({
     version: 1,
+    panels: DEFAULT_PREFERENCES.panels,
     recentColors: ["#00ff0080", "#ff0000ff"],
   });
+});
+
+test("t17 widths and open panels are written and read back by a new store", () => {
+  const storage = memoryStorage();
+  const first = createPreferencesStore(storage);
+  first.getState().setPanelWidth("left", 300.4);
+  first.getState().togglePanel("right");
+  const second = createPreferencesStore(storage);
+  expect(second.getState().panels).toEqual({
+    left: { open: true, width: 300 },
+    right: { open: false, width: null },
+  });
+  second.getState().togglePanel("right");
+  second.getState().setPanelWidth("right", 400);
+  second.getState().resetPanels();
+  expect(createPreferencesStore(storage).getState().panels).toEqual(DEFAULT_PREFERENCES.panels);
+});
+
+test("t17 widths stay within the panel's limits", () => {
+  const store = createPreferencesStore(memoryStorage());
+  store.getState().setPanelWidth("left", 10);
+  store.getState().setPanelWidth("right", 10_000);
+  expect(store.getState().panels.left.width).toBe(PANEL_LIMITS.left.min);
+  expect(store.getState().panels.right.width).toBe(PANEL_LIMITS.right.max);
+  store.getState().setPanelWidth("left", null);
+  expect(store.getState().panels.left.width).toBeNull();
 });
 
 test("t17 twelve recent colors, newest first, without duplicates", () => {
@@ -71,6 +100,8 @@ test("t17 invalid, partial and oversized stored data fall back without an error"
     '{"version":2,"recentColors":["#ff0000ff"]}',
     '{"version":1}',
     '{"version":1,"recentColors":"#ff0000ff"}',
+    '{"version":1,"panels":7}',
+    '{"version":1,"panels":{"left":null,"right":{"open":"no","width":"wide"}}}',
   ]) {
     expect(parsePreferences(text)).toEqual(DEFAULT_PREFERENCES);
   }
@@ -79,6 +110,16 @@ test("t17 invalid, partial and oversized stored data fall back without an error"
   const many = Array.from({ length: 1000 }, (_, n) => hex(n));
   const oversized = parsePreferences(JSON.stringify({ version: 1, recentColors: many }));
   expect(oversized.recentColors).toEqual(many.slice(0, RECENT_COLORS));
+  const panels = parsePreferences(
+    JSON.stringify({
+      version: 1,
+      panels: { left: { width: 9e9 }, right: { open: false, width: 1 } },
+    }),
+  ).panels;
+  expect(panels).toEqual({
+    left: { open: true, width: PANEL_LIMITS.left.max },
+    right: { open: false, width: PANEL_LIMITS.right.min },
+  });
   // Storage that throws leaves the defaults, and writes are dropped.
   const failing = memoryStorage();
   failing.getItem = () => {

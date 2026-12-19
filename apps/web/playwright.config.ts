@@ -49,6 +49,7 @@ export default defineConfig({
         "unsupported.spec.ts",
         "theme.spec.ts",
         "layout-shift.spec.ts",
+        "panels.spec.ts",
       ],
       use: { ...use, baseURL: release },
     },

@@ -165,10 +165,12 @@ test("t3 FR-32: a rejected command announces nothing", async () => {
 
 test("t3 FR-28: Rename opens the layers panel and starts renaming the selected node", () => {
   const { services, select, run, dispatched } = setup();
-  if (services.ui.getState().panels.left) services.ui.getState().togglePanel("left");
+  if (services.preferences.getState().panels.left.open) {
+    services.preferences.getState().togglePanel("left");
+  }
   select(["S"]);
   expect(run("edit.rename")).toBe(true);
-  expect(services.ui.getState().panels.left).toBe(true);
+  expect(services.preferences.getState().panels.left.open).toBe(true);
   expect(services.ui.getState().renaming).toBe("S");
   // The name is sent by the rename field when it is committed (FR-18), not by the command.
   expect(dispatched).toEqual([]);

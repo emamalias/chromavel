@@ -5,7 +5,7 @@
 // there; otherwise it goes to the region's first focusable element, or to the region
 // itself when it has none.
 
-import { type ReactNode, type Ref, useCallback } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useCallback } from "react";
 import { type AriaLandmarkRole, useLandmark, useObjectRef } from "react-aria";
 
 const ELEMENTS = {
@@ -24,6 +24,8 @@ export interface RegionProps {
   label: string;
   /** Layout belongs to the screen, so a region takes its class name. */
   className?: string | undefined;
+  /** A size the screen computes, such as a resized panel's width. */
+  style?: CSSProperties | undefined;
   /** For a region that is itself the control, such as the canvas host. */
   tabIndex?: number;
   /** Draws the region in the dark theme whatever the page's theme (tokens.css). */
@@ -46,7 +48,16 @@ export function focusRegion(region: HTMLElement) {
   region.focus();
 }
 
-export function Region({ role, label, className, tabIndex, scheme, ref, children }: RegionProps) {
+export function Region({
+  role,
+  label,
+  className,
+  style,
+  tabIndex,
+  scheme,
+  ref,
+  children,
+}: RegionProps) {
   const objectRef = useObjectRef(ref);
   const focus = useCallback(() => {
     if (objectRef.current !== null) focusRegion(objectRef.current);
@@ -58,6 +69,7 @@ export function Region({ role, label, className, tabIndex, scheme, ref, children
       {...landmarkProps}
       ref={objectRef}
       className={className}
+      style={style}
       {...(tabIndex === undefined ? {} : { tabIndex })}
       {...(scheme === undefined ? {} : { "data-scheme": scheme })}
     >

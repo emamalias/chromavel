@@ -329,6 +329,23 @@ fn t1_editing_commands_round_trip_with_document_data_in_op_format() {
         json!({ "type": "Flip", "axis": "vertical" }),
     );
     round_trip(
+        &Command::Align {
+            alignment: Alignment::HorizontalCenter,
+        },
+        json!({ "type": "Align", "alignment": "horizontalCenter" }),
+    );
+    round_trip(
+        &Command::Distribute {
+            axis: DistributeAxis::Vertical,
+        },
+        json!({ "type": "Distribute", "axis": "vertical" }),
+    );
+    // SPEC-EDT-007 TR-7: an unknown alignment is rejected when decoded.
+    assert!(
+        serde_json::from_value::<Command>(json!({ "type": "Align", "alignment": "diagonal" }))
+            .is_err()
+    );
+    round_trip(
         &Command::SetTransform {
             id: a,
             position: None,
@@ -1013,4 +1030,20 @@ fn set_pasteboard_round_trips_and_host_calls_get_the_session_replies() {
         bridge.with_session(|_| ()).is_none(),
         "no session after dispose"
     );
+}
+
+#[test]
+fn spec_edt_007_arrange_state_on_the_wire() {
+    let state = ArrangeState {
+        align: None,
+        distribute: Some(codes::SELECTION_TOO_FEW.to_owned()),
+    };
+    assert_eq!(
+        serde_json::to_value(&state).unwrap(),
+        json!({ "distribute": "selection.too_few" })
+    );
+    // A `Selection` state without `arrange` decodes with both available.
+    let decoded: SelectionState =
+        serde_json::from_value(json!({ "ids": [], "bounds": null })).unwrap();
+    assert_eq!(decoded.arrange, ArrangeState::default());
 }

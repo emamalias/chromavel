@@ -8,7 +8,10 @@
 //! (TR-1): drawing a rectangle on the same document, previewing it on every
 //! move, takes under 2 ms per move. SPEC-TYP-002 T-11 (TR-1): typing into a
 //! 2,000-character text node, with layout, view models and overlay, takes
-//! under 8 ms per `TextInput`. Run by `just test-rust`.
+//! under 8 ms per `TextInput`. SPEC-EDT-007 T-13 (TR-1, TR-2): `Align` and
+//! `Distribute` on the 999 shapes, with the view models, take at most 8 ms
+//! each, and the arrange availability of the selection at most 0.5 ms. Run by
+//! `just test-rust`.
 
 #![allow(
     clippy::unwrap_used,
@@ -22,8 +25,8 @@ use chromavel_engine::core::{
     ShapeGeometry, Size,
 };
 use chromavel_engine::protocol::{
-    Command, Cursor, InputEvent, Modifiers, NewNode, PointerButton, PointerType, SelectMode,
-    SessionConfig,
+    Alignment, Command, Cursor, DistributeAxis, InputEvent, Modifiers, NewNode, PointerButton,
+    PointerType, SelectMode, SessionConfig,
 };
 use chromavel_engine::session::{SequentialHost, Session, Tool, ToolContext, ToolInput};
 
@@ -426,4 +429,75 @@ fn spec_typ_002_t11_typing_into_2000_characters_takes_under_eight_milliseconds()
     };
     assert_eq!(text.content().len(), 2_500);
     assert!(mean < 8.0, "typing: {mean} ms per TextInput");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_007_t13_aligning_1000_nodes_takes_under_eight_milliseconds() {
+    let mut session = document();
+    let doc = session.document().unwrap();
+    let first = session.selection()[0];
+    let parent = doc.parent(first).unwrap();
+    let all: Vec<NodeId> = doc.children(parent).to_vec();
+    assert_eq!(all.len(), 999);
+    session
+        .dispatch(Command::Select {
+            ids: all.clone(),
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    session.drain_events();
+    // Each command is timed with its view models, then undone untimed.
+    let runs = 20_u32;
+    let timed = |session: &mut Session, command: &Command| -> f64 {
+        let mut total = 0.0;
+        for _ in 0..runs {
+            let started = Instant::now();
+            session.dispatch(command.clone()).unwrap();
+            session.drain_events();
+            total += started.elapsed().as_secs_f64();
+            let code = session.history().state().undo_label.unwrap().code;
+            assert!(code == "command.align" || code == "command.distribute");
+            session.dispatch(Command::Undo).unwrap();
+            session.drain_events();
+        }
+        total * 1_000.0 / f64::from(runs)
+    };
+    let before = session.document().unwrap().node(first).unwrap().transform();
+    let align = timed(
+        &mut session,
+        &Command::Align {
+            alignment: Alignment::Bottom,
+        },
+    );
+    let distribute = timed(
+        &mut session,
+        &Command::Distribute {
+            axis: DistributeAxis::Horizontal,
+        },
+    );
+    assert_eq!(
+        session.document().unwrap().node(first).unwrap().transform(),
+        before
+    );
+
+    let doc = session.document().unwrap();
+    let extents = session.typesetter().extents(doc);
+    let started = Instant::now();
+    for _ in 0..runs {
+        let state = chromavel_engine::session::arrange::availability(
+            Some(doc),
+            session.selection(),
+            &extents,
+            false,
+        );
+        assert_eq!(state.align, None);
+    }
+    let availability = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(runs);
+    println!(
+        "999 nodes: align {align:.3} ms, distribute {distribute:.3} ms, availability {availability:.3} ms"
+    );
+    assert!(align <= 8.0, "align: {align} ms");
+    assert!(distribute <= 8.0, "distribute: {distribute} ms");
+    assert!(availability <= 0.5, "availability: {availability} ms");
 }

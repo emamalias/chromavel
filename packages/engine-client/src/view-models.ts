@@ -38,9 +38,15 @@ export interface ViewModelStores {
   tool: StoreApi<ModelState<ToolState>>;
 }
 
-/** The `Selection` state of an empty selection; with `ids`, a selection without values. */
+/**
+ * The `Selection` state of an empty selection, whose arrange commands are
+ * unavailable (SPEC-EDT-007 FR-20) as the engine starts; with `ids`, a
+ * selection without values whose arrange commands are available.
+ */
 export function emptySelection(ids: string[] = []): SelectionState {
-  return { ids, bounds: null, schemas: [], common: {}, mixed: [], choices: {}, notes: {} };
+  const arrange =
+    ids.length === 0 ? { align: "selection.empty", distribute: "selection.empty" } : {};
+  return { ids, bounds: null, schemas: [], common: {}, mixed: [], choices: {}, notes: {}, arrange };
 }
 
 /** The state of every model when a session starts: empty, at revision 0. */

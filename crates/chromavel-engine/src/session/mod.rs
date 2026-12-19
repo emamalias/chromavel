@@ -5,6 +5,7 @@
 //! reach it through the [`crate::protocol::Bridge`], which creates it on
 //! `init`, or call it directly in-process (TR-5).
 
+pub mod arrange;
 #[cfg(feature = "test-hooks")]
 mod capture;
 pub mod creation;

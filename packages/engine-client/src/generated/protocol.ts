@@ -20,6 +20,8 @@ export const HISTORY_LABELS = [
   "command.resize",
   "command.rotate",
   "command.flip",
+  "command.align",
+  "command.distribute",
 ] as const;
 
 /**
@@ -250,6 +252,20 @@ export type Command =
        * Which way.
        */
       axis: FlipAxis;
+    }
+  | {
+      type: "Align";
+      /**
+       * Which line.
+       */
+      alignment: Alignment;
+    }
+  | {
+      type: "Distribute";
+      /**
+       * Along which axis.
+       */
+      axis: DistributeAxis;
     }
   | {
       type: "SetTransform";
@@ -979,6 +995,16 @@ export type BoxAnchor =
 export type FlipAxis = "horizontal" | "vertical";
 
 /**
+ * The line `Align` brings together (SPEC-EDT-007 FR-7).
+ */
+export type Alignment = "left" | "horizontalCenter" | "right" | "top" | "verticalMiddle" | "bottom";
+
+/**
+ * The axis `Distribute` spaces along (SPEC-EDT-007 FR-11).
+ */
+export type DistributeAxis = "horizontal" | "vertical";
+
+/**
  * Correlates a host request with its reply. Chosen by the engine.
  */
 export type HostRequestId = number;
@@ -1320,6 +1346,25 @@ export type SelectionState = {
    * Parameter ID → a note shown with its control.
    */
   notes: { [key in string]: Label };
+  /**
+   * Whether `Align` and `Distribute` would run (SPEC-EDT-007 FR-20).
+   */
+  arrange: ArrangeState;
+};
+
+/**
+ * The code of the error each arrange command would fail with for the
+ * current selection; absent when it would run (SPEC-EDT-007 FR-20).
+ */
+export type ArrangeState = {
+  /**
+   * `Align`'s error code.
+   */
+  align?: string;
+  /**
+   * `Distribute`'s error code.
+   */
+  distribute?: string;
 };
 
 /**

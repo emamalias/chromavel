@@ -358,9 +358,9 @@ Engine tests are in `crates/chromavel-engine/src/session/arrange/tests.rs` unles
 
 Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0221; T-0078 is split into T-0222 (steps 1 – 3, the engine), T-0223 (steps 4 – 6, the interface) and T-0224 (steps 7 – 8, the browser tests and closing).
 
-- [ ] 1. The wire types `Alignment`, `DistributeAxis` and `ArrangeState`, the commands `Align` and `Distribute`, `SelectionState.arrange`, the three error codes, `CommandKind::Align` and `CommandKind::Distribute`, the generated types and the client store's initial state; `session::arrange` with `bounds` and `participants` (T-1; the wire format of T-8).
-- [ ] 2. `Align`: `reference`, `align`, the resolver through `Plan::ops` with the tolerance and the label (T-2 – T-6, T-8, T-10).
-- [ ] 3. `Distribute`: `distribute` and its resolver (T-7, T-11); `availability` in the view-model builder and in both resolvers (T-9); the shared script's steps and the performance tests (T-12, T-13); SPEC-ENG-003's tables and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#view-models) updated for what was built.
+- [x] 1. The wire types `Alignment`, `DistributeAxis` and `ArrangeState`, the commands `Align` and `Distribute`, `SelectionState.arrange`, the three error codes, `CommandKind::Align` and `CommandKind::Distribute`, the generated types and the client store's initial state; `session::arrange` with `bounds` and `participants` (T-1; the wire format of T-8).
+- [x] 2. `Align`: `reference`, `align`, the resolver through `Plan::ops` with the tolerance and the label (T-2 – T-6, T-8, T-10).
+- [x] 3. `Distribute`: `distribute` and its resolver (T-7, T-11); `availability` in the view-model builder and in both resolvers (T-9); the shared script's steps and the performance tests (T-12, T-13); SPEC-ENG-003's tables and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#view-models) updated for what was built.
 - [ ] 4. `CommandSpec.disabledReason`; the eight commands in `commands/arrange-commands.ts` with their shortcuts; the Arrange submenu; the announcement kinds; the catalog messages (T-14).
 - [ ] 5. `IconButton`'s unavailable state in `packages/ui`, shown in `/dev/components` (T-15).
 - [ ] 6. `features/arrange/AlignmentBar`, mounted in the right panel (T-16).
@@ -393,4 +393,5 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Steps 1 – 3 done (T-0222): the engine's commands, availability, shared-script steps and performance tests; T-1 – T-13 pass |
 | 2026-12-19 | Created; written and approved under the maintainer's standing instruction of 2026-12-16 (T-0221): `Align { alignment }` and `Distribute { axis }` as registered commands resolving to `SetProps` through `Plan::ops`; bounds from the box of SPEC-EDT-002 FR-22; movers, anchors and ignored nodes; the reference (anchors, else the movers, else the containing artboard); distribution by equal gaps in runs between fixed nodes, by centers when a run does not fit; a 1e-6 tolerance and no history step when nothing moves; availability as error codes in `SelectionState.arrange`; codes `selection.no_artboard`, `selection.too_few` and `selection.mixed_pages`; eight registry commands with `Alt` shortcuts, the Arrange submenu and the alignment bar at the top of the right panel with unavailable buttons that give their reason; 8 ms for 1,000 nodes; KL-37 – KL-39 recorded; open questions 1 – 15 resolved; checklist mapped to T-0222 – T-0224 |

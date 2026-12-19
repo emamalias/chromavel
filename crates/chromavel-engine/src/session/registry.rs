@@ -44,6 +44,10 @@ pub enum CommandKind {
     SetTransform,
     /// `SetParam` without `interaction` (SPEC-EDT-006).
     SetParam,
+    /// `Align` (SPEC-EDT-007).
+    Align,
+    /// `Distribute` (SPEC-EDT-007).
+    Distribute,
 }
 
 impl CommandKind {
@@ -66,6 +70,8 @@ impl CommandKind {
             Command::Flip { .. } => Some(Self::Flip),
             Command::SetTransform { .. } => Some(Self::SetTransform),
             Command::SetParam { .. } => Some(Self::SetParam),
+            Command::Align { .. } => Some(Self::Align),
+            Command::Distribute { .. } => Some(Self::Distribute),
             _ => None,
         }
     }

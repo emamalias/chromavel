@@ -199,6 +199,8 @@ type SelectionState = {
   mixed: string[];                             // parameters whose values differ
   choices: Record<string, ParamValue[]>;       // choices that depend on the selection (font families, weights)
   notes: Record<string, Label>;                // a note for a parameter's control (a substituted font)
+  // From M3.9 (SPEC-EDT-007 FR-20):
+  arrange: { align?: string; distribute?: string }; // the error code each command would fail with; absent: it would run
 };
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -281,6 +283,7 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | `CommitInteraction` | `interaction` | One history step with the last preview | Unchanged | `command.set_props` `{count}` | One step on commit |
 | `CancelInteraction` | `interaction` | Revert the preview | Unchanged | — | — |
 | `SetParam` | `ids?`, `param`, `value: ParamValue`, `interaction?` | Give every target the parameter's value ([SPEC-EDT-006](../editor/properties-panel.md) section 7), resolving to `SetProps` ops; a target that already has the value is left out. With `interaction`, replace that client interaction's preview, resolved against the state at begin. `param.unknown`, `param.invalid`, `param.not_applicable`, `selection.locked` (layout parameters) | Unchanged | `command.set_props` `{count}`; for layout parameters `command.move`, `command.resize` or `command.rotate` | Yes; with `interaction`, one step on commit |
+| `Align`, `Distribute` | `alignment: "left" \| "horizontalCenter" \| "right" \| "top" \| "verticalMiddle" \| "bottom"`; `axis: "horizontal" \| "vertical"` | Align or space the selection's movable nodes ([SPEC-EDT-007](../editor/alignment-and-distribution.md) section 7), resolving to one `SetProps` op per moved node; a command that moves nothing records no step. `selection.empty`, `selection.mixed_pages`, `selection.locked`, `selection.no_artboard` (`Align`), `selection.too_few` (`Distribute`) | Unchanged | `command.align` or `command.distribute` `{count}` | Yes |
 | `EditText` | `id`, `range: [start, end]` (UTF-8 bytes), `insert` | Replace that range of a text node's content (SPEC-TYP-001); both ends must be grapheme boundaries (`text.invalid_offset`); another kind fails with `op.kind_mismatch` | Unchanged | `command.edit_text` | Yes |
 | `RegisterFont` | `bytes` | Register the faces in a font file (SPEC-TYP-001 FR-1); answered with `CommandOutcome.fonts: FontFace[]`; `font.invalid`, `font.too_large`. Allowed in read-only sessions | Unchanged | — | No (editor state) |
 
@@ -357,6 +360,7 @@ View-model patches are applied to stores by the client package; components do no
 | `session.no_interaction` | An interaction command names an interaction that is not active |
 | `command.not_a_group` | `Ungroup` of a node that is not a group |
 | `command.mixed_pages` | `Group` of nodes on different pages |
+| `selection.no_artboard`, `selection.too_few`, `selection.mixed_pages` | `Align` with one movable node outside every artboard; `Distribute` with fewer than three nodes; either on nodes of several pages ([SPEC-EDT-007](../editor/alignment-and-distribution.md) section 7) |
 | `param.unknown`, `param.invalid`, `param.not_applicable`, `param.duplicate` | `SetParam` names no registered parameter, carries a value its schema does not allow, or applies to none of its targets; a parameter set is registered twice ([SPEC-EDT-006](../editor/properties-panel.md) section 7) |
 | `op.*`, `history.*` | The op and history errors of [SPEC-ENG-002](operations-and-history.md#errors), with `opIndex` and the subject's ID in `params` |
 | `engine.panic` | Fatal; carries the panic message in `debug` |
@@ -519,3 +523,4 @@ M2.3:
 | 2026-12-19 | M3.8 (SPEC-EDT-006, T-0211): open question 2 resolved. Planned additions, all additive: `SelectionState.schemas`, `common`, `mixed`, `choices` and `notes`; the types `ParamSchema`, `ParamSpec`, `ParamKind`, `ParamUnit` and `ParamValue`; the command `SetParam { ids?, param, value, interaction? }`, which with `interaction` replaces a client interaction's preview; the query `GetParamSchemas`; codes `param.unknown`, `param.invalid`, `param.not_applicable` and `param.duplicate`. Sections 6 and 7 take the commands, the query and the codes into their tables when T-0217 builds them. The protocol version does not change |
 | 2026-12-19 | M3.8 (SPEC-EDT-006, T-0217): implemented as planned: `SetParam` and `GetParamSchemas` in the tables of section 7; `ResolveContext.params`; `Session::register_param_set`; `CommandKind::SetParam`. The protocol version does not change |
 | 2026-12-19 | M3.9 ([SPEC-EDT-007](../editor/alignment-and-distribution.md), T-0221): planned additions, all additive: the commands `Align { alignment }` and `Distribute { axis }` with the enumerations `Alignment` and `DistributeAxis`, registered resolvers that give `SetProps` ops; `SelectionState.arrange` (`ArrangeState`: the error code each of the two commands would fail with, absent when it would run); codes `selection.no_artboard`, `selection.too_few` and `selection.mixed_pages`. Sections 6 and 7 take them into their tables when T-0222 builds them. The protocol version does not change |
+| 2026-12-19 | M3.9 (SPEC-EDT-007, T-0222): implemented as planned: `Align`, `Distribute`, `SelectionState.arrange` and the three codes in the tables of sections 6 and 7; `CommandKind::Align` and `CommandKind::Distribute`. The protocol version does not change |

@@ -1,4 +1,4 @@
-//! Reading and writing images as PNG files.
+//! Reading and writing images as PNG files, and reading JPEG files.
 //!
 //! Rendered images are premultiplied ([`Image`]); PNG stores straight alpha, so
 //! writing un-premultiplies and reading premultiplies. Opaque pixels are stored
@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+use chromavel_engine::imaging;
 use chromavel_engine::render::Image;
 
 /// Why an image file could not be read or written. [`Self::code`] is stable.
@@ -21,7 +22,8 @@ pub enum ImageFileError {
         /// The underlying error.
         source: std::io::Error,
     },
-    /// The file is not a PNG this tool reads: 8-bit RGBA, RGB, grey or grey with alpha.
+    /// The file is not an image this tool reads: a PNG of 8-bit RGBA, RGB, grey or
+    /// grey with alpha, or a JPEG.
     Format {
         /// The file.
         path: PathBuf,
@@ -99,15 +101,53 @@ pub fn encode_png<W: Write>(writer: W, image: &Image) -> std::io::Result<()> {
 /// [`ImageFileError::Io`] if the file cannot be read; [`ImageFileError::Format`] if it
 /// is not an 8-bit PNG in a supported colour type.
 pub fn read_png(path: &Path) -> Result<Image, ImageFileError> {
-    let format = |detail: String| ImageFileError::Format {
-        path: path.to_owned(),
-        detail,
-    };
     let file = File::open(path).map_err(|source| ImageFileError::Io {
         path: path.to_owned(),
         source,
     })?;
-    let mut decoder = png::Decoder::new(BufReader::new(file));
+    decode_png(BufReader::new(file), path)
+}
+
+/// Reads a PNG or a JPEG file (SPEC-EXP-001: `compare` checks JPEG exports) as a
+/// premultiplied RGBA image; JPEG is decoded by `chromavel-imaging`.
+///
+/// # Errors
+///
+/// [`ImageFileError::Io`] if the file cannot be read; [`ImageFileError::Format`] if it
+/// is neither a PNG this tool reads nor a JPEG that decodes.
+pub fn read_image(path: &Path) -> Result<Image, ImageFileError> {
+    let bytes = std::fs::read(path).map_err(|source| ImageFileError::Io {
+        path: path.to_owned(),
+        source,
+    })?;
+    if imaging::sniff(&bytes) != Some(imaging::MediaType::Jpeg) {
+        return decode_png(std::io::Cursor::new(bytes), path);
+    }
+    let format = |detail: String| ImageFileError::Format {
+        path: path.to_owned(),
+        detail,
+    };
+    let decoded = imaging::decode(&bytes, u32::MAX, &imaging::Limits::default())
+        .map_err(|error| format(error.to_string()))?;
+    let (width, height, rgba) = decoded
+        .level(0)
+        .ok_or_else(|| format("no pixels".to_owned()))?;
+    Ok(Image {
+        width,
+        height,
+        rgba: rgba.to_vec(),
+    })
+}
+
+fn decode_png<R: std::io::BufRead + std::io::Seek>(
+    reader: R,
+    path: &Path,
+) -> Result<Image, ImageFileError> {
+    let format = |detail: String| ImageFileError::Format {
+        path: path.to_owned(),
+        detail,
+    };
+    let mut decoder = png::Decoder::new(reader);
     // Palette and 16-bit images become 8-bit RGB(A) or grey.
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder
@@ -203,6 +243,49 @@ mod tests {
         write_png(&path, &image).unwrap();
         assert_eq!(read_png(&path).unwrap(), image);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn t18_read_image_reads_png_and_jpeg() {
+        let image = Image {
+            width: 2,
+            height: 1,
+            rgba: vec![255, 0, 0, 255, 0, 0, 255, 255],
+        };
+        let png = temp_path("read-image.png");
+        write_png(&png, &image).unwrap();
+        assert_eq!(read_image(&png).unwrap(), image);
+        std::fs::remove_file(png).unwrap();
+
+        let pixels = [200_u8, 100, 50, 255].repeat(64);
+        let jpeg_bytes = imaging::encode_jpeg_image(
+            8,
+            8,
+            pixels,
+            &imaging::JpegOptions {
+                quality: 100,
+                background: [255; 3],
+            },
+        )
+        .unwrap();
+        let jpeg = temp_path("read-image.jpg");
+        std::fs::write(&jpeg, jpeg_bytes).unwrap();
+        let read = read_image(&jpeg).unwrap();
+        std::fs::remove_file(jpeg).unwrap();
+        assert_eq!((read.width, read.height), (8, 8));
+        for pixel in read.rgba.as_chunks::<4>().0 {
+            assert!(
+                pixel[0].abs_diff(200) <= 3
+                    && pixel[1].abs_diff(100) <= 3
+                    && pixel[2].abs_diff(50) <= 3,
+                "{pixel:?}"
+            );
+            assert_eq!(pixel[3], 255);
+        }
+        let bad = temp_path("bad.jpg");
+        std::fs::write(&bad, [0xFF, 0xD8, 0xFF, 0xE0, 0, 0]).unwrap();
+        assert_eq!(read_image(&bad).unwrap_err().code(), "image.format");
+        std::fs::remove_file(bad).unwrap();
     }
 
     #[test]

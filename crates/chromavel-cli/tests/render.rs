@@ -23,7 +23,7 @@ fn render_exports_an_artboard_of_a_script_with_straight_alpha() {
         output.to_str().unwrap(),
     ])
     .unwrap();
-    let report = run(&cli.command).unwrap();
+    let report = run(&cli.command).unwrap().output;
     assert!(report.contains("200 × 200"), "{report}");
     let bytes = std::fs::read(&output).unwrap();
     std::fs::remove_file(&output).unwrap();

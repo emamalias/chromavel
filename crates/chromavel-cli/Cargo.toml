@@ -1,6 +1,6 @@
 [package]
 name = "chromavel-cli"
-description = "Chromavel headless command-line tool: renders without a browser (M1.6)."
+description = "Chromavel headless command-line tool: renders and exports without a browser (M1.6, M3.12)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

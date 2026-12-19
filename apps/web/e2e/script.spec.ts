@@ -16,6 +16,8 @@ interface Step {
   query?: Json;
   error?: string;
   bind?: string[];
+  /** Result members kept under a name, as `@name` (bytes as arrays). */
+  keep?: Record<string, string>;
   result?: Json;
   expect?: Record<string, Json>;
 }
@@ -40,12 +42,17 @@ async function send(page: Page, kind: "command" | "query", body: Json): Promise<
       if (hooks === undefined) throw new Error("no test hooks");
       try {
         // The script also sends messages this build does not know, so the body is not typed.
-        const message: unknown = JSON.parse(body);
+        // `bytes` travel as `Uint8Array` on the bridge and as arrays in the script.
+        const message: unknown = JSON.parse(body, (key, item: unknown) =>
+          key === "bytes" && Array.isArray(item) ? new Uint8Array(item as number[]) : item,
+        );
         const value: unknown =
           kind === "command"
             ? await hooks.dispatch(message as Parameters<typeof hooks.dispatch>[0])
             : await hooks.query(message as Parameters<typeof hooks.query>[0]);
-        return JSON.stringify({ ok: true, value });
+        return JSON.stringify({ ok: true, value }, (_key, item: unknown) =>
+          item instanceof Uint8Array ? Array.from(item) : item,
+        );
       } catch (reason) {
         const error = (reason as { error?: { code?: string } }).error;
         return JSON.stringify({ ok: false, code: error?.code ?? String(reason) });
@@ -56,7 +63,7 @@ async function send(page: Page, kind: "command" | "query", body: Json): Promise<
   return JSON.parse(text) as Outcome;
 }
 
-function substitute(value: Json, bindings: Map<string, string>, label: string): Json {
+function substitute(value: Json, bindings: Map<string, Json>, label: string): Json {
   if (typeof value === "string" && value.startsWith("@")) {
     const id = bindings.get(value.slice(1));
     if (id === undefined) throw new Error(`${label}: ${value} is not bound`);
@@ -105,7 +112,7 @@ test("t3 the shared script passes through EngineClient and the worker", async ({
   await expect(page.getByRole("status")).toHaveText(/^Engine .* ready$/);
   await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
 
-  const bindings = new Map<string, string>();
+  const bindings = new Map<string, Json>();
   for (const [index, step] of script.steps.entries()) {
     const label = `step ${String(index + 1)} (${step.note ?? ""})`;
     const [kind, body] =
@@ -127,6 +134,12 @@ test("t3 the shared script passes through EngineClient and the worker", async ({
         expect(bindings.has(name), `${label}: ${name} is bound twice`).toBe(false);
         bindings.set(name, created[position] ?? "");
       });
+    }
+    for (const [name, member] of Object.entries(step.keep ?? {})) {
+      const kept = (value as Record<string, Json>)[member];
+      expect(kept, `${label}: no \`${member}\``).toBeDefined();
+      expect(bindings.has(name), `${label}: ${name} is bound twice`).toBe(false);
+      bindings.set(name, kept ?? null);
     }
     if (step.result !== undefined)
       check(substitute(step.result, bindings, label), value, `${label}: result`);

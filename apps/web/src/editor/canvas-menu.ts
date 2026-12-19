@@ -1,6 +1,6 @@
-// Opening the canvas's context menu (SPEC-EDT-008 FR-45 – FR-47): the browser's
-// `contextmenu` event on the canvas (a secondary press, `Shift`+`F10`, the context-menu key)
-// asks the engine what the menu acts on with `GetContextTarget`, sends `Select` when the
+// Opening the canvas's context menu (SPEC-EDT-008 FR-45 – FR-47): `Shift`+`F10` and the
+// context-menu key on the canvas, or the browser's `contextmenu` event (a secondary press, or
+// a keyboard's where a browser sends one without those keys), asks the engine what the menu acts on with `GetContextTarget`, sends `Select` when the
 // answer changes the selection, keeps the answered point as the context point, and shows the
 // menu there. The browser's own menu stays suppressed on the canvas. The interface does no
 // hit testing and no geometry: the engine answers both.
@@ -8,7 +8,7 @@
 import type { EngineClient, NodeId } from "@chromavel/engine-client";
 import type { StoreApi } from "zustand/vanilla";
 
-import { isTextField } from "../commands/shortcuts";
+import { fromKeyboard, isMenuKey, isTextField, KEY_ECHO_MS } from "../commands/shortcuts";
 import type { UiState } from "../stores/ui";
 
 /** What to show: the menu's point on the canvas, CSS px, and whether the selection is
@@ -20,14 +20,6 @@ export interface CanvasMenuRequest {
 
 function same(a: readonly NodeId[], b: readonly NodeId[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
-}
-
-/** Whether a `contextmenu` event comes from the keyboard rather than a pointer: browsers
- * report the secondary button for a pointer's, and no pointer type for the keyboard's. */
-export function fromKeyboard(event: MouseEvent): boolean {
-  if (event.button === 2) return false;
-  const pointerType = (event as Partial<PointerEvent>).pointerType;
-  return pointerType !== "touch" && pointerType !== "pen";
 }
 
 /**
@@ -42,6 +34,8 @@ export function connectCanvasMenu(
   show: (request: CanvasMenuRequest) => void,
 ): () => void {
   let latest = 0;
+  /** When a key last opened the menu, ms. */
+  let keyed = -Infinity;
   /** No menu while a text is edited or a gesture is shown (FR-45). */
   const busy = () => {
     const tool = client.viewModels.tool.getState().state;
@@ -78,11 +72,21 @@ export function connectCanvasMenu(
     ui.getState().setContextPoint(answer.anchor);
     show({ anchor: answer.anchor, empty: ids.length === 0 });
   };
+  // Firefox sends no `contextmenu` event for `Shift`+`F10` on every platform, so the keys
+  // are handled here, as the layers panel does.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!isMenuKey(event) || isTextField(event.target)) return;
+    event.preventDefault();
+    keyed = event.timeStamp;
+    void open();
+  };
   const onContextMenu = (event: MouseEvent) => {
     // The text being edited keeps the browser's menu (KL-43).
     if (isTextField(event.target)) return;
     event.preventDefault();
     if (fromKeyboard(event)) {
+      // The event a browser sends for the key that has just opened the menu.
+      if (event.timeStamp - keyed < KEY_ECHO_MS) return;
       void open();
       return;
     }
@@ -91,9 +95,11 @@ export function connectCanvasMenu(
     const bounds = layer.getBoundingClientRect();
     void open([event.clientX - bounds.left, event.clientY - bounds.top]);
   };
+  layer.addEventListener("keydown", onKeyDown);
   layer.addEventListener("contextmenu", onContextMenu);
   return () => {
     latest += 1;
+    layer.removeEventListener("keydown", onKeyDown);
     layer.removeEventListener("contextmenu", onContextMenu);
   };
 }

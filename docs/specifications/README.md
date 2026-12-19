@@ -65,7 +65,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | SPEC-EDT-005 | [Layers panel](editor/layers-panel.md) | M3.7 | Implemented |
 | SPEC-EDT-006 | [Properties panel](editor/properties-panel.md) | M3.8 | Implemented |
 | SPEC-EDT-007 | [Alignment and distribution](editor/alignment-and-distribution.md) | M3.9 | Implemented |
-| SPEC-EDT-008 | [Clipboard, shortcuts and context menus](editor/clipboard-shortcuts-and-context-menus.md) | M3.10 | Approved |
+| SPEC-EDT-008 | [Clipboard, shortcuts and context menus](editor/clipboard-shortcuts-and-context-menus.md) | M3.10 | Implemented |
 | SPEC-EDT-010 | [Application shell and design system](editor/application-shell.md) | M1.5 | Implemented |
 | SPEC-EXP-001 | [Raster export](export/raster-export.md) | M3.12 | Draft |
 | SPEC-IMG-001 | [Adjustment pipeline](image-processing/adjustment-pipeline.md) | M4.1, M4.2 | Draft |

@@ -220,3 +220,25 @@ test("t17 the alignment bar with a tooltip open (SPEC-EDT-007 T-19)", async ({ p
   await expect(page.getByRole("tooltip")).toBeVisible();
   await expectTranslated(page, "alignment bar with a tooltip");
 });
+
+test("t17 the canvas's context menu and the shortcuts dialog (SPEC-EDT-008 T-24)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/edit/new${PSEUDO}`);
+  await page.waitForFunction(() => {
+    const viewport = window.chromavelTestHooks?.viewport();
+    return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;
+  });
+  const canvas = page.locator("[role=application]");
+  // The pasteboard above the artboard: the "Canvas" menu.
+  await canvas.click({ button: "right", position: { x: 310, y: 100 } });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expectTranslated(page, "the canvas's context menu");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+Slash");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectTranslated(page, "the shortcuts dialog");
+});

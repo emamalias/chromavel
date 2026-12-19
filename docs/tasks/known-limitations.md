@@ -120,7 +120,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **What you experience.** Some familiar shortcuts cannot be used in a browser tab because the browser handles them first, for example `Ctrl/Cmd+N`, `Ctrl/Cmd+T`, `Ctrl/Cmd+W`, and in some browsers `Ctrl/Cmd+Shift+N`. `Ctrl/Cmd+S` and `Ctrl/Cmd+O` are intercepted by Chromavel where the browser permits it. Some browser or operating-system gestures (pinch, swipe back) may compete with canvas gestures.
 
-**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts. The alignment shortcuts use `Alt` with a letter (`Alt`+`A`, `D`, `W`, `S`, `H`, `V`, and `Alt`+`Shift`+`H`, `V`), which some browsers also use for their own menus or address bar; while the editor has focus Chromavel takes them first, as Chromium and Firefox are tested to allow. Where a browser or the operating system takes one anyway, the Arrange menu and the alignment bar run the same commands.
+**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts. The alignment shortcuts use `Alt` with a letter (`Alt`+`A`, `D`, `W`, `S`, `H`, `V`, and `Alt`+`Shift`+`H`, `V`), which some browsers also use for their own menus or address bar; while the editor has focus Chromavel takes them first, as Chromium and Firefox are tested to allow. Where a browser or the operating system takes one anyway, the Arrange menu and the alignment bar run the same commands. Every shortcut of the default map (Help › Keyboard shortcuts) is taken by Chromavel with the canvas focused in Chromium and Firefox on Linux, as their tests verify; `Ctrl/Cmd+V` is left to the browser, which hands the clipboard to Chromavel as a paste. macOS and Windows are not yet verified.
 
 **Planned.** The desktop application (Phase 12) does not have this restriction. Installing the web app as a standalone window reduces it in some browsers.
 
@@ -432,7 +432,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 ### KL-43 — No context menu while a text is edited
 
-**What you experience.** While you type in a text on the canvas, the secondary mouse button opens no menu. Cut, copy and paste work with their shortcuts and from the Edit menu, and act on the text.
+**What you experience.** While you type in a text on the canvas, the secondary mouse button opens no menu; the context-menu key and `Shift`+`F10` open the browser's own menu for the text being typed. Cut, copy and paste work with their shortcuts and from the Edit menu, and act on the text.
 
 **Why.** The canvas's context menu acts on elements; a menu for the text being edited (with spelling, for example) needs the browser's own text menu, which the canvas does not have ([SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) FR-30, FR-45).
 

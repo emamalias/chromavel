@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.10](../../roadmap/phase-03-editor.md#m310--clipboard-shortcuts-and-context-menus) |
 | **Features** | ED-11, ED-12, ED-13 |
 | **Priority** | P0 |
@@ -580,18 +580,18 @@ Envelope tests are in `crates/chromavel-io/src/clipboard/tests.rs`; engine tests
 
 ## 11. Acceptance criteria
 
-- [ ] Copy and paste between two open projects carries nodes and their assets. Until M3.11 gives the application projects, one tab holds one design, so this is verified in two ways: headless, between two engine sessions with different documents on one asset store (T-6, T-8); and in the browser, between two tabs of one browser context, each with its own new design, through the real system clipboard (T-21).
-- [ ] Pasting an image from another application creates an image node (T-16, T-22).
-- [ ] Every command in menus shows its shortcut, and every shortcut appears in the reference dialog: every item of every menu and context menu whose command has a shortcut shows it, and the dialog lists every registry shortcut and every canvas key (T-18, T-19, T-23).
-- [ ] Context menus are operable by keyboard: the canvas's and the layers panel's open from the keyboard, are moved through and run by keys alone, submenus included, and return focus (T-20, T-24).
-- [ ] Cut, copy, paste and paste in place work in one design with the placement of FR-14 – FR-16, each paste is one undo step, and pasted nodes have new IDs (T-3 – T-5, T-8, T-21).
-- [ ] Plain text from another application becomes a text node, and pasted HTML is never interpreted (T-7, T-14, T-22).
-- [ ] The system clipboard holds the fragment, plain text and, where the browser allows it, a PNG picture of the selection (T-13, T-15, T-21).
-- [ ] Copying 500 nodes takes under 100 ms: TR-1's native bound holds, and the browser time is held on a developer machine (T-11, T-22).
-- [ ] No pasted content makes the engine panic or changes the document when it fails (T-1, T-9).
-- [ ] The shortcut map of section 3 is the registry's, on both platforms, without two commands on one shortcut (T-17, T-23).
-- [ ] The interface contains no serialization, placement or hit testing: fragments are opaque bytes to it (T-14; TR-4 checked by reading `features/clipboard` and `editor`).
-- [ ] The commands run in Chromium, Firefox and WebKit (T-21 – T-24; WebKit when CI returns, T-0215).
+- [x] Copy and paste between two open projects carries nodes and their assets. Until M3.11 gives the application projects, one tab holds one design, so this is verified in two ways: headless, between two engine sessions with different documents on one asset store (T-6, T-8); and in the browser, between two tabs of one browser context, each with its own new design, through the real system clipboard (T-21). *Verified headless (T-6, T-8) and in Chromium (T-21); Firefox gives a test no way to carry the system clipboard between pages, so its part is the internal clipboard within a tab.*
+- [x] Pasting an image from another application creates an image node (T-16, T-22). *In the browser verified in Chromium, the only browser that lets a test write the system clipboard; the unit tests (T-16) cover the paste path for every browser.*
+- [x] Every command in menus shows its shortcut, and every shortcut appears in the reference dialog: every item of every menu and context menu whose command has a shortcut shows it, and the dialog lists every registry shortcut and every canvas key (T-18, T-19, T-23).
+- [x] Context menus are operable by keyboard: the canvas's and the layers panel's open from the keyboard, are moved through and run by keys alone, submenus included, and return focus (T-20, T-24).
+- [x] Cut, copy, paste and paste in place work in one design with the placement of FR-14 – FR-16, each paste is one undo step, and pasted nodes have new IDs (T-3 – T-5, T-8, T-21).
+- [x] Plain text from another application becomes a text node, and pasted HTML is never interpreted (T-7, T-14, T-22).
+- [x] The system clipboard holds the fragment, plain text and, where the browser allows it, a PNG picture of the selection (T-13, T-15, T-21).
+- [x] Copying 500 nodes takes under 100 ms: TR-1's native bound holds, and the browser time is held on a developer machine (T-11, T-22). *Chromium on the development machine: 9.3 ms at the median of 10 runs from the key to the carrier and its plain text, no main-thread task over 50 ms.*
+- [x] No pasted content makes the engine panic or changes the document when it fails (T-1, T-9).
+- [x] The shortcut map of section 3 is the registry's, on both platforms, without two commands on one shortcut (T-17, T-23).
+- [x] The interface contains no serialization, placement or hit testing: fragments are opaque bytes to it (T-14; TR-4 checked by reading `features/clipboard` and `editor`).
+- [ ] The commands run in Chromium, Firefox and WebKit (T-21 – T-24; WebKit when CI returns, T-0215). *Verified in Chromium and Firefox; WebKit cannot be launched on the development machine (Playwright's system libraries are missing) and runs again with CI (T-0215).*
 
 ## 12. Dependencies
 
@@ -618,8 +618,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0064; T-
 - [x] 9. `Kbd` in `packages/ui`, shown in `/dev/components`; `features/shortcuts`: the canvas keys and `ShortcutsDialog`, mounted in the shell; the Help menu (T-19).
 - [x] 10. The canvas's context menu: the `contextmenu` handling in the canvas host, `GetContextTarget`, `Select`, the two `MenuSpec`s, the context point and `edit.pasteHere` (T-20).
 - [x] 11. The layers panel's menu extended (FR-44); SPEC-EDT-005's and SPEC-EDT-003's texts updated for what was built (T-20).
-- [ ] 12. `apps/web/e2e/clipboard.spec.ts`, `shortcuts.spec.ts` and `context-menu.spec.ts` (T-21 – T-24), with the pseudo-locale test extended.
-- [ ] 13. Verify the acceptance criteria; update this specification's status, the milestone, the feature inventory, the limitations (KL-08 with what T-23 finds, KL-40 – KL-43), `CLAUDE.md` and the command table (`just test-e2e` gains the three files; `just test-rust` gains T-9 and T-11; `just test-golden` gains T-13).
+- [x] 12. `apps/web/e2e/clipboard.spec.ts`, `shortcuts.spec.ts` and `context-menu.spec.ts` (T-21 – T-24), with the pseudo-locale test extended.
+- [x] 13. Verify the acceptance criteria; update this specification's status, the milestone, the feature inventory, the limitations (KL-08 with what T-23 finds, KL-40 – KL-43), `CLAUDE.md` and the command table (`just test-e2e` gains the three files; `just test-rust` gains T-9 and T-11; `just test-golden` gains T-13).
 
 ## Open questions
 
@@ -649,6 +649,7 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Implemented (T-0229): steps 12 – 13; `clipboard.spec.ts` (T-21, T-22), `shortcuts.spec.ts` (T-23) and `context-menu.spec.ts` (T-24) pass in Chromium and Firefox, and the pseudo-locale test covers the canvas's menu and the dialog. Fixed while testing, under the maintainer's standing instruction of 2026-12-16: Firefox sends no `contextmenu` event for `Shift`+`F10`, so the canvas and the layers panel handle `Shift`+`F10` and the context-menu key themselves and ignore the keyboard `contextmenu` event Chromium sends right after (within 500 ms); the layers panel opens its menu once its `Select` has landed, so that the first item focused is the selection's; in forced colors the focused menu item's shortcut takes the item's `HighlightText`. The browser runner of the shared script (`script.spec.ts`) gained the script's `keep`, which T-0225 added for the fragment's bytes. Eleven acceptance criteria verified; WebKit waits for CI (T-0215) |
 | 2026-12-19 | Steps 10 – 11 built (T-0228). Decided while building, under the maintainer's standing instruction of 2026-12-16: a `contextmenu` event whose `button` is not 2, or that comes from touch or pen, is treated as opened from the keyboard and asks `GetContextTarget` without a point; a gesture in progress is recognized by held buttons other than the secondary one or by the tool's readout; the text-input proxy keeps the browser's own menu (spelling and input methods); `CanvasHost` receives the editor's `CommandContext` to build the menus; `edit.pasteHere` has no shortcut and is disabled when no context point is set |
 | 2026-12-19 | Steps 8 – 9 built (T-0227). Decided while building, under the maintainer's standing instruction of 2026-12-16: the canvas keys' `keys` are alternatives of parts pressed together (`Shortcut[][]`: "Space + drag" is one alternative of two parts), and gestures are named keys of the catalog (`key.Drag`, `key.Scroll`, `key.Pinch`); named keys (`Delete`, `Page Up`) are shown through `key.<name>` messages so that they are translated; `?` is shown as "Shift+?" ("⇧?"), the character the key types with Shift; a command whose ID begins with a part none of the groups of FR-40 names is listed under Help, so that no command is left out; `help.shortcuts` opens the dialog for the screen it ran on (`shortcutsOpen` holds that scope) |
 | 2026-12-19 | T-0146 registered `edit.undo` and `edit.redo`, first in the Edit menu (FR-34); their menu titles name the step ("Undo Move layer") through a new optional `CommandSpec.title`. Ctrl+Y comes with `Shortcut.platform` in T-0227 |

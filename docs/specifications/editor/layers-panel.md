@@ -375,6 +375,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0063; T-
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | FR-19 as built, fixed by T-0229: the menu opens once the `Select` of an unselected row has landed, so that its items' states and the item focused first are the new selection's; the keyboard `contextmenu` event Chromium sends right after `Shift`+`F10` no longer opens the menu a second time |
 | 2026-12-19 | FR-20's menu extended with the clipboard commands as SPEC-EDT-008 FR-44 specifies (T-0228) |
 | 2026-12-19 | [SPEC-EDT-008](clipboard-shortcuts-and-context-menus.md) (T-0064) extends FR-20's menu, built by T-0228: Cut, Copy, Paste, Paste in place and a separator before its existing items; FR-31's Edit menu takes the order of its FR-34; its open question 4 is answered by the complete shortcut map there, which keeps this specification's shortcuts; the canvas's context menu reuses `ContextMenu` with the engine query `GetContextTarget` |
 | 2026-12-19 | [SPEC-EDT-007](alignment-and-distribution.md) (T-0221) extends FR-31's Arrange menu: after the rotation items and a separator, the submenu "Align and distribute"; its commands announce through FR-33's action announcement. Locked nodes, which FR-35 keeps from moving, are the anchors of alignment |

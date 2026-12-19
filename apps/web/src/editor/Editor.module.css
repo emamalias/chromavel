@@ -39,9 +39,14 @@
     background: var(--color-border);
   }
 
+  /* As high as its rename button from the start (SPEC-EDT-009 FR-25), so that the title
+     does not move when the design has opened (SPEC-EDT-010 TR-2). */
   .title {
+    display: flex;
     flex: 0 1 auto;
+    align-items: center;
     min-inline-size: 0;
+    min-block-size: var(--control-height);
     margin: 0;
     padding: var(--space-1) var(--space-2);
     overflow: hidden;
@@ -50,6 +55,29 @@
     font-weight: var(--font-weight-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The title's button (SPEC-EDT-009 FR-25) reads as the title until hovered. */
+  .titleText,
+  .title button {
+    max-inline-size: 100%;
+    overflow: hidden;
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .titleField {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-s);
+    font-weight: var(--font-weight-regular);
+  }
+
+  .titleError {
+    color: var(--color-danger);
+    white-space: normal;
   }
 
   .headerEnd {
@@ -333,6 +361,14 @@
 
   .statusBar p {
     margin: 0;
+  }
+
+  /* "Changes not saved" (SPEC-EDT-009 section 8): a warning icon in the warnings' color. */
+  .saveFailed {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-danger);
   }
 
   /* "Placing images…" with a spinning ring (SPEC-EDT-004 FR-25). */

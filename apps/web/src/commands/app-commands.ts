@@ -20,6 +20,8 @@ import { moveToRegion } from "./regions";
 import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registry";
 
 const always = () => true;
+/** Renaming needs what placing does: a ready engine with an editable document. */
+const canRename = canPlace;
 
 function themeCommand(theme: ThemeChoice, titleKey: CommandSpec["titleKey"]): CommandSpec {
   return {
@@ -334,6 +336,24 @@ const commands: CommandSpec[] = [
     },
   },
   {
+    id: "file.rename",
+    titleKey: "command.file.rename",
+    scope: "editor",
+    isEnabled: (ctx) => canRename(ctx.services.client),
+    run: (ctx) => {
+      if (canRename(ctx.services.client)) ctx.services.ui.getState().setRenamingDesign(true);
+    },
+  },
+  {
+    id: "file.home",
+    titleKey: "command.file.home",
+    scope: "editor",
+    isEnabled: always,
+    run: (ctx) => {
+      ctx.goHome();
+    },
+  },
+  {
     id: "file.placeImage",
     titleKey: "command.file.placeImage",
     scope: "editor",
@@ -432,7 +452,20 @@ export function registerAppCommands(registry: CommandRegistry) {
 }
 
 export const appMenus: MenuSpec[] = [
-  { id: "file", titleKey: "menu.file", items: ["file.newDesign", "separator", "file.placeImage"] },
+  {
+    id: "file",
+    titleKey: "menu.file",
+    // SPEC-EDT-009 section 3; "Open file…" and "Save to file…" join in step 12 and 13.
+    items: [
+      "file.newDesign",
+      "separator",
+      "file.rename",
+      "separator",
+      "file.placeImage",
+      "separator",
+      "file.home",
+    ],
+  },
   {
     id: "edit",
     titleKey: "menu.edit",

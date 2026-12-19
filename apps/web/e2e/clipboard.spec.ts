@@ -5,6 +5,7 @@
 // applications, the empty clipboard, a damaged carrier, a paste into a number field and
 // into an edited text, and the copy time for 500 nodes (TR-1, Chromium).
 import { expect, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 type Json = Record<string, unknown>;
 
@@ -12,7 +13,7 @@ const GREY: [number, number, number, number] = [0.85, 0.85, 0.85, 1];
 
 async function open(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

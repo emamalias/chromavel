@@ -8,11 +8,11 @@
 // content as its value; axe while editing. T-16: input-to-frame latency of typing into a
 // 2,000-character node.
 import { expect, type Page, test } from "./fixtures";
-import { expectNoAxeViolations, workerGraphics } from "./shell";
+import { expectNoAxeViolations, newDesign, workerGraphics } from "./shell";
 
 async function open(page: Page): Promise<{ x: number; y: number }> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

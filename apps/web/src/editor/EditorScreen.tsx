@@ -1,6 +1,7 @@
-// The editor, `/edit/:projectId` (SPEC-EDT-010 FR-3, FR-7 – FR-14). Any identifier shows
-// the same new design until stored projects arrive (M3.11; SPEC-EDT-001 step 8). Each
-// region is a landmark that F6 and Shift+F6 reach (FR-12). The arrangement follows the
+// The editor, `/edit/:projectId` (SPEC-EDT-010 FR-3, FR-7 – FR-14): it opens the stored
+// project of that ID (SPEC-EDT-009 FR-20 – FR-24) and saves it as it changes (FR-28 –
+// FR-34); an ID without a project, or a project that cannot be opened, shows a screen of
+// its own (FR-22, FR-23). Each region is a landmark that F6 and Shift+F6 reach (FR-12). The arrangement follows the
 // design editors people know: a coloured header with the menus and the title, a category
 // rail whose items open the flyout panel beside it, the canvas on its ground, the
 // Properties panel as a card on that ground, and a slim bottom bar with the zoom and, while
@@ -8,9 +9,26 @@
 // Docked panels have resize handles toward the canvas; which panels are open and their
 // widths are preferences, applied before the first paint (SPEC-EDT-006 FR-36 – FR-40).
 
-import { Layers, Region, SlidersHorizontal } from "@chromavel/ui";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { DocumentInfo, LoadReport } from "@chromavel/engine-client";
+import {
+  Layers,
+  Region,
+  SlidersHorizontal,
+  TOAST_TIMEOUT_MS,
+  toastQueue,
+  TriangleAlert,
+} from "@chromavel/ui";
+import { useParams } from "@tanstack/react-router";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 
 import { BrandMark } from "../app/BrandMark";
 import { CommandToggle } from "../app/CommandToggle";
@@ -26,20 +44,100 @@ import { LayersPanel } from "../features/layers/LayersPanel";
 import { PropertiesPanel } from "../features/properties/PropertiesPanel";
 import { t } from "../i18n/messages";
 import { PANEL_LIMITS } from "../stores/preferences";
-import { openNewDesign } from "./canvas-host";
 import { CanvasHost } from "./CanvasHost";
+import { DesignTitle } from "./DesignTitle";
 import styles from "./Editor.module.css";
 import { Panel } from "./Panel";
 import { type LayoutMetrics, measureLayout, panelLayout, sameMetrics } from "./panel-layout";
 import { BUSY_DELAY_MS } from "./place-images";
+import {
+  acquireSession,
+  currentSession,
+  ProjectSession,
+  releaseSession,
+  type SessionState,
+  subscribeCurrentSession,
+} from "./project-session";
+import { CannotOpenScreen, DesignNotFoundScreen, downloadBytes } from "./ProjectScreens";
 import { ResizeHandle } from "./ResizeHandle";
 import { ToolRail } from "./ToolRail";
 import { ZoomControl } from "./ZoomControl";
 
+/** The state of a session not yet created: loading. */
+const NO_SESSION = createStore<SessionState>(() => ({
+  view: { phase: "loading" },
+  save: "saved",
+  failure: null,
+  lost: false,
+}));
+const NO_DOCUMENT = createStore<{ state: DocumentInfo | null }>(() => ({ state: null }));
+
+/** The session of project `id`, current while the editor shows it; `null` without an engine. */
+function useProjectSession(id: string): ProjectSession | null {
+  const { client, projects } = useServices();
+  useEffect(() => {
+    if (client === null || projects === null) return;
+    const acquired = acquireSession(
+      id,
+      () => new ProjectSession(id, client, projects, { onReport: showLoadReport }),
+    );
+    return () => {
+      releaseSession(acquired);
+    };
+  }, [id, client, projects]);
+  const session = useSyncExternalStore(subscribeCurrentSession, currentSession);
+  return session?.id === id ? session : null;
+}
+
 export function EditorScreen() {
-  const title = t("editor.untitled");
-  const heading = useScreen(title);
+  const { projectId } = useParams({ from: "/edit/$projectId" });
+  const session = useProjectSession(projectId);
+  const view = useStore(session?.store ?? NO_SESSION, (state) => state.view);
+  if (view.phase === "notFound") return <DesignNotFoundScreen />;
+  if (view.phase === "cannotOpen") {
+    const { download, ...problem } = view;
+    return (
+      <CannotOpenScreen
+        problem={problem}
+        {...(download &&
+          session !== null && {
+            download: () => {
+              void session.raw().then((bytes) => {
+                if (bytes !== null) downloadBytes(bytes, "document.json", "application/json");
+              });
+            },
+          })}
+      />
+    );
+  }
+  return <EditorShell session={session} loading={view.phase === "loading"} />;
+}
+
+/** The load report's notice after opening (FR-24, FR-77). */
+function showLoadReport(report: LoadReport): void {
+  const lines: string[] = [];
+  if (report.migrations.length > 0) lines.push(t("editor.report.migrated"));
+  if (report.missingFonts.length > 0) {
+    lines.push(t("editor.report.fonts", { count: report.missingFonts.length }));
+  }
+  if (report.clamped > 0) lines.push(t("editor.report.clamped", { count: report.clamped }));
+  if (report.unknownKinds.length > 0 || report.unknownMembers > 0) {
+    lines.push(t("editor.report.unknown"));
+  }
+  toastQueue.add(
+    { title: t("editor.report.title"), description: lines.join(" ") },
+    { timeout: TOAST_TIMEOUT_MS },
+  );
+}
+
+function EditorShell({ session, loading }: { session: ProjectSession | null; loading: boolean }) {
   const ctx = useCommandContext("editor");
+  const { client, ui } = ctx.services;
+  const info = useStore(client?.viewModels.documentInfo ?? NO_DOCUMENT, (state) =>
+    loading ? null : state.state,
+  );
+  const title = info?.name ?? t("editor.opening");
+  const heading = useScreen(title);
   const { preferences } = ctx.services;
   const panels = useStore(preferences, (state) => state.panels);
   const row = useRef<HTMLDivElement>(null);
@@ -72,15 +170,13 @@ export function EditorScreen() {
   const resizable = metrics !== null && layout.docked;
   const canvasHost = useRef<HTMLElement>(null);
   const focusCanvas = () => canvasHost.current?.focus();
-  const { client } = ctx.services;
-  useEffect(() => {
-    if (client === null) return;
-    openNewDesign(client, {
-      name: title,
-      pageName: t("editor.newDesign.page"),
-      artboardName: t("editor.newDesign.artboard"),
-    });
-  }, [client, title]);
+  // The title's field does not outlive the editor.
+  useEffect(
+    () => () => {
+      ui.getState().setRenamingDesign(false);
+    },
+    [ui],
+  );
   return (
     <div className={styles.editor}>
       <Region role="banner" label={t("region.menuBar")} scheme="dark" className={styles.menuBar}>
@@ -88,9 +184,15 @@ export function EditorScreen() {
           <BrandMark />
           <MenuBar menus={appMenus} ctx={ctx} />
           <span className={styles.divider} />
-          <h1 ref={heading} tabIndex={-1} className={styles.title}>
-            {title}
-          </h1>
+          <DesignTitle
+            heading={heading}
+            name={title}
+            editable={info !== null && !info.readOnly && client !== null}
+            rename={(name) =>
+              client?.dispatch({ type: "SetDocumentName", name }) ??
+              Promise.reject(new Error("no engine"))
+            }
+          />
           <div className={styles.headerEnd}>
             <CommandToggle id="view.togglePropertiesPanel" icon={SlidersHorizontal} ctx={ctx} />
           </div>
@@ -138,7 +240,7 @@ export function EditorScreen() {
               {client !== null ? <LayersPanel client={client} ctx={ctx} /> : undefined}
             </Panel>
           )}
-          <CanvasHost ref={canvasHost} ctx={ctx} />
+          <CanvasHost ref={canvasHost} ctx={ctx} loading={loading} />
           {panels.right.open && (
             <Panel
               side="right"
@@ -175,11 +277,23 @@ export function EditorScreen() {
       <Region role="contentinfo" label={t("region.statusBar")} className={styles.statusBar}>
         <RegionBoundary>
           <EngineStatus />
+          <SaveStatus session={loading ? null : session} />
           <PlacingStatus />
           {client !== null && <ZoomControl ctx={ctx} client={client} />}
         </RegionBoundary>
       </Region>
     </div>
+  );
+}
+
+/** The state of the browser's copy (FR-33), empty until the design is open; not a live region. */
+function SaveStatus({ session }: { session: ProjectSession | null }) {
+  const save = useStore(session?.store ?? NO_SESSION, (state) => state.save);
+  return (
+    <p className={save === "failed" ? styles.saveFailed : undefined} data-testid="save-status">
+      {session !== null && save === "failed" && <TriangleAlert aria-hidden size="1em" />}
+      {session !== null && t(`editor.save.${save}`)}
+    </p>
   );
 }
 

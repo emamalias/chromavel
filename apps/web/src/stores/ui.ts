@@ -2,7 +2,8 @@
 // open, a preference, is in the preferences store): whether the About dialog is open, the
 // last action to announce (SPEC-EDT-002 section 8, SPEC-EDT-005 FR-33), how many image
 // placements run (SPEC-EDT-004 FR-25), and the layers panel's expanded rows and the row
-// being renamed (SPEC-EDT-005 FR-4, FR-17). Not persisted.
+// being renamed (SPEC-EDT-005 FR-4, FR-17), and whether the design's title is being renamed
+// (SPEC-EDT-009 FR-25). Not persisted.
 
 import type { DocumentId, NodeId } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -101,6 +102,9 @@ export interface UiState {
   /** The row whose name is being edited (FR-17). */
   renaming: NodeId | null;
   setRenaming: (id: NodeId | null) => void;
+  /** Whether the editor's title is a text field (SPEC-EDT-009 FR-25). */
+  renamingDesign: boolean;
+  setRenamingDesign: (renaming: boolean) => void;
 }
 
 export function createUiStore(): StoreApi<UiState> {
@@ -143,6 +147,10 @@ export function createUiStore(): StoreApi<UiState> {
     renaming: null,
     setRenaming: (renaming) => {
       set({ renaming });
+    },
+    renamingDesign: false,
+    setRenamingDesign: (renamingDesign) => {
+      set({ renamingDesign });
     },
   }));
 }

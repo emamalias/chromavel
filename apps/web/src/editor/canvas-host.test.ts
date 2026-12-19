@@ -5,7 +5,7 @@
 import type { Command, EngineClient } from "@chromavel/engine-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { connectCanvas, measureCanvas, openNewDesign, parseCssColor } from "./canvas-host";
+import { connectCanvas, measureCanvas, parseCssColor } from "./canvas-host";
 
 test("the device-pixel content box is used when it agrees with CSS size × ratio", () => {
   expect(
@@ -156,20 +156,4 @@ test("the canvas moves to the engine and its size, ratio and pasteboard follow",
   stop();
   expect(host.querySelector("canvas")).toBeNull();
   host.remove();
-});
-
-test("the editor opens one new design per engine", () => {
-  const { client, commands } = fakeClient();
-  const names = { name: "Untitled design", pageName: "Page 1", artboardName: "Artboard" };
-  openNewDesign(client, names);
-  openNewDesign(client, names);
-  expect(commands).toEqual([
-    {
-      type: "NewDocument",
-      name: "Untitled design",
-      pageName: "Page 1",
-      artboardName: "Artboard",
-      artboardSize: [1920, 1080],
-    },
-  ]);
 });

@@ -4,7 +4,7 @@
 // pointer drag and drop. T-15: the panel without a pointer. T-16: accessibility. T-17: 5,000
 // rows scrolled and clicked in Chromium.
 import { expect, type Page, test } from "./fixtures";
-import { expectNoAxeViolations } from "./shell";
+import { expectNoAxeViolations, newDesign } from "./shell";
 
 type Point = [number, number];
 
@@ -24,7 +24,7 @@ interface Scene {
  */
 async function openScene(page: Page): Promise<Scene> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;
@@ -601,7 +601,7 @@ test("t17 5,000 rows: scrolling holds 60 fps; the time from a click to the row s
   test.skip(browserName !== "chromium", "TR-1 is measured in Chromium");
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
   // 5,000 nodes: the artboard and 4,999 rectangles in it, all shown (artboards start open),
   // doubled by `Duplicate` so that it takes a dozen commands.

@@ -6,6 +6,7 @@
 // tools nor the canvas. T-14: the rail's toolbar semantics and keyboard operation (axe on
 // the editor, rail included, is SPEC-EDT-010 T-11 in `a11y.spec.ts`).
 import { expect, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 interface View {
   zoom: number;
@@ -24,7 +25,7 @@ async function view(page: Page): Promise<View> {
 /** Opens a new design and returns the canvas host's center and the fitted view. */
 async function openEditor(page: Page): Promise<{ x: number; y: number; fitted: View }> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

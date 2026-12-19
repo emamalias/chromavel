@@ -5,7 +5,7 @@
 // with a creation tool active. T-13: images dropped in a cascade inside the artboard and
 // selected, an unsupported file's message, the picker, paste, and the busy indicator.
 import { expect, type Page, test } from "./fixtures";
-import { expectNoAxeViolations } from "./shell";
+import { expectNoAxeViolations, newDesign } from "./shell";
 
 interface Row {
   id: string;
@@ -15,7 +15,7 @@ interface Row {
 
 async function open(page: Page): Promise<{ x: number; y: number }> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

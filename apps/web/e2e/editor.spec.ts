@@ -1,6 +1,7 @@
 // SPEC-EDT-010 T-10 and T-13 on a production build: the editor's keyboard journey without
 // a pointer, and its layout at 1024 × 768 and at 200% zoom of that size.
 import { expect, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 const regions = [
   ["banner", "Menu bar"],
@@ -11,8 +12,9 @@ const regions = [
   ["contentinfo", "Status bar"],
 ] as const;
 
+/** Opens a stored design as the page's first screen, so that focus starts at the top. */
 async function openEditor(page: Page) {
-  await page.goto("/edit/journey");
+  await page.goto(await newDesign(page));
   await expect(page.getByRole("heading", { level: 1, name: "Untitled design" })).toBeVisible();
 }
 

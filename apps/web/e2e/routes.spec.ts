@@ -19,6 +19,17 @@ test("the start screen opens an editor route for a new design", async ({ page })
   await expect(page.getByRole("heading", { level: 1, name: "Chromavel" })).toBeFocused();
 });
 
+// SPEC-EDT-009 FR-22: an ID without a stored design creates nothing.
+for (const path of ["/edit/new", "/edit/00000000-0000-4000-8000-000000000000"]) {
+  test(`${path} shows Design not found`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: "Design not found" })).toBeVisible();
+    await expect(page).toHaveTitle("Design not found – Chromavel");
+    await page.getByRole("link", { name: "Back to your designs" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+}
+
 for (const path of ["/no-such-page", "/edit", "/edit/", "/dev/components", "/dev/engine"]) {
   test(`${path} shows the not-found screen`, async ({ page }) => {
     await page.goto(path);

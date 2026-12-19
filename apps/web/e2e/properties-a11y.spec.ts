@@ -8,7 +8,7 @@
 // The pseudo-locale test with the panel filled is in `pseudo-locale.spec.ts`.
 import { catalog } from "../src/i18n/messages";
 import { expect, type Locator, type Page, test } from "./fixtures";
-import { expectNoAxeViolations } from "./shell";
+import { expectNoAxeViolations, newDesign } from "./shell";
 
 type Json = Record<string, unknown>;
 
@@ -17,7 +17,7 @@ const BLUE: [number, number, number, number] = [0.2, 0.4, 0.8, 1];
 
 async function open(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

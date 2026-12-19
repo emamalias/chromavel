@@ -21,9 +21,23 @@ export async function expectNoAxeViolations(page: Page, label: string, skip: str
   expect(violations, label).toEqual([]);
 }
 
-/** Opens the editor and waits for the engine. */
+/**
+ * Stores a new design from the start screen's "New design" and waits until the editor has
+ * opened it (SPEC-EDT-009 step 7); resolves with the editor's URL. `search` is kept, as
+ * the start screen applies it (a locale, for example).
+ */
+export async function newDesign(page: Page, search = ""): Promise<string> {
+  await page.goto(`/${search}`);
+  // The start screen's one button, whatever the locale.
+  await page.getByRole("main").getByRole("button").first().click();
+  await expect(page).toHaveURL(/\/edit\/[0-9a-f-]{36}(\?.*)?$/);
+  await expect(page.getByTestId("save-status")).not.toBeEmpty();
+  return page.url();
+}
+
+/** Opens the editor on a new design and waits for the engine. */
 export async function openEditor(page: Page, search = "") {
-  await page.goto(`/edit/check${search}`);
+  await newDesign(page, search);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status")).not.toHaveText(/Starting/);
 }

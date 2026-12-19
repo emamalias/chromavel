@@ -1,4 +1,5 @@
-// Test hooks for end-to-end tests (SPEC-ENG-003 T-3, T-4, T-9, T-12; SPEC-RND-001 T-13). Installed only when
+// Test hooks for end-to-end tests (SPEC-ENG-003 T-3, T-4, T-9, T-12; SPEC-RND-001 T-13;
+// the project store's faults of SPEC-EDT-009 section 7). Installed only when
 // the engine reports `capabilities.testHooks`, which builds served to users never do.
 
 import {
@@ -14,6 +15,8 @@ import {
   type HostReply,
   type JobHost,
   type LayerRow,
+  type ProjectRecord,
+  type ProjectsClient,
   type Query,
   type QueryResult,
   type SelectionState,
@@ -72,6 +75,21 @@ export interface TestHooks {
     /** A `DecodeImage` job, without its pixels. */
     decode(hash: string, maxDimension: number): Promise<DecodeSummary>;
   };
+  /** The project store's faults (SPEC-EDT-009 section 7, T-23 – T-25, T-28). */
+  projects: {
+    /** Writes fail with `QuotaExceededError` or an I/O error; `null` restores them. */
+    failWrites(kind: "quota" | "io" | null): Promise<void>;
+    /** Writes stop after their partial file is flushed, until turned off. */
+    pauseBeforeMove(on: boolean): Promise<void>;
+    /** Resolves once a write stopped by `pauseBeforeMove` has flushed its partial file. */
+    paused(): Promise<void>;
+    /** Replaces the storage estimate; `null` restores the browser's. */
+    setEstimate(usage: number | null, quota?: number): Promise<void>;
+    /** Collects unused assets as of `now` (RFC 3339). */
+    collect(now: string): Promise<{ assets: number; directories: number }>;
+    /** The records, without their thumbnails' pixels. */
+    list(): Promise<(Omit<ProjectRecord, "thumbnail"> & { thumbnail: number | null })[]>;
+  };
 }
 
 /** A `DecodeImage` reply, with the pixels' length instead of the pixels. */
@@ -104,7 +122,39 @@ declare global {
   }
 }
 
-export function installTestHooks(client: EngineClient, jobs: JobHost | null): void {
+/** The project store, or one whose every request fails as a missing job worker's would. */
+function projectHooks(projects: ProjectsClient | null): TestHooks["projects"] {
+  const missing = () => Promise.reject(new Error("no job worker"));
+  if (projects === null) {
+    return {
+      failWrites: missing,
+      pauseBeforeMove: missing,
+      paused: missing,
+      setEstimate: missing,
+      collect: missing,
+      list: missing,
+    };
+  }
+  return {
+    failWrites: (failWrites) => projects.injectFaults({ failWrites }),
+    pauseBeforeMove: (pauseBeforeMove) => projects.injectFaults({ pauseBeforeMove }),
+    paused: () => projects.paused(),
+    setEstimate: (usage, quota = 0) =>
+      projects.injectFaults({ estimate: usage === null ? null : { usage, quota } }),
+    collect: (now) => projects.collect(now),
+    list: async () =>
+      (await projects.list()).map((record) => ({
+        ...record,
+        thumbnail: record.thumbnail?.size ?? null,
+      })),
+  };
+}
+
+export function installTestHooks(
+  client: EngineClient,
+  jobs: JobHost | null,
+  projects: ProjectsClient | null,
+): void {
   client.ready.then(
     () => {
       if (client.capabilities?.testHooks !== true) return;
@@ -154,6 +204,7 @@ export function installTestHooks(client: EngineClient, jobs: JobHost | null): vo
               },
             ),
         },
+        projects: projectHooks(projects),
         timeLayerSnapshot: async () => {
           const start = performance.now();
           const result = await client.query({ type: "GetViewModel", model: "LayerTree" });

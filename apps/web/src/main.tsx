@@ -5,7 +5,7 @@
 import "./styles/global.css";
 import "@chromavel/ui/tokens.css";
 
-import { startEngine } from "@chromavel/engine-client";
+import { PROJECTS_CHANNEL, ProjectsClient, startEngine } from "@chromavel/engine-client";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -84,13 +84,21 @@ function startApplication(): Services {
     () => performance.measure("engine:ready", "engine:start"),
     () => undefined,
   );
-  installTestHooks(client, jobs);
+  const projects =
+    jobs === null
+      ? null
+      : new ProjectsClient(
+          jobs,
+          typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(PROJECTS_CHANNEL),
+        );
+  installTestHooks(client, jobs, projects);
 
   const commands = createCommandRegistry();
   registerAppCommands(commands);
   return {
     engine: createEngineStore(client),
     client,
+    projects,
     inspector: inspector?.store ?? null,
     theme,
     preferences: createPreferencesStore(browserStorage()),

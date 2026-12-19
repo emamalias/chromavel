@@ -11,7 +11,8 @@
 )]
 
 use chromavel_wasm::{
-    ProjectArchive, ProjectPacker, document_summary, import_job, new_document, rewrite_document,
+    ProjectArchive, ProjectPacker, document_summary, format_version, import_job, new_document,
+    rewrite_document,
 };
 use js_sys::{JSON, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
@@ -51,9 +52,12 @@ fn poster() -> Vec<u8> {
 #[wasm_bindgen_test]
 fn new_documents_are_summarized() {
     let bytes = poster();
-    let summary = document_summary(&bytes, 1).unwrap();
+    let summary = document_summary(&bytes, format_version()).unwrap();
     assert_eq!(get(&summary, "name").as_string().unwrap(), "Poster");
-    assert_eq!(get(&summary, "formatVersion").as_f64(), Some(1.0));
+    assert_eq!(
+        get(&summary, "formatVersion").as_f64(),
+        Some(f64::from(format_version()))
+    );
     assert_eq!(json(&get(&summary, "artboard")), "[1080,1350]");
     assert_eq!(json(&get(&summary, "assets")), "[]");
     // Two new documents have different IDs: they come from the random source.

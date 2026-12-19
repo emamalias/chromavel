@@ -25,6 +25,15 @@ export {
 } from "./jobs/serve";
 export { type AssetStore, isAssetHash, MemoryAssetStore, storeConformance } from "./jobs/store";
 export {
+  type ChangeChannel,
+  type ProjectJobs,
+  ProjectRequestError,
+  PROJECTS_CHANNEL,
+  ProjectsClient,
+} from "./projects/client";
+export type { ProjectRecord } from "./projects/index-db";
+export type * from "./projects/messages";
+export {
   createViewModelStores,
   emptySelection,
   type LayerTreeState,

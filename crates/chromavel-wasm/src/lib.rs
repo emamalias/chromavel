@@ -27,8 +27,8 @@ pub use jobs::{decode_job, import_job};
 
 mod projects;
 pub use projects::{
-    MAX_PROJECT_FILE, ProjectArchive, ProjectPacker, document_summary, new_document,
-    rewrite_document,
+    MAX_PROJECT_FILE, ProjectArchive, ProjectPacker, document_summary, format_version,
+    new_document, rewrite_document,
 };
 
 use std::cell::RefCell;

@@ -117,6 +117,14 @@ pub fn rewrite_document(
     jobs::rewrite_document(bytes, format_version, &params, &mut ids).map_err(|error| thrown(&error))
 }
 
+/// The format version of the bytes `newDocument`, `rewriteDocument` and
+/// `ProjectArchive.document` give: the current one (SPEC-ENG-004).
+#[wasm_bindgen(js_name = formatVersion)]
+#[must_use]
+pub fn format_version() -> u32 {
+    FORMAT_VERSION
+}
+
 /// What the project index caches of `bytes` of `formatVersion` (FR-17).
 ///
 /// # Errors

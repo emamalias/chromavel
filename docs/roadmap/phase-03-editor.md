@@ -190,13 +190,13 @@ flowchart LR
 - **Objective:** standard editing conventions work: copy and paste, shortcuts and right-click menus.
 - **Scope:** cut, copy, paste, paste in place, duplicate, delete; internal clipboard format (serialized nodes with assets) placed on the system clipboard alongside a PNG rendering where the platform allows; pasting images and plain text from other applications; complete default shortcut map with platform variants; shortcuts reference dialog; context menus for canvas and layers panel generated from the command registry. Out of scope: shortcut customization (v0.3), command palette (M3.13).
 - **Features:** ED-11, ED-12, ED-13.
-- **Technical considerations:** write SPEC-EDT-008 first; asynchronous clipboard API with a fallback for browsers that restrict it; pasted nodes receive new IDs and are offset when pasted repeatedly; pasted external content is untrusted ([security.md](../architecture/security.md#client-side-controls)); document shortcut conflicts with browsers.
+- **Technical considerations:** follow [SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md); the copied nodes travel as a fragment, the `document.json` encoding in an envelope, inside `text/html` on the system clipboard, with asset entries and without asset bytes, which stay in the store the origin's designs share; writes go through the asynchronous clipboard API started in the user's action, `Mod`+`V` reads the browser's `paste` event, menu pastes read asynchronously, and the last fragment is kept in the tab for browsers that restrict the API; pasted nodes receive new IDs and are offset by 16 units when pasted repeatedly; pasted external content is untrusted ([security.md](../architecture/security.md#client-side-controls)): HTML is never interpreted and sizes are limited; shortcut conflicts with browsers are documented in the specification and in KL-08.
 - **Dependencies:** M3.3, M2.8 (node serialization).
-- **Deliverables:** clipboard commands; shortcut map; context-menu query in the engine; shortcuts dialog.
+- **Deliverables:** the `SerializeSelection` query and the `Paste` command with the clipboard commands of the registry; the shortcut map with platform variants; the context-menu query in the engine (`GetContextTarget`) with the canvas's and the layers panel's menus from the registry; the shortcuts dialog.
 - **Testing:** headless copy and paste round trips including across documents; end-to-end tests with real clipboard permissions where supported; shortcut tests per platform mapping.
 - **Performance:** copying 500 nodes under 100 ms.
 - **Acceptance criteria:**
-  - [ ] Copy and paste between two open projects carries nodes and their assets.
+  - [ ] Copy and paste between two open projects carries nodes and their assets (until M3.11: between two engine sessions on one asset store, and between two tabs with a design each; SPEC-EDT-008 section 11).
   - [ ] Pasting an image from another application creates an image node.
   - [ ] Every command in menus shows its shortcut, and every shortcut appears in the reference dialog.
   - [ ] Context menus are operable by keyboard.

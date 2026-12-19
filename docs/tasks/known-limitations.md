@@ -53,6 +53,10 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-37 | Elements cannot be aligned to one chosen element of the selection, except by locking it | v0.1 | Not scheduled |
 | KL-38 | Alignment and distribution go by an element's box and ignore its stroke | v0.1 | Not scheduled; considered with M5.1 |
 | KL-39 | No tidy-up into a grid, and no distribution by a typed spacing, by centers or by edges | v0.1 | Not scheduled |
+| KL-40 | Copied images are pasted only within the same browser | v0.1 | Phase 6 (cloud assets) |
+| KL-41 | Paste from a menu may need the browser's permission; the keyboard shortcut always works | v0.1 | Desktop app (v2.x) |
+| KL-42 | From other applications only images and plain text are pasted | v0.1 | SVG with M7.2; styled text undecided |
+| KL-43 | No context menu while a text is edited | v0.1 | Not scheduled |
 
 ## Details
 
@@ -393,6 +397,46 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **Why.** The milestone delivers the two distribution commands every tool has ([SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md) FR-11 – FR-13); the others need a field for the spacing and rules for rows, which are out of its scope.
 
 **What to do.** Move the outer elements to where the row should begin and end, then distribute. For an exact gap, set the positions in the properties panel; a calculation such as `120+16` is accepted there.
+
+**Planned.** Not scheduled.
+
+### KL-40 — Copied images do not travel between browsers
+
+**What you experience.** Elements copied in Chromavel can be pasted into any design open in the same browser, with their images. Pasted into Chromavel in another browser, another browser profile, a private window or another device, shapes and text arrive, but images are left out and a message says how many. If you copied only images, a flat picture of them is pasted instead.
+
+**Why.** The clipboard carries the description of the elements, not the image files, which can be many megabytes each; the files are in the browser's local storage, which browsers and profiles do not share ([SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) FR-4, FR-11, open question 3).
+
+**What to do.** Place the image files again in the other browser ("Place image…", or drag them onto the canvas), or work in one browser. From M3.11, save the project as a file and open it in the other browser: the file contains its images.
+
+**Planned.** Phase 6, when images can be kept in the cloud asset library.
+
+### KL-41 — Paste from a menu may need the browser's permission
+
+**What you experience.** Pasting with `Ctrl/Cmd+V` always works. "Paste", "Paste in place" and "Paste here" chosen from a menu make the browser ask for permission to read the clipboard, or show its own small "Paste" button to confirm. If you refuse, or the browser does not offer this, the menu pastes what you last copied in the same tab, which may be older than what the clipboard holds now; if there is nothing, a message asks you to press the shortcut. In a browser that does not let a page write to the clipboard, what you copy can be pasted in the same tab only, and a message says so.
+
+**Why.** Browsers hand clipboard content to a page freely only in answer to the paste key; every other read is behind a permission, to protect what you copied elsewhere ([SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) FR-26, FR-28).
+
+**What to do.** Use `Ctrl/Cmd+V`, or allow clipboard access for Chromavel in the browser's site settings.
+
+**Planned.** The desktop application (Phase 12) does not have this restriction.
+
+### KL-42 — Only images and plain text are pasted from other applications
+
+**What you experience.** A picture copied in another application becomes an image; text becomes one text element in the current text style, without the fonts, colors, lists or tables it had. Vector artwork copied from another design tool arrives as that tool's picture or text, not as editable shapes; SVG code is pasted as text. Content that carries both a picture and text, such as cells copied from some spreadsheets, is pasted as the picture.
+
+**Why.** Web pages and other tools put HTML and their own private formats on the clipboard. Chromavel treats pasted HTML and SVG as untrusted and does not interpret them ([SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) FR-21, FR-27; [security.md](../architecture/security.md#client-side-controls)).
+
+**What to do.** For text with a style, paste and set the style in the properties panel. For a table or a chart, paste its picture or a screenshot.
+
+**Planned.** SVG import with M7.2; styled text is undecided.
+
+### KL-43 — No context menu while a text is edited
+
+**What you experience.** While you type in a text on the canvas, the secondary mouse button opens no menu. Cut, copy and paste work with their shortcuts and from the Edit menu, and act on the text.
+
+**Why.** The canvas's context menu acts on elements; a menu for the text being edited (with spelling, for example) needs the browser's own text menu, which the canvas does not have ([SPEC-EDT-008](../specifications/editor/clipboard-shortcuts-and-context-menus.md) FR-30, FR-45).
+
+**What to do.** Use the shortcuts or the Edit menu; press `Escape` to finish editing and reach the element's menu.
 
 **Planned.** Not scheduled.
 

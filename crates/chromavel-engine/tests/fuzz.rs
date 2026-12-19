@@ -1,12 +1,18 @@
 //! Random command sequences through the session (SPEC-ENG-003 T-10): no
 //! panic, and after every command the document validates and the selection
-//! names only existing nodes, in document order.
+//! names only existing nodes, in document order. Pasted content and
+//! context-menu points (SPEC-EDT-008 T-9): no panic, and a failed paste
+//! changes nothing and answers with one of its codes.
 
 use chromavel_core::{
     Affine, BlendMode, Document, ExtensionMap, GroupData, NodeId, NodeKind, ParentRef, PropPatch,
     ShapeData, ShapeGeometry, Size,
 };
-use chromavel_engine::protocol::{Command, NewNode, ReorderTarget, SelectMode};
+
+use chromavel_engine::protocol::{
+    Command, CommandOutcome, EngineError, HostReply, HostRequest, Job, NewNode, PasteContent,
+    PastePlacement, Query, QueryResult, ReorderTarget, SelectMode, codes,
+};
 use chromavel_engine::session::{SequentialHost, Session};
 use proptest::prelude::*;
 
@@ -293,5 +299,179 @@ proptest! {
             prop_assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "selection out of document order");
             session.drain_events();
         }
+    }
+}
+
+/// SPEC-EDT-008 T-9: what `Paste` is given.
+#[derive(Clone, Debug)]
+enum Pasted {
+    Bytes(Vec<u8>),
+    /// A valid fragment with bytes replaced, removed or inserted.
+    Mutated(Vec<(usize, u8, u8)>),
+    Text(String),
+}
+
+fn pasted() -> impl Strategy<Value = Pasted> {
+    prop_oneof![
+        prop::collection::vec(any::<u8>(), 0..256).prop_map(Pasted::Bytes),
+        prop::collection::vec((any::<usize>(), 0..3_u8, any::<u8>()), 1..8)
+            .prop_map(Pasted::Mutated),
+        any::<String>().prop_map(Pasted::Text),
+    ]
+}
+
+fn coordinate() -> impl Strategy<Value = f64> {
+    prop_oneof![
+        4 => -5000.0..5000.0_f64,
+        1 => Just(f64::NAN),
+        1 => Just(f64::INFINITY),
+        1 => Just(f64::NEG_INFINITY),
+        1 => any::<f64>(),
+    ]
+}
+
+fn placement() -> impl Strategy<Value = PastePlacement> {
+    prop_oneof![
+        Just(PastePlacement::Auto),
+        Just(PastePlacement::InPlace),
+        (coordinate(), coordinate()).prop_map(|(x, y)| PastePlacement::At { canvas: [x, y] }),
+    ]
+}
+
+/// A document with a rotated shape in a group, and the fragment of both.
+#[expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test setup: a failure fails the test"
+)]
+fn clipboard_session() -> (Session, Vec<u8>) {
+    let mut session = Session::new(Default::default(), Box::new(SequentialHost::new()));
+    let artboard = session.dispatch(new_document()).unwrap().created[0];
+    let insert = |session: &mut Session, angle: f64| {
+        session
+            .dispatch(Command::InsertNode {
+                node: NewNode {
+                    name: "Shape".to_owned(),
+                    transform: (Affine::translate((40.0, 30.0)) * Affine::rotate(angle))
+                        .as_coeffs(),
+                    opacity: 1.0,
+                    blend_mode: BlendMode::Normal,
+                    visible: true,
+                    locked: false,
+                    kind: NodeKind::Shape(ShapeData::new(
+                        ShapeGeometry::Ellipse,
+                        Size::new(20.0, 20.0),
+                    )),
+                    extensions: ExtensionMap::new(),
+                },
+                parent: ParentRef::Node(artboard),
+                index: None,
+            })
+            .unwrap()
+            .created[0]
+    };
+    let a = insert(&mut session, 0.4);
+    let b = insert(&mut session, 0.0);
+    let group = session
+        .dispatch(Command::Group {
+            ids: Some(vec![a]),
+            name: "Group".to_owned(),
+        })
+        .unwrap()
+        .created[0];
+    session
+        .dispatch(Command::Select {
+            ids: vec![group, b],
+            mode: SelectMode::Replace,
+        })
+        .unwrap();
+    let Ok(QueryResult::Fragment { bytes, .. }) = session.query(&Query::SerializeSelection) else {
+        panic!("no fragment");
+    };
+    (session, bytes)
+}
+
+fn mutate(mut bytes: Vec<u8>, edits: &[(usize, u8, u8)]) -> Vec<u8> {
+    for &(at, kind, value) in edits {
+        let at = at % (bytes.len() + 1);
+        match kind {
+            0 if at < bytes.len() => bytes[at] = value,
+            1 if at < bytes.len() => {
+                bytes.remove(at);
+            }
+            _ => bytes.insert(at, value),
+        }
+    }
+    bytes
+}
+
+/// The codes of `Paste`, the bridge's for a canvas point that is not finite
+/// (which JSON cannot carry), and the op's for a placement outside the
+/// coordinate range.
+const PASTE_CODES: [&str; 10] = [
+    codes::MALFORMED_MESSAGE,
+    "op.invalid_value",
+    codes::READ_ONLY,
+    codes::NO_DOCUMENT,
+    codes::CLIPBOARD_TOO_LARGE,
+    codes::CLIPBOARD_UNREADABLE,
+    codes::CLIPBOARD_TOO_NEW,
+    codes::CLIPBOARD_EMPTY,
+    codes::CLIPBOARD_ASSETS_MISSING,
+    codes::TEXT_TOO_LONG,
+];
+
+/// Submits `content`; a paste that waits for its asset check is answered
+/// with no asset present.
+fn submit_paste(
+    session: &mut Session,
+    content: PasteContent,
+    placement: PastePlacement,
+) -> Result<CommandOutcome, EngineError> {
+    let command = Command::Paste { content, placement };
+    if let Some(answer) = session.submit(1, command) {
+        return answer;
+    }
+    for (request, host) in session.take_host_requests() {
+        if let HostRequest::Job {
+            job: Job::CheckAssets { .. },
+        } = host
+        {
+            session.host_reply(
+                request,
+                HostReply::AssetsChecked {
+                    present: Vec::new(),
+                },
+            );
+        }
+    }
+    session.take_completed().remove(0).1
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(cases()))]
+
+    #[test]
+    fn t9_paste_and_context_targets_never_panic(
+        input in pasted(),
+        placement in placement(),
+        point in prop::option::of((coordinate(), coordinate())),
+    ) {
+        let (mut session, valid) = clipboard_session();
+        let before = session.document().unwrap().clone();
+        let content = match input {
+            Pasted::Bytes(bytes) => PasteContent::Fragment { bytes },
+            Pasted::Mutated(edits) => PasteContent::Fragment { bytes: mutate(valid, &edits) },
+            Pasted::Text(text) => PasteContent::Text { text },
+        };
+        match submit_paste(&mut session, content, placement) {
+            Ok(_) => prop_assert!(session.document().unwrap().validate().is_ok()),
+            Err(error) => {
+                prop_assert!(PASTE_CODES.contains(&error.code.as_str()), "{}", error.code);
+                prop_assert!(session.document().unwrap() == &before, "changed on failure");
+            }
+        }
+        let canvas = point.map(|(x, y)| [x, y]);
+        let _ = session.query(&Query::GetContextTarget { canvas });
     }
 }

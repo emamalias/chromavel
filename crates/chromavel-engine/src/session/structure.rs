@@ -208,7 +208,7 @@ impl CommandResolver for Duplicate {
             let Some(parent) = doc.parent(original) else {
                 return Err(wrong_command());
             };
-            let (root, nodes) = copy_subtree(doc, original, parent, cx.ids);
+            let (root, nodes) = copy_subtree(doc, original, parent, cx.ids, &|_| true);
             let index = lists.position(parent, original) + 1;
             lists.list(parent).insert(index, root);
             ops.push(Op::InsertSubtree {
@@ -229,14 +229,29 @@ impl CommandResolver for Duplicate {
 }
 
 /// A copy of the subtree of `root` under `parent`, with IDs drawn in
-/// pre-order: the new root's ID and every node of the copy.
-fn copy_subtree(
+/// pre-order: the new root's ID and every node of the copy. Nodes that
+/// `keep` rejects are left out with their subtrees (SPEC-EDT-008 FR-11).
+pub(super) fn copy_subtree(
     doc: &Document,
     root: NodeId,
     parent: ParentRef,
     ids: &mut dyn IdGenerator,
+    keep: &dyn Fn(NodeId) -> bool,
 ) -> (NodeId, Vec<Node>) {
-    let originals: Vec<NodeId> = std::iter::once(root).chain(doc.descendants(root)).collect();
+    let mut originals: Vec<NodeId> = Vec::new();
+    let mut stack = vec![root];
+    // Bounded like `Document::descendants`, should a tree be corrupt.
+    while let Some(id) = stack.pop()
+        && originals.len() <= doc.node_count()
+    {
+        if !keep(id) {
+            continue;
+        }
+        originals.push(id);
+        if let Some(node) = doc.node(id) {
+            stack.extend(node.children().iter().rev());
+        }
+    }
     let map: BTreeMap<NodeId, NodeId> = originals
         .iter()
         .map(|&id| (id, NodeId::generate(ids)))
@@ -254,7 +269,13 @@ fn copy_subtree(
                     page @ ParentRef::Page(_) => page,
                 }
             };
-            let children = || node.children().iter().map(|&id| new(id)).collect();
+            let children = || {
+                node.children()
+                    .iter()
+                    .filter(|id| map.contains_key(id))
+                    .map(|&id| new(id))
+                    .collect()
+            };
             let kind = match node.kind() {
                 NodeKind::Artboard(data) => {
                     NodeKind::Artboard(data.clone().with_children(children()))

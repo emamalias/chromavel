@@ -483,10 +483,56 @@ pub enum Command {
     /// Ends text editing (SPEC-TYP-002 FR-9, FR-10): an empty node is
     /// removed. Nothing when not editing.
     EndTextEdit,
+    /// Inserts clipboard content (SPEC-EDT-008 FR-8): a fragment's nodes with
+    /// new IDs, or plain text as a text node; one undo step. Answered when its
+    /// asset check finishes, so it is passed to `Session::submit`.
+    Paste {
+        /// What to insert.
+        content: PasteContent,
+        /// Where (FR-12 – FR-17).
+        placement: PastePlacement,
+    },
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
     Unregistered,
+}
+
+/// What `Paste` inserts (SPEC-EDT-008 section 6).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum PasteContent {
+    /// A fragment's bytes, as `SerializeSelection` answered them; untrusted.
+    Fragment {
+        /// UTF-8 JSON.
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+    },
+    /// Plain text from another application: one text node (FR-19).
+    Text {
+        /// The text.
+        text: String,
+    },
+}
+
+/// Where `Paste` puts its content (SPEC-EDT-008 FR-12 – FR-17).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum PastePlacement {
+    /// Back into the roots' own parents, offset for each repeat; else at the
+    /// canvas's center (FR-14, FR-15).
+    Auto,
+    /// At the exact page positions of the copy (FR-16).
+    InPlace,
+    /// Centered at a canvas point (FR-17).
+    At {
+        /// CSS pixels from the canvas's top left corner, converted when the
+        /// command is submitted.
+        canvas: [f64; 2],
+    },
 }
 
 /// How `Select` combines its nodes with the current selection.
@@ -791,7 +837,7 @@ pub struct FontFamily {
 
 /// Queries.
 #[cfg_attr(test, derive(ts_rs::TS))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 #[non_exhaustive]
 pub enum Query {
@@ -821,6 +867,17 @@ pub enum Query {
     /// The schema of every registered parameter set, in registration order
     /// (SPEC-EDT-006); answered with [`QueryResult::ParamSchemas`].
     GetParamSchemas,
+    /// The selection as a clipboard fragment (SPEC-EDT-008 FR-1); answered
+    /// with [`QueryResult::Fragment`]. Allowed in read-only sessions.
+    SerializeSelection,
+    /// What a context click selects and where its menu opens (SPEC-EDT-008
+    /// FR-46); answered with [`QueryResult::ContextTarget`].
+    GetContextTarget {
+        /// The canvas point in CSS pixels; absent: opened from the keyboard.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        canvas: Option<[f64; 2]>,
+    },
     /// Test hook: panics on purpose. Exists only with the `test-hooks` feature and
     /// is honoured only when [`SessionConfig::debug`] is set.
     #[cfg(feature = "test-hooks")]
@@ -1024,6 +1081,26 @@ pub enum QueryResult {
     ParamSchemas {
         /// The schemas, in registration order.
         schemas: Vec<ParamSchema>,
+    },
+    /// Answer to [`Query::SerializeSelection`] (SPEC-EDT-008 FR-1 – FR-5).
+    Fragment {
+        /// The fragment's bytes (UTF-8 JSON).
+        #[serde(with = "serde_bytes")]
+        #[cfg_attr(test, ts(type = "Uint8Array"))]
+        bytes: Vec<u8>,
+        /// The roots, in the fragment's order.
+        ids: Vec<NodeId>,
+        /// The fragment's plain text (FR-5).
+        text: String,
+    },
+    /// Answer to [`Query::GetContextTarget`] (FR-46).
+    ContextTarget {
+        /// The selection the context click makes; absent when it stays.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        select: Option<Vec<NodeId>>,
+        /// Where the menu opens: a canvas point in CSS pixels.
+        anchor: [f64; 2],
     },
 }
 
@@ -1283,6 +1360,19 @@ pub mod codes {
     pub const TEXT_TOO_LONG: &str = "text.too_long";
     /// A loaded document's report is not clean (notice; SPEC-ENG-004 section 8).
     pub const FORMAT_LOAD_REPORT: &str = "format.load_report";
+    /// `Paste`: the bytes are not a fragment, or its document is rejected
+    /// (SPEC-EDT-008 section 7).
+    pub const CLIPBOARD_UNREADABLE: &str = "clipboard.unreadable";
+    /// `Paste`: the fragment's envelope or format version is newer than this
+    /// build reads.
+    pub const CLIPBOARD_TOO_NEW: &str = "clipboard.too_new";
+    /// `SerializeSelection` or `Paste`: the fragment exceeds 16 MiB.
+    pub const CLIPBOARD_TOO_LARGE: &str = "clipboard.too_large";
+    /// `Paste`: a fragment without roots, or empty or white-space text.
+    pub const CLIPBOARD_EMPTY: &str = "clipboard.empty";
+    /// `Paste`: image nodes were left out because the store lacks their
+    /// files; an error when nothing remained, else a notice with `count`.
+    pub const CLIPBOARD_ASSETS_MISSING: &str = "clipboard.assets_missing";
 }
 
 #[cfg(test)]

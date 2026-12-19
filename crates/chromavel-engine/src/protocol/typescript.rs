@@ -24,8 +24,8 @@ use super::{
     Alignment, BoxAnchor, Capabilities, Command, CommandOutcome, DecodedPixels, DistributeAxis,
     EngineError, EngineEvent, EngineInfo, ErrorParam, FlipAxis, FontFace, FontFamily, FromEngine,
     GraphicsBackend, HostReply, HostRequest, HostRequestId, ImportedAsset, Job, LoadReport,
-    NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult, ReorderTarget, RequestId, ResultValue,
-    SelectMode, SessionConfig, Severity, ToEngine,
+    NewNode, Outcome, PROTOCOL_VERSION, PasteContent, PastePlacement, Query, QueryResult,
+    ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity, ToEngine,
 };
 use super::{
     Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
@@ -96,6 +96,8 @@ fn generate() -> String {
     declare::<FlipAxis>(&mut out, &cfg);
     declare::<Alignment>(&mut out, &cfg);
     declare::<DistributeAxis>(&mut out, &cfg);
+    declare::<PasteContent>(&mut out, &cfg);
+    declare::<PastePlacement>(&mut out, &cfg);
     // Host requests (SPEC-AST-001, ADR-023).
     declare::<HostRequestId>(&mut out, &cfg);
     declare::<HostRequest>(&mut out, &cfg);

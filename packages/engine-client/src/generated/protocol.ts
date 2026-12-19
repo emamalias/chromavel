@@ -22,6 +22,7 @@ export const HISTORY_LABELS = [
   "command.flip",
   "command.align",
   "command.distribute",
+  "command.paste",
 ] as const;
 
 /**
@@ -511,7 +512,18 @@ export type Command =
        */
       range?: [number, number];
     }
-  | { type: "EndTextEdit" };
+  | { type: "EndTextEdit" }
+  | {
+      type: "Paste";
+      /**
+       * What to insert.
+       */
+      content: PasteContent;
+      /**
+       * Where (FR-12 – FR-17).
+       */
+      placement: PastePlacement;
+    };
 
 /**
  * Queries.
@@ -536,6 +548,14 @@ export type Query =
   | { type: "SerializeDocument" }
   | { type: "ListFonts" }
   | { type: "GetParamSchemas" }
+  | { type: "SerializeSelection" }
+  | {
+      type: "GetContextTarget";
+      /**
+       * The canvas point in CSS pixels; absent: opened from the keyboard.
+       */
+      canvas?: [number, number];
+    }
   | { type: "DebugPanic" };
 
 /**
@@ -723,6 +743,32 @@ export type QueryResult =
        * The schemas, in registration order.
        */
       schemas: Array<ParamSchema>;
+    }
+  | {
+      type: "Fragment";
+      /**
+       * The fragment's bytes (UTF-8 JSON).
+       */
+      bytes: Uint8Array;
+      /**
+       * The roots, in the fragment's order.
+       */
+      ids: Array<NodeId>;
+      /**
+       * The fragment's plain text (FR-5).
+       */
+      text: string;
+    }
+  | {
+      type: "ContextTarget";
+      /**
+       * The selection the context click makes; absent when it stays.
+       */
+      select?: Array<NodeId>;
+      /**
+       * Where the menu opens: a canvas point in CSS pixels.
+       */
+      anchor: [number, number];
     };
 
 /**
@@ -1005,6 +1051,40 @@ export type Alignment = "left" | "horizontalCenter" | "right" | "top" | "vertica
 export type DistributeAxis = "horizontal" | "vertical";
 
 /**
+ * What `Paste` inserts (SPEC-EDT-008 section 6).
+ */
+export type PasteContent =
+  | {
+      type: "Fragment";
+      /**
+       * UTF-8 JSON.
+       */
+      bytes: Uint8Array;
+    }
+  | {
+      type: "Text";
+      /**
+       * The text.
+       */
+      text: string;
+    };
+
+/**
+ * Where `Paste` puts its content (SPEC-EDT-008 FR-12 – FR-17).
+ */
+export type PastePlacement =
+  | { type: "Auto" }
+  | { type: "InPlace" }
+  | {
+      type: "At";
+      /**
+       * CSS pixels from the canvas's top left corner, converted when the
+       * command is submitted.
+       */
+      canvas: [number, number];
+    };
+
+/**
  * Correlates a host request with its reply. Chosen by the engine.
  */
 export type HostRequestId = number;
@@ -1053,6 +1133,13 @@ export type Job =
        * Longest side of the result in pixels.
        */
       maxDimension: number;
+    }
+  | {
+      type: "CheckAssets";
+      /**
+       * The assets asked about.
+       */
+      hashes: Array<AssetHash>;
     };
 
 /**
@@ -1083,6 +1170,13 @@ export type HostReply =
        * The font file's bytes.
        */
       bytes: Uint8Array;
+    }
+  | {
+      type: "AssetsChecked";
+      /**
+       * The asked assets the store holds.
+       */
+      present: Array<AssetHash>;
     }
   | {
       type: "Failed";

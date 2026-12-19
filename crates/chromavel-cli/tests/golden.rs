@@ -819,3 +819,63 @@ fn layers_grouping_and_ungrouping_export_identically() {
     assert_eq!(layers(&scripted), vec![red, green, blue, yellow]);
     assert_eq!(export_session(&mut renderer, &scripted), transformed);
 }
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "small positive sizes and offsets"
+)]
+fn selection_picture() {
+    // SPEC-EDT-008 T-13: `Session::render_selection` through `ExportArea::Nodes`.
+    let path = format!(
+        "{}/../../tests/golden/scenes/selection.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    let session = &mut scripted.session;
+    session.attach_renderer(renderer);
+    let image = session.render_selection(4096).unwrap().wait().unwrap();
+    // Whole pixels of the union of the three visible nodes' visual bounds.
+    let document = session.document().unwrap();
+    let text = session.typesetter().extents(document);
+    let ids = session.selection().to_vec();
+    let bounds = ids[..3]
+        .iter()
+        .map(|&id| document.visual_bounds(id, &text).unwrap())
+        .reduce(|a, b| a.union(b))
+        .unwrap();
+    assert_eq!(
+        (image.width, image.height),
+        (bounds.width().ceil() as u32, bounds.height().ceil() as u32)
+    );
+    if let Err(failure) =
+        Harness::for_repository().check("selection", &image, Tolerance::SAME_BACKEND)
+    {
+        panic!("selection: {failure}");
+    }
+    let at = |x: f64, y: f64| pixel(&image, (x - bounds.x0) as u32, (y - bounds.y0) as u32);
+    assert_eq!(at(30.0, 30.0), [0, 0, 255, 255], "blue");
+    assert_eq!(at(140.0, 45.0), [0, 153, 51, 255], "green, turned");
+    // Neither the artboard's white background, nor the unselected red
+    // rectangle, nor the hidden yellow one.
+    assert_eq!(at(100.0, 70.0), [0, 0, 0, 0], "red is not selected");
+    assert_eq!(at(110.0, 40.0), [0, 0, 0, 0], "transparent");
+    // Scaled down to `max_side`.
+    let small = session.render_selection(50).unwrap().wait().unwrap();
+    assert_eq!(small.width.max(small.height), 50);
+    // Nothing to draw.
+    let hidden = ids[3];
+    session
+        .dispatch(Command::Select {
+            ids: vec![hidden],
+            mode: chromavel_engine::protocol::SelectMode::Replace,
+        })
+        .unwrap();
+    assert!(session.render_selection(4096).is_none());
+}

@@ -41,7 +41,7 @@ impl Viewport {
 
 /// How a page is rendered (FR-7).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum RenderMode {
+pub enum RenderMode<'a> {
     /// The editor's view: viewport transform, pasteboard and decorations, at the size and
     /// device-pixel ratio of [`Renderer::resize`].
     Screen {
@@ -52,7 +52,7 @@ pub enum RenderMode {
     /// pasteboard or decorations.
     Export {
         /// What to export.
-        area: ExportArea,
+        area: ExportArea<'a>,
         /// Pixels per page unit; positive.
         scale: f64,
         /// Color behind the content; `None` keeps transparent areas transparent.
@@ -62,11 +62,17 @@ pub enum RenderMode {
 
 /// What an export renders.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ExportArea {
+pub enum ExportArea<'a> {
     /// That artboard and its descendants only, at its bounds.
     Artboard(NodeId),
     /// Everything on the page within a page-space rectangle.
     Region(Rect),
+    /// These nodes of the page and their descendants only, in this order, as they
+    /// appear on the page (with their ancestors' transforms, without their ancestors'
+    /// opacity or clipping), at the union of their visual bounds (SPEC-EDT-008
+    /// FR-24). Hidden nodes, and nodes in a hidden ancestor, are left out; when
+    /// nothing is left the request is invalid.
+    Nodes(&'a [NodeId]),
 }
 
 /// What to render.
@@ -77,7 +83,7 @@ pub struct RenderRequest<'a> {
     /// The page.
     pub page: PageId,
     /// How.
-    pub mode: RenderMode,
+    pub mode: RenderMode<'a>,
     /// The layouts of the document's text nodes (SPEC-TYP-001 section 5).
     pub text: &'a Typesetter,
 }
@@ -95,21 +101,35 @@ pub enum FrameOutcome {
     Skipped,
 }
 
+/// The parent-to-page transform of `id`, unless one of its ancestors is hidden or it
+/// is not on a page.
+pub(crate) fn shown_parent_to_page(document: &Document, id: NodeId) -> Option<Affine> {
+    let mut to_page = Affine::IDENTITY;
+    for ancestor in document.ancestors(id) {
+        let node = document.node(ancestor)?;
+        if !node.visible() {
+            return None;
+        }
+        to_page = node.transform() * to_page;
+    }
+    document.page_of(id).map(|_| to_page)
+}
+
 /// Width of an artboard's shadow in CSS pixels (`apps/web/DESIGN.md`).
 const SHADOW_SPREAD_PX: f64 = 12.0;
 
 /// Edge of one checkerboard cell in device pixels.
 const CHECKER_CELL_PX: f64 = 8.0;
 
-/// What a frame draws: layer 0 of `size` cleared to `clear`, the page (or only the node
+/// What a frame draws: layer 0 of `size` cleared to `clear`, the page (or only the nodes
 /// `only`) drawn with `page_to_pixels`, with or without screen decorations.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct FrameSpec {
+pub(crate) struct FrameSpec<'a> {
     pub(crate) page_to_pixels: Affine,
     pub(crate) size: [u32; 2],
     pub(crate) clear: Option<Color>,
     pub(crate) decorations: bool,
-    pub(crate) only: Option<NodeId>,
+    pub(crate) only: Option<&'a [NodeId]>,
     /// Texels the frame may rasterize for nodes that have older content to show instead
     /// (SPEC-VEC-001 TR-2): 0 while moving, unlimited in export mode.
     pub(crate) refine_texels: u64,
@@ -139,7 +159,7 @@ impl Renderer {
         document: &Document,
         page: PageId,
         text: &Typesetter,
-        spec: &FrameSpec,
+        spec: &FrameSpec<'_>,
     ) -> bool {
         let FrameSpec {
             page_to_pixels,
@@ -159,8 +179,13 @@ impl Renderer {
             refining: false,
             refine_texels,
         };
-        if let Some(id) = only {
-            self.visit(document, id, page_to_pixels, None, root, &mut pass);
+        if let Some(ids) = only {
+            for &id in ids {
+                if let Some(parent_to_page) = shown_parent_to_page(document, id) {
+                    let to_pixels = page_to_pixels * parent_to_page;
+                    self.visit(document, id, to_pixels, None, root, &mut pass);
+                }
+            }
         } else if let Some(page) = document.page(page) {
             for &child in page.children() {
                 self.visit(document, child, page_to_pixels, None, root, &mut pass);

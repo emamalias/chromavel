@@ -3,6 +3,7 @@
 // made before `ready`, and reports load failures, timeouts and fatal errors.
 // `sendInput` forwards the canvas host's normalized input (SPEC-EDT-001); it has no reply.
 // `attachCanvas` moves the editor's canvas to the engine, which draws on it.
+// `renderSelection` asks the worker for the selection's picture (SPEC-EDT-008 FR-24).
 // `debugCapture` and `debugLoseContext` exist for browser tests against the test-hooks
 // build (SPEC-RND-001 T-13); other builds answer them with an error.
 
@@ -34,6 +35,7 @@ import { createViewModelStores, type ViewModelStores, ViewModelSync } from "./vi
 export type ToWorker =
   | ToEngine
   | { kind: "attach_canvas"; canvas: OffscreenCanvas }
+  | { kind: "render_selection"; maxSide: number; port: MessagePort }
   | { kind: "debug_capture"; request: CaptureRequest; port: MessagePort }
   | { kind: "debug_lose_context"; port: MessagePort };
 
@@ -268,6 +270,24 @@ export class EngineClient {
   attachCanvas(canvas: OffscreenCanvas): void {
     if (this.#status === "failed" || this.#status === "disposed") return;
     this.#send({ kind: "attach_canvas", canvas }, [canvas]);
+  }
+
+  /**
+   * The selection's picture (SPEC-EDT-008 FR-24): the selected nodes on a transparent
+   * background at one pixel per page unit, scaled down so that neither side exceeds
+   * `maxSide`, as an 8-bit RGBA PNG. `null` without a canvas, with nothing to draw, and
+   * when the readback fails; never rejects.
+   */
+  renderSelection(maxSide: number): Promise<Uint8Array | null> {
+    if (this.#status === "failed" || this.#status === "disposed") return Promise.resolve(null);
+    const channel = new MessageChannel();
+    return new Promise((resolve) => {
+      channel.port1.onmessage = (event: MessageEvent<{ png?: Uint8Array }>) => {
+        channel.port1.close();
+        resolve(event.data.png ?? null);
+      };
+      this.#send({ kind: "render_selection", maxSide, port: channel.port2 }, [channel.port2]);
+    });
   }
 
   /**

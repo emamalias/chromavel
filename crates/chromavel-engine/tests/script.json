@@ -642,6 +642,67 @@
       "error": "selection.too_few"
     },
     {
+      "note": "select the group holding the turned rectangle (SPEC-EDT-008 T-10)",
+      "command": { "type": "Select", "ids": ["@holder"], "mode": "Replace" }
+    },
+    {
+      "note": "copy it",
+      "query": { "type": "SerializeSelection" },
+      "keep": { "clip": "bytes" },
+      "result": { "type": "Fragment", "ids": ["@holder"], "text": "Group 1" }
+    },
+    {
+      "note": "paste it offset",
+      "command": {
+        "type": "Paste",
+        "content": { "type": "Fragment", "bytes": "@clip" },
+        "placement": { "type": "Auto" }
+      },
+      "bind": ["pasted"],
+      "expect": {
+        "Selection": { "ids": ["@pasted"] },
+        "History": { "undoLabel": { "code": "command.paste", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "the copy is offset by 16 units",
+      "query": { "type": "GetNodeProps", "id": "@pasted" },
+      "result": { "node": { "transform": [1, 0, 0, 1, 16, 116] } }
+    },
+    {
+      "note": "paste it in place",
+      "command": {
+        "type": "Paste",
+        "content": { "type": "Fragment", "bytes": "@clip" },
+        "placement": { "type": "InPlace" }
+      },
+      "bind": ["inPlace"]
+    },
+    {
+      "note": "the copy in place",
+      "query": { "type": "GetNodeProps", "id": "@inPlace" },
+      "result": { "node": { "transform": [1, 0, 0, 1, 0, 100] } }
+    },
+    { "note": "undo the paste", "command": { "type": "Undo" } },
+    {
+      "note": "paste bytes that are not a fragment",
+      "command": {
+        "type": "Paste",
+        "content": { "type": "Fragment", "bytes": [1, 2, 3] },
+        "placement": { "type": "Auto" }
+      },
+      "error": "clipboard.unreadable"
+    },
+    {
+      "note": "copy nothing",
+      "command": { "type": "Select", "ids": [], "mode": "Replace" }
+    },
+    {
+      "note": "an empty selection",
+      "query": { "type": "SerializeSelection" },
+      "error": "selection.empty"
+    },
+    {
       "note": "engine information",
       "query": { "type": "GetEngineInfo" },
       "result": { "type": "EngineInfo", "protocol": 1 }

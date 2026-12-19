@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod clipboard;
 mod container;
 mod error;
 mod json;
@@ -16,6 +17,10 @@ mod limits;
 mod migrate;
 mod report;
 
+pub use clipboard::{
+    CLIPBOARD_MAX_BYTES, CLIPBOARD_VERSION, Fragment, FragmentError, FragmentSource,
+    fragment_from_json, fragment_from_json_with, fragment_to_json,
+};
 pub use container::{
     AssetSource, LoadedProject, MANIFEST_FORMAT, Manifest, WriteSummary, asset_entry_name,
     read_project, read_project_with, write_project,

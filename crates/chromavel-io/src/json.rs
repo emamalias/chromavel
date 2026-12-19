@@ -63,7 +63,19 @@ pub fn document_from_json_with(
             max: limits.max_document_bytes,
         });
     }
-    let mut value = parse(bytes, limits.max_json_depth)?;
+    let value = parse(bytes, limits.max_json_depth)?;
+    decode(value, version, limits, migrations)
+}
+
+/// Migrates the parsed value of `document.json` of format `version` to the
+/// current version, then reads and validates the document; shared with the
+/// clipboard fragment, whose `document` member is such a value.
+pub(crate) fn decode(
+    mut value: Value,
+    version: u32,
+    limits: &Limits,
+    migrations: &Migrations,
+) -> Result<(Document, LoadReport), FormatError> {
     let applied = migrations.run(&mut value, version)?;
     let decoded = document_from_value(value, &limits.document).map_err(|error| {
         FormatError::InvalidDocument(match error {

@@ -170,7 +170,9 @@ impl LocalHost {
                             .with_debug(error.to_string())
                     })?,
                 HostReply::Failed { error } => return Err(error),
-                HostReply::Imported { .. } | HostReply::Font { .. } => {}
+                HostReply::Imported { .. }
+                | HostReply::Font { .. }
+                | HostReply::AssetsChecked { .. } => {}
             }
         }
         Ok(())

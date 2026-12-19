@@ -7,13 +7,17 @@
 //!   a request ID.
 //! - `error`: the expected error code; without it the request must succeed.
 //! - `bind`: names for the IDs in the result's `created` list, in order.
+//! - `keep`: names for members of the result's `value`, as
+//!   `{ "name": "member" }`; a copied fragment's bytes, for example, kept as
+//!   an array of numbers on every host.
 //! - `result`: a pattern for the result's `value`.
 //! - `expect`: a pattern for the state of each named view model after the
 //!   step, read with `GetViewModel`: the `reset` rows of `LayerTree`, the
 //!   `state` of `Selection`, `History` and `DocumentInfo`.
 //!
 //! A string `"@name"` anywhere in a message or a pattern stands for the ID
-//! bound to `name`; IDs differ between hosts, so the script never holds one.
+//! bound to `name`, or the value kept as `name`; IDs differ between hosts, so
+//! the script never holds one.
 //! A pattern matches a value when every member it names matches (members it
 //! leaves out are not checked, and `null` also matches a missing member),
 //! arrays have the same length and match element by element, and other values
@@ -67,7 +71,7 @@ pub fn run(send: &mut dyn FnMut(Value) -> Vec<Value>) {
 
 struct Runner<'a> {
     send: &'a mut dyn FnMut(Value) -> Vec<Value>,
-    bindings: HashMap<String, String>,
+    bindings: HashMap<String, Value>,
     next_id: u64,
 }
 
@@ -98,9 +102,24 @@ impl Runner<'_> {
             assert_eq!(names.len(), created.len(), "{label}: created {created:?}");
             for (name, id) in names.iter().zip(created) {
                 let name = name.as_str().expect("a name").to_owned();
-                let id = id.as_str().expect("an ID").to_owned();
+                assert!(id.is_string(), "{label}: {id} is not an ID");
+                let id = id.clone();
                 assert!(
                     self.bindings.insert(name.clone(), id).is_none(),
+                    "{label}: `{name}` is bound twice"
+                );
+            }
+        }
+        if let Some(names) = step.get("keep").and_then(Value::as_object) {
+            for (name, member) in names {
+                let member = member.as_str().expect("a member name");
+                let value = bytes_as_array(
+                    result["value"]
+                        .get(member)
+                        .unwrap_or_else(|| panic!("{label}: no `{member}` in {result}")),
+                );
+                assert!(
+                    self.bindings.insert(name.clone(), value).is_none(),
                     "{label}: `{name}` is bound twice"
                 );
             }
@@ -159,12 +178,11 @@ impl Runner<'_> {
     fn substitute(&self, value: &Value, label: &str) -> Value {
         match value {
             Value::String(text) => match text.strip_prefix('@') {
-                Some(name) => Value::String(
-                    self.bindings
-                        .get(name)
-                        .unwrap_or_else(|| panic!("{label}: `{name}` is not bound"))
-                        .clone(),
-                ),
+                Some(name) => self
+                    .bindings
+                    .get(name)
+                    .unwrap_or_else(|| panic!("{label}: `{name}` is not bound"))
+                    .clone(),
                 None => value.clone(),
             },
             Value::Array(items) => items
@@ -177,6 +195,22 @@ impl Runner<'_> {
                 .collect(),
             Value::Null | Value::Bool(_) | Value::Number(_) => value.clone(),
         }
+    }
+}
+
+/// `value`, with a `Uint8Array` that `JSON.stringify` wrote as an object of
+/// indices (`{"0": 123, "1": 34}`, in WebAssembly) turned back into an array.
+fn bytes_as_array(value: &Value) -> Value {
+    match value {
+        Value::Object(members)
+            if !members.is_empty()
+                && (0..members.len()).all(|index| members.contains_key(&index.to_string())) =>
+        {
+            (0..members.len())
+                .map(|index| members[&index.to_string()].clone())
+                .collect()
+        }
+        _ => value.clone(),
     }
 }
 

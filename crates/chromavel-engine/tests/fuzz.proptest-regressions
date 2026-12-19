@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1c6a8d81eec59eaab34233364b0d2d01a4601b7347b590d6c1015c2994dec8ca # shrinks to input = Bytes([]), placement = At { canvas: [NaN, 0.0] }, point = None
+cc 63c41689edf559981e46ebe9455f2da46fd6b3f6b1af2200ccf274e885daefc2 # shrinks to input = Text("0"), placement = At { canvas: [1.946733313449369e159, 0.0] }, point = None

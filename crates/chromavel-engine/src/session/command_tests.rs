@@ -589,7 +589,8 @@ fn t14_labels_are_the_documented_codes() {
             "command.rotate",
             "command.flip",
             "command.align",
-            "command.distribute"
+            "command.distribute",
+            "command.paste"
         ]
     );
 }

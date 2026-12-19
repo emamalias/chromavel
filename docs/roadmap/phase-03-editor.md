@@ -174,9 +174,9 @@ flowchart LR
 - **Objective:** users can align and evenly distribute selected nodes.
 - **Scope:** align left, horizontal center, right, top, vertical middle, bottom; relative to the selection bounds for multiple nodes and to the artboard for a single node; distribute horizontally and vertically by spacing; commands, toolbar buttons and shortcuts. Out of scope: tidy-up grids, alignment to a key object.
 - **Features:** ED-09.
-- **Technical considerations:** write SPEC-EDT-007 first; use visual bounds of rotated nodes; nodes in different parents are aligned in page space; locked nodes act as anchors and are not moved.
+- **Technical considerations:** follow [SPEC-EDT-007](../specifications/editor/alignment-and-distribution.md); a node takes part with the axis-aligned page bounds of its box, so a rotated node by the extent it covers on the page, without its stroke; nodes in different parents are aligned in page space; locked nodes act as anchors: they are the reference and are not moved; `Align` and `Distribute` resolve to `SetProps` ops through the gesture function of SPEC-EDT-002, and the engine reports in the `Selection` view model whether each applies and why not.
 - **Dependencies:** M3.4.
-- **Deliverables:** command resolvers `Align` and `Distribute`; UI controls.
+- **Deliverables:** command resolvers `Align` and `Distribute`; the alignment bar at the top of the properties panel, the Arrange menu's "Align and distribute" submenu and eight shortcuts.
 - **Testing:** unit tests with rotated, nested and mixed-parent nodes; property test that aligning twice equals aligning once.
 - **Performance:** aligning 1,000 nodes within one frame.
 - **Acceptance criteria:**

@@ -7,7 +7,7 @@
 | **Features** | Foundation for all editor features; PR-30, PR-33 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine`, `chromavel-wasm`, `packages/engine-client` |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-19 |
 
 ## 1. Feature overview
 
@@ -15,7 +15,7 @@ Defines how a host drives the engine: the `Session` API in Rust and the message 
 
 Out of scope: input events and tools (SPEC-EDT-003, M3.2), commands added by later features (each feature specification adds its own rows to the protocol).
 
-Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): the `DocumentDirty` event (M3.11, autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.common`, `mixed` and `schemas` (M3.8, open question 2); `missingAssets` (M2.5) and `missingFonts` (M2.7).
+Deferred from M2.3 to the milestone that needs them, as additive variants and fields (the protocol version does not change): the `DocumentDirty` event (M3.11, autosave); `host_request` and `host_reply` (M2.5, asset bytes); `input` (M3.2); `Progress` (the first long-running task); `FrameStats` (M3.1, with the editor canvas; SPEC-RND-001 renders no frames through the bridge in M2.4); the `Viewport` and `Tool` view models (M3.1, M3.2); `SelectionState.schemas`, `common`, `mixed`, `choices` and `notes`, with the `SetParam` command and the `GetParamSchemas` query (M3.8, [SPEC-EDT-006](../editor/properties-panel.md)); `missingAssets` (M2.5) and `missingFonts` (M2.7).
 
 ## 2. User stories
 
@@ -193,9 +193,12 @@ type ViewModelPatch =
 type SelectionState = {
   ids: NodeId[];                               // back-to-front document order
   bounds: Rect | null;                         // page space; null when empty, spread over pages, or without extent
-  common: Partial<NodeProps>;                  // from M3.8: values shared by all selected nodes
-  mixed: (keyof NodeProps)[];                  // from M3.8: properties that differ
-  schemas: ParamSchemaRef[];                   // from M3.8: sections the properties panel should show
+  // From M3.8 (SPEC-EDT-006 section 6), keyed by parameter ID:
+  schemas: string[];                           // parameter sets that apply to every selected node: the panel's sections
+  common: Record<string, ParamValue>;          // values shared by the selected nodes that have one
+  mixed: string[];                             // parameters whose values differ
+  choices: Record<string, ParamValue[]>;       // choices that depend on the selection (font families, weights)
+  notes: Record<string, Label>;                // a note for a parameter's control (a substituted font)
 };
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -470,7 +473,7 @@ M2.3:
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
 | 1 | Wire encoding: structured-clone objects versus a compact binary format for large patches | M2.3 | Structured clone ([ADR-022](../../architecture/technical-decisions.md#adr-022-bridge-types-generated-with-ts-rs-sent-as-structured-clone-objects)): about 1.4 ms for a 1,000-row patch in Node; T-9 re-checks in browsers |
-| 2 | Should `SelectionState.common` be computed for all properties eagerly? | M3.8 | Decide with the properties panel specification |
+| 2 | Should `SelectionState.common` be computed for all properties eagerly? | M3.8 | Resolved 2026-12-19 (maintainer's standing instruction, 2026-12-16) in [SPEC-EDT-006](../editor/properties-panel.md) (its open questions 1 and 4): eagerly, for every parameter of the parameter sets that apply to the selection, in one pass over the selected nodes (at most 1 ms for 1,000 nodes, its TR-3); the panel limits how often it renders. `common` and `mixed` are keyed by parameter ID, and `schemas` lists set IDs whose schemas `GetParamSchemas` returns |
 | 3 | Do the protocol types live in `chromavel-engine` (created early, in M1.3) or temporarily in `chromavel-wasm`? | M1.3 | Resolved 2026-12-15: `chromavel-engine`, so native tests and the CLI share them (US-2, TR-5) and nothing moves in M2.3. The crate tables in [system-overview.md](../../architecture/system-overview.md#repository-layout) and [rust-engine-architecture.md](../../architecture/rust-engine-architecture.md#crates) show M1.3 as its first milestone |
 | 4 | Document data on the bridge: the op format encodings from `chromavel-core` (`snake_case` members, TypeScript generated through a `typescript` feature of the core), or separate `camelCase` bridge types in `chromavel-engine` converted to and from the core types? | M2.3 | Resolved 2026-12-16 by the maintainer: the op format encodings, so document data has one encoding and no second copy of every property type |
 | 5 | Does `SelectionState` in M2.3 carry only `ids` and `bounds`, leaving `common`, `mixed` and `schemas` to the properties panel (M3.8, question 2)? | M2.3 | Resolved 2026-12-16 by the maintainer: yes; the fields are additive |
@@ -510,3 +513,4 @@ M2.3:
 | 2026-12-17 | M3.2 (SPEC-EDT-003, T-0178): implemented: `PointerDown`, `PointerMove`, `PointerUp`, `PointerCancel`, `PointerLeave`, `KeyDown`, `KeyUp` and `Blur` input; `SetTool`; the `Tool` view model and `ViewModelKind::Tool`; codes `tool.not_found` and `tool.duplicate` |
 | 2026-12-17 | M3.2 (T-0180): open question 7's interim rule ends: a remote transaction keeps the active interaction, its preview applied again over the new state, and cancels it only when the preview no longer applies (SPEC-COL-001 FR-12, step 8) |
 | 2026-12-17 | M3.4 (SPEC-EDT-002, T-0197 – T-0199): additive: the transform commands `MoveBy`, `ResizeTo`, `ResizeBy`, `RotateBy`, `Flip` and `SetTransform` with `BoxAnchor` and `FlipAxis`; the resize and rotate `Cursor` values; the `Tool` view model's optional `readout`; codes `selection.empty`, `selection.locked` and `selection.invalid`; `ResolveContext.text`. The protocol version does not change |
+| 2026-12-19 | M3.8 (SPEC-EDT-006, T-0211): open question 2 resolved. Planned additions, all additive: `SelectionState.schemas`, `common`, `mixed`, `choices` and `notes`; the types `ParamSchema`, `ParamSpec`, `ParamKind`, `ParamUnit` and `ParamValue`; the command `SetParam { ids?, param, value, interaction? }`, which with `interaction` replaces a client interaction's preview; the query `GetParamSchemas`; codes `param.unknown`, `param.invalid`, `param.not_applicable` and `param.duplicate`. Sections 6 and 7 take the commands, the query and the codes into their tables when T-0217 builds them. The protocol version does not change |

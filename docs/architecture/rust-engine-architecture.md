@@ -179,7 +179,7 @@ The UI needs summaries, not the document. The engine maintains and pushes:
 | View model | Contents | Updated when |
 | --- | --- | --- |
 | `LayerTree` | Flat list of node summaries: ID, parent, depth, name, kind, visible, locked, thumbnail revision | Structure or summary properties change |
-| `SelectionState` | Selected IDs, combined bounds, common and mixed property values for the properties panel | Selection or relevant properties change |
+| `SelectionState` | Selected IDs, combined bounds, the parameter sets that apply, common and mixed parameter values for the properties panel ([SPEC-EDT-006](../specifications/editor/properties-panel.md)) | Selection or relevant properties change |
 | `HistoryState` | Can undo, can redo, labels of the next undo and redo | History changes |
 | `ViewportState` | Zoom, pan, visible rectangle | Viewport changes |
 | `ToolState` | Active tool, tool options, cursor | Tool changes |
@@ -224,6 +224,7 @@ pub struct Registries {
     pub importers: Registry<FormatId, Box<dyn Importer>>,
     pub exporters: Registry<FormatId, Box<dyn Exporter>>,
     pub commands: Registry<CommandId, Box<dyn CommandResolver>>,
+    pub params: Registry<ParamSetId, Box<dyn ParamSet>>, // sections of the properties panel (SPEC-EDT-006)
 }
 ```
 

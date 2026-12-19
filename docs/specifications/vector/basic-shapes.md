@@ -7,7 +7,7 @@
 | **Features** | LY-03, VG-01, VG-07 (solid) |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-core` (geometry), `chromavel-render` (rasterizer, producer) |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-19 |
 
 ## 1. Feature overview
 
@@ -123,7 +123,7 @@ No new error codes; invalid parameter values are rejected by `op.invalid_value`.
 
 ## 8. UI requirements
 
-Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in SPEC-EDT-006. Parameter controls required for shapes: corner radius (single value with an option to edit corners independently), polygon sides (3 – 64), star points (3 – 64) and inner ratio (5% – 95%), fill color with on/off, stroke color with on/off, stroke width, cap and join.
+Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in [SPEC-EDT-006](../editor/properties-panel.md). Parameter controls required for shapes: corner radius (single value with an option to edit corners independently; the option is not in M3.8, [KL-33](../../tasks/known-limitations.md#kl-33--the-properties-panel-sets-all-four-corner-radii-together)), polygon sides (3 – 64), star points (3 – 64) and inner ratio (5% – 95%), fill color with on/off, stroke color with on/off, stroke width, cap and join.
 
 ## 9. Edge cases
 
@@ -203,3 +203,4 @@ Creation tools and toolbar entries are specified in SPEC-EDT-004; properties in 
 | 2026-12-16 | Reviewed and approved under the maintainer's standing instruction of 2026-12-16 (T-0049): colors reach the rasterizer with straight alpha; settling detected from the screen scale between frames; a per-frame texel budget instead of a time budget; visible regions snapped to a 256-texel grid; `ProduceRequest` for producers; zero-by-zero shapes draw nothing; open questions 1 and 2 resolved; checklist mapped to T-0157 – T-0159. Steps 1 – 3 done (T-0157) |
 | 2026-12-16 | Steps 6 and 9 done (T-0158): `VectorProducer` with the content atlas; `ProduceRequest`; the engine's WebAssembly build with `simd128` and the rasterizer at `opt-level = 3`; golden scenes `shapes`, `caps-joins`, `shape-edges` and `shape-transforms` natively and in browsers |
 | 2026-12-16 | Steps 7, 8 and 10 done (T-0159): settling from the screen scale, stale content from the cache's latest entry per node, `RendererConfig::refine_texel_budget` (T-8, T-9, TR-2 in `chromavel-render`'s `vector_tests`), visible regions (T-10), shape changes with undo through the session. Acceptance criteria verified except the reference document's frame rate, which waits for text (M2.7) and T-0091. Status Implemented |
+| 2026-12-19 | Section 8: the parameter controls are specified in SPEC-EDT-006 (T-0211) as its `rectangle`, `polygon`, `star`, `fill` and `stroke` parameter sets; editing the four corner radii one by one is not in M3.8 (KL-33) |

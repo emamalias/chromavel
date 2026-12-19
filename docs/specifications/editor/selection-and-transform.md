@@ -7,7 +7,7 @@
 | **Features** | ED-06, ED-07 (M3.3); ED-08, PH-02 (M3.4) |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`session::selection`, the select tool in `session::tools::select`, transform commands), `chromavel-render` (overlay primitives), `apps/web/src/editor` (tool rail, announcements, menus) |
-| **Last updated** | 2026-12-17 |
+| **Last updated** | 2026-12-19 |
 
 ## 1. Feature overview
 
@@ -148,7 +148,7 @@ pub struct Readout { pub kind: ReadoutKind, pub value: [f64; 2], pub at: [f64; 2
 pub enum ReadoutKind { Move, Size, Angle }   // `value`: delta; width and height; degrees and 0
 ```
 
-The `Selection` view model keeps its shape (`ids`, `bounds`); the common and mixed property values move to SPEC-EDT-006 (M3.8), whose panel is their only consumer.
+The `Selection` view model keeps its shape (`ids`, `bounds`); the common and mixed property values move to [SPEC-EDT-006](properties-panel.md) (M3.8), whose panel is their only consumer.
 
 **File-format impact:** none (selection is editor state; transforms use existing node properties).
 
@@ -330,3 +330,4 @@ M3.4:
 | 2026-12-17 | Steps 11 – 13 done (T-0198): resizing by a handle from the opposite one (an edge changes one axis), `Shift` proportional (the larger factor at a corner; the other axis about its center line at an edge), `Alt` about the center, flipping once the pointer passes the anchor, at least one unit along a changed axis (a single line may keep a zero height); the grab offset kept so a handle does not jump; images proportional by default with `Shift` inverting it; a single text node scaled proportionally at its corners (font size) and resized in width at its side handles; rotating from the zones about the box's center with `Shift` snapping the result to 15° steps. T-22 (resize, rotate, `Escape`, multi-selection) and T-23 in `session/tools/select/tests.rs` |
 | 2026-12-17 | Steps 14 – 15 done (T-0199): arrow keys nudge by 1 or 10 page units in one tool interaction that a nudge more than 500 ms after the previous one, any other pointer or key input, or any command commits (`ToolContext::time` and `ToolContext::interaction_active`); ignored during a pointer gesture; `MoveBy`, `ResizeTo`, `ResizeBy`, `RotateBy`, `Flip` and `SetTransform` as registered resolvers through `Plan::ops`, with `selection.empty` (severity info), `selection.locked` (warning) and `selection.invalid`; `SetTransform` applies the rotation about the box's center, then the size from its top left corner, then the position, and works on any transformable node, selected or not; resolvers get the text extents in `ResolveContext.text`; the `Tool` view model's `readout` (move delta, box size, rotation in (−180°, 180°]) through `Tool::readout`; the snapping hook `transform::snap` is the identity. Tests in `session/transform_commands/tests.rs` (FR-30), T-24 and the readout in `session/tools/select/tests.rs`, and the wire format in `protocol/tests.rs`. The UI (Arrange menu, arrow keys reaching the engine, the readout's drawing, announcements) is T-0200 |
 | 2026-12-17 | Step 16 done (T-0200), M3.4 implemented: the Arrange menu (Flip horizontal `Shift`+`H`, Flip vertical `Shift`+`V`, Rotate 90° clockwise and counter-clockwise), enabled with a selection; arrow keys with a selection reach the engine with their default prevented; the readout drawn next to the pointer, hidden from assistive technology; announcements of nudges (the selection's new position) and of the Arrange commands, debounced with the selection's; the editor grid is as wide as the window, so that the header with the Arrange menu fits 512 px (the document title shrinks). T-25 gained `overlay-resize`; T-26 and T-27 in `apps/web/e2e/selection.spec.ts` (axe skipped in Firefox, TD-28); T-28 in `crates/chromavel-engine/tests/input_perf.rs` |
+| 2026-12-19 | SPEC-EDT-006 (T-0211) builds on this specification without changing it: the panel's position, size and rotation are read from the box of FR-22 and written through `Plan::ops` as `SetTransform` does, for each selected node by itself; the readout of FR-31 stays and agrees with the panel for a single node (its FR-10 – FR-12, FR-32). An aspect-lock flag (FR-25) did not arrive with the panel: images keep their proportions in numeric resizes too |

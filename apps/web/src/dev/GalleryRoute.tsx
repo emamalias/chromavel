@@ -11,6 +11,7 @@ import {
   DialogActions,
   DialogTrigger,
   IconButton,
+  Kbd,
   Menu,
   MenuItem,
   MenuSection,
@@ -344,6 +345,10 @@ export function GalleryRoute() {
         <PropertyFields />
       </Section>
 
+      <Section id="gallery-keys" title={t("gallery.keys")}>
+        <Kbd label={t("gallery.keys.other")} spoken={t("gallery.keys.spokenOther")} />
+        <Kbd label={t("gallery.keys.apple")} spoken={t("gallery.keys.spokenApple")} />
+      </Section>
       <Section id="gallery-toasts" title={t("gallery.toasts")}>
         <Button
           onPress={() => {

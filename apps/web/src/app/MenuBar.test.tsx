@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 // SPEC-EDT-010 T-6, menus: generated from the registry; editor commands hidden on other
 // screens; disabled commands disabled; the theme as one choice; shortcuts shown; the About
-// dialog opens from Help and closes with Escape, returning focus.
+// dialog opens from Help and closes with Escape, returning focus. SPEC-EDT-008 T-18: every
+// menu shows its commands' shortcuts on both platforms.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
-import { appMenus, registerAppCommands } from "../commands/app-commands";
-import type { MenuSpec } from "../commands/registry";
+import { appMenus, registerAppCommands, zoomMenu } from "../commands/app-commands";
+import { layersContextMenu } from "../commands/layer-commands";
+import { type MenuSpec, shortcutsFor } from "../commands/registry";
+import { formatShortcut } from "../commands/shortcuts";
+import { t } from "../i18n/messages";
 import { testContext, testServices } from "../test/services";
 import { AboutDialog } from "./AboutDialog";
 import { MenuBar } from "./MenuBar";
@@ -129,4 +133,48 @@ test("t6 About opens from Help with the engine state and closes with Escape", as
   await waitFor(() => {
     expect(document.activeElement).toBe(help);
   });
+});
+
+/** Every `MenuSpec` of the application: the menu bar's, their submenus, and the menus
+ * shown elsewhere. */
+function allMenus(): MenuSpec[] {
+  const result: MenuSpec[] = [];
+  const visit = (menu: MenuSpec) => {
+    result.push(menu);
+    for (const item of menu.items) if (typeof item === "object") visit(item.submenu);
+  };
+  for (const menu of [...appMenus, zoomMenu, layersContextMenu]) visit(menu);
+  return result;
+}
+
+test("SPEC-EDT-008 t18 every menu item shows its command's first shortcut on the platform", async () => {
+  for (const apple of [false, true]) {
+    for (const menu of allMenus()) {
+      const services = { ...testServices(), applePlatform: apple };
+      registerAppCommands(services.commands);
+      const ctx = testContext("editor", services);
+      const { unmount } = render(
+        <ServicesContext value={services}>
+          <MenuBar menus={[menu]} ctx={ctx} />
+        </ServicesContext>,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: t(menu.titleKey) }));
+      // Toggles and choices are `menuitemcheckbox` and `menuitemradio`.
+      const items = screen.getByRole("menu").querySelectorAll('[role^="menuitem"]');
+      expect(items.length, menu.id).toBeGreaterThan(0);
+      for (const item of items) {
+        const id = item.getAttribute("data-key") ?? "";
+        const spec = services.commands.getCommand(id);
+        if (spec === undefined) continue; // A submenu's item.
+        const first = shortcutsFor(spec, apple)[0];
+        const shown = item.querySelector("kbd")?.textContent ?? null;
+        expect(shown, `${menu.id} ${id}`).toBe(
+          first === undefined ? null : formatShortcut(first, apple),
+        );
+      }
+      await user.keyboard("{Escape}");
+      unmount();
+    }
+  }
 });

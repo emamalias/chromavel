@@ -1,0 +1,43 @@
+/* The shortcuts reference (SPEC-EDT-008 section 8): one headed two-column table per group;
+   the modal frame scrolls. */
+@layer components {
+  .body {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .group {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .heading {
+    margin: 0;
+    font-size: var(--font-size-m);
+    font-weight: var(--font-weight-strong);
+  }
+
+  .table {
+    inline-size: 100%;
+    border-collapse: collapse;
+  }
+
+  .table th {
+    padding-block: var(--space-1);
+    font-size: var(--font-size-s);
+    font-weight: var(--font-weight-strong);
+    text-align: start;
+    color: var(--color-text-muted);
+  }
+
+  .table td {
+    padding-block: var(--space-1);
+    border-block-start: 1px solid var(--color-border);
+    vertical-align: baseline;
+  }
+
+  .table td:last-child {
+    text-align: end;
+    color: var(--color-text-muted);
+  }
+}

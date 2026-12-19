@@ -34,11 +34,18 @@ function themeCommand(theme: ThemeChoice, titleKey: CommandSpec["titleKey"]): Co
   };
 }
 
-function panelCommand(side: PanelSide, id: CommandSpec["id"], titleKey: CommandSpec["titleKey"]) {
+function panelCommand(
+  side: PanelSide,
+  id: CommandSpec["id"],
+  titleKey: CommandSpec["titleKey"],
+  shortcut: Shortcut,
+) {
   return {
     id,
     titleKey,
     scope: "editor",
+    defaultShortcut: [shortcut],
+    suspendInTextFields: true,
     isEnabled: always,
     isChecked: (ctx) => ctx.services.preferences.getState().panels[side].open,
     run: (ctx) => {
@@ -103,7 +110,12 @@ function historyCommand(direction: "undo" | "redo"): CommandSpec {
     id: `edit.${direction}`,
     titleKey: undo ? "command.edit.undo" : "command.edit.redo",
     scope: "editor",
-    defaultShortcut: undo ? [{ key: "z", mod: true }] : [{ key: "z", mod: true, shift: true }],
+    defaultShortcut: undo
+      ? [{ key: "z", mod: true }]
+      : [
+          { key: "z", mod: true, shift: true },
+          { key: "y", mod: true, platform: "other" },
+        ],
     suspendInTextFields: true,
     title: (ctx) => {
       const step = label(ctx);
@@ -332,8 +344,18 @@ const commands: CommandSpec[] = [
       if (canPlace(client)) pickImages(client, ui);
     },
   },
-  panelCommand("left", "view.toggleLayersPanel", "command.view.toggleLayersPanel"),
-  panelCommand("right", "view.togglePropertiesPanel", "command.view.togglePropertiesPanel"),
+  // SPEC-EDT-008 FR-36: `Alt` + a letter is matched by the physical key, as the align
+  // commands' are, since `Alt` changes the character on Apple platforms.
+  panelCommand("left", "view.toggleLayersPanel", "command.view.toggleLayersPanel", {
+    key: "l",
+    code: "KeyL",
+    alt: true,
+  }),
+  panelCommand("right", "view.togglePropertiesPanel", "command.view.togglePropertiesPanel", {
+    key: "p",
+    code: "KeyP",
+    alt: true,
+  }),
   {
     // SPEC-EDT-006 section 7: both panels back to their default widths.
     id: "view.resetPanels",
@@ -365,6 +387,21 @@ const commands: CommandSpec[] = [
     isEnabled: always,
     run: () => {
       moveToRegion("backward");
+    },
+  },
+  {
+    // SPEC-EDT-008 FR-39 – FR-42: on every screen, listing what that screen offers.
+    id: "help.shortcuts",
+    titleKey: "command.help.shortcuts",
+    scope: "app",
+    defaultShortcut: [
+      { key: "/", code: "Slash", mod: true },
+      { key: "?", code: "Slash", shift: true },
+    ],
+    suspendInTextFields: true,
+    isEnabled: always,
+    run: (ctx) => {
+      ctx.services.ui.getState().setShortcutsOpen(ctx.scope);
     },
   },
   {
@@ -465,5 +502,5 @@ export const appMenus: MenuSpec[] = [
       "view.previousRegion",
     ],
   },
-  { id: "help", titleKey: "menu.help", items: ["help.about"] },
+  { id: "help", titleKey: "menu.help", items: ["help.shortcuts", "help.about"] },
 ];

@@ -2,7 +2,8 @@
 // of SPEC-EDT-001 (FR-6, section 8), the tool commands of SPEC-EDT-003 (FR-22) and the
 // Arrange menu of SPEC-EDT-002 (FR-30, section 8), which the engine carries out,
 // "Place image…" of SPEC-EDT-004 (FR-20), the menus' layer commands of SPEC-EDT-005
-// (FR-31), and the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23).
+// (FR-31), the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23), and the
+// clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34).
 
 import type { Command } from "@chromavel/engine-client";
 
@@ -11,6 +12,7 @@ import type { PanelSide } from "../stores/preferences";
 import type { ThemeChoice } from "../stores/theme";
 import type { TransformKind } from "../stores/ui";
 import { alignMenu, arrangeCommands as alignCommands } from "./arrange-commands";
+import { clipboardCommands } from "./clipboard-commands";
 import type { CommandContext } from "./context";
 import { layerCommands } from "./layer-commands";
 import { moveToRegion } from "./regions";
@@ -326,6 +328,7 @@ const commands: CommandSpec[] = [
 export function registerAppCommands(registry: CommandRegistry) {
   for (const spec of [
     ...commands,
+    ...clipboardCommands,
     ...selectionCommands,
     ...arrangeCommands,
     ...alignCommands,
@@ -342,12 +345,18 @@ export const appMenus: MenuSpec[] = [
   {
     id: "edit",
     titleKey: "menu.edit",
+    // SPEC-EDT-008 FR-34; Undo and Redo come first once T-0146 registers them.
     items: [
+      "edit.cut",
+      "edit.copy",
+      "edit.paste",
+      "edit.pasteInPlace",
+      "edit.duplicate",
+      "edit.delete",
+      "separator",
       "edit.selectAll",
       "edit.deselectAll",
       "separator",
-      "edit.duplicate",
-      "edit.delete",
       "edit.rename",
     ],
   },

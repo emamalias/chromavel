@@ -91,8 +91,8 @@ function isCommand(value: InputEvent | Command): value is Command {
   return value.type === "Undo" || value.type === "Redo";
 }
 
-/** A UTF-16 range of `content` as its text. */
-function selected(state: TextInputState): string {
+/** The selected text of a text being edited: its UTF-16 range of `content`. */
+export function selected(state: TextInputState): string {
   const start = Math.min(state.anchor, state.focus);
   const end = Math.max(state.anchor, state.focus);
   return state.content.slice(start, end);

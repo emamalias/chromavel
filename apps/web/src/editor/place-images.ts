@@ -33,7 +33,7 @@ export function droppedFiles(data: DataTransfer | null): File[] {
   return data === null ? [] : Array.from(data.files);
 }
 
-/** The image files pasted; anything else is ignored until SPEC-EDT-008 (FR-22). */
+/** The image files pasted (FR-22); the rest of the clipboard is SPEC-EDT-008's. */
 export function pastedImages(data: DataTransfer | null): File[] {
   return droppedFiles(data).filter((file) => file.type.startsWith("image/"));
 }
@@ -133,16 +133,9 @@ export function pickImages(client: EngineClient, ui: StoreApi<UiState>): void {
   input.click();
 }
 
-/** Whether `target` takes typed text, where paste belongs to the field (FR-22). */
-function isTextField(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && target.type !== "file";
-}
-
 /**
- * Accepts file drags on `element` and places dropped files at the drop point, and places
- * images pasted anywhere in the document outside text fields (FR-21, FR-22).
+ * Accepts file drags on `element` and places dropped files at the drop point (FR-21). Pasted
+ * images are placed by the paste of SPEC-EDT-008 (`features/clipboard`, FR-27).
  */
 export function connectPlacement(
   element: HTMLElement,
@@ -163,19 +156,10 @@ export function connectPlacement(
       event.clientY - bounds.top,
     ]);
   };
-  const onPaste = (event: ClipboardEvent) => {
-    if (isTextField(event.target)) return;
-    const files = pastedImages(event.clipboardData);
-    if (files.length === 0) return;
-    event.preventDefault();
-    void placeImages(client, ui, files);
-  };
   element.addEventListener("dragover", onDragOver);
   element.addEventListener("drop", onDrop);
-  document.addEventListener("paste", onPaste);
   return () => {
     element.removeEventListener("dragover", onDragOver);
     element.removeEventListener("drop", onDrop);
-    document.removeEventListener("paste", onPaste);
   };
 }

@@ -257,14 +257,10 @@ test("t3 FR-20, FR-31: the context menu, Edit and Arrange menus in order", () =>
     "arrange.sendBackward",
     "arrange.sendToBack",
   ]);
-  expect(flat(appMenus.find((menu) => menu.id === "edit"))).toEqual([
-    "edit.selectAll",
-    "edit.deselectAll",
-    "separator",
-    "edit.duplicate",
-    "edit.delete",
-    "edit.rename",
-  ]);
+  // The Edit menu's order is SPEC-EDT-008 FR-34's (clipboard-commands.test.ts).
+  expect(flat(appMenus.find((menu) => menu.id === "edit"))).toEqual(
+    expect.arrayContaining(["edit.duplicate", "edit.delete", "edit.rename"]),
+  );
   expect(flat(appMenus.find((menu) => menu.id === "arrange"))?.slice(0, 11)).toEqual([
     "arrange.bringToFront",
     "arrange.bringForward",

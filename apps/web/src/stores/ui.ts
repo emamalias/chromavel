@@ -50,8 +50,16 @@ export type ArrangeActionKind =
  * already localized. */
 export type UnavailableActionKind = "unavailable";
 
+/** A copy, cut or paste done (SPEC-EDT-008 FR-22, FR-23, FR-29). */
+export type ClipboardActionKind = "copied" | "cut" | "pasted" | "pastedText";
+
 export type ActionKind =
-  TransformKind | LayerActionKind | FieldActionKind | ArrangeActionKind | UnavailableActionKind;
+  | TransformKind
+  | LayerActionKind
+  | FieldActionKind
+  | ArrangeActionKind
+  | UnavailableActionKind
+  | ClipboardActionKind;
 
 /** The last action done, numbered so that a repeat is a change: how many layers it acted
  * on, and the new name of a rename. */

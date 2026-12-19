@@ -23,6 +23,11 @@ export interface Shortcut {
   mod?: boolean;
   shift?: boolean;
   alt?: boolean;
+  /**
+   * The browser delivers this shortcut as a clipboard event (SPEC-EDT-008 FR-26): the
+   * shortcut handler leaves the key alone, and menus show it.
+   */
+  native?: boolean;
 }
 
 /** Command IDs are namespaced by their menu, for example `file.newDesign`. */

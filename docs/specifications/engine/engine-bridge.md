@@ -163,7 +163,7 @@ In M2.3 the engine emits `ViewModel` and `Notice`; the other events come with th
 ```ts
 type EngineEvent =
   | { type: "ViewModel"; patch: ViewModelPatch }
-  | { type: "DocumentDirty"; revision: number }
+  | { type: "DocumentDirty"; revision: string }   // M3.11; a decimal string, as DocumentInfo.revision
   | { type: "Notice"; notice: EngineError }        // non-fatal, not tied to a request
   | { type: "Progress"; task: number; fraction: number; stage: string }
   | { type: "FrameStats"; stats: FrameStats };     // development builds only
@@ -530,3 +530,4 @@ M2.3:
 | 2026-12-19 | M3.9 (SPEC-EDT-007, T-0222): implemented as planned: `Align`, `Distribute`, `SelectionState.arrange` and the three codes in the tables of sections 6 and 7; `CommandKind::Align` and `CommandKind::Distribute`. The protocol version does not change |
 | 2026-12-19 | M3.10 ([SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md), T-0064): planned additions, all additive: the queries `SerializeSelection` (answered with `Fragment { bytes, ids, text }`) and `GetContextTarget { canvas? }` (answered with `ContextTarget { select?, anchor }`); the submitted command `Paste { content, placement }` with `PasteContent` and `PastePlacement`, answered when its asset check finishes, as `ImportImage` is; the job `CheckAssets { hashes }` with the reply `AssetsChecked { present }`; the worker message `render_selection`, outside `ToEngine`; codes `clipboard.unreadable`, `clipboard.too_new`, `clipboard.too_large`, `clipboard.empty` and `clipboard.assets_missing`. Sections 6 and 7 take them into their tables when T-0225 builds them. The protocol version does not change |
 | 2026-12-19 | M3.10 (SPEC-EDT-008, T-0225): built as planned and taken into the tables of section 7: `Paste`, `SerializeSelection`, `GetContextTarget`, the `CheckAssets` job and the five `clipboard.*` codes; `Paste` is handled by `Session::submit`, as `ImportImage` is, not by the command registry; the worker message `render_selection` is answered on a `MessagePort` it carries. The protocol version does not change |
+| 2026-12-19 | M3.11 ([SPEC-EDT-009](../editor/project-lifecycle.md), T-0065): planned additions, all additive: the `DocumentDirty` event, emitted whenever the document's content changed, previews included, with `revision` as a decimal string like `DocumentInfo.revision` (it was planned as a number); the command `SetDocumentName { name }` with the history label `command.set_document_name` and the code `document.invalid_name`; the worker message `render_thumbnail` with `EngineClient.renderThumbnail`, outside `ToEngine` as `render_selection` is. The job worker's project functions are not part of the bridge. The protocol version does not change |

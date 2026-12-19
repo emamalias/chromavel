@@ -216,7 +216,7 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | # | Question | Needed by | Resolution |
 | --- | --- | --- | --- |
 | 1 | Use browser-native decoding for preview speed with Rust decoding for export, or Rust only? | M2.5 | Rust only; revisit if T-0091 measures TR-1 failing in browsers (maintainer's standing instruction, 2026-12-16) |
-| 2 | Persist working copies between sessions? | M3.11 | Open. Leaning: yes, in a cache directory outside the project |
+| 2 | Persist working copies between sessions? | M3.11 | Resolved 2026-12-19 (maintainer's standing instruction, 2026-12-16): no; they are derived again at each decode, and a cache is added if T-0091 measures the opening time failing because of them ([SPEC-EDT-009](../editor/project-lifecycle.md) open question 15) |
 | 3 | Minimal color-profile handling in the MVP | M2.5 | Pixels used as-is, `has_color_profile` recorded and a notice ([OQ-09](../../architecture/open-questions.md#oq-09-color-management-beyond-srgb) stays open for later releases; maintainer's standing instruction, 2026-12-16) |
 
 ## Change log
@@ -231,3 +231,4 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | 2026-12-17 | T-0202 (SPEC-EDT-004 step 5): FR-9 extended: `ImportImage` gains `canvas`, a canvas point converted to a page point at submission; with a point and no target, the image goes into the artboard under the point, directly above the selected child, as SPEC-EDT-004 FR-2 and FR-3 |
 | 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0064) plans a third job, built by T-0225: `CheckAssets { hashes }`, answered with the hashes the store holds (the existence check of FR-2), so that a paste leaves out image nodes whose files are not in the store. A fragment carries asset entries, never asset bytes; pasting adds the entries with `AddAsset` in its transaction, so FR-12's live assets need no change |
 | 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0225): a third job, `CheckAssets { hashes }`, answered with `AssetsChecked { present }`, natively by `LocalHost` and in the job worker against the OPFS store, so that a paste learns which of its images the store holds |
+| 2026-12-19 | [SPEC-EDT-009](../editor/project-lifecycle.md) (T-0065): open question 2 resolved (working copies are not persisted). Planned by that specification, without a change to this one's requirements: the job worker also owns project storage and serves it before queued jobs; unused assets are deleted from the store 24 h after they were stored when no project names them; the missing-image icon of section 8 is its FR-74 (T-0206) |

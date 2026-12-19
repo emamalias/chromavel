@@ -45,11 +45,11 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-28 | Artboards cannot be selected by clicking the canvas | v0.1 | v0.2 (artboard labels, M3.14) |
 | KL-30 | Caret movement and selection in right-to-left and complex scripts are not verified | v0.1 | v0.3 (M5.5) |
 | KL-31 | While you edit a text, the caret does not follow edits other people make to it | v0.1 | M9.1 |
-| KL-32 | The layers panel does not remember which groups and artboards were expanded when a project is reopened | v0.1 | M3.11 or later |
+| KL-32 | The layers panel does not remember which groups and artboards were expanded when a project is reopened | v0.1 | Not scheduled |
 | KL-33 | The properties panel sets all four corner radii of a rectangle together | v0.1 | Not scheduled; considered with M5.1 |
 | KL-34 | Turning a fill or stroke off forgets its color and width | v0.1 | Considered with M5.1 |
 | KL-35 | Fields that show "Mixed" cannot be stepped or scrubbed, only typed into | v0.1 | Not scheduled |
-| KL-36 | The style last used for a creation tool is forgotten when the page reloads | v0.1 | M3.11 or later |
+| KL-36 | The style last used for a creation tool is forgotten when the page reloads | v0.1 | Not scheduled |
 | KL-37 | Elements cannot be aligned to one chosen element of the selection, except by locking it | v0.1 | Not scheduled |
 | KL-38 | Alignment and distribution go by an element's box and ignore its stroke | v0.1 | Not scheduled; considered with M5.1 |
 | KL-39 | No tidy-up into a grid, and no distribution by a typed spacing, by centers or by edges | v0.1 | Not scheduled |
@@ -57,6 +57,8 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-41 | Paste from a menu may need the browser's permission; the keyboard shortcut always works | v0.1 | Desktop app (v2.x) |
 | KL-42 | From other applications only images and plain text are pasted | v0.1 | SVG with M7.2; styled text undecided |
 | KL-43 | No context menu while a text is edited | v0.1 | Not scheduled |
+| KL-44 | Project files larger than 1 GiB cannot be saved or opened in the browser | v0.1 | Not scheduled |
+| KL-45 | Designs cannot be created where the browser offers no storage, such as some private windows | v0.1 | Undecided |
 
 ## Details
 
@@ -66,7 +68,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **Why.** The MVP is local-first by decision ([ADR-012](../architecture/technical-decisions.md#adr-012-the-mvp-is-local-first-with-no-backend)): it works offline and can be hosted anywhere as static files.
 
-**What to do.** Use "Save a copy" to download the `.chromavel` file and open it elsewhere.
+**What to do.** Use "Save to file…" in the editor, or "Download" on the home screen, to get the `.chromavel` file, and open it elsewhere with "Open file…".
 
 **Planned.** Accounts and cloud projects in v0.4 (Phase 6).
 
@@ -80,7 +82,18 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **What to do.** Download a copy of anything you care about.
 
-**Planned.** Cloud storage in v0.4. The per-browser behavior table is to be measured and added here during M3.11 ([OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits)).
+**Per browser.** Measured for [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) on 2026-12-19 in Chromium 159 and Firefox 159 on Linux, each with a new profile; Safari's column is taken from its documentation and is unverified.
+
+| | Chromium (measured) | Firefox (measured) | Safari (documentation, unverified) |
+| --- | --- | --- | --- |
+| Space a new profile is offered | 10 GiB, growing with the disk | About 1.6 GB per site | Up to about 60% of the disk in recent versions |
+| Persistent storage | Granted or refused by the browser without asking (use of the site, an installed application, a bookmark); refused on a new profile | The browser asks you; until you allow it, storage is not persistent | Decided by the browser |
+| When designs can disappear | Under disk pressure while storage is not persistent; when site data is cleared | The same | The same, and after seven days without visiting the site unless it is installed |
+| Saving to a file | A save dialog, and "Save to file…" writes the same file again during the session | A download | A download |
+
+Private windows were not measured in any browser; see [KL-45](#kl-45--no-designs-without-browser-storage).
+
+**Planned.** Cloud storage in v0.4. The behavior above is built by M3.11 ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md)), whose tests confirm the two measured columns; Safari's is verified when WebKit runs in CI again (T-0215).
 
 ### KL-04 — Image size limit
 
@@ -194,7 +207,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 ### KL-18 — Two tabs, one project
 
-**What you experience.** If a project is already open in another tab, a second tab opens it read-only or asks you to take over editing.
+**What you experience.** If a project is already open in another tab, a second tab does not open it: it asks whether to open it here instead. If you do, the first tab stops saving and offers a download of what it holds ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-36 – FR-40).
 
 **Why.** Without a server there is no merging of concurrent edits; a single-writer lock prevents one tab from overwriting the other ([TD-16](technical-debt.md)).
 
@@ -328,7 +341,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **What to do.** Nothing; selecting an element on the canvas opens the groups around it in the panel.
 
-**Planned.** Considered with project storage (M3.11, SPEC-EDT-009), which decides where per-project interface state is kept.
+**Planned.** Not scheduled. Project storage (M3.11) keeps project data only ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) open question 14); per-project interface state is decided when it is asked for.
 
 ### KL-33 — The properties panel sets all four corner radii together
 
@@ -368,7 +381,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **What to do.** Style the first element again; later ones follow it.
 
-**Planned.** Considered with project storage (M3.11, SPEC-EDT-009), which decides where per-project interface state is kept.
+**Planned.** Not scheduled. Project storage (M3.11) keeps project data only ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) open question 14); per-project interface state is decided when it is asked for.
 
 ### KL-37 — No alignment to a chosen element
 
@@ -439,6 +452,26 @@ No release exists yet. The entries below are limitations **designed into the MVP
 **What to do.** Use the shortcuts or the Edit menu; press `Escape` to finish editing and reach the element's menu.
 
 **Planned.** Not scheduled.
+
+### KL-44 — Large project files in the browser
+
+**What you experience.** "Save to file…", "Download" and "Open file…" refuse a project whose `.chromavel` file would be, or is, larger than 1 GiB, with a message. The design itself keeps working and stays stored in the browser.
+
+**Why.** In the browser a project file is built and read in memory by the engine ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-18, FR-19), and a browser tab's engine has a few gigabytes at most. The command-line tool has only the limits of the file format.
+
+**What to do.** Use fewer or smaller images in one design, or split it into several.
+
+**Planned.** Not scheduled; writing the file in pieces onto the disk is the likely answer.
+
+### KL-45 — No designs without browser storage
+
+**What you experience.** In a browser window that offers the site no storage (private windows of some browsers, or storage turned off in the settings), the home screen says that designs can't be stored, and "New design" and "Open file…" are unavailable.
+
+**Why.** Every design is stored in the browser from the moment it is created ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-11); an editor that could not save would lose work without warning. [KL-22](#kl-22--no-image-imports-in-safaris-private-windows) is the same cause for images. Which browsers refuse storage in private windows was not measured.
+
+**What to do.** Use a regular window, or allow storage for the site.
+
+**Planned.** Undecided; a design kept in memory for the session, with a standing warning, is the likely answer if private windows matter.
 
 ## Limitations for self-hosters and integrators
 

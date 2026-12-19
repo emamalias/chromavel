@@ -207,7 +207,7 @@ flowchart LR
 - **Objective:** users can create, autosave, reopen, rename, duplicate, delete, export and import projects without a server.
 - **Scope:** home screen with project list and thumbnails; new-design dialog with size presets, custom dimensions and "from image"; autosave to OPFS with atomic writes; project index in IndexedDB; open and save `.chromavel` files (File System Access API with download and upload fallback); unsaved-changes and storage-failure handling; persistent-storage request; garbage collection of unreferenced local assets; crash recovery prompt. Out of scope: cloud sync (M6.3).
 - **Features:** PL-03, PL-12, TP-08, IO-13.
-- **Technical considerations:** write SPEC-EDT-009 first; resolve [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits); one project open in multiple tabs must not corrupt data (lock or last-writer detection); packaging runs in a job worker; size presets are data, not code.
+- **Technical considerations:** follow [SPEC-EDT-009](../specifications/editor/project-lifecycle.md); [OQ-17](../architecture/open-questions.md#oq-17-browser-storage-limits) is resolved by its measurements; one project open in multiple tabs must not corrupt data (lock or last-writer detection); packaging runs in a job worker; size presets are data, not code.
 - **Dependencies:** M1.5, M2.8.
 - **Deliverables:** projects feature; persistence layer; size preset catalog; documented storage behavior per browser in [known-limitations.md](../tasks/known-limitations.md).
 - **Testing:** end-to-end J3 journey; kill-tab-during-save test; quota-exceeded simulation; two-tab conflict test; file round trip between browser and CLI.

@@ -1,0 +1,8 @@
+/* The alignment bar (SPEC-EDT-007 section 8): first in the right panel, separated from the
+   properties' sections by a divider. */
+@layer components {
+  .bar {
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+  }
+}

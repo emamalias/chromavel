@@ -9,4 +9,22 @@
   .toolbar[data-orientation="vertical"] {
     flex-direction: column;
   }
+
+  .wrap {
+    flex-wrap: wrap;
+  }
+
+  .separator {
+    align-self: stretch;
+    inline-size: 1px;
+    margin-block: var(--space-2);
+    border: 0;
+    background: var(--color-border);
+  }
+
+  @media (forced-colors: active) {
+    .separator {
+      background: CanvasText;
+    }
+  }
 }

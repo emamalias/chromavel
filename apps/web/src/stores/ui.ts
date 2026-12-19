@@ -35,7 +35,23 @@ export type LayerActionKind =
 /** A value a field did not accept (SPEC-EDT-006 FR-21); `name` is the field's. */
 export type FieldActionKind = "invalidValue";
 
-export type ActionKind = TransformKind | LayerActionKind | FieldActionKind;
+/** An alignment or distribution done (SPEC-EDT-007 FR-26). */
+export type ArrangeActionKind =
+  | "alignedLeft"
+  | "alignedHorizontalCenter"
+  | "alignedRight"
+  | "alignedTop"
+  | "alignedVerticalMiddle"
+  | "alignedBottom"
+  | "distributedHorizontal"
+  | "distributedVertical";
+
+/** A control pressed while it cannot be used (SPEC-EDT-007 FR-25); `name` is the reason,
+ * already localized. */
+export type UnavailableActionKind = "unavailable";
+
+export type ActionKind =
+  TransformKind | LayerActionKind | FieldActionKind | ArrangeActionKind | UnavailableActionKind;
 
 /** The last action done, numbered so that a repeat is a change: how many layers it acted
  * on, and the new name of a rename. */

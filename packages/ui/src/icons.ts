@@ -3,6 +3,14 @@
 
 export type { LucideIcon as Icon } from "lucide-react";
 export {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceAround,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceAround,
   ChevronDown,
   ChevronRight,
   Circle,

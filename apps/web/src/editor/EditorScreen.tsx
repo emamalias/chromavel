@@ -21,6 +21,7 @@ import { useServices } from "../app/services";
 import { useScreen } from "../app/useScreen";
 import { appMenus } from "../commands/app-commands";
 import { useCommandContext } from "../commands/useCommands";
+import { AlignmentBar } from "../features/arrange/AlignmentBar";
 import { LayersPanel } from "../features/layers/LayersPanel";
 import { PropertiesPanel } from "../features/properties/PropertiesPanel";
 import { t } from "../i18n/messages";
@@ -163,6 +164,7 @@ export function EditorScreen() {
                 )
               }
             >
+              <AlignmentBar ctx={ctx} />
               {client !== null ? <PropertiesPanel client={client} /> : undefined}
             </Panel>
           )}

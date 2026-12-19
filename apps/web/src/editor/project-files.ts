@@ -8,6 +8,7 @@ import { ProjectRequestError, type ProjectsClient } from "@chromavel/engine-clie
 import { TOAST_TIMEOUT_MS, toastQueue } from "@chromavel/ui";
 import type { StoreApi } from "zustand/vanilla";
 
+import { requestPersistence } from "../features/projects/home-actions";
 import { errorMessage, t } from "../i18n/messages";
 import type { UiState } from "../stores/ui";
 import { projectFileName } from "./file-name";
@@ -187,6 +188,8 @@ export async function importProjectFiles(
   files: File[],
 ): Promise<string[]> {
   const imported: string[] = [];
+  // FR-45: in the user's action, without waiting for the answer.
+  if (files.length > 0 && projects !== null) requestPersistence();
   for (const file of files) {
     try {
       if (projects === null) throw new ProjectRequestError({ code: "project.storage_unavailable" });

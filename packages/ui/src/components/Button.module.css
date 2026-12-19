@@ -55,17 +55,26 @@
     background: var(--color-surface);
   }
 
+  .danger {
+    color: var(--color-danger);
+    border-color: var(--color-danger);
+    background: var(--color-surface);
+  }
+
   .secondary[data-hovered],
+  .danger[data-hovered],
   .quiet[data-hovered] {
     background: var(--color-hover);
   }
 
   .secondary[data-pressed],
+  .danger[data-pressed],
   .quiet[data-pressed] {
     background: var(--color-pressed);
   }
 
-  .secondary[data-disabled] {
+  .secondary[data-disabled],
+  .danger[data-disabled] {
     border-color: var(--color-border);
     background: transparent;
   }

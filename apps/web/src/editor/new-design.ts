@@ -4,6 +4,7 @@
 import { ProjectRequestError, type ProjectsClient } from "@chromavel/engine-client";
 import { TOAST_TIMEOUT_MS, toastQueue } from "@chromavel/ui";
 
+import { requestPersistence } from "../features/projects/home-actions";
 import { projectErrorMessage, t } from "../i18n/messages";
 
 /** The default size: the "Presentation" preset (FR-63). */
@@ -18,6 +19,8 @@ export async function createDesign(
 ): Promise<string | null> {
   try {
     if (projects === null) throw new ProjectRequestError({ code: "project.storage_unavailable" });
+    // FR-45: in the user's action, without waiting for the answer.
+    requestPersistence();
     const record = await projects.create({
       name: t("editor.untitled"),
       pageName: t("editor.newDesign.page"),

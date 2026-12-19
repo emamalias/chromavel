@@ -15,6 +15,7 @@ export {
   ChevronRight,
   Circle,
   CircleHelp,
+  Ellipsis,
   Eye,
   EyeOff,
   Folder,

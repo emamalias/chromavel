@@ -1,15 +1,15 @@
-// Interface state that is not a preference (SPEC-EDT-010 section 6): which editor panels
-// are open, whether the About dialog is, and the last action to announce (SPEC-EDT-002
-// section 8, SPEC-EDT-005 FR-33), how many image placements run (SPEC-EDT-004 FR-25), and the
-// layers panel's expanded rows and the row being renamed (SPEC-EDT-005 FR-4, FR-17). Not
-// persisted.
+// Interface state that is not a preference (SPEC-EDT-010 section 6; which editor panels are
+// open, a preference, is in the preferences store): whether the About dialog is open, the
+// last action to announce (SPEC-EDT-002 section 8, SPEC-EDT-005 FR-33), how many image
+// placements run (SPEC-EDT-004 FR-25), and the layers panel's expanded rows and the row
+// being renamed (SPEC-EDT-005 FR-4, FR-17). Not persisted.
 
 import type { DocumentId, NodeId } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { type Expansion, NO_EXPANSION } from "../features/layers/tree";
 
-export type PanelSide = "left" | "right";
+export type { PanelSide } from "./preferences";
 
 /** A keyboard transform to announce (SPEC-EDT-002 section 8). */
 export type TransformKind =
@@ -47,8 +47,6 @@ export interface ActionAnnouncement {
 }
 
 export interface UiState {
-  panels: Record<PanelSide, boolean>;
-  togglePanel: (side: PanelSide) => void;
   aboutOpen: boolean;
   setAboutOpen: (open: boolean) => void;
   action: ActionAnnouncement | null;
@@ -70,10 +68,6 @@ export interface UiState {
 
 export function createUiStore(): StoreApi<UiState> {
   return createStore<UiState>((set) => ({
-    panels: { left: true, right: true },
-    togglePanel: (side) => {
-      set(({ panels }) => ({ panels: { ...panels, [side]: !panels[side] } }));
-    },
     aboutOpen: false,
     setAboutOpen: (aboutOpen) => {
       set({ aboutOpen });

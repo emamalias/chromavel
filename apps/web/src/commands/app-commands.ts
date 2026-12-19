@@ -7,8 +7,9 @@
 import type { Command } from "@chromavel/engine-client";
 
 import { canPlace, pickImages } from "../editor/place-images";
+import type { PanelSide } from "../stores/preferences";
 import type { ThemeChoice } from "../stores/theme";
-import type { PanelSide, TransformKind } from "../stores/ui";
+import type { TransformKind } from "../stores/ui";
 import type { CommandContext } from "./context";
 import { layerCommands } from "./layer-commands";
 import { moveToRegion } from "./regions";
@@ -35,9 +36,9 @@ function panelCommand(side: PanelSide, id: CommandSpec["id"], titleKey: CommandS
     titleKey,
     scope: "editor",
     isEnabled: always,
-    isChecked: (ctx) => ctx.services.ui.getState().panels[side],
+    isChecked: (ctx) => ctx.services.preferences.getState().panels[side].open,
     run: (ctx) => {
-      ctx.services.ui.getState().togglePanel(side);
+      ctx.services.preferences.getState().togglePanel(side);
     },
   } satisfies CommandSpec;
 }
@@ -277,6 +278,16 @@ const commands: CommandSpec[] = [
   },
   panelCommand("left", "view.toggleLayersPanel", "command.view.toggleLayersPanel"),
   panelCommand("right", "view.togglePropertiesPanel", "command.view.togglePropertiesPanel"),
+  {
+    // SPEC-EDT-006 section 7: both panels back to their default widths.
+    id: "view.resetPanels",
+    titleKey: "command.view.resetPanels",
+    scope: "editor",
+    isEnabled: always,
+    run: (ctx) => {
+      ctx.services.preferences.getState().resetPanels();
+    },
+  },
   themeCommand("system", "command.view.theme.system"),
   themeCommand("light", "command.view.theme.light"),
   themeCommand("dark", "command.view.theme.dark"),
@@ -366,6 +377,8 @@ export const appMenus: MenuSpec[] = [
     items: [
       "view.toggleLayersPanel",
       "view.togglePropertiesPanel",
+      "separator",
+      "view.resetPanels",
       "separator",
       {
         submenu: {

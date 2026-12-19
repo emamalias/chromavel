@@ -2,7 +2,8 @@
 // typed in changes the canvas and the node, and one undo restores both; a calculation; an
 // invalid entry changes nothing. T-19: scrubbing, the opacity slider, a drag in the color area
 // and a run of ArrowUp presses are one history step each; Escape mid-drag adds none. T-20:
-// mixed values, the sections of a mixed selection, a polygon and a star.
+// mixed values, the sections of a mixed selection, a polygon and a star. T-25, its recent
+// colors: a color committed is offered after a reload.
 import { expect, type Locator, type Page, test } from "./fixtures";
 
 type Json = Record<string, unknown>;
@@ -382,4 +383,19 @@ test("t20 mixed values, a mixed selection's sections, a polygon and a star", asy
     () => typeInto(field(page, "Inner radius ratio"), "30"),
     (n) => near((n.geometry as Json).inner_ratio, 0.3),
   );
+});
+
+test("t25 recent colors are offered after a reload", async ({ page }) => {
+  await openScene(page, [{ geometry: RECT, fill: GREY, size: 120 }]);
+  await typeInto(hexField(page), "#ff0000");
+  await expect(hexField(page)).toHaveValue(/^#FF0000$/i);
+  await page.reload();
+  await openScene(page, [{ geometry: RECT, fill: GREY, size: 120 }]);
+  await panel(page)
+    .getByRole("button", { name: /^Fill color, / })
+    .click();
+  const recent = page
+    .getByRole("dialog", { name: "Fill color" })
+    .getByRole("list", { name: "Recent colors" });
+  await expect(recent.getByRole("button", { name: /^#FF0000/i })).toBeVisible();
 });

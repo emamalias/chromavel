@@ -5,6 +5,8 @@
 import {
   AlertDialog,
   Button,
+  ColorField,
+  type ColorFieldLabels,
   Dialog,
   DialogActions,
   DialogTrigger,
@@ -19,10 +21,13 @@ import {
   PanelLeft,
   PanelRight,
   Popover,
+  type Rgba,
+  sameColor,
   Select,
   SelectItem,
   Slider,
   SubmenuTrigger,
+  Switch,
   Tab,
   TabList,
   TabPanel,
@@ -40,6 +45,104 @@ import { useScreen } from "../app/useScreen";
 import { parseTheme } from "../stores/theme";
 import styles from "./GalleryRoute.module.css";
 import { t } from "./messages";
+
+function colorLabels(name: string): ColorFieldLabels {
+  return {
+    hex: t("gallery.color.hex", { name }),
+    area: t("gallery.color.area"),
+    hue: t("gallery.color.hue"),
+    alpha: t("gallery.color.alpha"),
+    recent: t("gallery.color.recent"),
+  };
+}
+
+/** The number and color fields of the properties panel (SPEC-EDT-006), with local values. */
+function PropertyFields() {
+  const [width, setWidth] = useState(240);
+  const [rotation, setRotation] = useState(0);
+  const [fill, setFill] = useState<Rgba>([0xd9 / 255, 0xd9 / 255, 0xd9 / 255, 1]);
+  const [recent, setRecent] = useState<Rgba[]>([]);
+  const commitColor = (color: Rgba) => {
+    setFill(color);
+    setRecent((colors) => [color, ...colors.filter((c) => !sameColor(c, color))].slice(0, 12));
+  };
+  const fillName = t("gallery.fillColor");
+  const swatchName = (name: string) => (hex: string | null) =>
+    t("gallery.color.swatch", { name, hex: hex ?? t("gallery.mixed") });
+  return (
+    <>
+      <NumberField
+        label={t("gallery.width.short")}
+        accessibleName={t("gallery.width")}
+        value={width}
+        minValue={1}
+        maxValue={1e9}
+        precision={2}
+        scrub
+        invalidMessage={t("gallery.number.invalid")}
+        onChange={setWidth}
+        onEditStart={() => undefined}
+        onEditChange={setWidth}
+        incrementLabel={t("gallery.width.increase")}
+        decrementLabel={t("gallery.width.decrease")}
+      />
+      <NumberField
+        label={t("gallery.rotation")}
+        value={rotation}
+        minValue={-360}
+        maxValue={360}
+        precision={2}
+        unit="°"
+        scrub
+        invalidMessage={t("gallery.number.invalid")}
+        onChange={setRotation}
+        onEditStart={() => undefined}
+        onEditChange={setRotation}
+      />
+      <NumberField
+        label={t("gallery.width.short")}
+        accessibleName={t("gallery.width")}
+        value={null}
+        isMixed
+        mixedLabel={t("gallery.mixed")}
+        scrub
+      />
+      <ColorField
+        label={t("gallery.fill")}
+        accessibleName={fillName}
+        swatchName={swatchName(fillName)}
+        labels={colorLabels(fillName)}
+        value={fill}
+        allowAlpha
+        invalidMessage={t("gallery.color.invalid")}
+        onChange={commitColor}
+        onEditChange={setFill}
+        onEditEnd={(cancelled) => {
+          if (!cancelled) {
+            commitColor(fill);
+          }
+        }}
+        recentColors={recent}
+      />
+      <ColorField
+        label={t("gallery.fill")}
+        accessibleName={fillName}
+        swatchName={swatchName(fillName)}
+        labels={colorLabels(fillName)}
+        value={null}
+        isMixed
+        mixedLabel={t("gallery.mixed")}
+      />
+      <ColorField
+        label={t("gallery.stroke")}
+        accessibleName={t("gallery.strokeColor")}
+        swatchName={swatchName(t("gallery.strokeColor"))}
+        labels={colorLabels(t("gallery.strokeColor"))}
+        value={null}
+      />
+    </>
+  );
+}
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -97,6 +200,10 @@ export function GalleryRoute() {
         <ToggleButton label={t("gallery.snap")} />
         <ToggleButton label={t("gallery.snap")} defaultSelected />
         <ToggleButton label={t("gallery.snap")} isDisabled />
+        <Switch label={t("gallery.fill")} />
+        <Switch label={t("gallery.fill")} defaultSelected />
+        <Switch label={t("gallery.stroke")} isIndeterminate />
+        <Switch label={t("gallery.stroke")} isDisabled />
         <ToggleButton label={t("gallery.layersPanel")} icon={PanelLeft} defaultSelected />
         <ToggleButton label={t("gallery.propertiesPanel")} icon={PanelRight} />
       </Section>
@@ -202,7 +309,14 @@ export function GalleryRoute() {
           step={0.01}
           isDisabled
         />
-        <NumberField label={t("gallery.width")} defaultValue={1080} minValue={1} maxValue={8192} />
+        <NumberField
+          label={t("gallery.width")}
+          defaultValue={1080}
+          minValue={1}
+          maxValue={8192}
+          incrementLabel={t("gallery.width.increase")}
+          decrementLabel={t("gallery.width.decrease")}
+        />
         <NumberField
           label={t("gallery.width")}
           defaultValue={0}
@@ -218,6 +332,10 @@ export function GalleryRoute() {
         <Select label={t("gallery.units")} placeholder={t("gallery.units.placeholder")} isDisabled>
           <SelectItem id="px">{t("gallery.units.px")}</SelectItem>
         </Select>
+      </Section>
+
+      <Section id="gallery-property-fields" title={t("gallery.propertyFields")}>
+        <PropertyFields />
       </Section>
 
       <Section id="gallery-toasts" title={t("gallery.toasts")}>

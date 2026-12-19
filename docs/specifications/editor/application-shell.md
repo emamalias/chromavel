@@ -101,7 +101,7 @@ Out of scope, and where it is handled:
 
 | ID | Requirement |
 | --- | --- |
-| FR-32 | `packages/ui` must provide these base components, each wrapping React Aria Components: button (with an icon-only variant that requires a label and shows it as a tooltip), toggle button, menu (with submenus, sections, selection and shortcut display), tooltip, dialog (modal and alert), popover, tabs, slider, number field, select and toast (a region and a queue). |
+| FR-32 | `packages/ui` must provide these base components, each wrapping React Aria Components: button (with an icon-only variant that requires a label and shows it as a tooltip), toggle button, menu (with submenus, sections, selection and shortcut display), tooltip, dialog (modal and alert), popover, tabs, slider, number field, select and toast (a region and a queue). The number field is the exception since SPEC-EDT-006: React Aria's number field refuses the characters of an expression ([SPEC-EDT-006](properties-panel.md) FR-20), so it is a spin button of its own on React Aria's locale, with the stepper buttons named from the catalog. |
 | FR-33 | Components must take every visible text and accessible name from their caller; `packages/ui` contains no user-visible strings. Strings that React Aria Components supply internally follow the negotiated locale. |
 | FR-34 | Design tokens must be CSS custom properties for semantic color, spacing, radius, typography, elevation, motion, focus ring and target size, in light and dark themes and with increased-contrast adjustments. Components use tokens only, never raw values. |
 | FR-35 | `/dev/components` must show every component in each of its static states (default, disabled, selected, invalid where applicable) in the current theme, so that hovering, pressing and focusing them shows their interactive states, with a theme switch. |
@@ -340,6 +340,7 @@ Questions 1 – 7 had proposals, all accepted when the maintainer approved the s
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | FR-32: the number field no longer wraps React Aria's number field, which refuses expressions; it is extended for SPEC-EDT-006 (T-0218) under the maintainer's standing instruction of 2026-12-16, and its stepper buttons, where shown, are named from the catalog (open question 6) |
 | 2026-12-15 | Created (T-0030) |
 | 2026-12-15 | Approved by the maintainer with every open-question proposal accepted; checklist steps mapped to backlog tasks T-0098 – T-0104 and T-0031 – T-0033; panel resizing as T-0105 |
 | 2026-12-15 | Step 1 done: no `useMessages()` hook, since the locale is fixed at start-up; `@formatjs/icu-messageformat-parser` added for the pseudo-locale; the component-test setup moves to step 3, where the first components need it |

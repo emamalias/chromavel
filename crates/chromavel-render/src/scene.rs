@@ -11,6 +11,7 @@ use crate::content::{
     Content, NodeKindTag, ProduceContext, ProduceRequest, ProduceResult, ScaleBucket,
 };
 use crate::frame::{Item, unit_to};
+use crate::icon::{ICON_MAX_PX, ICON_SIDE};
 use crate::pipeline::Instance;
 use crate::renderer::Renderer;
 use crate::text::text_bounds;
@@ -459,6 +460,49 @@ impl Renderer {
                 node.opacity().min(1.0),
             );
         }
+        self.push_missing_icon(node, to_pixels, layer, pass);
+    }
+
+    /// The missing-image icon at the center of the placeholder of an image whose asset
+    /// is missing (SPEC-EDT-009 FR-74): at most 48 px on screen (CSS pixels; output
+    /// pixels in export) and never larger than half the node's shorter side.
+    fn push_missing_icon(&mut self, node: &Node, to_pixels: Affine, layer: usize, pass: &Pass<'_>) {
+        let NodeKind::Image(image) = node.kind() else {
+            return;
+        };
+        if !self.missing.contains(&image.asset()) || self.assets.contains(image.asset()) {
+            return;
+        }
+        let size = image.size();
+        let scale = to_pixels.determinant().abs().sqrt();
+        if !(scale > 0.0 && size.width > 0.0 && size.height > 0.0) {
+            return;
+        }
+        let pixel = if pass.decorations {
+            self.size.device_pixel_ratio
+        } else {
+            1.0
+        };
+        let side_px = (ICON_MAX_PX * pixel).min(size.width.min(size.height) * scale / 2.0);
+        let side = side_px / scale;
+        let rect = Rect::new(
+            (size.width - side) / 2.0,
+            (size.height - side) / 2.0,
+            (size.width + side) / 2.0,
+            (size.height + side) / 2.0,
+        );
+        let content = Content {
+            texture: self.missing_icon,
+            local_rect: rect,
+            uv: Rect::new(0.0, 0.0, 1.0, 1.0),
+            scale: f64::from(ICON_SIDE) / side,
+        };
+        self.push_content(
+            layer,
+            content,
+            unit_to(rect, to_pixels),
+            node.opacity().min(1.0),
+        );
     }
 
     fn push_content(&mut self, layer: usize, content: Content, to_pixels: Affine, opacity: f32) {

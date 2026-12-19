@@ -456,6 +456,128 @@ fn image_at_400_percent() {
     assert_eq!(pixel(&image, 200, 160), IMAGE_BLUE);
 }
 
+/// The image scene `scene` without its pixels: every image asset marked missing, or
+/// still loading; in screen mode, or exported at `export` scale (SPEC-EDT-009 T-19).
+fn render_unloaded(scene: &str, missing: bool, export: Option<f64>) -> Image {
+    let path = format!(
+        "{}/../../tests/golden/scenes/{scene}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let document = scripted.session.document().unwrap();
+    let mut renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    if missing {
+        for asset in document.assets() {
+            renderer.set_asset_missing(asset.hash(), true);
+        }
+    }
+    let page = document.pages()[0];
+    let mode = match export {
+        Some(scale) => RenderMode::Export {
+            area: ExportArea::Artboard(document.page(page).unwrap().children()[0]),
+            scale,
+            background: None,
+        },
+        None => {
+            renderer.resize(SCENE_SIZE_PX, SCENE_SIZE_PX, 1.0);
+            RenderMode::Screen {
+                viewport: scripted.view.unwrap(),
+            }
+        }
+    };
+    renderer
+        .render_to_image(&RenderRequest {
+            document,
+            page,
+            mode,
+            text: scripted.session.typesetter(),
+        })
+        .unwrap()
+        .wait()
+        .unwrap()
+}
+
+/// The placeholder's fill (SPEC-AST-001 FR-10) and the icon's ink over it.
+const PLACEHOLDER: [u8; 4] = [196, 196, 196, 255];
+const ICON_INK: [u8; 4] = [96, 96, 96, 255];
+
+fn check_unloaded(name: &str, image: &Image) {
+    if let Err(failure) = Harness::for_repository().check(name, image, Tolerance::SAME_BACKEND) {
+        panic!("{name}: {failure}");
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn a_missing_image_carries_the_icon() {
+    // SPEC-EDT-009 T-19, FR-74: the 64 × 64 node at 96 – 160 shows the icon at half its
+    // side, 32 px, centered: the diagonal through the center, the placeholder around it.
+    let image = render_unloaded("image-100", true, None);
+    check_unloaded("image-missing", &image);
+    assert_near(
+        pixel(&image, 128, 128),
+        ICON_INK,
+        8,
+        "the diagonal at the center",
+    );
+    assert_eq!(pixel(&image, 100, 100), PLACEHOLDER);
+    assert_eq!(pixel(&image, 110, 150), PLACEHOLDER);
+    // Nothing of the icon outside its 32 px square.
+    for y in 96..160 {
+        for x in [96, 97, 110, 145, 158, 159] {
+            assert_eq!(pixel(&image, x, y), PLACEHOLDER, "({x}, {y})");
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn a_small_missing_image_carries_a_small_icon() {
+    // SPEC-EDT-009 T-19: at 25 % the node is 16 px (120 – 136) and its icon 8 px.
+    let image = render_unloaded("image-25", true, None);
+    check_unloaded("image-missing-small", &image);
+    assert_eq!(pixel(&image, 121, 121), PLACEHOLDER);
+    assert_eq!(pixel(&image, 134, 134), PLACEHOLDER);
+    let center = pixel(&image, 128, 128);
+    assert!(
+        center[0] < PLACEHOLDER[0],
+        "the icon at the center: {center:?}"
+    );
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn a_missing_image_carries_the_icon_in_export() {
+    // SPEC-EDT-009 T-19: exported at 4×, the 256 px node's icon is 48 px, its limit:
+    // the image spans 272 – 528 of the 800 px artboard, its center at 400.
+    let image = render_unloaded("image-100", true, Some(4.0));
+    check_unloaded("image-missing-export", &image);
+    assert_eq!((image.width, image.height), (800, 800));
+    assert_near(
+        pixel(&image, 400, 400),
+        ICON_INK,
+        8,
+        "the diagonal at the center",
+    );
+    assert_eq!(pixel(&image, 400 - 30, 400 + 30), PLACEHOLDER);
+    assert_eq!(pixel(&image, 300, 300), PLACEHOLDER);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn a_loading_image_shows_the_plain_placeholder() {
+    // SPEC-EDT-009 T-19: an image still loading draws no icon.
+    let image = render_unloaded("image-100", false, None);
+    for y in 96..160 {
+        for x in 96..160 {
+            assert_eq!(pixel(&image, x, y), PLACEHOLDER, "({x}, {y})");
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
 fn rendering_and_comparing_1024_pixels_takes_under_a_second() {

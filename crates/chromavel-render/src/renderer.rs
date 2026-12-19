@@ -1,6 +1,8 @@
 //! The renderer: GPU state, pools and the executor of a frame's layers
 //! (SPEC-RND-001 steps 1 – 3).
 
+use std::collections::BTreeSet;
+
 use chromavel_core::{Affine, AssetHash, ChangeSet, Color, Node, NodeId, NodeKind, PageId, Rect};
 
 use crate::RenderError;
@@ -10,6 +12,7 @@ use crate::cache::ContentCache;
 use crate::content::{Content, ContentProducer, ImageProducer};
 use crate::frame::{Frame, Item};
 use crate::gpu::{Gpu, GpuInfo};
+use crate::icon;
 use crate::invalidation::Invalidation;
 use crate::overlay::OverlayList;
 use crate::pipeline::{INSTANCE_BYTES, Instance, QuadPipelines};
@@ -170,6 +173,10 @@ pub struct Renderer {
     pub(crate) assets: AssetTextures,
     pub(crate) producers: Vec<Box<dyn ContentProducer>>,
     pub(crate) checkerboard: TextureHandle,
+    /// The missing-image icon (SPEC-EDT-009 FR-74).
+    pub(crate) missing_icon: TextureHandle,
+    /// Assets the store does not have: their images show the icon.
+    pub(crate) missing: BTreeSet<AssetHash>,
     pub(crate) frame: Frame,
     instance_data: Vec<u8>,
     instance_buffer: Option<wgpu::Buffer>,
@@ -268,6 +275,7 @@ impl Renderer {
         let mut fresh = Self::with_gpu(gpu, surface, self.config);
         fresh.producers = std::mem::take(&mut self.producers);
         fresh.overlay = std::mem::take(&mut self.overlay);
+        fresh.missing = std::mem::take(&mut self.missing);
         fresh.stats.frame = self.stats.frame;
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -327,6 +335,44 @@ impl Renderer {
                 },
             );
         }
+        let (icon, levels) = icon::missing_image_icon();
+        let icon_size = [icon::ICON_SIDE, icon::ICON_SIDE];
+        let missing_icon = textures.create_levels(
+            &gpu.device,
+            &binding,
+            icon_size,
+            levels,
+            Usage::Content,
+            Sampling::Mipmapped,
+        );
+        if let Some(entry) = textures.get(missing_icon) {
+            let mut offset = 0usize;
+            for level in 0..levels {
+                let [w, h] = texture::level_size(icon_size, level);
+                #[expect(clippy::cast_possible_truncation, reason = "a slice length")]
+                let bytes = texture::texture_bytes(w, h) as usize;
+                gpu.queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: &entry.texture,
+                        mip_level: level,
+                        origin: wgpu::Origin3d::ZERO,
+                        aspect: wgpu::TextureAspect::All,
+                    },
+                    &icon[offset..offset + bytes],
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(w * 4),
+                        rows_per_image: None,
+                    },
+                    wgpu::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
+                );
+                offset += bytes;
+            }
+        }
         Self {
             gpu,
             surface,
@@ -350,6 +396,8 @@ impl Renderer {
                 Box::new(TextProducer::new()),
             ],
             checkerboard,
+            missing_icon,
+            missing: BTreeSet::new(),
             frame: Frame::default(),
             instance_data: Vec::new(),
             instance_buffer: None,
@@ -651,6 +699,7 @@ impl Renderer {
                 offset += bytes;
             }
         }
+        self.missing.remove(&hash);
         let texture = AssetTexture {
             texture: handle,
             width: image.width,
@@ -664,6 +713,24 @@ impl Renderer {
         }
         self.dirty = true;
         Ok(())
+    }
+
+    /// Marks asset `hash` as missing from the store, or no longer missing: images of a
+    /// missing asset show the placeholder with the missing-image icon, those still
+    /// loading the plain placeholder (SPEC-EDT-009 FR-74).
+    pub fn set_asset_missing(&mut self, hash: AssetHash, missing: bool) {
+        let changed = if missing {
+            self.missing.insert(hash)
+        } else {
+            self.missing.remove(&hash)
+        };
+        self.dirty |= changed;
+    }
+
+    /// Forgets which assets are missing.
+    pub fn clear_missing_assets(&mut self) {
+        self.dirty |= !self.missing.is_empty();
+        self.missing.clear();
     }
 
     /// Assets the image producer found without a texture since the last call, in hash

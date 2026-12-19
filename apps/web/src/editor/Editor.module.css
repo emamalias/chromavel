@@ -348,6 +348,30 @@
     color: var(--color-text-muted);
   }
 
+  /* The canvas cannot draw (SPEC-EDT-009 FR-72): a message over the pasteboard. */
+  .canvasFailed {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-3);
+    padding: var(--space-6);
+    text-align: center;
+    background: var(--color-surface-sunken);
+  }
+
+  .canvasFailed h2 {
+    margin: 0;
+    font-size: var(--font-size-l);
+  }
+
+  .canvasFailed p {
+    max-inline-size: 40ch;
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
   /* The transform readout next to the pointer (SPEC-EDT-002 FR-31), styled as a tooltip. */
   .readout {
     position: absolute;

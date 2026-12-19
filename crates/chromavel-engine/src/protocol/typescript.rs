@@ -17,15 +17,15 @@ use chromavel_core::{
 };
 
 use super::view_model::{
-    ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
-    ViewModelKind, ViewModelPatch, ViewRect,
+    ArrangeState, ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo,
+    SelectionState, ViewModelKind, ViewModelPatch, ViewRect,
 };
 use super::{
-    BoxAnchor, Capabilities, Command, CommandOutcome, DecodedPixels, EngineError, EngineEvent,
-    EngineInfo, ErrorParam, FlipAxis, FontFace, FontFamily, FromEngine, GraphicsBackend, HostReply,
-    HostRequest, HostRequestId, ImportedAsset, Job, LoadReport, NewNode, Outcome, PROTOCOL_VERSION,
-    Query, QueryResult, ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity,
-    ToEngine,
+    Alignment, BoxAnchor, Capabilities, Command, CommandOutcome, DecodedPixels, DistributeAxis,
+    EngineError, EngineEvent, EngineInfo, ErrorParam, FlipAxis, FontFace, FontFamily, FromEngine,
+    GraphicsBackend, HostReply, HostRequest, HostRequestId, ImportedAsset, Job, LoadReport,
+    NewNode, Outcome, PROTOCOL_VERSION, Query, QueryResult, ReorderTarget, RequestId, ResultValue,
+    SelectMode, SessionConfig, Severity, ToEngine,
 };
 use super::{
     Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
@@ -94,6 +94,8 @@ fn generate() -> String {
     declare::<SelectMode>(&mut out, &cfg);
     declare::<BoxAnchor>(&mut out, &cfg);
     declare::<FlipAxis>(&mut out, &cfg);
+    declare::<Alignment>(&mut out, &cfg);
+    declare::<DistributeAxis>(&mut out, &cfg);
     // Host requests (SPEC-AST-001, ADR-023).
     declare::<HostRequestId>(&mut out, &cfg);
     declare::<HostRequest>(&mut out, &cfg);
@@ -108,6 +110,7 @@ fn generate() -> String {
     declare::<LayerRow>(&mut out, &cfg);
     declare::<NodeKindTag>(&mut out, &cfg);
     declare::<SelectionState>(&mut out, &cfg);
+    declare::<ArrangeState>(&mut out, &cfg);
     declare::<ParamSchema>(&mut out, &cfg);
     declare::<ParamSpec>(&mut out, &cfg);
     declare::<ParamKind>(&mut out, &cfg);

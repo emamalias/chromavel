@@ -160,6 +160,25 @@ pub struct SelectionState {
     /// Parameter ID → a note shown with its control.
     #[serde(default)]
     pub notes: BTreeMap<String, Label>,
+    /// Whether `Align` and `Distribute` would run (SPEC-EDT-007 FR-20).
+    #[serde(default)]
+    pub arrange: ArrangeState,
+}
+
+/// The code of the error each arrange command would fail with for the
+/// current selection; absent when it would run (SPEC-EDT-007 FR-20).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArrangeState {
+    /// `Align`'s error code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub align: Option<String>,
+    /// `Distribute`'s error code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub distribute: Option<String>,
 }
 
 /// An axis-aligned rectangle.

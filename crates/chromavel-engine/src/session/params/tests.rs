@@ -384,7 +384,7 @@ fn t1_the_wire_format() {
     let empty = serde_json::to_value(SelectionState::default()).unwrap();
     assert_eq!(
         empty,
-        serde_json::json!({"ids":[],"bounds":null,"schemas":[],"common":{},"mixed":[],"choices":{},"notes":{}})
+        serde_json::json!({"ids":[],"bounds":null,"schemas":[],"common":{},"mixed":[],"choices":{},"notes":{},"arrange":{}})
     );
 }
 

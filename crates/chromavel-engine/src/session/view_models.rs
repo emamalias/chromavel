@@ -54,10 +54,20 @@ pub(crate) struct Sources<'a> {
 
 impl ViewModels {
     /// Models at revision 0, with the tools registered at session start, so that
-    /// the first change sends no `Tool` patch.
+    /// the first change sends no `Tool` patch, and the arrange commands
+    /// unavailable for want of a selection (SPEC-EDT-007 FR-20), as the client
+    /// starts.
     pub(crate) fn new(tool: ToolState) -> Self {
+        let empty = Some(crate::protocol::codes::SELECTION_EMPTY.to_owned());
         Self {
             tool,
+            selection: SelectionState {
+                arrange: crate::protocol::ArrangeState {
+                    align: empty.clone(),
+                    distribute: empty,
+                },
+                ..SelectionState::default()
+            },
             ..Self::default()
         }
     }
@@ -276,6 +286,20 @@ fn selection_state(sources: &Sources<'_>) -> SelectionState {
             values
         })
         .unwrap_or_default();
+    let arrange = match doc {
+        Some(doc) => super::arrange::availability(
+            Some(doc),
+            selection,
+            &text.extents(doc),
+            sources.read_only,
+        ),
+        None => super::arrange::availability(
+            None,
+            selection,
+            &chromavel_core::NoTextExtents,
+            sources.read_only,
+        ),
+    };
     SelectionState {
         ids: selection.to_vec(),
         bounds,
@@ -284,6 +308,7 @@ fn selection_state(sources: &Sources<'_>) -> SelectionState {
         mixed: values.mixed,
         choices: values.choices,
         notes: values.notes,
+        arrange,
     }
 }
 

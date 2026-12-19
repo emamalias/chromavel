@@ -86,6 +86,12 @@ fn mutating(artboard: NodeId) -> Vec<Command> {
         Command::Flip {
             axis: FlipAxis::Horizontal,
         },
+        Command::Align {
+            alignment: crate::protocol::Alignment::Left,
+        },
+        Command::Distribute {
+            axis: crate::protocol::DistributeAxis::Horizontal,
+        },
         Command::SetTransform {
             id: artboard,
             position: Some([0.0, 0.0]),

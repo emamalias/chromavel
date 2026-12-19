@@ -566,6 +566,82 @@
       "error": "session.no_interaction"
     },
     {
+      "note": "insert a rectangle turned by 90 degrees (SPEC-EDT-007 T-12)",
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Rectangle",
+          "transform": [0, 1, -1, 0, 500, 300],
+          "kind": "shape",
+          "geometry": { "type": "rectangle", "corner_radii": [0, 0, 0, 0] },
+          "size": [100, 40]
+        },
+        "parent": { "node": "@artboard" }
+      },
+      "bind": ["turned"]
+    },
+    {
+      "note": "group it",
+      "command": { "type": "Group", "ids": ["@turned"], "name": "Group" },
+      "bind": ["holder"]
+    },
+    {
+      "note": "move the group down",
+      "command": {
+        "type": "SetProps",
+        "ids": ["@holder"],
+        "patch": { "transform": [1, 0, 0, 1, 0, 100] }
+      }
+    },
+    {
+      "note": "select the ellipses and the turned rectangle, in two parents",
+      "command": { "type": "Select", "ids": ["@a", "@b", "@turned"], "mode": "Replace" },
+      "expect": { "Selection": { "arrange": {} } }
+    },
+    {
+      "note": "align left in page space",
+      "command": { "type": "Align", "alignment": "left" },
+      "expect": {
+        "History": { "undoLabel": { "code": "command.align", "params": { "count": 2 } } }
+      }
+    },
+    {
+      "note": "the turned rectangle moved in its group",
+      "query": { "type": "GetNodeProps", "id": "@turned" },
+      "result": { "node": { "transform": [0, 1, -1, 0, 40, 300] } }
+    },
+    {
+      "note": "align left again: nothing to move",
+      "command": { "type": "Align", "alignment": "left" },
+      "expect": {
+        "History": { "undoLabel": { "code": "command.align", "params": { "count": 2 } } }
+      }
+    },
+    { "note": "undo the alignment", "command": { "type": "Undo" } },
+    {
+      "note": "distribute horizontally",
+      "command": { "type": "Distribute", "axis": "horizontal" },
+      "expect": {
+        "History": { "undoLabel": { "code": "command.distribute", "params": { "count": 1 } } }
+      }
+    },
+    {
+      "note": "the middle ellipse is between the others with equal gaps",
+      "query": { "type": "GetNodeProps", "id": "@b" },
+      "result": { "node": { "transform": [1, 0, 0, 1, 230, 100] } }
+    },
+    { "note": "undo the distribution", "command": { "type": "Undo" } },
+    {
+      "note": "one ellipse: aligned to the artboard, too few to distribute",
+      "command": { "type": "Select", "ids": ["@a"], "mode": "Replace" },
+      "expect": { "Selection": { "ids": ["@a"], "arrange": { "distribute": "selection.too_few" } } }
+    },
+    {
+      "note": "distribute one node",
+      "command": { "type": "Distribute", "axis": "vertical" },
+      "error": "selection.too_few"
+    },
+    {
       "note": "engine information",
       "query": { "type": "GetEngineInfo" },
       "result": { "type": "EngineInfo", "protocol": 1 }

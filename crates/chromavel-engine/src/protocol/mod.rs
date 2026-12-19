@@ -34,8 +34,8 @@ pub use input::{
 };
 pub use params::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 pub use view_model::{
-    ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo, SelectionState,
-    ViewModelKind, ViewModelPatch, ViewRect,
+    ArrangeState, ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo,
+    SelectionState, ViewModelKind, ViewModelPatch, ViewRect,
 };
 pub use viewport::{DrawnFrame, FitTarget, InputEvent, ViewportState, WheelUnit, ZoomDirection};
 
@@ -246,6 +246,18 @@ pub enum Command {
     Flip {
         /// Which way.
         axis: FlipAxis,
+    },
+    /// Aligns the selection's movers (SPEC-EDT-007 FR-7): one line of each
+    /// mover's bounds meets the same line of the reference.
+    Align {
+        /// Which line.
+        alignment: Alignment,
+    },
+    /// Spaces the selection's movers equally along an axis (SPEC-EDT-007
+    /// FR-11).
+    Distribute {
+        /// Along which axis.
+        axis: DistributeAxis,
     },
     /// Sets one node's box (FR-22, FR-30), for the properties panel. Each
     /// field is optional; rotation applies first, then size, then position.
@@ -544,6 +556,36 @@ pub enum FlipAxis {
     /// Left and right swap.
     Horizontal,
     /// Top and bottom swap.
+    Vertical,
+}
+
+/// The line `Align` brings together (SPEC-EDT-007 FR-7).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Alignment {
+    /// The left edges.
+    Left,
+    /// The centers along x.
+    HorizontalCenter,
+    /// The right edges.
+    Right,
+    /// The top edges.
+    Top,
+    /// The centers along y.
+    VerticalMiddle,
+    /// The bottom edges.
+    Bottom,
+}
+
+/// The axis `Distribute` spaces along (SPEC-EDT-007 FR-11).
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DistributeAxis {
+    /// Along x.
+    Horizontal,
+    /// Along y.
     Vertical,
 }
 
@@ -1183,6 +1225,14 @@ pub mod codes {
     /// A transform command's values are not finite, a size is not positive,
     /// a scale is zero, or `SetTransform` names a node that does not exist.
     pub const SELECTION_INVALID: &str = "selection.invalid";
+    /// `Align` with one movable node, no locked node, and no artboard around
+    /// it (SPEC-EDT-007 FR-8).
+    pub const SELECTION_NO_ARTBOARD: &str = "selection.no_artboard";
+    /// `Distribute` with fewer than three nodes (SPEC-EDT-007 FR-11).
+    pub const SELECTION_TOO_FEW: &str = "selection.too_few";
+    /// `Align` or `Distribute` on nodes of more than one page (SPEC-EDT-007
+    /// FR-5).
+    pub const SELECTION_MIXED_PAGES: &str = "selection.mixed_pages";
     /// `SetParam` names a parameter no registered set has (SPEC-EDT-006).
     pub const PARAM_UNKNOWN: &str = "param.unknown";
     /// A parameter value of the wrong type, not finite, out of range or not

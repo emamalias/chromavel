@@ -11,7 +11,8 @@ import styles from "./Button.module.css";
 import { cx } from "./cx";
 import { Tooltip, TooltipTrigger } from "./Tooltip";
 
-export type ButtonVariant = "primary" | "secondary" | "quiet";
+/** `danger` is a secondary button for an action that destroys data, such as "Delete". */
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 
 export interface ButtonProps extends Omit<AriaButtonProps, "className" | "style"> {
   /** `secondary` by default; one `primary` per view. */

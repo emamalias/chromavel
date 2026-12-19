@@ -480,6 +480,8 @@ fn render_unloaded(scene: &str, missing: bool, export: Option<f64>) -> Image {
             area: ExportArea::Artboard(document.page(page).unwrap().children()[0]),
             scale,
             background: None,
+            omit_artboard_background: false,
+            tile: None,
         },
         None => {
             renderer.resize(SCENE_SIZE_PX, SCENE_SIZE_PX, 1.0);
@@ -646,6 +648,8 @@ fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
                 area: ExportArea::Artboard(artboard),
                 scale,
                 background,
+                omit_artboard_background: false,
+                tile: None,
             },
             text: scripted.session.typesetter(),
         })
@@ -807,6 +811,8 @@ fn export_session(renderer: &mut Renderer, scripted: &script::Scripted) -> Image
                 area: ExportArea::Artboard(artboard),
                 scale: 1.0,
                 background: None,
+                omit_artboard_background: false,
+                tile: None,
             },
             text: scripted.session.typesetter(),
         })
@@ -1059,4 +1065,222 @@ fn thumbnail() {
         })
         .unwrap();
     assert!(session.render_thumbnail(512).is_none(), "no artboard");
+}
+
+// SPEC-EXP-001: the export task on the golden scenes (T-1 natively, T-2's golden
+// part, T-5).
+
+/// The scene script `tests/golden/scenes/<scene>.json` run, with a software
+/// renderer attached to its session.
+fn scene_with_renderer(scene: &str) -> script::Scripted {
+    let path = format!(
+        "{}/../../tests/golden/scenes/{scene}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut scripted = script::run(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let renderer =
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+    let info = renderer.info();
+    check_driver(&info.adapter, &info.driver);
+    scripted.session.attach_renderer(renderer);
+    scripted
+}
+
+fn first_artboard(scripted: &script::Scripted) -> NodeId {
+    let document = scripted.session.document().unwrap();
+    document.page(document.pages()[0]).unwrap().children()[0]
+}
+
+/// Exports the first artboard through the export task as a PNG and decodes it,
+/// premultiplied.
+fn export_png(scripted: &mut script::Scripted, scale: f64, transparent: bool) -> Image {
+    use chromavel_engine::protocol::{ExportRequest, ExportTarget, ParamValue};
+    let artboard = first_artboard(scripted);
+    let mut options = std::collections::BTreeMap::new();
+    options.insert(
+        "chromavel.export.png.transparent".to_owned(),
+        ParamValue::Bool(transparent),
+    );
+    let exported = scripted
+        .host
+        .run_export(
+            &mut scripted.session,
+            ExportRequest {
+                target: ExportTarget::Artboard { id: artboard },
+                scale,
+                format: "chromavel.export.png".to_owned(),
+                options,
+            },
+        )
+        .unwrap();
+    assert!(exported.warnings.is_empty(), "{:?}", exported.warnings);
+    let path = std::env::temp_dir().join(format!(
+        "chromavel-export-{}-{scale}.png",
+        std::process::id()
+    ));
+    std::fs::write(&path, &exported.bytes).unwrap();
+    let image = image_file::read_png(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!([image.width, image.height], exported.size);
+    image
+}
+
+/// `image` without its outermost ring of pixels, where screen mode draws the
+/// artboard's outline.
+fn inner(image: &Image) -> Image {
+    let (width, height) = (image.width - 2, image.height - 2);
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 1..=height {
+        let start = ((y * image.width + 1) * 4) as usize;
+        rgba.extend_from_slice(&image.rgba[start..start + (width * 4) as usize]);
+    }
+    Image {
+        width,
+        height,
+        rgba,
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn export_task_matches_the_screen_at_the_same_zoom() {
+    // SPEC-EXP-001 T-1, TR-2: at 1× and 2×, the exported PNG equals the canvas at
+    // 100% and 200% over the artboard within the "export versus screen" tolerance,
+    // leaving out the border where the canvas draws the artboard's outline.
+    for scene in [
+        "shapes",
+        "text-latin",
+        "image-100",
+        "clipping",
+        "group-opacity",
+    ] {
+        for scale in [1.0, 2.0] {
+            let mut scripted = scene_with_renderer(scene);
+            let exported = export_png(&mut scripted, scale, false);
+            let artboard = first_artboard(&scripted);
+            let document = scripted.session.document().unwrap();
+            let size = document.node(artboard).unwrap();
+            let chromavel_engine::core::NodeKind::Artboard(data) = size.kind() else {
+                panic!("not an artboard");
+            };
+            let mut renderer =
+                Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+            scripted
+                .host
+                .upload_images(&mut renderer, document)
+                .unwrap();
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "small sizes"
+            )]
+            renderer.resize(
+                (data.size().width * scale) as u32,
+                (data.size().height * scale) as u32,
+                1.0,
+            );
+            let screen = renderer
+                .render_to_image(&RenderRequest {
+                    document,
+                    page: document.pages()[0],
+                    mode: RenderMode::Screen {
+                        viewport: chromavel_engine::render::Viewport::new(
+                            chromavel_engine::core::Point::new(0.0, 0.0),
+                            scale,
+                        ),
+                    },
+                    text: scripted.session.typesetter(),
+                })
+                .unwrap()
+                .wait()
+                .unwrap();
+            let difference =
+                golden::compare(&inner(&screen), &inner(&exported), Tolerance::CROSS_BACKEND)
+                    .unwrap();
+            eprintln!("{scene} at {scale}×: {difference}");
+            assert!(
+                difference.passes(Tolerance::CROSS_BACKEND),
+                "{scene} at {scale}×: {difference}"
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn export_task_transparent_png_has_straight_alpha() {
+    // SPEC-EXP-001 T-2: with `transparent`, the artboard's background is left out and
+    // the decoded file, premultiplied again, is the renderer's picture within one code
+    // value: no darker fringe at edges. Without it, the white background is opaque.
+    for scene in ["premultiplied", "shape-edges"] {
+        let mut scripted = scene_with_renderer(scene);
+        let artboard = first_artboard(&scripted);
+        let clear = export_png(&mut scripted, 1.0, true);
+        let document = scripted.session.document().unwrap();
+        let mut renderer =
+            Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+        let reference = renderer
+            .render_to_image(&RenderRequest {
+                document,
+                page: document.pages()[0],
+                mode: RenderMode::Export {
+                    area: ExportArea::Artboard(artboard),
+                    scale: 1.0,
+                    background: None,
+                    omit_artboard_background: true,
+                    tile: None,
+                },
+                text: scripted.session.typesetter(),
+            })
+            .unwrap()
+            .wait()
+            .unwrap();
+        let within_one = Tolerance {
+            channel: 1,
+            pixel_share: 0.0,
+            max_channel: 1,
+        };
+        let difference = golden::compare(&reference, &clear, within_one).unwrap();
+        assert!(difference.passes(within_one), "{scene}: {difference}");
+        assert!(
+            clear.rgba.as_chunks::<4>().0.iter().any(|p| p[3] == 0),
+            "{scene}: the background is left out"
+        );
+        let opaque = export_png(&mut scripted, 1.0, false);
+        assert!(
+            opaque.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255),
+            "{scene}: the background is drawn"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn export_task_tiles_match_a_single_tile() {
+    // SPEC-EXP-001 T-5: with tiles of 64 px, the scenes of T-1 and a 2× export of
+    // `text-zoom-800` equal the single-tile export of the same request on the same
+    // adapter.
+    for (scene, scale) in [
+        ("shapes", 1.0),
+        ("text-latin", 1.0),
+        ("image-100", 2.0),
+        ("clipping", 1.5),
+        ("group-opacity", 1.0),
+        ("text-zoom-800", 2.0),
+    ] {
+        let mut scripted = scene_with_renderer(scene);
+        let whole = export_png(&mut scripted, scale, false);
+        scripted
+            .session
+            .set_export_limits(chromavel_engine::exporters::ExportLimits {
+                tile: 64,
+                ..chromavel_engine::exporters::ExportLimits::default()
+            });
+        let tiled = export_png(&mut scripted, scale, false);
+        let difference = golden::compare(&whole, &tiled, Tolerance::SAME_BACKEND).unwrap();
+        assert!(
+            difference.passes(Tolerance::SAME_BACKEND),
+            "{scene} at {scale}×: {difference}"
+        );
+    }
 }

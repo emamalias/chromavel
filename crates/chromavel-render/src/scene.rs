@@ -58,7 +58,55 @@ pub enum RenderMode<'a> {
         scale: f64,
         /// Color behind the content; `None` keeps transparent areas transparent.
         background: Option<Color>,
+        /// Leave out the background paint of the exported artboard (SPEC-EXP-001
+        /// FR-5); only for [`ExportArea::Artboard`].
+        omit_artboard_background: bool,
+        /// The part of the output that becomes the target, in output pixels
+        /// (SPEC-EXP-001 FR-22); `None` renders the whole output.
+        tile: Option<PixelRect>,
     },
+}
+
+/// A whole-pixel rectangle of an export's output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PixelRect {
+    /// Left edge.
+    pub x: u32,
+    /// Top edge.
+    pub y: u32,
+    /// Width; positive.
+    pub width: u32,
+    /// Height; positive.
+    pub height: u32,
+}
+
+/// The output size of an export of `width` × `height` page units at `scale`
+/// (SPEC-EXP-001 FR-2): each side rounded up to a whole pixel, except that a
+/// product within 0.000001 of a whole number is that number; at least 1.
+/// `None` for a side that is not a finite, non-negative number or does not fit
+/// in `u32`.
+#[must_use]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "checked to be a whole number in 1..=u32::MAX"
+)]
+pub fn export_output_size(width: f64, height: f64, scale: f64) -> Option<[u32; 2]> {
+    let side = |length: f64| {
+        let product = length * scale;
+        if !product.is_finite() || product < 0.0 {
+            return None;
+        }
+        let nearest = product.round();
+        let whole = if (product - nearest).abs() <= 1e-6 {
+            nearest
+        } else {
+            product.ceil()
+        }
+        .max(1.0);
+        (whole <= f64::from(u32::MAX)).then_some(whole as u32)
+    };
+    Some([side(width)?, side(height)?])
 }
 
 /// What an export renders.
@@ -131,6 +179,8 @@ pub(crate) struct FrameSpec<'a> {
     pub(crate) clear: Option<Color>,
     pub(crate) decorations: bool,
     pub(crate) only: Option<&'a [NodeId]>,
+    /// The artboard whose background paint is left out (SPEC-EXP-001 FR-5).
+    pub(crate) omit_background: Option<NodeId>,
     /// Texels the frame may rasterize for nodes that have older content to show instead
     /// (SPEC-VEC-001 TR-2): 0 while moving, unlimited in export mode.
     pub(crate) refine_texels: u64,
@@ -142,6 +192,8 @@ pub(crate) struct Pass<'a> {
     pub(crate) text: &'a Typesetter,
     /// Screen decorations: outlines and checkerboards.
     pub(crate) decorations: bool,
+    /// The artboard whose background paint is left out.
+    pub(crate) omit_background: Option<NodeId>,
     /// The root target's rectangle in pixels.
     pub(crate) target: Rect,
     /// Remaining nodes the traversal may visit, against cycles in corrupt trees.
@@ -168,6 +220,7 @@ impl Renderer {
             clear,
             decorations,
             only,
+            omit_background,
             refine_texels,
         } = *spec;
         self.frame.reset();
@@ -175,6 +228,7 @@ impl Renderer {
         let mut pass = Pass {
             text,
             decorations,
+            omit_background,
             target: Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1])),
             budget: document.node_count(),
             refining: false,
@@ -256,7 +310,7 @@ impl Renderer {
                 // Beneath the artboard, which is built into its own layer after this.
                 self.push_shadow(layer, bounds.round(), visible);
             }
-            if bounds.overlaps(visible) {
+            if bounds.overlaps(visible) && pass.omit_background != Some(node.id()) {
                 match artboard.background() {
                     Some(Paint::Solid(color)) => {
                         let swatch = self.swatch(*color);

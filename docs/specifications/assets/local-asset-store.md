@@ -107,8 +107,8 @@ pub trait AssetStore {              // native stores; the browser's OPFS store i
 }
 
 pub enum HostRequest { Job { job: Job } }
-pub enum Job { ImportAsset { bytes: ByteBuf, max_dimension: u32 }, DecodeImage { hash: AssetHash, max_dimension: u32 }, CheckAssets { hashes: Vec<AssetHash> } }
-pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, Decoded { image: DecodedPixels }, AssetsChecked { present: Vec<AssetHash> }, Failed { error: EngineError } }
+pub enum Job { ImportAsset { bytes: ByteBuf, max_dimension: u32 }, DecodeImage { hash: AssetHash, max_dimension: u32 }, CheckAssets { hashes: Vec<AssetHash> }, EncodeImage { width: u32, height: u32, pixels: ByteBuf, format: String, options: Params } }
+pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, Decoded { image: DecodedPixels }, AssetsChecked { present: Vec<AssetHash> }, Encoded { bytes: ByteBuf }, Failed { error: EngineError } }
 ```
 
 **File-format impact:** additive only. `AssetRef` gains the optional `name` and `image` members, omitted when absent; documents written before M2.5 load unchanged ([file format compatibility](../../development/release-strategy.md#file-format-compatibility)). They appear in the document's `assets` table and in `add_asset` ops.
@@ -121,6 +121,7 @@ pub enum HostReply { Imported { asset: ImportedAsset, image: DecodedPixels }, De
 | `ImportAsset { bytes, max_dimension }` | Host job | Hash, probe, decode and put; returns the probe and the pixels |
 | `DecodeImage { hash, max_dimension }` | Host job | Returns `DecodedImage` |
 | `CheckAssets { hashes }` | Host job | Returns `AssetsChecked { present }`: the asked hashes the store holds, by its existence check (FR-2); a store error is `Failed` with `asset.storage_failed`. Asked by `Paste` ([SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) FR-11) |
+| `EncodeImage { width, height, pixels, format, options }` | Host job | Returns `Encoded { bytes }`: an export's premultiplied pixels encoded by exporter `format` of the built-in registry ([SPEC-EXP-001](../export/raster-export.md) FR-23); the buffer must hold `width × height × 4` bytes within the export limits, or the reply is `Failed` with `export.encode_failed`. Needs no store; the browser runs it in an encode worker of its own, never in the job worker |
 | `host_request` / `host_reply` | Bridge | The job requests and their replies ([SPEC-ENG-003](../engine/engine-bridge.md#envelope)) |
 | `DocumentInfo.missingAssets` | View model | Hashes in the asset table whose decode failed with `asset.missing`, in hash order; cleared for a new document or renderer, and for a hash whose pixels arrive later (an import of the same file) |
 | `Session::live_assets()` | Engine API | The live assets of FR-12, for saving |
@@ -233,3 +234,4 @@ Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this
 | 2026-12-19 | [SPEC-EDT-008](../editor/clipboard-shortcuts-and-context-menus.md) (T-0225): a third job, `CheckAssets { hashes }`, answered with `AssetsChecked { present }`, natively by `LocalHost` and in the job worker against the OPFS store, so that a paste learns which of its images the store holds |
 | 2026-12-19 | [SPEC-EDT-009](../editor/project-lifecycle.md) (T-0065): open question 2 resolved (working copies are not persisted). Planned by that specification, without a change to this one's requirements: the job worker also owns project storage and serves it before queued jobs; unused assets are deleted from the store 24 h after they were stored when no project names them; the missing-image icon of section 8 is its FR-74 (T-0206) |
 | 2026-12-20 | [SPEC-EXP-001](../export/raster-export.md) (T-0081) plans a fourth job, built by T-0240: `EncodeImage { width, height, pixels, format, options }`, answered with `Encoded { bytes }`, which encodes an export's pixels with the exporter of that ID. It reads and writes no asset. Natively `LocalHost` runs it; in the browser it runs in an encode worker started for the export, not in the job worker, so that decodes and project storage do not wait for it; `HostReply::Failed` then carries an `export.*` code |
+| 2026-12-20 | [SPEC-EXP-001](../export/raster-export.md) (T-0240): a fourth job, `EncodeImage`, answered with `Encoded { bytes }`, run by `chromavel_engine::jobs::run` natively and by `encodeJob` in the browser's encode worker (T-0242); the job worker answers it with `export.encode_failed`, so that an encoding never holds up imports and decodes |

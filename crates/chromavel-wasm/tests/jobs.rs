@@ -9,7 +9,7 @@
     reason = "test code: clippy.toml exempts #[test] functions but does not recognize #[wasm_bindgen_test]"
 )]
 
-use chromavel_wasm::{EngineBridge, decode_job, import_job};
+use chromavel_wasm::{EngineBridge, decode_job, encode_job, import_job};
 use js_sys::{Array, JSON, Object, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -120,4 +120,48 @@ fn job_failures_are_replies_with_codes() {
     assert_eq!(get(&get(&other, "error"), "code"), "asset.decode_failed");
     let invalid = decode_job("abc", &PNG, 8192);
     assert_eq!(get(&get(&invalid, "error"), "code"), "asset.decode_failed");
+}
+
+#[wasm_bindgen_test]
+fn an_export_encodes_through_encode_job_and_steps_without_a_renderer() {
+    // SPEC-EXP-001 FR-23: the encode worker's function, with the options of the job.
+    let options = parse(r#"{"chromavel.export.png.compression":"fast"}"#);
+    let reply = encode_job(2, 1, vec![255; 8], "chromavel.export.png", options);
+    assert_eq!(get(&reply, "type"), "Encoded");
+    let bytes = get(&reply, "bytes").dyn_into::<Uint8Array>().unwrap();
+    assert_eq!(bytes.to_vec()[..8], *b"\x89PNG\r\n\x1a\n");
+    // TR-7: a buffer of the wrong length and options that are not a record fail.
+    let short = encode_job(2, 1, vec![255; 7], "chromavel.export.png", parse("{}"));
+    assert_eq!(get(&get(&short, "error"), "code"), "export.encode_failed");
+    let not_options = encode_job(1, 1, vec![0; 4], "chromavel.export.png", parse("3"));
+    assert_eq!(
+        get(&get(&not_options, "error"), "code"),
+        "export.encode_failed"
+    );
+
+    // Without a renderer (Node has no GPU), `Export` fails at once with
+    // `gpu.unavailable` and there is no task to step.
+    let mut bridge = EngineBridge::new().unwrap();
+    bridge
+        .handle(&parse(
+            r#"{"kind":"init","protocol":1,"config":{"locale":"en","debug":false}}"#,
+        ))
+        .unwrap();
+    let replies = bridge
+        .handle(&parse(
+            r#"{"kind":"command","id":1,"command":{"type":"NewDocument","name":"Poster","pageName":"Page 1","artboardName":"Artboard","artboardSize":[100,100]}}"#,
+        ))
+        .unwrap();
+    let created = get(&get(&of_kind(&replies, "result")[0], "value"), "created");
+    let artboard = Array::from(&created).get(0).as_string().unwrap();
+    let export = parse(&format!(
+        r#"{{"kind":"command","id":2,"command":{{"type":"Export","request":{{"target":{{"type":"Artboard","id":"{artboard}"}},"scale":1,"format":"chromavel.export.png"}}}}}}"#
+    ));
+    let replies = bridge.handle(&export).unwrap();
+    let result = &of_kind(&replies, "result")[0];
+    assert_eq!(get(result, "id"), 2);
+    assert_eq!(get(&get(result, "error"), "code"), "gpu.unavailable");
+    let step = bridge.step_export().unwrap();
+    assert_eq!(get(&step, "step"), "idle");
+    assert_eq!(Array::from(&get(&step, "replies")).length(), 0);
 }

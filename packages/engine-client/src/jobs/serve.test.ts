@@ -236,3 +236,26 @@ test("an asset check answers with the stored hashes (SPEC-EDT-008 FR-11)", async
     error: { code: "asset.storage_failed" },
   });
 });
+
+test("the job worker refuses to encode an export (SPEC-EXP-001 FR-23)", async () => {
+  const { scope } = serve(new MemoryAssetStore());
+  const answer = await scope.deliver({
+    kind: "request",
+    id: 1,
+    request: {
+      type: "Job",
+      job: {
+        type: "EncodeImage",
+        width: 1,
+        height: 1,
+        pixels: new Uint8Array(4),
+        format: "chromavel.export.png",
+        options: {},
+      },
+    },
+  });
+  expect(reply(answer)).toMatchObject({
+    type: "Failed",
+    error: { code: "export.encode_failed" },
+  });
+});

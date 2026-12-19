@@ -11,6 +11,7 @@ mod capture;
 pub mod clipboard;
 pub mod creation;
 mod errors;
+mod export;
 mod files;
 mod fonts;
 mod gestures;
@@ -44,6 +45,7 @@ use chromavel_core::{
 
 #[cfg(feature = "test-hooks")]
 pub use capture::Capture;
+pub use export::ExportStep;
 pub use files::format_error;
 pub use host::{Host, SequentialHost};
 pub use params::{ParamContext, ParamRead, ParamRegistry, ParamSet};
@@ -78,6 +80,11 @@ pub struct Session {
     exporters: crate::exporters::ExporterRegistry,
     /// The limits of an export (SPEC-EXP-001 FR-15, FR-22).
     export_limits: crate::exporters::ExportLimits,
+    /// The running export task (SPEC-EXP-001 FR-19: at most one).
+    export: Option<Box<export::ExportTask>>,
+    /// A size above which the export's buffer is refused, as an allocator
+    /// would refuse it; set by tests only (T-16).
+    export_reserve_limit: Option<usize>,
     view_models: view_models::ViewModels,
     interaction: Option<interactions::Active>,
     /// Events not yet drained, in order.
@@ -143,6 +150,8 @@ impl Session {
             params,
             exporters: crate::exporters::builtin(),
             export_limits: crate::exporters::ExportLimits::default(),
+            export: None,
+            export_reserve_limit: None,
             view_models: view_models::ViewModels::new(tools.state()),
             interaction: None,
             events: Vec::new(),
@@ -233,10 +242,13 @@ impl Session {
     /// # Errors
     ///
     /// The command's [`EngineError`]; a failed command changes nothing.
-    /// A command answered later (`ImportImage`, `Paste`) fails with
+    /// A command answered later (`ImportImage`, `Paste`, `Export`) fails with
     /// `session.deferred_command`; pass it to [`Self::submit`].
     pub fn dispatch(&mut self, command: Command) -> Result<CommandOutcome, EngineError> {
-        if matches!(command, Command::ImportImage { .. } | Command::Paste { .. }) {
+        if matches!(
+            command,
+            Command::ImportImage { .. } | Command::Paste { .. } | Command::Export { .. }
+        ) {
             return Err(EngineError::new(
                 crate::protocol::codes::DEFERRED_COMMAND,
                 Severity::Error,
@@ -271,6 +283,7 @@ impl Session {
                 | Command::SetPasteboard { .. }
                 | Command::SetTool { .. }
                 | Command::SetToolLock { .. }
+                | Command::CancelTask { .. }
                 | Command::BeginTextEdit { .. }
                 | Command::EndTextEdit
                 | Command::SetParam {
@@ -412,6 +425,7 @@ impl Session {
                 self.end_text_edit();
                 Ok(CommandOutcome::default())
             }
+            Command::CancelTask { task } => Ok(self.cancel_task(task)),
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
@@ -754,6 +768,7 @@ impl Session {
             created: vec![artboard],
             fonts: Vec::new(),
             report: None,
+            exported: None,
         })
     }
 }
@@ -828,3 +843,6 @@ mod file_tests;
 
 #[cfg(test)]
 mod document_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod export_tests;

@@ -9,6 +9,7 @@ use chromavel_imaging::Limits;
 use chromavel_render::chromavel_text::bundled;
 
 use crate::assets::{AssetStore, MemoryStore};
+use crate::exporters::{self, ExporterRegistry};
 use crate::jobs;
 use chromavel_core::Document;
 use chromavel_render::{AssetImage, Renderer};
@@ -29,6 +30,9 @@ pub struct LocalHost {
     /// Bundled font files given as bytes, by file name, read before [`Self::fonts`]:
     /// where there is no directory.
     pub font_bytes: BTreeMap<String, Arc<Vec<u8>>>,
+    /// The exporters `EncodeImage` jobs find formats in (SPEC-EXP-001 FR-23):
+    /// the built-in ones, and those a test registers (T-13).
+    pub exporters: ExporterRegistry,
     /// Requests left unanswered, for tests of pending states (SPEC-AST-001 T-8).
     held: Vec<(HostRequestId, HostRequest)>,
     hold_decodes: bool,
@@ -50,6 +54,7 @@ impl LocalHost {
             limits: Limits::default(),
             fonts: Some(Self::repository_fonts()),
             font_bytes: BTreeMap::new(),
+            exporters: exporters::builtin(),
             held: Vec::new(),
             hold_decodes: false,
         }
@@ -87,7 +92,65 @@ impl LocalHost {
     fn perform(&mut self, request: HostRequest) -> HostReply {
         match request {
             HostRequest::LoadFont { file } => self.load_font(&file),
-            request => jobs::run(request, &mut *self.store, &self.limits),
+            request => jobs::run_with(request, &mut *self.store, &self.limits, &self.exporters),
+        }
+    }
+
+    /// Exports with `session` (SPEC-EXP-001 section 7): submits `Export` for
+    /// `request`, steps its task to the end while performing its requests,
+    /// and answers with its file. Results of other deferred commands that
+    /// finish meanwhile are dropped; the task's events stay in the session.
+    ///
+    /// Native only: it blocks on the task's readbacks.
+    ///
+    /// # Errors
+    ///
+    /// The export's error; `export.encode_failed` when the task waits for a
+    /// request this host holds (see [`Self::hold_decodes`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn run_export(
+        &mut self,
+        session: &mut Session,
+        request: crate::protocol::ExportRequest,
+    ) -> Result<crate::protocol::Exported, EngineError> {
+        use crate::protocol::Command;
+        use crate::session::ExportStep;
+        /// The ticket `Export` is submitted under.
+        const EXPORT_TICKET: u32 = u32::MAX;
+        let exported = |outcome: crate::protocol::CommandOutcome| {
+            outcome.exported.ok_or_else(|| {
+                EngineError::new(codes::EXPORT_ENCODE_FAILED, Severity::Error)
+                    .with_debug("an export answered without a file")
+            })
+        };
+        if let Some(result) = session.submit(EXPORT_TICKET, Command::Export { request }) {
+            return result.and_then(exported);
+        }
+        loop {
+            self.run(session);
+            if let Some((_, result)) = session
+                .take_completed()
+                .into_iter()
+                .find(|(ticket, _)| *ticket == EXPORT_TICKET)
+            {
+                return result.and_then(exported);
+            }
+            match session.step_export() {
+                ExportStep::More => {}
+                ExportStep::Waiting => match session.export_readback() {
+                    Some(readback) => readback.block(),
+                    None if !self.held.is_empty() => {
+                        return Err(
+                            EngineError::new(codes::EXPORT_ENCODE_FAILED, Severity::Error)
+                                .with_debug("the export waits for a held request"),
+                        );
+                    }
+                    None => {}
+                },
+                ExportStep::Idle => {
+                    return Err(EngineError::new(codes::EXPORT_CANCELLED, Severity::Info));
+                }
+            }
         }
     }
 
@@ -179,7 +242,8 @@ impl LocalHost {
                 HostReply::Failed { error } => return Err(error),
                 HostReply::Imported { .. }
                 | HostReply::Font { .. }
-                | HostReply::AssetsChecked { .. } => {}
+                | HostReply::AssetsChecked { .. }
+                | HostReply::Encoded { .. } => {}
             }
         }
         Ok(())

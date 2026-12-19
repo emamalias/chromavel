@@ -111,6 +111,13 @@ impl PendingReadback {
         )
     }
 
+    /// Blocks until the mapping has completed, so that the next [`Self::poll`] has
+    /// the image. Native only, as [`Self::wait`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn block(&self) {
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
+    }
+
     /// Blocks until the mapping has completed and returns the image. Native only: in a
     /// browser, mapping completes between tasks, so use [`Self::poll`].
     ///

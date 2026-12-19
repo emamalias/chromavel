@@ -247,8 +247,10 @@ impl Session {
         }
     }
 
-    /// Follows another document.
+    /// Follows another document; an export of the old one ends (SPEC-EXP-001
+    /// FR-24).
     pub(super) fn render_document(&mut self) {
+        self.cancel_export();
         self.reset_decodes();
         if let Some(renderer) = &mut self.renderer.renderer {
             renderer.invalidate();

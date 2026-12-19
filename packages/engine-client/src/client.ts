@@ -141,6 +141,7 @@ export class EngineClient {
     ViewModel: new Set(),
     FrameStats: new Set(),
     DocumentDirty: new Set(),
+    Progress: new Set(),
   };
   #readyTimer: ReturnType<typeof setTimeout> | undefined;
   #resolveReady: () => void = () => undefined;

@@ -118,6 +118,7 @@ function summary(reply: HostReply): DecodeSummary {
       return { type: "Failed", code: reply.error.code };
     case "Font":
     case "AssetsChecked":
+    case "Encoded":
       return { type: "Failed", code: "bridge.malformed_message" };
   }
 }

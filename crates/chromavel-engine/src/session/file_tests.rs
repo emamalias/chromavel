@@ -120,7 +120,8 @@ fn load_replaces_the_document_clears_history_and_reports() {
             EngineEvent::Notice { notice } => Some(notice),
             EngineEvent::ViewModel { .. }
             | EngineEvent::FrameStats { .. }
-            | EngineEvent::DocumentDirty { .. } => None,
+            | EngineEvent::DocumentDirty { .. }
+            | EngineEvent::Progress { .. } => None,
         })
         .unwrap();
     assert_eq!(notice.code, codes::FORMAT_LOAD_REPORT);

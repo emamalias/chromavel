@@ -132,7 +132,7 @@ fn t13_list_exporters_gives_png_then_jpeg() {
 /// A third format registered by a test (T-13): the raw pixels, with one
 /// option.
 #[derive(Debug)]
-struct RawExporter;
+pub(crate) struct RawExporter;
 
 impl Exporter for RawExporter {
     fn id(&self) -> &str {
@@ -667,4 +667,111 @@ fn the_jpeg_quality_is_a_whole_number_with_a_slider() {
             ..
         }
     ));
+}
+
+fn encode_job(
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+    format: &str,
+) -> crate::protocol::HostRequest {
+    crate::protocol::HostRequest::Job {
+        job: crate::protocol::Job::EncodeImage {
+            width,
+            height,
+            pixels,
+            format: format.to_owned(),
+            options: Params::new(),
+        },
+    }
+}
+
+fn run_job(
+    request: crate::protocol::HostRequest,
+    registry: &ExporterRegistry,
+) -> crate::protocol::HostReply {
+    let mut store = crate::assets::MemoryStore::new();
+    crate::jobs::run_with(
+        request,
+        &mut store,
+        &chromavel_imaging::Limits::default(),
+        registry,
+    )
+}
+
+fn failed_code(reply: &crate::protocol::HostReply) -> &str {
+    match reply {
+        crate::protocol::HostReply::Failed { error } => &error.code,
+        other => panic!("expected a failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn tr7_the_encode_job_checks_its_buffer_size_and_format_before_encoding() {
+    let builtin = builtin();
+    // The defaults fill in the options the job leaves out.
+    let reply = run_job(encode_job(2, 1, vec![255; 8], PNG), &builtin);
+    let crate::protocol::HostReply::Encoded { bytes } = reply else {
+        panic!("expected a file, got {reply:?}");
+    };
+    assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
+    for (request, what) in [
+        (encode_job(2, 1, vec![255; 7], PNG), "a short buffer"),
+        (encode_job(2, 1, vec![255; 9], PNG), "a long buffer"),
+        (encode_job(0, 1, Vec::new(), PNG), "an empty size"),
+        (
+            encode_job(16_385, 1, vec![0; 16_385 * 4], PNG),
+            "a side above the limit",
+        ),
+        (
+            encode_job(1, 1, vec![0; 4], "chromavel.export.gif"),
+            "an unknown format",
+        ),
+    ] {
+        assert_eq!(
+            failed_code(&run_job(request, &builtin)),
+            codes::EXPORT_ENCODE_FAILED,
+            "{what}"
+        );
+    }
+    // Options are checked against the schema.
+    let mut options = Params::new();
+    options.insert(QUALITY.to_owned(), ParamValue::Number(0.0));
+    let request = crate::protocol::HostRequest::Job {
+        job: crate::protocol::Job::EncodeImage {
+            width: 1,
+            height: 1,
+            pixels: vec![0; 4],
+            format: JPEG.to_owned(),
+            options,
+        },
+    };
+    assert_eq!(
+        failed_code(&run_job(request, &builtin)),
+        codes::EXPORT_ENCODE_FAILED
+    );
+}
+
+#[test]
+fn t13_a_third_exporter_encodes_through_the_job_with_its_registry() {
+    let mut registry = builtin();
+    registry.register(Box::new(RawExporter)).unwrap();
+    let reply = run_job(
+        encode_job(1, 1, vec![1, 2, 3, 4], "test.export.raw"),
+        &registry,
+    );
+    assert_eq!(
+        reply,
+        crate::protocol::HostReply::Encoded {
+            bytes: vec![1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 3, 4]
+        }
+    );
+    // The built-in registry alone does not know it.
+    assert_eq!(
+        failed_code(&run_job(
+            encode_job(1, 1, vec![0; 4], "test.export.raw"),
+            &builtin()
+        )),
+        codes::EXPORT_ENCODE_FAILED
+    );
 }

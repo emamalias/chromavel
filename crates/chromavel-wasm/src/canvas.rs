@@ -14,7 +14,7 @@ use chromavel_engine::protocol::{Bridge, EngineError, FromEngine, Severity};
 use chromavel_engine::render::{
     self, BackendPreference, RenderError, RenderTarget, Renderer, RendererConfig, wgpu,
 };
-use chromavel_engine::session::Session;
+use chromavel_engine::session::{ExportStep, Session};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
@@ -113,6 +113,40 @@ async fn create_renderer(canvas: web_sys::OffscreenCanvas) -> Result<Renderer, R
 
 fn notice(error: &RenderError, severity: Severity) -> FromEngine {
     FromEngine::notice(EngineError::new(error.code(), severity).with_debug(error.detail()))
+}
+
+#[wasm_bindgen(typescript_custom_section)]
+const EXPORT_TYPES: &str = r#"
+/** `stepExport`'s answer: what the step did, and the messages to post. */
+export interface ExportStepResult {
+  step: "idle" | "waiting" | "more";
+  replies: FromEngine[];
+}
+"#;
+
+#[wasm_bindgen]
+impl EngineBridge {
+    /// Advances the export task by one step (SPEC-EXP-001 section 5, TR-4).
+    /// The worker calls it once per task while the answer is not `idle`,
+    /// after the messages that arrived, so that the thread yields between
+    /// steps; `waiting` means a host reply or a readback is outstanding.
+    ///
+    /// # Errors
+    ///
+    /// Throws if the messages cannot be encoded.
+    #[wasm_bindgen(js_name = stepExport, unchecked_return_type = "ExportStepResult")]
+    pub fn step_export(&self) -> Result<JsValue, JsValue> {
+        let (step, replies) = session_call(&self.bridge, Session::step_export);
+        let step = match step {
+            Some(ExportStep::More) => "more",
+            Some(ExportStep::Waiting) => "waiting",
+            Some(ExportStep::Idle) | None => "idle",
+        };
+        let object = js_sys::Object::new();
+        js_sys::Reflect::set(&object, &"step".into(), &step.into())?;
+        js_sys::Reflect::set(&object, &"replies".into(), &encode(&replies)?.into())?;
+        Ok(object.into())
+    }
 }
 
 #[wasm_bindgen(typescript_custom_section)]

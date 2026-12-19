@@ -531,6 +531,20 @@ export type Command =
        * Where (FR-12 – FR-17).
        */
       placement: PastePlacement;
+    }
+  | {
+      type: "Export";
+      /**
+       * What to export, how large, and in which format.
+       */
+      request: ExportRequest;
+    }
+  | {
+      type: "CancelTask";
+      /**
+       * The request ID of the `Export`.
+       */
+      task: number;
     };
 
 /**
@@ -695,6 +709,10 @@ export type CommandOutcome = {
    * What `LoadDocument` noticed; absent for other commands.
    */
   report?: LoadReport;
+  /**
+   * The file `Export` made (SPEC-EXP-001 FR-25); absent for other commands.
+   */
+  exported?: Exported;
 };
 
 /**
@@ -966,6 +984,21 @@ export type EngineEvent =
        * The document's revision, as `DocumentInfo.revision` gives it.
        */
       revision: string;
+    }
+  | {
+      type: "Progress";
+      /**
+       * The request ID of the command that started the task.
+       */
+      task: number;
+      /**
+       * From 0 to 1, never decreasing.
+       */
+      fraction: number;
+      /**
+       * What the task is doing.
+       */
+      stage: TaskStage;
     };
 
 /**
@@ -1201,6 +1234,38 @@ export type ExporterInfo = {
 };
 
 /**
+ * The answer to `Export` (SPEC-EXP-001 FR-25): the file and what it holds.
+ */
+export type Exported = {
+  /**
+   * The file's bytes.
+   */
+  bytes: Uint8Array;
+  /**
+   * Its media type, such as `image/png`.
+   */
+  mediaType: string;
+  /**
+   * Its extension without the dot, such as `png`.
+   */
+  extension: string;
+  /**
+   * The output's size in pixels (FR-2).
+   */
+  size: [number, number];
+  /**
+   * `export.missing_assets` and `export.missing_fonts` (FR-21); empty when
+   * everything was drawn as designed.
+   */
+  warnings: Array<EngineError>;
+};
+
+/**
+ * A stage of a long-running task, in `Progress` events (SPEC-EXP-001 FR-9).
+ */
+export type TaskStage = "prepare" | "render" | "encode";
+
+/**
  * What `newDocument` makes: the document `NewDocument` would create.
  */
 export type NewDocumentParams = {
@@ -1323,6 +1388,30 @@ export type Job =
        * The assets asked about.
        */
       hashes: Array<AssetHash>;
+    }
+  | {
+      type: "EncodeImage";
+      /**
+       * Width in pixels.
+       */
+      width: number;
+      /**
+       * Height in pixels.
+       */
+      height: number;
+      /**
+       * RGBA8, premultiplied, rows top to bottom without padding:
+       * `width × height × 4` bytes.
+       */
+      pixels: Uint8Array;
+      /**
+       * The exporter's ID.
+       */
+      format: string;
+      /**
+       * Its options, every one given.
+       */
+      options: { [key in string]: ParamValue };
     };
 
 /**
@@ -1360,6 +1449,13 @@ export type HostReply =
        * The asked assets the store holds.
        */
       present: Array<AssetHash>;
+    }
+  | {
+      type: "Encoded";
+      /**
+       * The file's bytes.
+       */
+      bytes: Uint8Array;
     }
   | {
       type: "Failed";

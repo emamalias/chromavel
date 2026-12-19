@@ -566,14 +566,29 @@ impl Renderer {
         &mut self,
         request: &RenderRequest<'_>,
     ) -> Result<PendingReadback, RenderError> {
+        self.render_to_image_settled(request)
+            .map(|(readback, _)| readback)
+    }
+
+    /// [`Self::render_to_image`], and whether some content was pending, such as an
+    /// image still loading, so that the picture shows a placeholder for it: the
+    /// export task draws such a tile again after the decode (SPEC-EXP-001 FR-20).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::render_to_image`].
+    pub fn render_to_image_settled(
+        &mut self,
+        request: &RenderRequest<'_>,
+    ) -> Result<(PendingReadback, bool), RenderError> {
         self.gpu.check()?;
-        if self.build(request)?.is_none() {
+        let Some(refining) = self.build(request)? else {
             return Err(RenderError::TargetTooLarge(format!(
                 "empty target {} × {}",
                 self.size.width_px, self.size.height_px
             )));
-        }
-        self.execute_to_image()
+        };
+        Ok((self.execute_to_image()?, refining))
     }
 
     /// Builds the frame of `request`; `None` for a zero-size target, else whether some
@@ -608,10 +623,14 @@ impl Renderer {
     /// Evicts asset textures not used in this frame above their budget; content
     /// showing them is dropped, so the producer asks for them again when they are seen.
     fn enforce_asset_budget(&mut self) {
+        // Content drawn from the cache shows its asset texture without marking it
+        // used: the frame still draws it.
+        let shown = self.cache.shown_in(self.stats.frame);
         let evicted = self.assets.evict(
             &mut self.textures,
             self.config.asset_budget_bytes,
             self.stats.frame,
+            &shown,
         );
         self.stats.asset_evictions = u32::try_from(evicted.len()).unwrap_or(u32::MAX);
         for texture in evicted {
@@ -777,6 +796,7 @@ impl Renderer {
                         clear: Some(self.config.pasteboard),
                         decorations: true,
                         only: None,
+                        omit_background: None,
                         refine_texels,
                     },
                 );
@@ -787,14 +807,53 @@ impl Renderer {
                 area,
                 scale,
                 background,
+                omit_artboard_background,
+                tile,
             } => {
                 if !(scale.is_finite() && scale > 0.0) {
                     return Err(RenderError::InvalidRequest(format!("export scale {scale}")));
                 }
                 let (region, only) = export_region(request, &area)?;
-                let size = export_size(region, scale, self.gpu.info.max_texture_dimension_2d)?;
+                let output = export_size(region, scale)?;
+                let (origin, size) = match tile {
+                    None => ([0, 0], output),
+                    Some(tile) => {
+                        let inside = tile.width > 0
+                            && tile.height > 0
+                            && tile
+                                .x
+                                .checked_add(tile.width)
+                                .is_some_and(|x| x <= output[0])
+                            && tile
+                                .y
+                                .checked_add(tile.height)
+                                .is_some_and(|y| y <= output[1]);
+                        if !inside {
+                            return Err(RenderError::InvalidRequest(format!(
+                                "tile {tile:?} outside the output {} × {}",
+                                output[0], output[1]
+                            )));
+                        }
+                        ([tile.x, tile.y], [tile.width, tile.height])
+                    }
+                };
+                let max = self.gpu.info.max_texture_dimension_2d;
+                if size[0] > max || size[1] > max {
+                    return Err(RenderError::TargetTooLarge(format!(
+                        "{} × {} exceeds the device limit {max}",
+                        size[0], size[1]
+                    )));
+                }
+                // Whole-pixel tile origins and one scale for every tile: a stitched
+                // output is the untiled picture (SPEC-EXP-001 FR-22).
                 let page_to_pixels =
-                    Affine::scale(scale) * Affine::translate(-region.origin().to_vec2());
+                    Affine::translate((-f64::from(origin[0]), -f64::from(origin[1])))
+                        * Affine::scale(scale)
+                        * Affine::translate(-region.origin().to_vec2());
+                let omit_background = match area {
+                    ExportArea::Artboard(id) if omit_artboard_background => Some(id),
+                    _ => None,
+                };
                 Ok(Some(self.build_frame(
                     request.document,
                     request.page,
@@ -805,6 +864,7 @@ impl Renderer {
                         clear: background,
                         decorations: false,
                         only,
+                        omit_background,
                         refine_texels: u64::MAX,
                     },
                 )))
@@ -1072,7 +1132,7 @@ impl Renderer {
             )));
         }
         if width > max || height > max {
-            // TODO(TD-36): tiled rendering of targets above the texture limit (TR-7, M3.12).
+            // Exports above the limit are rendered in tiles (SPEC-EXP-001 FR-22).
             return Err(RenderError::TargetTooLarge(format!(
                 "{width} × {height} exceeds the device limit {max}"
             )));
@@ -1245,30 +1305,18 @@ fn export_region<'r>(
     }
 }
 
-/// Whole pixels of an export of `region` at `scale`: rounded up, so that partial
-/// pixels at the edges are kept.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "checked against the device limit, far below u32::MAX"
-)]
-fn export_size(region: Rect, scale: f64, max: u32) -> Result<[u32; 2], RenderError> {
-    let width = (region.width() * scale).ceil();
-    let height = (region.height() * scale).ceil();
-    if !(width.is_finite() && height.is_finite()) || width < 1.0 || height < 1.0 {
-        return Err(RenderError::TargetTooLarge(format!(
-            "export of {} × {} at scale {scale} is empty",
-            region.width(),
-            region.height()
-        )));
-    }
-    if width > f64::from(max) || height > f64::from(max) {
-        // TODO(TD-36): tiled rendering above the texture limit (TR-7, M3.12).
-        return Err(RenderError::TargetTooLarge(format!(
-            "{width} × {height} exceeds the device limit {max}"
-        )));
-    }
-    Ok([width as u32, height as u32])
+/// Whole pixels of an export of `region` at `scale`, by the rule of
+/// [`crate::export_output_size`] (SPEC-EXP-001 FR-2).
+fn export_size(region: Rect, scale: f64) -> Result<[u32; 2], RenderError> {
+    crate::scene::export_output_size(region.width(), region.height(), scale)
+        .filter(|_| region.width() > 0.0 && region.height() > 0.0)
+        .ok_or_else(|| {
+            RenderError::TargetTooLarge(format!(
+                "export of {} × {} at scale {scale} is empty",
+                region.width(),
+                region.height()
+            ))
+        })
 }
 
 /// A whole-pixel rectangle as a scissor `[x, y, width, height]` within `size`.

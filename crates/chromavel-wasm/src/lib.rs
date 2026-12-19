@@ -23,7 +23,7 @@ mod canvas;
 
 // The job worker's hashing, probing and decoding (SPEC-AST-001).
 mod jobs;
-pub use jobs::{decode_job, import_job};
+pub use jobs::{decode_job, encode_job, import_job};
 
 mod projects;
 pub use projects::{

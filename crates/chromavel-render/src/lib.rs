@@ -49,7 +49,9 @@ pub use gpu::{AdapterPreference, BackendPreference, GpuInfo, create_instance};
 pub use overlay::{OverlayItem, OverlayList};
 pub use readback::{Image, PendingReadback};
 pub use renderer::{MemoryStats, RenderStats, RenderTarget, Renderer, RendererConfig};
-pub use scene::{ExportArea, FrameOutcome, RenderMode, RenderRequest, Viewport};
+pub use scene::{
+    ExportArea, FrameOutcome, PixelRect, RenderMode, RenderRequest, Viewport, export_output_size,
+};
 pub use swatch::premultiplied_rgba8;
 pub use text::TextProducer;
 pub use texture::TextureHandle;

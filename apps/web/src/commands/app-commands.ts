@@ -5,12 +5,13 @@
 // (FR-31), the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23), and the
 // clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34).
 
-import type { Command } from "@chromavel/engine-client";
+import type { Command, Label } from "@chromavel/engine-client";
 
 import { canPlace, pickImages } from "../editor/place-images";
+import { labelMessage, t } from "../i18n/messages";
 import type { PanelSide } from "../stores/preferences";
 import type { ThemeChoice } from "../stores/theme";
-import type { TransformKind } from "../stores/ui";
+import type { HistoryActionKind, TransformKind } from "../stores/ui";
 import { alignMenu, arrangeCommands as alignCommands } from "./arrange-commands";
 import { clipboardCommands } from "./clipboard-commands";
 import type { CommandContext } from "./context";
@@ -77,6 +78,58 @@ function zoomCommand(
 function hasSelection(ctx: CommandContext): boolean {
   return (ctx.services.client?.viewModels.selection.getState().state.ids.length ?? 0) > 0;
 }
+
+/** An open document that is not read-only. */
+function writable(ctx: CommandContext): boolean {
+  return (
+    hasDocument(ctx) &&
+    ctx.services.client?.viewModels.documentInfo.getState().state?.readOnly === false
+  );
+}
+
+/**
+ * Undo or redo (SPEC-ENG-002 section 8, SPEC-EDT-008 FR-34, FR-36): titled with the step's
+ * label ("Undo Move layer"), disabled without a step, and announced ("Undid: Move layer").
+ * In a text field the browser's own undo applies; the text being edited sends its own.
+ */
+function historyCommand(direction: "undo" | "redo"): CommandSpec {
+  const undo = direction === "undo";
+  const label = (ctx: CommandContext): Label | undefined => {
+    const state = ctx.services.client?.viewModels.history.getState().state;
+    return undo ? state?.undoLabel : state?.redoLabel;
+  };
+  const announce: HistoryActionKind = undo ? "undid" : "redid";
+  return {
+    id: `edit.${direction}`,
+    titleKey: undo ? "command.edit.undo" : "command.edit.redo",
+    scope: "editor",
+    defaultShortcut: undo ? [{ key: "z", mod: true }] : [{ key: "z", mod: true, shift: true }],
+    suspendInTextFields: true,
+    title: (ctx) => {
+      const step = label(ctx);
+      if (step === undefined) return t(undo ? "command.edit.undo" : "command.edit.redo");
+      const key = undo ? "command.edit.undoStep" : "command.edit.redoStep";
+      return t(key, { label: labelMessage(step) });
+    },
+    isEnabled: (ctx) => {
+      const state = ctx.services.client?.viewModels.history.getState().state;
+      return writable(ctx) && (undo ? state?.canUndo : state?.canRedo) === true;
+    },
+    run: (ctx) => {
+      const step = label(ctx);
+      const name = step === undefined ? undefined : labelMessage(step);
+      ctx.services.client
+        ?.dispatch({ type: undo ? "Undo" : "Redo" })
+        .then(() => {
+          ctx.services.ui.getState().announce(announce, name === undefined ? {} : { name });
+        })
+        .catch(() => undefined);
+    },
+  };
+}
+
+/** Undo and Redo, first in the Edit menu (SPEC-EDT-008 FR-34). */
+export const historyCommands: CommandSpec[] = [historyCommand("undo"), historyCommand("redo")];
 
 /** The Edit menu's selection commands (SPEC-EDT-002 FR-13, section 8). */
 const selectionCommands: CommandSpec[] = [
@@ -328,6 +381,7 @@ const commands: CommandSpec[] = [
 export function registerAppCommands(registry: CommandRegistry) {
   for (const spec of [
     ...commands,
+    ...historyCommands,
     ...clipboardCommands,
     ...selectionCommands,
     ...arrangeCommands,
@@ -345,8 +399,11 @@ export const appMenus: MenuSpec[] = [
   {
     id: "edit",
     titleKey: "menu.edit",
-    // SPEC-EDT-008 FR-34; Undo and Redo come first once T-0146 registers them.
+    // SPEC-EDT-008 FR-34.
     items: [
+      "edit.undo",
+      "edit.redo",
+      "separator",
       "edit.cut",
       "edit.copy",
       "edit.paste",

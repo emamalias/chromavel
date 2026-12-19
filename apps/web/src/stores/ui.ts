@@ -53,13 +53,17 @@ export type UnavailableActionKind = "unavailable";
 /** A copy, cut or paste done (SPEC-EDT-008 FR-22, FR-23, FR-29). */
 export type ClipboardActionKind = "copied" | "cut" | "pasted" | "pastedText";
 
+/** An undo or a redo done (SPEC-ENG-002 section 8); `name` is the step's label. */
+export type HistoryActionKind = "undid" | "redid";
+
 export type ActionKind =
   | TransformKind
   | LayerActionKind
   | FieldActionKind
   | ArrangeActionKind
   | UnavailableActionKind
-  | ClipboardActionKind;
+  | ClipboardActionKind
+  | HistoryActionKind;
 
 /** The last action done, numbered so that a repeat is a change: how many layers it acted
  * on, and the new name of a rename. */

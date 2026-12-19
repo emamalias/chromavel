@@ -55,6 +55,11 @@ export function actionMessage(
       return t("editor.action.pastedText");
     case "renamed":
       return t("editor.action.renamed", { name: name ?? "" });
+    case "undid":
+    case "redid":
+      return name === undefined
+        ? t(`editor.action.${kind}Unnamed`)
+        : t(`editor.action.${kind}`, { name });
     case "invalidValue":
       return t("editor.action.invalidValue", { name: name ?? "" });
     case "unavailable":

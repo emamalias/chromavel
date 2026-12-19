@@ -40,6 +40,11 @@ export interface CommandSpec {
   defaultShortcut?: Shortcut[];
   /** Its shortcuts do nothing while focus is in a text field, where the keys type or edit. */
   suspendInTextFields?: boolean;
+  /**
+   * The title in menus when it depends on state, such as "Undo Move layer" (SPEC-ENG-002
+   * section 8); absent: `titleKey`'s message.
+   */
+  title?: (ctx: CommandContext) => string;
   isEnabled: (ctx: CommandContext) => boolean;
   /**
    * Why the command is disabled, localized (SPEC-EDT-007 FR-25); `null` when it is enabled

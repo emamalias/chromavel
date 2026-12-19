@@ -55,7 +55,7 @@ function CommandItem({ spec, ctx }: { spec: CommandSpec; ctx: CommandContext }) 
         ? {}
         : { shortcut: formatShortcut(shortcut, ctx.services.applePlatform) })}
     >
-      {t(spec.titleKey)}
+      {spec.title?.(ctx) ?? t(spec.titleKey)}
     </MenuItem>
   );
 }

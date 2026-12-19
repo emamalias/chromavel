@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
 import { appMenus, registerAppCommands, zoomMenu } from "../commands/app-commands";
+import { canvasMenu, canvasSelectionMenu } from "../commands/context-menus";
 import { layersContextMenu } from "../commands/layer-commands";
 import { type MenuSpec, shortcutsFor } from "../commands/registry";
 import { formatShortcut } from "../commands/shortcuts";
@@ -143,7 +144,9 @@ function allMenus(): MenuSpec[] {
     result.push(menu);
     for (const item of menu.items) if (typeof item === "object") visit(item.submenu);
   };
-  for (const menu of [...appMenus, zoomMenu, layersContextMenu]) visit(menu);
+  for (const menu of [...appMenus, zoomMenu, layersContextMenu, canvasSelectionMenu, canvasMenu]) {
+    visit(menu);
+  }
   return result;
 }
 

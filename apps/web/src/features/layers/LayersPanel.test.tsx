@@ -380,8 +380,13 @@ test("t7 a secondary click selects the row first and opens the menu from the reg
   // FR-19: the unselected row is selected first, so the menu acts on the selection.
   expect(dispatched).toEqual([{ type: "Select", ids: ["P"], mode: "Replace" }]);
   expect(stores.selection.getState().state.ids).toEqual(["P"]);
-  // FR-20: items in order, with their shortcuts, disabled as their commands are.
+  // FR-20: items in order, with their shortcuts, disabled as their commands are; the
+  // clipboard's first (SPEC-EDT-008 FR-44).
   expect(menuItems()).toEqual([
+    "CutCtrl+X",
+    "CopyCtrl+C",
+    "PasteCtrl+V",
+    "Paste in placeCtrl+Shift+V",
     "RenameF2",
     "DuplicateCtrl+D",
     "DeleteDelete",
@@ -397,7 +402,7 @@ test("t7 a secondary click selects the row first and opens the menu from the reg
   const item = (name: string) => screen.getByRole("menuitem", { name: new RegExp(`^${name}`) });
   expect(item("Ungroup").getAttribute("aria-disabled")).toBe("true");
   expect(item("Group").getAttribute("aria-disabled")).toBeNull();
-  expect(document.activeElement).toBe(item("Rename"));
+  expect(document.activeElement).toBe(item("Cut"));
 
   // Running an item sends its command; the menu closes and focus returns to the row.
   await user.click(item("Duplicate"));
@@ -437,7 +442,9 @@ test("t7 Shift+F10 and the context-menu key open the menu at the focused row", a
 
   await user.keyboard("{ContextMenu}");
   expect(screen.getByRole("menu", { name: "Layer actions" })).toBeTruthy();
-  // Rename moves focus on to the field instead of back to the row.
+  // Rename, reached by its first letter, moves focus on to the field instead of back to
+  // the row.
+  await user.keyboard("r");
   await user.keyboard("{Enter}");
   expect(screen.queryByRole("menu")).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Layer name" }));

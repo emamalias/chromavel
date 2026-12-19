@@ -75,8 +75,9 @@ test("t17 the shortcuts of the map, suspended in text fields", () => {
     "edit.copy": [{ key: "c", mod: true }],
     "edit.paste": [{ key: "v", mod: true, native: true }],
     "edit.pasteInPlace": [{ key: "v", mod: true, shift: true }],
+    "edit.pasteHere": undefined,
   });
-  for (const spec of clipboardCommands) {
+  for (const spec of clipboardCommands.filter((command) => command.defaultShortcut)) {
     expect(spec.scope).toBe("editor");
     expect(spec.suspendInTextFields).toBe(true);
   }
@@ -152,6 +153,7 @@ test("t17 titles, announcements and messages are in the catalog", () => {
     "Copy",
     "Paste",
     "Paste in place",
+    "Paste here",
   ]);
   for (const id of [
     "editor.action.copied",

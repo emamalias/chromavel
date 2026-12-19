@@ -82,6 +82,10 @@ export interface UiState {
    * (SPEC-EDT-008 FR-39, FR-42); `null`: closed. */
   shortcutsOpen: Scope | null;
   setShortcutsOpen: (scope: Scope | null) => void;
+  /** The canvas point, CSS px, where the canvas's context menu was opened, while it is open
+   * (SPEC-EDT-008 FR-47); "Paste here" pastes there. */
+  contextPoint: [number, number] | null;
+  setContextPoint: (point: [number, number] | null) => void;
   action: ActionAnnouncement | null;
   /** Announces an action the engine has done, on `count` layers (default one). */
   announce: (kind: ActionKind, details?: { count?: number; name?: string }) => void;
@@ -104,6 +108,10 @@ export function createUiStore(): StoreApi<UiState> {
     aboutOpen: false,
     setAboutOpen: (aboutOpen) => {
       set({ aboutOpen });
+    },
+    contextPoint: null,
+    setContextPoint: (contextPoint) => {
+      set({ contextPoint });
     },
     shortcutsOpen: null,
     setShortcutsOpen: (shortcutsOpen) => {

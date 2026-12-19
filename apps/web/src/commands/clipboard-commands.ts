@@ -1,8 +1,9 @@
 // The clipboard commands of SPEC-EDT-008 (FR-32, FR-33, the first table of section 3):
-// "Cut", "Copy", "Paste" and "Paste in place". `Mod`+`V` is delivered by the browser as a
+// "Cut", "Copy", "Paste", "Paste in place" and "Paste here". `Mod`+`V` is delivered by the browser as a
 // `paste` event (FR-26), so "Paste"'s shortcut is `native`: shown in menus, left alone by the
 // shortcut handler. While a text is edited, "Cut", "Copy" and "Paste" act on the text and
-// "Paste in place" is disabled (FR-30).
+// "Paste in place" and "Paste here" are disabled (FR-30). "Paste here" pastes at the point
+// where the canvas's context menu was opened, and is offered only there (FR-29, FR-47).
 
 import type { EngineClient } from "@chromavel/engine-client";
 
@@ -92,6 +93,24 @@ export const clipboardCommands: CommandSpec[] = [
       if (client === null) return;
       const { ui, applePlatform } = ctx.services;
       void pasteFromCommand(client, ui, { type: "InPlace" }, applePlatform);
+    },
+  },
+  {
+    id: "edit.pasteHere",
+    titleKey: "command.edit.pasteHere",
+    scope: "editor",
+    isEnabled: (ctx) => {
+      const client = writable(ctx);
+      return (
+        client !== null && !editingText(client) && ctx.services.ui.getState().contextPoint !== null
+      );
+    },
+    run: (ctx) => {
+      const client = writable(ctx);
+      const { ui, applePlatform } = ctx.services;
+      const point = ui.getState().contextPoint;
+      if (client === null || point === null) return;
+      void pasteFromCommand(client, ui, { type: "At", canvas: point }, applePlatform);
     },
   },
 ];

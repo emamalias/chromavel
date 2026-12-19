@@ -225,9 +225,9 @@ flowchart LR
 - **Objective:** users can export the artboard as PNG or JPEG, matching what they see.
 - **Scope:** exporter trait and registry; PNG and JPEG encoders; export dialog (format, scale 0.5× – 4×, JPEG quality, transparent or filled background, resulting pixel size and estimated file size); progress and cancellation; file save; CLI `export` subcommand sharing the code path. Out of scope: other formats, per-layer and multi-artboard export (M7.1).
 - **Features:** IO-01, IO-02, IO-11, IO-12.
-- **Technical considerations:** follow [SPEC-EXP-001](../specifications/export/raster-export.md); render at exact export scale, tiled beyond the maximum texture size; encoding in a job worker; JPEG flattens onto a background color; metadata stripped; sRGB tagging.
+- **Technical considerations:** follow [SPEC-EXP-001](../specifications/export/raster-export.md); render at exact export scale in tiles, so that outputs beyond the maximum texture size work; encoding in a worker; JPEG flattens onto a background color; metadata stripped; sRGB tagging; encoders in `chromavel-imaging` and the exporter registry in `chromavel-engine` ([ADR-026](../architecture/technical-decisions.md#adr-026-raster-encoders-in-chromavel-imaging-the-exporter-registry-in-chromavel-engine)).
 - **Dependencies:** M2.5, M2.6, M2.7.
-- **Deliverables:** export pipeline in `chromavel-io` and `chromavel-engine`; export feature UI; CLI subcommand.
+- **Deliverables:** PNG and JPEG encoders in `chromavel-imaging`; exporter registry and export task in `chromavel-engine`; export feature UI; CLI subcommand.
 - **Testing:** golden tests comparing exports with on-screen rendering at 1× and 2×; transparency test; tiled export seam test; cancellation test; decode exported files with an independent decoder.
 - **Performance:** [NFR-20](../product/non-functional-requirements.md#export), NFR-21.
 - **Acceptance criteria:**

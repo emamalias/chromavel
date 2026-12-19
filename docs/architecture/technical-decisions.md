@@ -40,6 +40,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [023](#adr-023-host-requests-as-a-session-outbox-and-jobs-for-imaging) | Host requests as a session outbox; jobs for imaging; `chromavel-engine` may use `chromavel-imaging`; the `image` crate for decoders | Accepted | — |
 | [024](#adr-024-vello_cpu-as-the-vector-rasterizer) | `vello_cpu` as the vector rasterizer, curves flattened by the adapter; WebAssembly SIMD and `opt-level = 3` for the rasterizer | Accepted | M2.6 spike (T-0048) |
 | [025](#adr-025-text-input-through-a-hidden-textarea-proxy) | Text input and IME composition through a hidden `textarea` proxy at the caret | Accepted | M3.6 (T-0209) |
+| [026](#adr-026-raster-encoders-in-chromavel-imaging-the-exporter-registry-in-chromavel-engine) | Raster encoders (PNG, JPEG through `jpeg-encoder`) in `chromavel-imaging`; the `Exporter` trait and registry in `chromavel-engine`; `chromavel-io` not involved | Accepted | — |
 
 ## Record format
 
@@ -538,3 +539,20 @@ Native vello_cpu figures are with the adapter's flattening; without it vello_cpu
 **Alternatives:** a `contenteditable` proxy: richer native selection, but browsers mutate its DOM in ways that differ between engines and are hard to cancel, and it offers nothing a plain-text proxy needs. EditContext alone: designed for exactly this, but at decision time not available in Firefox or Safari, so a fallback is needed anyway. Drawing the editing element itself (a visible `textarea` over the canvas): two renderings of the same text that never match the engine's layout.
 
 **Consequences:** text input, composition and the clipboard work through events every target browser supports; the input method draws its candidate window at the caret; screen readers read a labeled text box. The mirror costs one copy of the node's content per change in the main thread. Composition text is applied to the document as an uncommitted preview, so it is laid out and drawn in place. The decision is confirmed when SPEC-TYP-002 T-14 passes in Chromium, Firefox and WebKit (T-0209); the manual matrix with real input methods is T-0210.
+
+## ADR-026: Raster encoders in chromavel-imaging; the exporter registry in chromavel-engine
+
+**Status:** Accepted · **Date:** 2026-12-20 · **Decided by:** maintainer's standing instruction, 2026-12-16 ([SPEC-EXP-001](../specifications/export/raster-export.md))
+
+**Context:** M3.12 adds the first exporters, PNG and JPEG. The planned layout gave "importers, exporters" to `chromavel-io` ([system-overview.md](system-overview.md#repository-layout)), which was written before the crates existed. Since then `chromavel-io` has become the project container and the clipboard envelope: it depends on `chromavel-core` and on no codec. `chromavel-imaging` holds the decoders, the `image` crate and the PNG encoder of the clipboard's picture. Registries are created with the session in `chromavel-engine`, and an exporter's options schema is a `ParamSchema`, a protocol type of that crate, which `chromavel-io` may not depend on ([crate dependency rules](system-overview.md#crate-dependency-rules)). Encoding must run as a job outside the engine's thread, by the function that already runs jobs, `chromavel_engine::jobs::run` (ADR-023).
+
+**Decision:**
+
+- **Raster encoders live in `chromavel-imaging`:** PNG on the `png` crate, used directly for the `sRGB` chunk and the compression levels, and JPEG on `jpeg-encoder`, because the `image` crate's JPEG encoder always subsamples chroma 4:2:2. Both crates are MIT OR Apache-2.0 and pure Rust. They are functions from premultiplied pixels and options to bytes, with no knowledge of documents.
+- **The `Exporter` trait, the exporter registry and the built-in exporters live in `chromavel-engine`.** An exporter pairs an options schema with an encoder; the session's export task and the `EncodeImage` job find it through the registry.
+- **`chromavel-io` is not involved in raster export.** It stays the home of the `.chromavel` container and the clipboard envelope. Where the writers of document formats (SVG, PDF) live is decided with their specifications (M7.3, M7.4); they will register as exporters in the same registry.
+- **`chromavel-core` gains nothing:** no I/O and no codec.
+
+**Alternatives:** the exporters in `chromavel-io` as planned (it would need the codecs, or a dependency on `chromavel-imaging`, and could not name `ParamSchema` without a dependency on the engine, which the rules forbid; the trait would have to move down with a schema type of its own). A new `chromavel-export` crate (a boundary with nothing on the other side yet: two small exporters and a trait). The browser's encoders, `canvas.toBlob` and `convertToBlob` (a second implementation whose bytes and quality scale differ from the native build's, against ADR-001 and NFR-23).
+
+**Consequences:** the direction of dependencies does not change (`chromavel-engine` already depends on `chromavel-imaging`, ADR-023), and `just deps-check` needs no new rule. `jpeg-encoder` is a new dependency and adds to the WebAssembly binary, which every worker loads. The crate tables and the repository layout are corrected with this record. A plugin exporter (Phase 12) registers with the engine as built-in ones do.

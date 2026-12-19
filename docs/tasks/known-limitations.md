@@ -57,6 +57,9 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-43 | No context menu while a text is edited | v0.1 | Not scheduled |
 | KL-44 | Project files larger than 1 GiB cannot be saved or opened in the browser | v0.1 | Not scheduled |
 | KL-45 | Designs cannot be created where the browser offers no storage, such as some private windows | v0.1 | Undecided |
+| KL-46 | An exported image is limited to 64 megapixels, as well as 16,384 px per side | v0.1 | With the export framework (M7.1) at the earliest |
+| KL-47 | An export interrupted by a reset of the graphics device fails and must be started again | v0.1 | Not scheduled |
+| KL-48 | The file size shown before an export is a rough estimate | v0.1 | M7.1 |
 
 ## Details
 
@@ -95,7 +98,7 @@ Private windows were not measured in any browser; see [KL-45](#kl-45--no-designs
 
 ### KL-04 — Image size limit
 
-**What you experience.** Images larger than 8,192 px on the longest side are downscaled when imported, with a notice. Export is limited to 16,384 px per side.
+**What you experience.** Images larger than 8,192 px on the longest side are downscaled when imported, with a notice. Export is limited to 16,384 px per side and to 64 megapixels in all ([KL-46](#kl-46--exports-are-limited-to-64-megapixels)).
 
 **Why.** GPU texture limits on common devices and browser memory limits ([NFR-32](../product/non-functional-requirements.md#memory-and-limits)).
 
@@ -452,6 +455,36 @@ Where the browser has no Web Locks, the second tab opens the project, and the fi
 **What to do.** Use a regular window, or allow storage for the site.
 
 **Planned.** Undecided; a design kept in memory for the session, with a standing warning, is the likely answer if private windows matter.
+
+### KL-46 — Exports are limited to 64 megapixels
+
+**What you experience.** An exported PNG or JPEG can be at most 16,384 px on a side and at most 64 megapixels in all (for example 8,192 × 8,192 px). A large design therefore cannot be exported at every scale: a 5,400 × 7,200 px poster exports at up to 1.31×, not at 2×. The export dialog says so before anything starts and names the largest scale that works. The command-line tool has the same limit.
+
+**Why.** The exported picture is put together in memory before it is encoded, and it is held twice for a moment ([SPEC-EXP-001](../specifications/export/raster-export.md) FR-15, TR-5). The engine's memory in a browser tab cannot hold two pictures of 16,384 × 16,384 px.
+
+**What to do.** Export at a smaller scale, or split a very large design into several.
+
+**Planned.** Passing the picture to the encoder piece by piece ([TD-49](technical-debt.md)) lifts the 64-megapixel limit; considered with the export framework (M7.1). The limit per side is [KL-04](#kl-04--image-size-limit).
+
+### KL-47 — An export interrupted by a graphics reset is not resumed
+
+**What you experience.** If the browser resets the graphics device while an export is running (a driver update, the computer waking from sleep, another application exhausting graphics memory), the export stops with the message "The graphics device was reset during the export. Export again." No file is written. The canvas recovers by itself, as always.
+
+**Why.** An export draws its picture in pieces on the graphics device; after a reset the pieces already drawn are still valid but the device's state is not, and starting over is simpler and safer than continuing ([SPEC-EXP-001](../specifications/export/raster-export.md) FR-24). Resets are rare.
+
+**What to do.** Export again once the canvas shows the design.
+
+**Planned.** Not scheduled.
+
+### KL-48 — The estimated file size of an export is rough
+
+**What you experience.** The export dialog shows the image's exact size in pixels and "about" a file size. The file size is a guess from the pixel count, the format and its settings; it does not look at the design. A design of flat colors gives a much smaller PNG than estimated, and a full-page photo a larger one.
+
+**Why.** Knowing the size means encoding the image, which is the export itself ([SPEC-EXP-001](../specifications/export/raster-export.md) FR-18).
+
+**What to do.** Export and look at the file; JPEG with a lower quality, or PNG with "Smallest file", gives smaller files.
+
+**Planned.** An estimate from the design's content with the export framework (M7.1).
 
 ## Limitations for self-hosters and integrators
 

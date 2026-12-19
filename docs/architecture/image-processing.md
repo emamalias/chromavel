@@ -95,7 +95,7 @@ Operations that do not fit fragment shaders run in `chromavel-imaging`, usually 
 
 ## Codecs
 
-Codecs are importers and exporters registered in the engine ([rust-engine-architecture.md](rust-engine-architecture.md#registries)).
+Codecs are importers and exporters registered in the engine ([rust-engine-architecture.md](rust-engine-architecture.md#registries)); the decoders and encoders themselves are in `chromavel-imaging` ([ADR-026](technical-decisions.md#adr-026-raster-encoders-in-chromavel-imaging-the-exporter-registry-in-chromavel-engine)).
 
 | Format | Decode | Encode | Notes |
 | --- | --- | --- | --- |

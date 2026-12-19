@@ -174,9 +174,9 @@ Content production that exceeds the per-frame budget is spread over later frames
 ## Export rendering
 
 - The same composite plan is executed at the requested scale into an offscreen target.
-- Targets larger than the device's maximum texture size are rendered in tiles and stitched during read-back.
+- The output is rendered in tiles of at most 2,048 px, each read back and stitched into one buffer, so that outputs larger than the device's maximum texture size work on every device.
 - Content is rasterized at the exact export scale, not at a bucket.
-- Export runs in the engine worker in slices so the editor stays responsive, or natively through the CLI and server jobs.
+- Export runs in the engine worker one tile at a time, from a snapshot of the document, so the editor stays responsive; encoding runs in a worker of its own. Natively the same task runs through the CLI and server jobs.
 
 Specification: [SPEC-EXP-001](../specifications/export/raster-export.md).
 

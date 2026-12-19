@@ -12,6 +12,7 @@ test("the gallery shows the components and switches the theme", async ({ page })
     "Dialogs and popover",
     "Tabs",
     "Fields",
+    "Property fields",
     "Toast",
   ]) {
     await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();

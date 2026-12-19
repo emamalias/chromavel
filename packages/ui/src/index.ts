@@ -9,6 +9,8 @@ export {
   IconButton,
   type IconButtonProps,
 } from "./components/Button";
+export { formatHex, parseHex, type Rgba, sameColor } from "./components/color";
+export { ColorField, type ColorFieldLabels, type ColorFieldProps } from "./components/ColorField";
 export {
   ContextMenu,
   type ContextMenuAnchor,
@@ -25,6 +27,7 @@ export {
   Modal,
   type ModalProps,
 } from "./components/Dialog";
+export { clamp, evaluateExpression, roundTo } from "./components/expression";
 export {
   Menu,
   MenuItem,
@@ -36,11 +39,18 @@ export {
   MenuTrigger,
   SubmenuTrigger,
 } from "./components/Menu";
-export { NumberField, type NumberFieldProps } from "./components/NumberField";
+export {
+  INVALID_MESSAGE_MS,
+  NumberField,
+  type NumberFieldProps,
+  SCRUB_THRESHOLD_PX,
+  STEP_BURST_MS,
+} from "./components/NumberField";
 export { Popover, type PopoverProps } from "./components/Popover";
 export { focusRegion, Region, type RegionProps, type RegionRole } from "./components/Region";
 export { Select, SelectItem, type SelectItemProps, type SelectProps } from "./components/Select";
 export { Slider, type SliderProps } from "./components/Slider";
+export { Switch, type SwitchProps } from "./components/Switch";
 export {
   Tab,
   TabList,

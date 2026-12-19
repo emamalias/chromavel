@@ -282,7 +282,7 @@ All additions are additive: the protocol version does not change (SPEC-ENG-003 s
 | `NumberField` | `@chromavel/ui` component | Extended: expressions, clamping, the stepping modifiers, scrubbing by its label, the mixed state, the invalid message; callbacks for commit, and for the start, change and end of a continuous edit |
 | `evaluateExpression(text, locale)` | `@chromavel/ui` function | FR-20: the number, or `null` |
 | `ColorField` | `@chromavel/ui` component | FR-23 – FR-26: swatch, hex field and picker popover; the same callbacks; recent colors passed in |
-| `Switch` | `@chromavel/ui` component | A toggle with an indeterminate state, on React Aria Components' `Switch` |
+| `Switch` | `@chromavel/ui` component | A toggle with an indeterminate state, on React Aria Components' `CheckboxField`, drawn as a switch: ARIA's `switch` role has no mixed state, so it is a checkbox to assistive technology |
 | `ResizeHandle` | `apps/web/src/editor` component | FR-36 – FR-38 |
 | `view.resetPanels` "Reset panel sizes" | Registry command, View menu | Both panels back to their default widths |
 
@@ -306,7 +306,7 @@ The visual system is [apps/web/DESIGN.md](../../../apps/web/DESIGN.md); this sec
 - **Place.** The right panel of SPEC-EDT-010 (FR-9, FR-11), under its heading "Properties", toggled by the header's button and "Properties panel" in the View menu. The sections fill the panel below the heading and scroll vertically.
 - **Sections.** Each is a group named by its heading (level 3), with its controls in a grid of two columns; a control marked wide takes a row. The sections follow one another with a divider. A set's switch sits at the end of its heading and is named "Fill" or "Stroke" like the section; with the switch off, the section's other controls are disabled (they have no value, FR-2).
 - **Labels.** Every control has a visible label from the catalog, short where the place is narrow ("X", "Y", "W", "H"), and an accessible name that begins with it and says more ("X position", "Width"). Units are shown in the field ("°", "%"); lengths show no unit.
-- **Number fields.** A text field with its label before it; the label is the scrub handle, shown by its cursor alone, and is not a tab stop (stepping is the keyboard's scrub). The field is a spin button to assistive technology with its value, minimum and maximum. The React Aria stepper buttons are not shown in the panel. Focus selects the field's text.
+- **Number fields.** A text field with its label before it; the label is the scrub handle, shown by its cursor alone, and is not a tab stop (stepping is the keyboard's scrub). The field is a spin button to assistive technology with its value, minimum and maximum. The field's stepper buttons are not shown in the panel. Focus selects the field's text.
 - **Sliders.** Opacity has a slider and a number field for the same parameter; both show the engine's value.
 - **Color fields.** A swatch button named "Fill color, #D9D9D9" (the parameter's name and the hex code, or "mixed"), the hex field, and the popover of FR-24, a dialog named for the parameter. In the popover: the area (named "Saturation and brightness", operable with the arrow keys in two dimensions), the hue and opacity sliders, the hex field, and a list named "Recent colors", absent while there are none.
 - **Selects.** The base `Select`; the font family list shows the family names in the interface font; a family that is not in the choices (a missing font) is shown as the current value with the note below it.
@@ -434,8 +434,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0211; T-
 - [x] 1. `protocol/params.rs` with the wire types, `SetParam` and `GetParamSchemas` in the protocol, the five `SelectionState` members, the generated types and the client store's initial state; `session::params` with `ParamSet`, `ParamRegistry` and the selection's values in the view-model builder (T-1, and T-2 and T-3 with a test set).
 - [x] 2. The built-in sets, one at a time with their tests: `layout`, `appearance`, `rectangle`, `polygon`, `star`, `text` with its choices and note, `fill`, `stroke` (T-2 – T-5).
 - [x] 3. The `SetParam` resolver, its preview inside a client interaction, the error codes with catalog messages, the shared script's steps, the property and performance tests (T-5 – T-8); SPEC-ENG-003 and the architecture documents updated for what was built.
-- [ ] 4. `evaluateExpression` and the extended `NumberField` in `packages/ui`, shown in `/dev/components` (T-10, T-11).
-- [ ] 5. `ColorField` with its picker, and `Switch`, in `packages/ui`, shown in `/dev/components` (T-12).
+- [x] 4. `evaluateExpression` and the extended `NumberField` in `packages/ui`, shown in `/dev/components` (T-10, T-11).
+- [x] 5. `ColorField` with its picker, and `Switch`, in `packages/ui`, shown in `/dev/components` (T-12).
 - [ ] 6. `features/properties`: the schemas fetched once, sections and controls generated from them, the throttled values, the empty and read-only states (T-13, T-14, T-16).
 - [ ] 7. The edit hook: drafts, interactions, commits, rejected and invalid edits, the announcement (T-15); editing end to end (T-18 – T-20).
 - [ ] 8. The preferences store with the recent colors, wired to the color fields (T-17, its preferences part).
@@ -469,5 +469,6 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0211; T-
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Steps 4 – 5 done (T-0218): `evaluateExpression`, the hex codes, `NumberField` as a spin button of its own (React Aria's number field refuses expressions; SPEC-EDT-010 FR-32 amended), `ColorField` with React Aria's color area and sliders, and `Switch` on `CheckboxField` (section 7 amended: a switch has no mixed state in ARIA), under the maintainer's standing instruction of 2026-12-16; shown in `/dev/components`; T-10 – T-12 pass. The area is one two-dimensional slider, as React Aria builds it |
 | 2026-12-19 | Steps 1 – 3 done (T-0217): the wire types, `SelectionState`'s new members, `session::params` with the eight built-in sets, `SetParam` with previews resolved against the state at begin (through the interaction's rebase), `GetParamSchemas`, the `param.*` codes with catalog messages, the shared script's steps; T-1 – T-8 pass (T-8: 0.23 ms for 1,000 shapes in release) |
 | 2026-12-19 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0211): sections generated from parameter-set schemas registered in the engine; `SelectionState.schemas`, `common`, `mixed`, `choices` and `notes`; `SetParam` with previews inside client interactions and `GetParamSchemas`, all additive; eight built-in sets; number fields with expressions, stepping and scrubbing, the color field with its picker and recent colors; updates throttled to 100 ms during gestures; last-used styles per creation tool (T-0205); panel resizing and the remembered layout in a `localStorage` preferences store (T-0105); SPEC-ENG-003 open question 2 resolved; KL-33 – KL-36 recorded; open questions 1 – 16 resolved; checklist mapped to T-0217 – T-0220, T-0105 and T-0205 |

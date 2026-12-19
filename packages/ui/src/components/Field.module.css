@@ -223,4 +223,223 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+
+  /* Number field: the label scrubs (SPEC-EDT-006 FR-19); mixed shows its placeholder. */
+  .scrub {
+    cursor: ew-resize;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .field[data-mixed] .input::placeholder {
+    font-style: italic;
+    color: var(--color-text-muted);
+  }
+
+  /* Color field (SPEC-EDT-006 FR-23 – FR-26). */
+  .checkerboard {
+    background-color: #fff;
+    background-image:
+      linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%),
+      linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%);
+    background-position:
+      0 0,
+      4px 4px;
+    background-size: 8px 8px;
+  }
+
+  .swatchButton {
+    display: grid;
+    place-items: center;
+    inline-size: var(--target-size-min);
+    min-block-size: var(--target-size-min);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-s);
+    background: transparent;
+    outline: none;
+  }
+
+  .swatchButton[data-focus-visible] {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .swatchButton[data-disabled] .swatch {
+    opacity: 0.4;
+  }
+
+  .swatch {
+    --swatch-color: transparent;
+
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-s);
+    background:
+      linear-gradient(var(--swatch-color), var(--swatch-color)),
+      repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  }
+
+  /* Mixed: two halves divided by a diagonal, not color alone. */
+  .swatchMixed {
+    background: linear-gradient(
+      135deg,
+      var(--color-surface) 45%,
+      var(--color-text) 45% 55%,
+      var(--color-surface-sunken) 55%
+    );
+  }
+
+  .hexInput {
+    font-family: var(--font-family-mono);
+    text-transform: uppercase;
+  }
+
+  .hexInput::placeholder {
+    text-transform: none;
+  }
+
+  .picker {
+    display: grid;
+    gap: var(--space-3);
+    inline-size: 15rem;
+    padding: var(--space-4);
+    outline: none;
+  }
+
+  .pickerControls {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .colorArea {
+    inline-size: 100%;
+    block-size: 9rem;
+    border-radius: var(--radius-m);
+  }
+
+  .colorSlider {
+    display: grid;
+  }
+
+  .colorTrack {
+    block-size: var(--target-size-min);
+    border-radius: var(--radius-m);
+  }
+
+  .colorThumb {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: 2px solid #fff;
+    border-radius: var(--radius-full);
+    box-shadow:
+      0 0 0 1px #000,
+      inset 0 0 0 1px #000;
+  }
+
+  .colorTrack .colorThumb {
+    inset-block-start: 50%;
+  }
+
+  .colorThumb[data-focus-visible] {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .recentColors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Switch (SPEC-EDT-006 FR-16). */
+  .switchField {
+    display: inline-flex;
+  }
+
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--target-size-min);
+    outline: none;
+  }
+
+  .switchTrack {
+    display: inline-flex;
+    align-items: center;
+    inline-size: 2rem;
+    block-size: 1.125rem;
+    padding: 2px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+  }
+
+  .switchThumb {
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
+    transition: transform var(--motion-duration-short) var(--motion-easing);
+  }
+
+  .switch[data-selected] .switchTrack {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+
+  .switch[data-selected] .switchThumb {
+    background: var(--color-text-on-accent);
+    transform: translateX(0.875rem);
+  }
+
+  .switch[data-selected] .switchThumb:dir(rtl) {
+    transform: translateX(-0.875rem);
+  }
+
+  /* Indeterminate: the thumb in the middle, drawn as a bar. */
+  .switch[data-indeterminate] .switchThumb {
+    inline-size: 0.875rem;
+    block-size: 0.25rem;
+    transform: translateX(0.4375rem);
+  }
+
+  .switch[data-indeterminate] .switchThumb:dir(rtl) {
+    transform: translateX(-0.4375rem);
+  }
+
+  .switch[data-focus-visible] .switchTrack {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .switch[data-disabled] {
+    color: var(--color-text-disabled);
+  }
+
+  .switch[data-disabled] .switchTrack {
+    border-color: var(--color-border);
+    opacity: 0.5;
+  }
+
+  @media (forced-colors: active) {
+    .switch[data-selected] .switchTrack {
+      background: Highlight;
+    }
+
+    .switch[data-selected] .switchThumb {
+      background: HighlightText;
+    }
+
+    .switchThumb {
+      background: CanvasText;
+    }
+  }
 }

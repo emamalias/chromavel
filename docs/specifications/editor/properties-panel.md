@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.8](../../roadmap/phase-03-editor.md#m38--properties-panel) |
 | **Features** | LY-08, LY-09, VG-07, TY-05 |
 | **Priority** | P0 |
@@ -407,16 +407,16 @@ Component tests run with a mock engine client, as SPEC-EDT-005's do: its view-mo
 
 ## 11. Acceptance criteria
 
-- [ ] Editing any field updates the canvas live and commits one undo step: a scrub, a slider or picker drag and a run of key steps preview on the canvas while they last and are one step; a typed value applies when it is committed and is one step (T-6, T-15, T-18, T-19).
-- [ ] Mixed values are shown as mixed and can be overwritten for all selected nodes (T-3, T-14, T-20).
-- [ ] Invalid input reverts to the previous value with an accessible message (T-11, T-12, T-15, T-18, T-24).
-- [ ] The panel contains no property logic that is not derived from engine view models and schemas: a set registered in a test appears as a section without panel code, and no set or parameter ID occurs in the panel's sources (T-13; TR-6 checked by a search of `features/properties` and `packages/ui`).
-- [ ] Position is shown and set relative to the containing artboard, and the layout fields agree with the transform readout (T-4, T-18).
-- [ ] Text controls offer only registered and bundled families and the weights the family has, and a missing font is indicated with the family that is drawn (T-3, T-21).
-- [ ] During a canvas drag the panel follows at a throttled rate and the frame rate holds; a selection change reaches the panel within 50 ms (T-16, T-22).
-- [ ] Every control and both resize handles are operable from the keyboard, and the automated accessibility checks pass (T-23, T-24).
-- [ ] Panel widths, open panels and recent colors are remembered across a reload without a layout shift (T-17, T-25).
-- [ ] The next node of a creation tool takes the style last set for that tool in the panel (T-9, T-25).
+- [x] Editing any field updates the canvas live and commits one undo step: a scrub, a slider or picker drag and a run of key steps preview on the canvas while they last and are one step; a typed value applies when it is committed and is one step (T-6, T-15, T-18, T-19).
+- [x] Mixed values are shown as mixed and can be overwritten for all selected nodes (T-3, T-14, T-20).
+- [x] Invalid input reverts to the previous value with an accessible message (T-11, T-12, T-15, T-18, T-24).
+- [x] The panel contains no property logic that is not derived from engine view models and schemas: a set registered in a test appears as a section without panel code, and no set or parameter ID occurs in the panel's sources (T-13; TR-6 checked by a search of `features/properties` and `packages/ui`).
+- [x] Position is shown and set relative to the containing artboard, and the layout fields agree with the transform readout (T-4, T-18).
+- [x] Text controls offer only registered and bundled families and the weights the family has, and a missing font is indicated with the family that is drawn (T-3, T-21).
+- [x] During a canvas drag the panel follows at a throttled rate and the frame rate holds; a selection change reaches the panel within 50 ms (T-16, T-22).
+- [x] Every control and both resize handles are operable from the keyboard, and the automated accessibility checks pass (T-23, T-24).
+- [x] Panel widths, open panels and recent colors are remembered across a reload without a layout shift (T-17, T-25).
+- [x] The next node of a creation tool takes the style last set for that tool in the panel (T-9, T-25).
 
 ## 12. Dependencies
 
@@ -441,8 +441,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0211; T-
 - [x] 8. The preferences store with the recent colors, wired to the color fields (T-17, its preferences part).
 - [x] 9. Panel resizing: `ResizeHandle`, the widths and open panels in the preferences store, "Reset panel sizes" (T-17, its handle part; T-25, its layout part). [T-0105](../../tasks/backlog.md).
 - [x] 10. Last-used styles in `session::creation` and the creation tools (T-9; T-25, its style part); SPEC-EDT-004 FR-16 and FR-19 verified as amended. [T-0205](../../tasks/backlog.md).
-- [ ] 11. Text end to end, the performance, keyboard and accessibility tests (T-21 – T-24).
-- [ ] 12. Verify the acceptance criteria; update statuses, the feature inventory, the limitations, `CLAUDE.md` and the command table (`just test-e2e` gains `properties.spec.ts`).
+- [x] 11. Text end to end, the performance, keyboard and accessibility tests (T-21 – T-24).
+- [x] 12. Verify the acceptance criteria; update statuses, the feature inventory, the limitations, `CLAUDE.md` and the command table (`just test-e2e` gains `properties.spec.ts`).
 
 ## Open questions
 
@@ -469,6 +469,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0211; T-
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Steps 11 – 12 done (T-0220); status Implemented. T-21 in `properties-text.spec.ts` (italic is checked in Inter, as JetBrains Mono has no italic face and is drawn upright); T-22 in `properties-performance.spec.ts`, Chromium, on 100 shapes: during a drag the panel changed in 9.7 – 9.9 frames a second, the mean frame time was 16.6 – 16.7 ms and no long task was recorded; a canvas click reached the panel in 41 – 45 ms at the 95th percentile (TR-1, TR-2 held on a developer machine); the panel's renders are observed as the frames in which its DOM changed. T-23 and T-24 in `properties-a11y.spec.ts`, axe in Chromium (Firefox's content process crashes under axe, TD-28); the pseudo-locale check of the filled panel and the open picker in `pseudo-locale.spec.ts`, where React Aria's own "Color picker" suffix of the color area's name is accepted as its other strings are (SPEC-EDT-010 open question 6). T-4's comparison with the readout during a gesture, missed by step 2, added as a select-tool test. Every acceptance criterion verified against these tests |
 | 2026-12-19 | Step 10 done (T-0205): `session::creation::Styles` holds one shape per geometry kind (fill, stroke, geometry) and the text tool's style and alignment; the creation tools build new nodes from it, else from the defaults. It is filled after a `SetParam` that records ops (directly, or by committing a client interaction that previewed one), from the targets of the parameter's set when the set is a style set (`ParamSet::style`, true for the six style sets), frontmost first per tool. SPEC-EDT-004 FR-16 and FR-19 hold as amended. T-9 passes as five session tests through pointer and key input; T-25's style part passes in Chromium and Firefox (`properties.spec.ts`) |
 | 2026-12-19 | Step 9 done (T-0105): `ResizeHandle` on both docked panels, the open panels and widths moved from the `ui` store into the preferences store and applied before the first paint, the widths fitted in `editor/panel-layout.ts` (a stored width that does not fit shrinks the Properties panel first, then the Layers panel, never below their limits), and "Reset panel sizes" in the View menu, in its own group after the panel toggles because a group of checkable items holds only those. Each handle is the last element of its panel's region, an 8 px target along the panel's inner edge toward the canvas, so that every element stays in a landmark (axe's `region` rule) and the handle follows its panel in the tab order; the bar is drawn inside that edge. The handle part of T-17 passes in Vitest; T-25's layout part, T-17 in the browser and T-25's recent colors pass in Chromium and Firefox (`panels.spec.ts`, `properties.spec.ts`) |
 | 2026-12-19 | Steps 6 – 8 done (T-0219): `features/properties` with sections and controls generated from the schemas (fetched once per client), the values throttled to 100 ms while structure changes show at once, the empty and read-only states, the edit protocol in `edit.ts` (typed values, interactions for bursts, scrubs and picker drags, rejected edits as toasts, `session.no_interaction` ending an edit silently, invalid input announced), and the preferences store with the recent colors (`chromavel.preferences`; the panel widths join it with T-0105); T-13 – T-16, the preferences part of T-17, and T-18 – T-20 in Chromium and Firefox pass |

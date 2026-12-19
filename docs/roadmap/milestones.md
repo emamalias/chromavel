@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 22 |
+| v0.1 (MVP) | 29 | 23 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M3.8 (properties panel), in progress: SPEC-EDT-006 is approved (T-0211) and its checklist is in the backlog as T-0217 – T-0220 (T-0217, the engine side, T-0218, the number and color fields and the switch, and T-0219, the panel itself, done), with panel resizing and the remembered layout (T-0105) and the last-used style per creation tool (T-0205), both done; T-0220, the remaining tests and the acceptance criteria, is next. M3.7 (layers panel) is done: the virtualized tree with selection both ways, the row buttons, renaming, the eleven layer commands with shortcuts, the Edit and Arrange menus, the context menu, and drag and drop by pointer and keyboard; on 5,000 rows scrolling holds 60 fps, while the click and patch times are reported, not held (TD-47).
+**Current milestone:** M3.9 (alignment and distribution), not started: its specification, SPEC-EDT-007, is to be written. M3.8 (properties panel) is done: sections generated from parameter-set schemas registered in the engine, edited through `SetParam` with live previews and one undo step per edit, number fields with calculations, stepping and scrubbing, the color field with its picker and recent colors, mixed values, the text controls, resizable panels with a remembered layout, and the last-used style of each creation tool.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -66,7 +66,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | M3.5 | Creation tools: shapes, images, text placement | v0.1 | M | M3.2, M2.5, M2.6, M2.7 | [SPEC-EDT-004](../specifications/editor/creation-tools.md), [SPEC-VEC-001](../specifications/vector/basic-shapes.md) | Done |
 | M3.6 | In-canvas text editing | v0.1 | L | M3.5 | [SPEC-TYP-002](../specifications/typography/text-editing.md) | Done |
 | M3.7 | Layers panel | v0.1 | M | M3.3 | [SPEC-EDT-005](../specifications/editor/layers-panel.md) | Done |
-| M3.8 | Properties panel | v0.1 | M | M3.3 | [SPEC-EDT-006](../specifications/editor/properties-panel.md) | In progress |
+| M3.8 | Properties panel | v0.1 | M | M3.3 | [SPEC-EDT-006](../specifications/editor/properties-panel.md) | Done |
 | M3.9 | Alignment and distribution | v0.1 | S | M3.4 | SPEC-EDT-007 (planned) | Not started |
 | M3.10 | Clipboard, shortcuts and context menus | v0.1 | M | M3.3, M2.8 | SPEC-EDT-008 (planned) | Not started |
 | M3.11 | Project lifecycle and local storage | v0.1 | L | M1.5, M2.8 | SPEC-EDT-009 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-19 | M3.8 | Done (T-0211, T-0217 – T-0220, T-0105, T-0205): every acceptance criterion of SPEC-EDT-006 verified; the panel follows a drag at under 10 updates a second with 60 fps held, and a canvas click reaches it in 41 – 45 ms at the 95th percentile on a developer machine; axe runs in Chromium only (TD-28); CI is still paused at the maintainer's request, to be restored by T-0215; the next milestone is M3.9. |
 | 2026-12-19 | M3.8 | Spec ready: SPEC-EDT-006 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0211): the panel's sections generated from parameter-set schemas registered in the engine (layout, appearance, rectangle, polygon, star, text, fill, stroke); the selection's common and mixed values in the `Selection` view model, computed eagerly (SPEC-ENG-003 open question 2 resolved); edits through the new `SetParam` command, previewed inside client interactions, all protocol additions additive; number fields with arithmetic, stepping and scrubbing, a color field with a picker and recent colors; panel updates throttled during gestures; panel resizing and the remembered layout in a `localStorage` preferences store (T-0105) and last-used styles per creation tool (T-0205) specified there; KL-33 – KL-36 recorded; T-0077 split into T-0217 – T-0220. |
 | 2026-12-19 | M3.7 | Done (T-0063, T-0212 – T-0214): every acceptance criterion of SPEC-EDT-005 verified; drag and drop by pointer and keyboard (the keyboard drag from the row's drag button); the drop-time expansion waits past React Aria's drop window (TD-46); TR-1's click time and TR-3's patch time with 5,000 nodes are reported, not held, as the engine's round trip alone is about 22 ms (TD-47, T-0216); CI is paused at the maintainer's request, to be restored by T-0215; the next milestone is M3.8. |
 | 2026-12-19 | M3.7 | Spec ready: SPEC-EDT-005 written, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0063): the tree bound to `LayerTree` and `Selection` on React Aria Components' `Tree`, virtualized; selection both ways with reveal; row buttons, renaming, a context menu, and drag and drop with a keyboard mode; eleven registry commands on existing engine commands, so no engine or protocol change; the expanded rows are not saved (KL-32); panel resizing moved to M3.8 (T-0105); SPEC-EDT-006 split off as T-0211; checklist mapped to T-0212 – T-0214. |

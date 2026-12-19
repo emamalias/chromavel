@@ -837,6 +837,56 @@ fn the_readout_follows_moving_resizing_and_rotating() {
     f.up([120.0, 230.0], Modifiers::default());
 }
 
+// SPEC-EDT-006 T-4: during a gesture the panel's size and rotation are the readout's.
+
+/// The selection's common value of the layout parameter `name`.
+fn layout(f: &Fixture, name: &str) -> f64 {
+    use crate::protocol::{ParamValue, Query, QueryResult, ViewModelKind, ViewModelPatch};
+    let state = match f
+        .session
+        .query(&Query::GetViewModel {
+            model: ViewModelKind::Selection,
+        })
+        .unwrap()
+    {
+        QueryResult::ViewModel {
+            patch: ViewModelPatch::Selection { state, .. },
+        } => state,
+        other => panic!("unexpected {other:?}"),
+    };
+    match state.common.get(&format!("chromavel.props.layout.{name}")) {
+        Some(ParamValue::Number(number)) => *number,
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+#[test]
+fn t4_the_panel_s_size_and_rotation_equal_the_readout_during_a_gesture() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.select(&[a]);
+    // Resizing from the bottom right handle of the box at (100, 100).
+    f.drag([200.0, 200.0], [250.0, 220.0], Modifiers::default(), false);
+    let size = f.session.tool_state().readout.unwrap();
+    assert_eq!(size.kind, ReadoutKind::Size);
+    assert_near(layout(&f, "width"), (size.value[0] * 100.0).round() / 100.0);
+    assert_near(
+        layout(&f, "height"),
+        (size.value[1] * 100.0).round() / 100.0,
+    );
+    f.up([250.0, 220.0], Modifiers::default());
+    // A quarter turn from the bottom right rotation zone, about the box's center.
+    f.drag([260.0, 230.0], [140.0, 230.0], Modifiers::default(), false);
+    let angle = f.session.tool_state().readout.unwrap();
+    assert_eq!(angle.kind, ReadoutKind::Angle);
+    // The panel shows the parameter's precision, two decimals.
+    assert_near(
+        layout(&f, "rotation"),
+        (angle.value[0] * 100.0).round() / 100.0,
+    );
+    f.up([140.0, 230.0], Modifiers::default());
+}
+
 // Acceptance (M3.4): the same transform by keys, pointer and command.
 
 #[test]

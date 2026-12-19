@@ -45,8 +45,8 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | LY-05 | Background layers | P0 | v0.1 | M2.4 | Modeled as the artboard background, not a node kind (in the model since M2.1) |
 | LY-06 | Group layers | P0 | v0.1 | M2.1, M3.7 | M2.1: group nodes with bounds from their visible children; grouping commands and the layers panel shipped in M3.7 |
 | LY-07 | Layer ordering | P0 | v0.1 | M3.7 || Shipped in M3.7: the four order commands with shortcuts, and reordering by drag and by the keyboard drag mode |
-| LY-08 | Layer properties | P0 | v0.1 | M3.8 | |
-| LY-09 | Opacity | P0 | v0.1 | M2.4 | Node opacity in the model since M2.1 |
+| LY-08 | Layer properties | P0 | v0.1 | M3.8 | Shipped in M3.8: the properties panel, its sections generated from the engine's parameter sets, with position, size, rotation, opacity, corner radius, polygon and star parameters, mixed values and calculations |
+| LY-09 | Opacity | P0 | v0.1 | M2.4 | Node opacity in the model since M2.1; edited from the properties panel since M3.8 |
 | LY-10 | Blending modes | P1 | v0.2 | M4.4 | The 16 separable and non-separable modes of the W3C compositing specification |
 | LY-11 | Masks | P1 | v0.3 | M5.10, M8.5 | Vector masks first, painted raster masks in Phase 8 |
 | LY-12 | Clipping | P1 | v0.3 | M5.10 | Clip groups and image-in-shape frames |
@@ -99,7 +99,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | TY-02 | Font management | P1 | v0.3 | M5.6 | MVP ships a bundled font set (M2.7) |
 | TY-03 | Font uploads | P1 | v0.3 | M5.6 | |
 | TY-04 | Google Fonts integration | P1 | v0.3 | M5.6 | Self-hosted catalog, see [OQ-16](../architecture/open-questions.md#oq-16-font-catalog-hosting) |
-| TY-05 | Text alignment | P0 | v0.1 | M2.7, M3.8 | Start, center, end and justify in the engine since M2.7; controls in M3.8 |
+| TY-05 | Text alignment | P0 | v0.1 | M2.7, M3.8 | Start, center, end and justify in the engine since M2.7; controls shipped in M3.8 |
 | TY-06 | Letter spacing | P1 | v0.3 | M5.5 | |
 | TY-07 | Line height | P1 | v0.3 | M5.5 | MVP uses the font default |
 | TY-08 | Text effects | P1 | v0.3 | M5.7 | |
@@ -119,7 +119,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | VG-04 | Pen tool | P1 | v0.3 | M5.2 | |
 | VG-05 | SVG import and export | P1 | v0.5 | M7.2, M7.3 | |
 | VG-06 | Path editing | P1 | v0.3 | M5.3 | |
-| VG-07 | Stroke and fill | P0 | v0.1 | M2.6, M3.8 | Solid colors in the MVP; solid fill and center-aligned stroke with caps and joins rendered since M2.6, edited from the inspector in M3.8 |
+| VG-07 | Stroke and fill | P0 | v0.1 | M2.6, M3.8 | Solid colors in the MVP; solid fill and center-aligned stroke with caps and joins rendered since M2.6, edited from the properties panel since M3.8, with the color picker and recent colors |
 | VG-08 | Gradients | P1 | v0.3 | M5.1 | |
 | VG-09 | Pattern fills | P2 | v0.3 | M5.9 | |
 | VG-10 | Boolean operations | P2 | v0.3 | M5.4 | |

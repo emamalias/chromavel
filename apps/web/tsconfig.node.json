@@ -10,6 +10,8 @@
     "playwright.config.ts",
     "e2e",
     "src/app/test-hooks.ts",
-    "src/editor/canvas-host.ts"
+    "src/editor/canvas-host.ts",
+    "src/i18n/catalog.ts",
+    "src/i18n/messages.ts"
   ]
 }

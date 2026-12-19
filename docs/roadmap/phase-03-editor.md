@@ -163,10 +163,10 @@ flowchart LR
 - **Testing:** component tests for mixed values, arithmetic input and invalid input; end-to-end test that scrubbing yields one undo step; accessibility checks.
 - **Performance:** [NFR-04](../product/non-functional-requirements.md#interaction); during a canvas drag the panel updates at a throttled rate without affecting frame rate.
 - **Acceptance criteria:**
-  - [ ] Editing any field updates the canvas live and commits one undo step.
-  - [ ] Mixed values are shown as mixed and can be overwritten for all selected nodes.
-  - [ ] Invalid input reverts to the previous value with an accessible message.
-  - [ ] The panel contains no property logic that is not derived from engine view models and schemas.
+  - [x] Editing any field updates the canvas live and commits one undo step.
+  - [x] Mixed values are shown as mixed and can be overwritten for all selected nodes.
+  - [x] Invalid input reverts to the previous value with an accessible message.
+  - [x] The panel contains no property logic that is not derived from engine view models and schemas.
 - **Complexity:** Medium
 
 ## M3.9 — Alignment and distribution

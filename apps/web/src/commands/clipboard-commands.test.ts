@@ -129,6 +129,9 @@ test("t17 the enabled rules of FR-33", () => {
 
 test("t17 the Edit menu's order (FR-34)", () => {
   expect(appMenus.find((menu) => menu.id === "edit")?.items).toEqual([
+    "edit.undo",
+    "edit.redo",
+    "separator",
     "edit.cut",
     "edit.copy",
     "edit.paste",

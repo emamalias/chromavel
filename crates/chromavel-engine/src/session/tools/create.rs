@@ -211,15 +211,15 @@ impl CreationTool {
         }
     }
 
-    fn kind_of(&self, size: Size) -> NodeKind {
+    /// A new node of `size` in the tool's last-used style (SPEC-EDT-006
+    /// FR-34), else the defaults of FR-16 and FR-19.
+    fn kind_of(&self, styles: &creation::Styles, size: Size) -> NodeKind {
         match self.kind.geometry() {
-            Some(geometry) => NodeKind::Shape(creation::default_shape(geometry, size)),
+            Some(geometry) => NodeKind::Shape(styles.shape(geometry, size)),
             None if size.width > 0.0 => {
-                NodeKind::Text(creation::default_text(TextBoxMode::FixedWidth {
-                    width: size.width,
-                }))
+                NodeKind::Text(styles.text(TextBoxMode::FixedWidth { width: size.width }))
             }
-            None => NodeKind::Text(creation::default_text(TextBoxMode::AutoWidth)),
+            None => NodeKind::Text(styles.text(TextBoxMode::AutoWidth)),
         }
     }
 
@@ -243,7 +243,7 @@ impl CreationTool {
                     blend_mode: BlendMode::Normal,
                     visible: true,
                     locked: false,
-                    kind: self.kind_of(Size::new(DEFAULT_SIZE, DEFAULT_SIZE)),
+                    kind: self.kind_of(view.styles, Size::new(DEFAULT_SIZE, DEFAULT_SIZE)),
                     extensions: ExtensionMap::new(),
                 },
                 parent,
@@ -274,7 +274,7 @@ impl CreationTool {
             planned.id,
             planned.parent,
             &planned.name,
-            self.kind_of(placed.size),
+            self.kind_of(ctx.view().styles, placed.size),
             placed.frame,
         );
         let _ = ctx.preview(

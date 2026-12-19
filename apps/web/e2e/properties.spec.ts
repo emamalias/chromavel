@@ -3,7 +3,8 @@
 // invalid entry changes nothing. T-19: scrubbing, the opacity slider, a drag in the color area
 // and a run of ArrowUp presses are one history step each; Escape mid-drag adds none. T-20:
 // mixed values, the sections of a mixed selection, a polygon and a star. T-25, its recent
-// colors: a color committed is offered after a reload.
+// colors: a color committed is offered after a reload; its last-used style: a fill and a
+// stroke set in the panel, then a rectangle drawn with the tool has them.
 import { expect, type Locator, type Page, test } from "./fixtures";
 
 type Json = Record<string, unknown>;
@@ -398,4 +399,40 @@ test("t25 recent colors are offered after a reload", async ({ page }) => {
     .getByRole("dialog", { name: "Fill color" })
     .getByRole("list", { name: "Recent colors" });
   await expect(recent.getByRole("button", { name: /^#FF0000/i })).toBeVisible();
+});
+
+test("t25 a fill and a stroke set in the panel style the next rectangle drawn", async ({
+  page,
+}) => {
+  await openScene(page, [{ geometry: RECT, fill: GREY, size: 100 }]);
+  await typeInto(hexField(page), "#ff0000");
+  await setStroke(page, true);
+  await typeInto(field(page, "Stroke width"), "6");
+  await expect
+    .poll(async () => {
+      const ids = await page.evaluate(
+        () => window.chromavelTestHooks?.stores().Selection.ids ?? [],
+      );
+      return ((await props(page, ids[0] ?? "")).stroke as Json | undefined)?.width;
+    })
+    .toBe(6);
+  const rail = page.getByRole("toolbar", { name: "Tools" });
+  await rail.getByRole("button", { name: "Rectangle", exact: true }).click();
+  const canvas = await page.getByRole("application", { name: "Canvas" }).boundingBox();
+  if (canvas === null) throw new Error("no canvas");
+  const from = { x: canvas.x + canvas.width * 0.6, y: canvas.y + canvas.height * 0.6 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 80, from.y + 60, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => {
+      const ids = await page.evaluate(
+        () => window.chromavelTestHooks?.stores().Selection.ids ?? [],
+      );
+      const node = await props(page, ids[0] ?? "");
+      const stroke = node.stroke as Json | undefined;
+      return [node.name, JSON.stringify((node.fill as Json | undefined)?.color), stroke?.width];
+    })
+    .toEqual(["Rectangle 1", "[1,0,0,1]", 6]);
 });

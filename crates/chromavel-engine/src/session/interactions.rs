@@ -33,6 +33,9 @@ pub(super) enum Owner {
 pub(super) struct Active {
     owner: Owner,
     interaction: Interaction<Vec<NodeId>>,
+    /// The targets and parameter of the last `SetParam` previewed in it,
+    /// whose style is remembered if it commits (SPEC-EDT-006 FR-33).
+    param: Option<(Option<Vec<NodeId>>, String)>,
 }
 
 impl Active {
@@ -87,12 +90,22 @@ impl Session {
     /// Commits the active interaction, if any (rule 5 of SPEC-ENG-002
     /// interaction semantics).
     pub(super) fn commit_active(&mut self) {
-        if let Some(active) = self.interaction.take()
-            && let Some(tx) = active
-                .interaction
-                .commit(&mut self.history, self.selection.clone())
-        {
+        if let Some(active) = self.interaction.take() {
+            self.commit(active);
+        }
+    }
+
+    /// Commits `active` as one history step, if it changed anything, and
+    /// remembers the style its parameter edit gave (SPEC-EDT-006 FR-33).
+    fn commit(&mut self, active: Active) {
+        let Active {
+            interaction, param, ..
+        } = active;
+        if let Some(tx) = interaction.commit(&mut self.history, self.selection.clone()) {
             self.observers.notify(&tx);
+            if let Some((ids, param)) = param {
+                self.remember_styles(ids.as_deref(), &param);
+            }
         }
     }
 
@@ -106,6 +119,7 @@ impl Session {
         self.interaction = Some(Active {
             owner: Owner::Client(id),
             interaction: Interaction::begin(self.selection.clone()),
+            param: None,
         });
         Ok(CommandOutcome::default())
     }
@@ -128,6 +142,7 @@ impl Session {
         self.interaction = Some(Active {
             owner,
             interaction: Interaction::begin(self.selection.clone()),
+            param: None,
         });
         Ok(())
     }
@@ -306,19 +321,15 @@ impl Session {
             .interaction
             .update(doc, tx, &mut self.ids)
             .map_err(|error| op_error(&error))?;
+        active.param = Some((ids.map(<[NodeId]>::to_vec), param.to_owned()));
         self.render_changes(&changes);
         Ok(CommandOutcome::default())
     }
 
     /// `CommitInteraction`: one history step with the last preview.
     pub(super) fn commit_interaction(&mut self, id: u32) -> Result<CommandOutcome, EngineError> {
-        if let Some(tx) = self
-            .take_active(id)?
-            .interaction
-            .commit(&mut self.history, self.selection.clone())
-        {
-            self.observers.notify(&tx);
-        }
+        let active = self.take_active(id)?;
+        self.commit(active);
         Ok(CommandOutcome::default())
     }
 

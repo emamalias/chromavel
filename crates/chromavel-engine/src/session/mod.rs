@@ -82,6 +82,8 @@ pub struct Session {
     tools: tools::Tools,
     /// The text node being edited (SPEC-TYP-002).
     text_edit: Option<text_edit::TextEdit>,
+    /// The creation tools' last-used styles (SPEC-EDT-006 FR-33 – FR-35).
+    styles: creation::Styles,
     imports: imports::Imports,
     /// Fonts and text layouts (SPEC-TYP-001 section 5).
     typesetter: Typesetter,
@@ -123,6 +125,7 @@ impl Session {
             navigation: viewport::Navigation::default(),
             tools,
             text_edit: None,
+            styles: creation::Styles::default(),
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
             format_version: chromavel_io::FORMAT_VERSION,
@@ -334,8 +337,44 @@ impl Session {
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
+            Command::SetParam {
+                ref ids,
+                ref param,
+                interaction: None,
+                ..
+            } => {
+                let resolution = self.resolution(&command)?;
+                let recorded = !resolution.ops.is_empty();
+                let outcome = resolvers::outcome(&resolution);
+                self.commit_user(resolution.ops, resolution.label, resolution.selection)?;
+                if recorded {
+                    self.remember_styles(ids.as_deref(), param);
+                }
+                Ok(outcome)
+            }
             command => self.resolve(&command),
         }
+    }
+
+    /// SPEC-EDT-006 FR-33: after a recorded `SetParam` of `param` on `ids`
+    /// (default: the selection), remembers the style of its targets.
+    pub(super) fn remember_styles(&mut self, ids: Option<&[NodeId]>, param: &str) {
+        let Some(doc) = self.document.as_ref() else {
+            return;
+        };
+        let text = self.typesetter.extents(doc);
+        let targets = self.params.style_targets(
+            &ResolveContext {
+                document: doc,
+                selection: &self.selection,
+                ids: &mut self.ids,
+                text: &text,
+                params: &self.params,
+            },
+            ids,
+            param,
+        );
+        self.styles.remember(doc, &targets);
     }
 
     /// A registered command: resolves it, then applies its ops as one strict,

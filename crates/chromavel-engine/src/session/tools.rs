@@ -175,6 +175,8 @@ pub struct ToolView<'a> {
     pub text: &'a chromavel_render::chromavel_text::Typesetter,
     /// The session is read-only: the document cannot change.
     pub read_only: bool,
+    /// The creation tools' last-used styles (SPEC-EDT-006 FR-33).
+    pub styles: &'a super::creation::Styles,
 }
 
 /// What a tool may do: lent to [`Tool::on_input`] for one input.
@@ -522,6 +524,7 @@ impl Session {
             viewport: self.navigation.view(),
             text: &self.typesetter,
             read_only: self.config.read_only,
+            styles: &self.styles,
         }
     }
 

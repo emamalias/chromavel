@@ -384,6 +384,10 @@ fn count(value: &ParamValue) -> Result<u32, EngineError> {
 struct Rectangle;
 
 impl ParamSet for Rectangle {
+    fn style(&self) -> bool {
+        true
+    }
+
     fn schema(&self) -> ParamSchema {
         schema(
             "rectangle",
@@ -442,6 +446,10 @@ impl ParamSet for Rectangle {
 struct Polygon;
 
 impl ParamSet for Polygon {
+    fn style(&self) -> bool {
+        true
+    }
+
     fn schema(&self) -> ParamSchema {
         schema(
             "polygon",
@@ -486,6 +494,10 @@ impl ParamSet for Polygon {
 struct Star;
 
 impl ParamSet for Star {
+    fn style(&self) -> bool {
+        true
+    }
+
     fn schema(&self) -> ParamSchema {
         schema(
             "star",
@@ -606,6 +618,10 @@ fn weights(registry: &FontRegistry, family: &str) -> BTreeSet<u16> {
 }
 
 impl ParamSet for Text {
+    fn style(&self) -> bool {
+        true
+    }
+
     fn schema(&self) -> ParamSchema {
         schema(
             "text",
@@ -820,6 +836,10 @@ fn write_fill(node: &Node, paint: Option<Paint>) -> Vec<Op> {
 }
 
 impl ParamSet for Fill {
+    fn style(&self) -> bool {
+        true
+    }
+
     fn schema(&self) -> ParamSchema {
         schema(
             "fill",
@@ -915,6 +935,10 @@ fn named<T: Copy>(pairs: &[(&str, T)], value: &ParamValue) -> Result<T, EngineEr
 }
 
 impl ParamSet for StrokeSet {
+    fn style(&self) -> bool {
+        true
+    }
+
     fn schema(&self) -> ParamSchema {
         schema(
             "stroke",

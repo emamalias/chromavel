@@ -1,10 +1,11 @@
 //! Where new nodes go and what they look like (SPEC-EDT-004 FR-2 – FR-4,
 //! FR-16, FR-19): pure functions shared by the creation tools and
-//! `ImportImage`.
+//! `ImportImage`, and the last-used style of each creation tool
+//! (SPEC-EDT-006 FR-33 – FR-35).
 
 use chromavel_core::{
     Affine, Color, Document, Node, NodeId, NodeKind, PageId, Paint, ParentRef, Point, ShapeData,
-    ShapeGeometry, Size, Stroke, TextBoxMode, TextData, TextStyle,
+    ShapeGeometry, Size, Stroke, TextAlign, TextBoxMode, TextData, TextStyle,
 };
 use chromavel_render::chromavel_text::DEFAULT_FAMILY;
 
@@ -99,6 +100,85 @@ pub fn default_shape(geometry: ShapeGeometry, size: Size) -> ShapeData {
 #[must_use]
 pub fn default_text(box_mode: TextBoxMode) -> TextData {
     TextData::new("", TextStyle::new(DEFAULT_FAMILY)).with_box_mode(box_mode)
+}
+
+/// The style each creation tool gives its next node (SPEC-EDT-006 FR-33 –
+/// FR-35): editor state of the session, not of the document; not undoable,
+/// kept when the document is replaced. A tool without one uses the fixed
+/// defaults of SPEC-EDT-004 FR-16 and FR-19.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Styles {
+    /// One shape per geometry kind remembered (the rectangle, ellipse, line,
+    /// polygon and star tools): its fill, stroke and geometry; its size is
+    /// not used.
+    shapes: Vec<ShapeData>,
+    /// The text tool's style and alignment.
+    text: Option<(TextStyle, TextAlign)>,
+}
+
+fn same_kind(a: &ShapeGeometry, b: &ShapeGeometry) -> bool {
+    std::mem::discriminant(a) == std::mem::discriminant(b)
+}
+
+impl Styles {
+    /// FR-33: remembers, for each tool that makes nodes like one of
+    /// `targets` (back to front), the style of the frontmost such target as
+    /// it is in `doc`.
+    pub fn remember(&mut self, doc: &Document, targets: &[NodeId]) {
+        let mut shapes: Vec<ShapeData> = Vec::new();
+        let mut text = None;
+        for &id in targets.iter().rev() {
+            match doc.node(id).map(Node::kind) {
+                Some(NodeKind::Shape(shape))
+                    if !shapes
+                        .iter()
+                        .any(|seen| same_kind(&seen.geometry(), &shape.geometry())) =>
+                {
+                    shapes.push(shape.clone());
+                }
+                Some(NodeKind::Text(data)) if text.is_none() => {
+                    text = Some((data.style().clone(), data.align()));
+                }
+                _ => {}
+            }
+        }
+        for shape in shapes {
+            self.shapes
+                .retain(|kept| !same_kind(&kept.geometry(), &shape.geometry()));
+            self.shapes.push(shape);
+        }
+        if text.is_some() {
+            self.text = text;
+        }
+    }
+
+    /// FR-34: a new shape of `geometry`'s kind and `size`, in the style
+    /// remembered for its tool, else the default one (SPEC-EDT-004 FR-16).
+    #[must_use]
+    pub fn shape(&self, geometry: ShapeGeometry, size: Size) -> ShapeData {
+        match self
+            .shapes
+            .iter()
+            .find(|kept| same_kind(&kept.geometry(), &geometry))
+        {
+            Some(kept) => ShapeData::new(kept.geometry(), size)
+                .with_fill(kept.fill().cloned())
+                .with_stroke(kept.stroke().cloned()),
+            None => default_shape(geometry, size),
+        }
+    }
+
+    /// FR-34: a new empty text in `box_mode`, in the style remembered for the
+    /// text tool, else the default one (SPEC-EDT-004 FR-19).
+    #[must_use]
+    pub fn text(&self, box_mode: TextBoxMode) -> TextData {
+        match &self.text {
+            Some((style, align)) => TextData::new("", style.clone())
+                .with_box_mode(box_mode)
+                .with_align(*align),
+            None => default_text(box_mode),
+        }
+    }
 }
 
 /// A new node `id` named `name` in `parent`, with `kind`, its box placed on the

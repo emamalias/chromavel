@@ -609,3 +609,232 @@ fn t7_enter_centers_a_text_box_at_the_canvas_center() {
     );
     assert_eq!(text_of(&f).1.box_mode(), TextBoxMode::AutoWidth);
 }
+
+// SPEC-EDT-006 T-9: the last-used style of each creation tool (FR-33 – FR-35).
+
+fn param(name: &str) -> String {
+    format!("chromavel.props.{name}")
+}
+
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+impl Fixture {
+    fn set(&mut self, name: &str, value: crate::protocol::ParamValue) {
+        self.session
+            .dispatch(Command::SetParam {
+                ids: None,
+                param: param(name),
+                value,
+                interaction: None,
+            })
+            .unwrap();
+    }
+
+    fn color(&mut self, name: &str, color: [f32; 4]) {
+        self.set(name, crate::protocol::ParamValue::Color(color));
+    }
+
+    fn number(&mut self, name: &str, number: f64) {
+        self.set(name, crate::protocol::ParamValue::Number(number));
+    }
+
+    fn data(&self) -> chromavel_core::ShapeData {
+        match self.created().kind() {
+            NodeKind::Shape(shape) => shape.clone(),
+            other => panic!("not a shape: {other:?}"),
+        }
+    }
+
+    fn draw(&mut self, kind: CreationKind, from: [f64; 2], to: [f64; 2]) {
+        self.tool(kind);
+        self.drag(from, to, none());
+    }
+}
+
+fn solid(color: [f32; 4]) -> chromavel_core::Paint {
+    chromavel_core::Paint::Solid(chromavel_core::Color::new(
+        color[0], color[1], color[2], color[3],
+    ))
+}
+
+/// The fill, the stroke's paint and width, and the corner radius of `shape`.
+fn style_of(
+    shape: &chromavel_core::ShapeData,
+) -> (
+    Option<chromavel_core::Paint>,
+    Option<(chromavel_core::Paint, f64)>,
+    ShapeGeometry,
+) {
+    (
+        shape.fill().cloned(),
+        shape
+            .stroke()
+            .map(|stroke| (stroke.paint().clone(), stroke.width())),
+        shape.geometry(),
+    )
+}
+
+#[test]
+fn t9_a_rectangle_styled_in_the_panel_styles_the_next_rectangles_only() {
+    let mut f = fixture();
+    f.draw(CreationKind::Rectangle, [100.0, 100.0], [200.0, 180.0]);
+    f.color("fill.color", RED);
+    f.set("stroke.enabled", crate::protocol::ParamValue::Bool(true));
+    f.number("stroke.width", 4.0);
+    f.number("rectangle.cornerRadius", 12.0);
+    let styled = style_of(&f.data());
+    assert_eq!(styled.0, Some(solid(RED)));
+    assert_eq!(styled.1.as_ref().map(|s| s.1), Some(4.0));
+    // Drawn, placed by a click, placed by Enter: each has the style, at its own size.
+    f.draw(CreationKind::Rectangle, [300.0, 100.0], [360.0, 140.0]);
+    assert_eq!(style_of(&f.data()), styled);
+    assert_box(&f, (300.0, 100.0), (60.0, 40.0));
+    f.tool(CreationKind::Rectangle);
+    f.click([500.0, 400.0]);
+    assert_eq!(style_of(&f.data()), styled);
+    f.tool(CreationKind::Rectangle);
+    f.key("Enter", "Enter", none());
+    assert_eq!(style_of(&f.data()), styled);
+    // Another tool keeps its own defaults.
+    f.draw(CreationKind::Ellipse, [100.0, 300.0], [200.0, 380.0]);
+    assert_eq!(
+        f.data(),
+        creation::default_shape(ShapeGeometry::Ellipse, Size::new(100.0, 80.0))
+    );
+    // A line's stroke changed is the line tool's, not the rectangle's.
+    f.draw(CreationKind::Line, [100.0, 500.0], [300.0, 500.0]);
+    f.color("stroke.color", BLUE);
+    f.draw(CreationKind::Rectangle, [600.0, 100.0], [700.0, 200.0]);
+    assert_eq!(style_of(&f.data()), styled);
+    f.draw(CreationKind::Line, [100.0, 600.0], [300.0, 600.0]);
+    assert_eq!(style_of(&f.data()).1.map(|s| s.0), Some(solid(BLUE)));
+}
+
+#[test]
+fn t9_a_fill_turned_off_gives_new_nodes_no_fill() {
+    let mut f = fixture();
+    f.draw(CreationKind::Polygon, [100.0, 100.0], [200.0, 200.0]);
+    f.number("polygon.sides", 6.0);
+    f.set("fill.enabled", crate::protocol::ParamValue::Bool(false));
+    f.draw(CreationKind::Polygon, [300.0, 100.0], [400.0, 200.0]);
+    let shape = f.data();
+    assert_eq!(shape.fill(), None);
+    assert_eq!(shape.geometry(), ShapeGeometry::Polygon { sides: 6 });
+    // Still selected, as every new node is.
+    assert_eq!(f.session.selection().len(), 1);
+}
+
+#[test]
+fn t9_a_text_style_styles_the_next_text() {
+    let mut f = fixture();
+    f.tool(CreationKind::Text);
+    f.click([100.0, 100.0]);
+    f.input(InputEvent::TextInput {
+        text: "Hi".to_owned(),
+    });
+    f.session.dispatch(Command::EndTextEdit).unwrap();
+    f.number("text.size", 48.0);
+    f.set(
+        "text.align",
+        crate::protocol::ParamValue::Text("center".to_owned()),
+    );
+    f.color("text.color", RED);
+    f.tool(CreationKind::Text);
+    f.click([100.0, 400.0]);
+    let (_, text) = text_of(&f);
+    assert_eq!(text.content(), "");
+    assert_eq!(text.box_mode(), TextBoxMode::AutoWidth);
+    assert_eq!(text.style().size(), 48.0_f64);
+    assert_eq!(text.align(), chromavel_core::TextAlign::Center);
+    assert_eq!(text.style().fill(), &solid(RED));
+    // A rectangle drawn after keeps its defaults.
+    f.session.dispatch(Command::EndTextEdit).unwrap();
+    f.draw(CreationKind::Rectangle, [300.0, 300.0], [400.0, 400.0]);
+    assert_eq!(
+        f.data(),
+        creation::default_shape(
+            ShapeGeometry::Rectangle {
+                corner_radii: [0.0; 4]
+            },
+            Size::new(100.0, 100.0)
+        )
+    );
+}
+
+#[test]
+fn t9_only_recorded_edits_are_remembered_and_undo_forgets_nothing() {
+    let mut f = fixture();
+    let default = style_of(&creation::default_shape(
+        ShapeGeometry::Rectangle {
+            corner_radii: [0.0; 4],
+        },
+        Size::new(1.0, 1.0),
+    ));
+    f.draw(CreationKind::Rectangle, [100.0, 100.0], [200.0, 200.0]);
+    // A cancelled interaction is not remembered.
+    f.session
+        .dispatch(Command::BeginInteraction { interaction: 7 })
+        .unwrap();
+    f.session
+        .dispatch(Command::SetParam {
+            ids: None,
+            param: param("fill.color"),
+            value: crate::protocol::ParamValue::Color(BLUE),
+            interaction: Some(7),
+        })
+        .unwrap();
+    f.session
+        .dispatch(Command::CancelInteraction { interaction: 7 })
+        .unwrap();
+    f.draw(CreationKind::Rectangle, [300.0, 100.0], [400.0, 200.0]);
+    assert_eq!(style_of(&f.data()), default);
+    // A committed one is.
+    f.session
+        .dispatch(Command::BeginInteraction { interaction: 8 })
+        .unwrap();
+    f.session
+        .dispatch(Command::SetParam {
+            ids: None,
+            param: param("fill.color"),
+            value: crate::protocol::ParamValue::Color(BLUE),
+            interaction: Some(8),
+        })
+        .unwrap();
+    f.session
+        .dispatch(Command::CommitInteraction { interaction: 8 })
+        .unwrap();
+    f.draw(CreationKind::Rectangle, [500.0, 100.0], [600.0, 200.0]);
+    assert_eq!(style_of(&f.data()).0, Some(solid(BLUE)));
+    // A recorded edit, then undone: still remembered; undo itself remembers nothing.
+    f.color("fill.color", RED);
+    f.session.dispatch(Command::Undo).unwrap();
+    f.draw(CreationKind::Rectangle, [700.0, 100.0], [800.0, 200.0]);
+    assert_eq!(style_of(&f.data()).0, Some(solid(RED)));
+    // A style edit that changes nothing is not a history step and remembers nothing new.
+    let steps = f.undo_steps();
+    f.color("fill.color", RED);
+    assert_eq!(f.undo_steps(), steps);
+}
+
+#[test]
+fn t9_the_styles_survive_a_new_document() {
+    let mut f = fixture();
+    f.draw(CreationKind::Star, [100.0, 100.0], [200.0, 200.0]);
+    f.color("fill.color", RED);
+    let artboard = f
+        .session
+        .dispatch(Command::NewDocument {
+            name: "Second".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [1000.0, 1000.0],
+            background: None,
+        })
+        .unwrap()
+        .created[0];
+    f.artboard = artboard;
+    f.session.set_viewport(Viewport::new(Point::ORIGIN, 1.0));
+    f.draw(CreationKind::Star, [100.0, 100.0], [200.0, 200.0]);
+    assert_eq!(f.data().fill(), Some(&solid(RED)));
+}

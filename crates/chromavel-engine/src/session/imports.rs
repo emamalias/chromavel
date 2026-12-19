@@ -200,6 +200,10 @@ impl Session {
             HostReply::Decoded { image } => self.image_decoded(hash, image),
             HostReply::Failed { error } if error.code == codes::ASSET_MISSING => {
                 self.imports.missing.insert(hash);
+                // The placeholder shows the missing-image icon (SPEC-EDT-009 FR-74).
+                if let Some(renderer) = &mut self.renderer.renderer {
+                    renderer.set_asset_missing(hash, true);
+                }
                 self.publish(false);
             }
             HostReply::Failed { error } => {
@@ -216,6 +220,9 @@ impl Session {
     pub(super) fn reset_decodes(&mut self) {
         self.imports.missing.clear();
         self.imports.failed.clear();
+        if let Some(renderer) = &mut self.renderer.renderer {
+            renderer.clear_missing_assets();
+        }
     }
 
     /// The live assets (FR-12): hashes referenced by an image node, or by an

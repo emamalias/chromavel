@@ -135,12 +135,14 @@ impl LocalHost {
 
     /// Decodes every image asset of `document` from the store and uploads it
     /// to `renderer`, for renderers that draw outside a session (exports, the
-    /// golden scenes): without it, image nodes draw their placeholders.
+    /// golden scenes): without it, image nodes draw their placeholders. Assets
+    /// the store lacks are marked missing, so their images show the
+    /// missing-image icon (SPEC-EDT-009 FR-74).
     ///
     /// # Errors
     ///
-    /// The first asset whose decode fails (`asset.missing` for bytes the store
-    /// lacks), or `asset.decode_failed` for an upload the renderer refuses.
+    /// The first asset whose decode fails for another reason, or
+    /// `asset.decode_failed` for an upload the renderer refuses.
     pub fn upload_images(
         &mut self,
         renderer: &mut Renderer,
@@ -169,6 +171,11 @@ impl LocalHost {
                         EngineError::new(codes::ASSET_DECODE_FAILED, Severity::Error)
                             .with_debug(error.to_string())
                     })?,
+                // Drawn as the placeholder with the missing-image icon (SPEC-EDT-009
+                // FR-74).
+                HostReply::Failed { error } if error.code == codes::ASSET_MISSING => {
+                    renderer.set_asset_missing(asset.hash(), true);
+                }
                 HostReply::Failed { error } => return Err(error),
                 HostReply::Imported { .. }
                 | HostReply::Font { .. }

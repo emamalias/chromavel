@@ -141,7 +141,7 @@ Validation errors of the command itself (read-only session, no document, a targe
 
 ## 8. UI requirements
 
-Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this specification, implemented with those entry points: a progress indication appears if an import takes longer than 300 ms; the downscale notice names the original and working sizes; missing assets are listed in the document-information view; error messages name the file. In M2.5 the canvas shows pending and missing assets as a neutral placeholder filling the node's bounds; the icon on missing assets arrives with M3.5 ([KL-21](../../tasks/known-limitations.md)).
+Import entry points are specified in SPEC-EDT-004 (M3.5). Requirements from this specification, implemented with those entry points: a progress indication appears if an import takes longer than 300 ms; the downscale notice names the original and working sizes; missing assets are listed in the document-information view; error messages name the file. In M2.5 the canvas shows pending and missing assets as a neutral placeholder filling the node's bounds; since M3.11 a missing asset's placeholder carries an icon ([SPEC-EDT-009](../editor/project-lifecycle.md) FR-74).
 
 ## 9. Edge cases
 

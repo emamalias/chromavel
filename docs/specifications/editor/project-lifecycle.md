@@ -530,7 +530,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0065; T-
 - [x] 15. The card menu: rename, duplicate, download, delete; the refusals for locked projects; the persistence request, the notes of FR-11 and FR-46 and the storage in use; collecting unused assets when idle (T-15). Steps 14 – 15 done in [T-0236](../../tasks/backlog.md); the home screen's end-to-end tests come with step 19.
 - [x] 16. The new-design dialog with `size-presets.json`, the custom size and "From image…" (T-16).
 - [x] 17. Engine notices as toasts, the canvas message, the missing counts (T-18; T-0176; lifts KL-27).
-- [ ] 18. The missing-image icon in the image producer, with its golden scene (T-19; T-0206; lifts KL-21).
+- [x] 18. The missing-image icon in the image producer, with its golden scene (T-19; T-0206; lifts KL-21).
 - [ ] 19. `apps/web/e2e/projects.spec.ts`, `autosave.spec.ts`, `project-files.spec.ts` and `project-storage.spec.ts` (T-20 – T-30), with the pseudo-locale test extended.
 - [ ] 20. Verify the acceptance criteria; confirm the per-browser table of KL-03 against what the tests observed; update this specification's status, the milestone, the feature inventory, SPEC-EDT-010 (FR-1 – FR-3), SPEC-EDT-008's shortcut map, data-model.md (preferences), the limitations (KL-03, KL-18, KL-21, KL-27, KL-44, KL-45) and debt registers (TD-04, TD-16), `CLAUDE.md` and the command table (`just test-e2e` gains the four files; `just test-rust` gains T-4's fuzz and T-30's time; `just test-golden` gains T-5 and T-19).
 

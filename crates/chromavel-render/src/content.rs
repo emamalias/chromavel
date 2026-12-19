@@ -275,7 +275,8 @@ impl ProduceContext<'_> {
 }
 
 /// Fill of the placeholder of an image whose texture is pending or missing
-/// (SPEC-AST-001 FR-10; the missing-asset icon arrives with M3.5, KL-21).
+/// (SPEC-AST-001 FR-10); a missing asset's also carries the icon of SPEC-EDT-009 FR-74,
+/// drawn by the scene.
 pub const IMAGE_PLACEHOLDER: Color = Color::new(196.0 / 255.0, 196.0 / 255.0, 196.0 / 255.0, 1.0);
 
 /// Image nodes: the asset's texture stretched over the node's size, sampled through

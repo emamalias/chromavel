@@ -16,6 +16,7 @@ mod frame;
 mod gpu;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod gpu_tests;
+mod icon;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod image_tests;
 mod invalidation;

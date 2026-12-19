@@ -35,7 +35,6 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-18 | Opening a project in two tabs at once is restricted | v0.1 | v1.x |
 | KL-19 | Notifications (toasts) cannot be reached with F6 | v0.1 | When React Aria's toast region joins landmark navigation |
 | KL-20 | Ungrouping drops the group's own opacity, blend mode and visibility | v0.1 | Undecided |
-| KL-21 | Images still loading and images whose file is missing look the same on the canvas: a plain gray box | v0.1 | M3.11 (T-0206) |
 | KL-22 | Images cannot be imported in Safari's private windows | v0.1 | Undecided |
 | KL-23 | Emoji are drawn in one color, the text's fill, not in their own colors | v0.1 | Undecided |
 | KL-24 | A tab in text is as wide as a space | v0.1 | M5.5 |
@@ -231,16 +230,6 @@ Private windows were not measured in any browser; see [KL-45](#kl-45--no-designs
 **What to do.** Adjust the children's opacity or visibility after ungrouping, or undo.
 
 **Planned.** Undecided; revisited when blend modes beyond normal arrive (M4.4).
-
-### KL-21 — Missing images show as a plain box
-
-**What you experience.** While an image is loading, and when its file is no longer available on this device, the canvas shows a plain gray box of the image's size. The box carries no icon yet, so a missing image looks like one still loading.
-
-**Why.** The placeholder of [SPEC-AST-001](../specifications/assets/local-asset-store.md) is drawn by the renderer as a flat fill in M2.5; the icon arrives with the project lifecycle (M3.11, T-0206), where reopened projects first meet missing files.
-
-**What to do.** If the box stays gray, the image's file is not on this device: import the image again.
-
-**Planned.** M3.11 (T-0206).
 
 ### KL-22 — No image imports in Safari's private windows
 
@@ -486,5 +475,6 @@ Recorded to save discussion; reasons are in [vision.md](../product/vision.md) an
 
 | ID | Limitation | Lifted by |
 | --- | --- | --- |
+| KL-21 | Images still loading and images whose file was missing looked the same on the canvas: a plain gray box | M3.11 (T-0206): a missing image's placeholder carries an icon, on screen and in export ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-74) |
 | KL-27 | When the canvas could not draw, the editor showed an empty canvas without saying why | M3.11 (T-0176): the canvas shows what happened with "Reload", and the engine's notices are toasts ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-71 – FR-73) |
 | KL-29 | A text box placed with the text tool held the word "Text", in English, until it could be edited | M3.6 (T-0208): a placed text box starts empty and is edited at once ([SPEC-TYP-002](../specifications/typography/text-editing.md) FR-6) |

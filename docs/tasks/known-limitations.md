@@ -116,7 +116,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 
 **What you experience.** Some familiar shortcuts cannot be used in a browser tab because the browser handles them first, for example `Ctrl/Cmd+N`, `Ctrl/Cmd+T`, `Ctrl/Cmd+W`, and in some browsers `Ctrl/Cmd+Shift+N`. `Ctrl/Cmd+S` and `Ctrl/Cmd+O` are intercepted by Chromavel where the browser permits it. Some browser or operating-system gestures (pinch, swipe back) may compete with canvas gestures.
 
-**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts.
+**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts. The alignment shortcuts use `Alt` with a letter (`Alt`+`A`, `D`, `W`, `S`, `H`, `V`, and `Alt`+`Shift`+`H`, `V`), which some browsers also use for their own menus or address bar; while the editor has focus Chromavel takes them first, as Chromium and Firefox are tested to allow. Where a browser or the operating system takes one anyway, the Arrange menu and the alignment bar run the same commands.
 
 **Planned.** The desktop application (Phase 12) does not have this restriction. Installing the web app as a standalone window reduces it in some browsers.
 

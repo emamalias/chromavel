@@ -164,8 +164,10 @@ export function EditorScreen() {
                 )
               }
             >
-              <AlignmentBar ctx={ctx} />
-              {client !== null ? <PropertiesPanel client={client} /> : undefined}
+              <div className={styles.panelStack}>
+                <AlignmentBar ctx={ctx} />
+                {client !== null ? <PropertiesPanel client={client} /> : undefined}
+              </div>
             </Panel>
           )}
         </div>

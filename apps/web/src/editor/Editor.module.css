@@ -202,6 +202,19 @@
     overflow: hidden;
   }
 
+  /* The right panel's content (SPEC-EDT-007 section 8): the alignment bar, when shown, above
+     the properties panel, which takes the rest of the height and scrolls. */
+  .panelStack {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .panelStack > :last-child {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+
   .panelTitle {
     margin: 0;
     font-size: var(--font-size-l);

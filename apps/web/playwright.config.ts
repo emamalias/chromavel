@@ -76,6 +76,7 @@ export default defineConfig({
         "properties-text.spec.ts",
         "properties-performance.spec.ts",
         "properties-a11y.spec.ts",
+        "alignment.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

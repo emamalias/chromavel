@@ -180,9 +180,9 @@ flowchart LR
 - **Testing:** unit tests with rotated, nested and mixed-parent nodes; property test that aligning twice equals aligning once.
 - **Performance:** aligning 1,000 nodes within one frame.
 - **Acceptance criteria:**
-  - [ ] Results match the specification for rotated and grouped nodes.
-  - [ ] One command is one undo step.
-  - [ ] Controls are disabled with an explanation when the selection is insufficient.
+  - [x] Results match the specification for rotated and grouped nodes.
+  - [x] One command is one undo step.
+  - [x] Controls are disabled with an explanation when the selection is insufficient.
 - **Complexity:** Small
 
 ## M3.10 — Clipboard, shortcuts and context menus

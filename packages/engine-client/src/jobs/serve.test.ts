@@ -41,6 +41,12 @@ const module: JobModule = {
     bytes[0] === 9 && hash === HASH
       ? { type: "Decoded", image: image() }
       : { type: "Failed", error: { code: "asset.decode_failed", severity: "error" } },
+  encodeJob: (width, height, pixels, format) => {
+    if (format === "throws") throw new Error("trap");
+    return format === "chromavel.export.png"
+      ? { type: "Encoded", bytes: new Uint8Array([width, height, pixels.length]) }
+      : { type: "Failed", error: { code: "export.encode_failed", severity: "error" } };
+  },
 };
 
 class FakeScope implements JobScope {
@@ -237,25 +243,46 @@ test("an asset check answers with the stored hashes (SPEC-EDT-008 FR-11)", async
   });
 });
 
-test("the job worker refuses to encode an export (SPEC-EXP-001 FR-23)", async () => {
-  const { scope } = serve(new MemoryAssetStore());
-  const answer = await scope.deliver({
-    kind: "request",
-    id: 1,
-    request: {
-      type: "Job",
-      job: {
-        type: "EncodeImage",
-        width: 1,
-        height: 1,
-        pixels: new Uint8Array(4),
-        format: "chromavel.export.png",
-        options: {},
-      },
+test("an encoding opens no store and transfers the file (SPEC-EXP-001 FR-23)", async () => {
+  const scope = new FakeScope();
+  let opened = false;
+  serveJobs(scope, {
+    module: () => Promise.resolve(module),
+    store: () => {
+      opened = true;
+      return Promise.reject(new Error("no store in an encode worker"));
     },
+    scratchStore: () => Promise.reject(new Error("unused")),
   });
-  expect(reply(answer)).toMatchObject({
+  const encode = (id: number, format: string) =>
+    scope.deliver({
+      kind: "request",
+      id,
+      request: {
+        type: "Job",
+        job: {
+          type: "EncodeImage",
+          width: 2,
+          height: 1,
+          pixels: new Uint8Array(8),
+          format,
+          options: {},
+        },
+      },
+    });
+  expect(reply(await encode(1, "chromavel.export.png"))).toEqual({
+    type: "Encoded",
+    bytes: new Uint8Array([2, 1, 8]),
+  });
+  const [, transfer] = scope.posted.at(-1) ?? [];
+  expect(transfer).toHaveLength(1);
+  expect(reply(await encode(2, "chromavel.export.gif"))).toMatchObject({
     type: "Failed",
     error: { code: "export.encode_failed" },
   });
+  expect(reply(await encode(3, "throws"))).toMatchObject({
+    type: "Failed",
+    error: { code: "export.encode_failed" },
+  });
+  expect(opened).toBe(false);
 });

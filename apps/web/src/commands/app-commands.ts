@@ -4,7 +4,8 @@
 // "Place image…" of SPEC-EDT-004 (FR-20), the menus' layer commands of SPEC-EDT-005
 // (FR-31), the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23), and the
 // clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34), and the project
-// commands and the File menu of SPEC-EDT-009 (section 3).
+// commands and the File menu of SPEC-EDT-009 (section 3), and "Export…" of SPEC-EXP-001
+// (FR-27).
 
 import type { Command, EngineClient, Label } from "@chromavel/engine-client";
 
@@ -29,6 +30,14 @@ const canRename = canPlace;
 /** Saving to a file needs a ready engine with a document, read-only or not (FR-47). */
 function canSaveToFile(client: EngineClient | null): client is EngineClient {
   return client?.status === "ready" && client.viewModels.documentInfo.getState().state !== null;
+}
+
+/** Exporting needs a ready engine with a document that has an artboard (FR-27). */
+function canExport(client: EngineClient | null): client is EngineClient {
+  return (
+    client?.status === "ready" &&
+    (client.viewModels.documentInfo.getState().state?.artboards.length ?? 0) > 0
+  );
 }
 
 function themeCommand(theme: ThemeChoice, titleKey: CommandSpec["titleKey"]): CommandSpec {
@@ -368,6 +377,17 @@ const commands: CommandSpec[] = [
     },
   },
   {
+    id: "file.export",
+    titleKey: "command.file.export",
+    scope: "editor",
+    defaultShortcut: [{ key: "e", mod: true, shift: true }],
+    isEnabled: (ctx) => canExport(ctx.services.client),
+    // While an export runs, the dialog opens in its running state (FR-27).
+    run: (ctx) => {
+      if (canExport(ctx.services.client)) ctx.services.ui.getState().setExportOpen(true);
+    },
+  },
+  {
     id: "file.rename",
     titleKey: "command.file.rename",
     scope: "editor",
@@ -493,6 +513,7 @@ export const appMenus: MenuSpec[] = [
       "file.openFile",
       "separator",
       "file.saveToFile",
+      "file.export",
       "file.rename",
       "separator",
       "file.placeImage",

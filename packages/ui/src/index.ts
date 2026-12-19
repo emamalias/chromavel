@@ -56,6 +56,7 @@ export {
   STEP_BURST_MS,
 } from "./components/NumberField";
 export { Popover, type PopoverProps } from "./components/Popover";
+export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export { focusRegion, Region, type RegionProps, type RegionRole } from "./components/Region";
 export { Select, SelectItem, type SelectItemProps, type SelectProps } from "./components/Select";
 export { Slider, type SliderProps } from "./components/Slider";
@@ -79,7 +80,12 @@ export {
   ToastRegion,
   type ToastRegionProps,
 } from "./components/Toast";
-export { ToggleButton, type ToggleButtonProps } from "./components/ToggleButton";
+export {
+  ToggleButton,
+  ToggleButtonGroup,
+  type ToggleButtonGroupProps,
+  type ToggleButtonProps,
+} from "./components/ToggleButton";
 export { Toolbar, type ToolbarProps, ToolbarSeparator } from "./components/Toolbar";
 export { Tooltip, type TooltipProps, TooltipTrigger } from "./components/Tooltip";
 export {

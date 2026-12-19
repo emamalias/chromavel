@@ -3,10 +3,15 @@
 // `icon` and `caption`, a rail item: the icon above a short visible caption, which starts
 // the accessible name (WCAG 2.5.3). `tooltip` replaces an icon button's tooltip, or gives a
 // rail item one, for a tooltip that adds the shortcut to the name.
+// ToggleButtonGroup (SPEC-EXP-001 section 8) holds text toggle buttons of which at most one
+// is pressed: one tab stop, with the arrow keys between its buttons.
 
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import {
+  type Key,
   ToggleButton as AriaToggleButton,
+  ToggleButtonGroup as AriaToggleButtonGroup,
   type ToggleButtonProps as AriaToggleButtonProps,
 } from "react-aria-components";
 
@@ -65,5 +70,41 @@ export function ToggleButton({ label, icon: Icon, caption, tooltip, ...props }: 
       </AriaToggleButton>
       <Tooltip>{tooltip ?? label}</Tooltip>
     </TooltipTrigger>
+  );
+}
+
+export interface ToggleButtonGroupProps {
+  /** The group's accessible name; from the catalog. */
+  label: string;
+  /** The pressed button's `id`; `null`: none is pressed. */
+  selectedKey: Key | null;
+  onChange: (key: Key) => void;
+  isDisabled?: boolean;
+  /** `ToggleButton`s with an `id` and a text `label`. */
+  children: ReactNode;
+}
+
+export function ToggleButtonGroup({
+  label,
+  selectedKey,
+  onChange,
+  isDisabled,
+  children,
+}: ToggleButtonGroupProps) {
+  return (
+    <AriaToggleButtonGroup
+      aria-label={label}
+      selectionMode="single"
+      selectedKeys={selectedKey === null ? [] : [selectedKey]}
+      onSelectionChange={(keys) => {
+        // A press on the pressed button would empty the selection: it stays pressed.
+        const [key] = keys;
+        if (key !== undefined) onChange(key);
+      }}
+      {...(isDisabled === true && { isDisabled: true })}
+      className={cx(styles.toggleGroup)}
+    >
+      {children}
+    </AriaToggleButtonGroup>
   );
 }

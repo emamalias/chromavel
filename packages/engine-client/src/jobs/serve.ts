@@ -1,9 +1,11 @@
 // The job worker's logic (SPEC-AST-001 section 5, "Jobs"; ADR-023), apart from the worker
 // global so that it can be tested with a fake module and an in-memory store. Hashing,
 // probing and decoding are the engine's Rust functions (`importJob`, `decodeJob` of
-// `chromavel-wasm`); this file does the store I/O around them.
+// `chromavel-wasm`); this file does the store I/O around them. An export's encoding
+// (`encodeJob`, SPEC-EXP-001 FR-23) needs no store; the engine client sends it only to an
+// encode worker, a second instance of this worker, so that it never waits behind autosave.
 
-import type { EngineError, HostReply, HostRequest } from "../generated/protocol";
+import type { EngineError, HostReply, HostRequest, Job, ParamValue } from "../generated/protocol";
 import { projectError, type ProjectResult } from "../projects/messages";
 import { performProject, type ProjectStorage } from "../projects/serve";
 import { noFaults, type StorageFaults } from "../projects/store";
@@ -14,6 +16,13 @@ import { type AssetStore, storeConformance } from "./store";
 export interface JobModule {
   importJob(bytes: Uint8Array, maxDimension: number): HostReply;
   decodeJob(hash: string, bytes: Uint8Array, maxDimension: number): HostReply;
+  encodeJob(
+    width: number,
+    height: number,
+    pixels: Uint8Array,
+    format: string,
+    options: Record<string, ParamValue>,
+  ): HostReply;
 }
 
 export interface JobScope {
@@ -87,14 +96,22 @@ export async function performRequest(
       return { type: "AssetsChecked", present };
     }
     case "EncodeImage":
-      // SPEC-EXP-001 FR-23: an export encodes in a worker of its own, never here,
-      // so that autosave and decodes are not held up behind it.
-      return failed("export.encode_failed", "the job worker does not encode exports");
+      return encode(job, module);
+  }
+}
+
+/** An export's `EncodeImage` (SPEC-EXP-001 FR-23); it touches no store. */
+function encode(job: Extract<Job, { type: "EncodeImage" }>, module: JobModule): HostReply {
+  try {
+    return module.encodeJob(job.width, job.height, job.pixels, job.format, job.options);
+  } catch (reason) {
+    return failed("export.encode_failed", describe(reason));
   }
 }
 
 /** Buffers of `reply` that can be transferred rather than copied. */
 function transferables(reply: HostReply): Transferable[] {
+  if (reply.type === "Encoded") return [reply.bytes.buffer];
   return reply.type === "Imported" || reply.type === "Decoded" ? [reply.image.pixels.buffer] : [];
 }
 
@@ -202,7 +219,12 @@ export function serveJobs(scope: JobScope, services: JobServices): void {
       case "request": {
         let reply: HostReply;
         try {
-          reply = await performRequest(message.request, await loadModule(), await loadStore());
+          const { request } = message;
+          // An encoding loads the module only: an encode worker never opens the store.
+          reply =
+            request.type === "Job" && request.job.type === "EncodeImage"
+              ? encode(request.job, await loadModule())
+              : await performRequest(request, await loadModule(), await loadStore());
         } catch (reason) {
           reply = failed("asset.storage_failed", `the job worker failed: ${describe(reason)}`);
         }

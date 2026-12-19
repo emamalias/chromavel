@@ -3,9 +3,10 @@
 // last action to announce (SPEC-EDT-002 section 8, SPEC-EDT-005 FR-33), how many image
 // placements run (SPEC-EDT-004 FR-25) and project files are built (SPEC-EDT-009), and the layers panel's expanded rows and the row
 // being renamed (SPEC-EDT-005 FR-4, FR-17), and whether the design's title is being renamed
-// (SPEC-EDT-009 FR-25). Not persisted.
+// (SPEC-EDT-009 FR-25), and the export dialog with the state of an export (SPEC-EXP-001
+// FR-27 – FR-31). Not persisted.
 
-import type { DocumentId, NodeId } from "@chromavel/engine-client";
+import type { DocumentId, NodeId, TaskStage } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import type { Scope } from "../commands/registry";
@@ -76,6 +77,22 @@ export interface ActionAnnouncement {
   serial: number;
 }
 
+/** Where an export is (SPEC-EXP-001 section 8): its settings, running, or failed. */
+export type ExportPhase =
+  | {
+      phase: "settings";
+      /** The last export was cancelled: "Export cancelled" is announced. */
+      cancelled?: boolean;
+    }
+  | { phase: "running"; fraction: number; stage: TaskStage; cancel: () => void }
+  | {
+      phase: "failed";
+      /** The error's localized message and what the user can do. */
+      message: string;
+      /** Offers the file as a download, when writing it through the picker failed. */
+      download: (() => void) | null;
+    };
+
 export interface UiState {
   aboutOpen: boolean;
   setAboutOpen: (open: boolean) => void;
@@ -115,6 +132,11 @@ export interface UiState {
   /** The nearly-full warning was dismissed in this tab (SPEC-EDT-009 section 8). */
   storageWarningDismissed: boolean;
   dismissStorageWarning: () => void;
+  /** Whether the export dialog is shown (SPEC-EXP-001 FR-27); an export runs on without it. */
+  exportOpen: boolean;
+  setExportOpen: (open: boolean) => void;
+  exporting: ExportPhase;
+  setExporting: (phase: ExportPhase) => void;
 }
 
 export function createUiStore(): StoreApi<UiState> {
@@ -176,6 +198,14 @@ export function createUiStore(): StoreApi<UiState> {
     storageWarningDismissed: false,
     dismissStorageWarning: () => {
       set({ storageWarningDismissed: true });
+    },
+    exportOpen: false,
+    setExportOpen: (exportOpen) => {
+      set({ exportOpen });
+    },
+    exporting: { phase: "settings" },
+    setExporting: (exporting) => {
+      set({ exporting });
     },
   }));
 }

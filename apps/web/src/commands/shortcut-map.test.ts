@@ -14,6 +14,7 @@ import { formatShortcut } from "./shortcuts";
 const MAP: Record<string, [string[], string[]]> = {
   "file.openFile": [["⌘O"], ["Ctrl+O"]],
   "file.saveToFile": [["⌘S"], ["Ctrl+S"]],
+  "file.export": [["⇧⌘E"], ["Ctrl+Shift+E"]],
   "file.placeImage": [["⇧⌘K"], ["Ctrl+Shift+K"]],
   "edit.undo": [["⌘Z"], ["Ctrl+Z"]],
   "edit.redo": [["⇧⌘Z"], ["Ctrl+Shift+Z", "Ctrl+Y"]],

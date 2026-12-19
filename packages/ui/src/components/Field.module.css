@@ -484,3 +484,61 @@
     }
   }
 }
+
+/* Progress bar (SPEC-EXP-001 TR-12). */
+@layer components {
+  .progressTrack {
+    position: relative;
+    overflow: hidden;
+    block-size: 0.375rem;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-sunken);
+  }
+
+  .progressFill {
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--color-accent);
+    transition: inline-size var(--motion-duration-medium) var(--motion-easing);
+  }
+
+  /* A third of the track moving across it, while the amount of work is unknown. */
+  .progressIndeterminate {
+    position: absolute;
+    inset-block: 0;
+    inline-size: 33%;
+    border-radius: inherit;
+    background: var(--color-accent);
+    animation: progress-sweep 1.2s var(--motion-easing) infinite;
+  }
+
+  @keyframes progress-sweep {
+    from {
+      inset-inline-start: -33%;
+    }
+
+    to {
+      inset-inline-start: 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progressIndeterminate {
+      inset-inline-start: 0;
+      inline-size: 100%;
+      animation: none;
+      opacity: 0.5;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .progressTrack {
+      border: 1px solid CanvasText;
+    }
+
+    .progressFill,
+    .progressIndeterminate {
+      background: Highlight;
+    }
+  }
+}

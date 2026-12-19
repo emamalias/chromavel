@@ -1,5 +1,7 @@
 // The main thread's side of the job worker (SPEC-AST-001 section 5): performs the engine's
-// host requests there (`EngineClientOptions.host`) and answers with their replies.
+// host requests there (`EngineClientOptions.host`) and answers with their replies. A second
+// instance of the same worker is an export's encode worker (SPEC-EXP-001 FR-23,
+// `JobHost.startEncoder`), started for one export and ended with it.
 
 import type { HostReply, HostRequest } from "../generated/protocol";
 import type { ProjectFaults, ProjectRequest, ProjectResult } from "../projects/messages";
@@ -78,15 +80,29 @@ export class JobHost {
     });
   }
 
+  /** Starts an encode worker: the job worker's script in a worker of its own. */
+  static startEncoder(): JobHost {
+    return new JobHost(
+      () =>
+        new Worker(new URL("../job-worker.ts", import.meta.url), {
+          type: "module",
+          name: "chromavel-encode",
+        }),
+    );
+  }
+
   /**
    * Performs `request`; never rejects: failures are `Failed` replies. The bytes of an
-   * import are transferred to the worker, so the caller must not use them afterwards.
+   * import and the pixels of an encoding are transferred to the worker, so the caller must
+   * not use them afterwards.
    */
   readonly run = async (request: HostRequest): Promise<HostReply> => {
     const transfer =
       request.type === "Job" && request.job.type === "ImportAsset"
         ? [request.job.bytes.buffer]
-        : [];
+        : request.type === "Job" && request.job.type === "EncodeImage"
+          ? [request.job.pixels.buffer]
+          : [];
     const answer = await this.#send((id) => ({ kind: "request", id, request }), transfer);
     return answer.kind === "reply" ? answer.reply : this.#failedReply();
   };
@@ -127,7 +143,12 @@ export class JobHost {
     await this.#send((id) => ({ kind: "paused", id }));
   }
 
+  /** Ends the worker; what is waiting is answered as failed, and later requests fail. */
   terminate(): void {
     this.#worker?.terminate();
+    this.#failure ??= "the worker was ended";
+    const waiting = [...this.#waiting.entries()];
+    this.#waiting.clear();
+    for (const [id, answer] of waiting) answer(this.#failed(id));
   }
 }

@@ -1,8 +1,11 @@
 // The editor's preferences on this device (SPEC-EDT-006 FR-26, FR-36 – FR-39): which editor
 // panels are open and their widths, and the recent colors, kept in `localStorage` under
-// "chromavel.preferences" across sessions. Stored data that cannot be read is ignored and
-// the defaults are used. Not document state.
+// "chromavel.preferences" across sessions; and the last export's settings (SPEC-EXP-001
+// FR-32), absent until the first export. Stored data that cannot be read is ignored and
+// the defaults are used; export settings the exporters' schemas refuse are replaced by
+// their defaults where they are used (`features/export/settings.ts`). Not document state.
 
+import type { ParamValue } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 export const PREFERENCES_STORAGE_KEY = "chromavel.preferences";
@@ -24,11 +27,22 @@ export interface PanelPreference {
   width: number | null;
 }
 
+/** The last export's settings (SPEC-EXP-001 section 6). */
+export interface ExportPreference {
+  /** An exporter's ID. */
+  format: string;
+  scale: number;
+  /** By exporter ID, then parameter ID. */
+  options: Record<string, Record<string, ParamValue>>;
+}
+
 export interface Preferences {
   version: 1;
   panels: Record<PanelSide, PanelPreference>;
   /** `#rrggbbaa`, newest first, distinct, at most twelve. */
   recentColors: string[];
+  /** Absent until the first export. */
+  export?: ExportPreference;
 }
 
 export interface PreferencesState extends Preferences {
@@ -39,6 +53,8 @@ export interface PreferencesState extends Preferences {
   resetPanels: () => void;
   /** Puts `color` (`#rrggbbaa`) first, dropping an equal one and the oldest past twelve. */
   addRecentColor: (color: string) => void;
+  /** Remembers the settings of an export (SPEC-EXP-001 FR-32). */
+  setExport: (settings: ExportPreference) => void;
 }
 
 const COLOR = /^#[0-9a-f]{8}$/;
@@ -66,6 +82,39 @@ function parsePanel(side: PanelSide, value: unknown): PanelPreference {
   return { open, width };
 }
 
+/** A stored value of a parameter, of any kind; its schema checks it where it is used. */
+function isParamValue(value: unknown): value is ParamValue {
+  if (typeof value === "boolean" || typeof value === "string") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  return (
+    Array.isArray(value) &&
+    value.length === 4 &&
+    value.every((part) => typeof part === "number" && Number.isFinite(part))
+  );
+}
+
+/** The stored export settings, with what is not of their shape left out. */
+function parseExport(value: unknown): ExportPreference | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!("format" in value) || typeof value.format !== "string") return undefined;
+  if (!("scale" in value) || typeof value.scale !== "number" || !Number.isFinite(value.scale)) {
+    return undefined;
+  }
+  const options: ExportPreference["options"] = {};
+  const stored: unknown = "options" in value ? value.options : null;
+  if (typeof stored === "object" && stored !== null) {
+    for (const [format, values] of Object.entries(stored) as [string, unknown][]) {
+      if (typeof values !== "object" || values === null) continue;
+      options[format] = Object.fromEntries(
+        Object.entries(values).filter((entry): entry is [string, ParamValue] =>
+          isParamValue(entry[1]),
+        ),
+      );
+    }
+  }
+  return { format: value.format, scale: value.scale, options };
+}
+
 /** The preferences in `text`, or the defaults for what cannot be read. */
 export function parsePreferences(text: string | null): Preferences {
   if (text === null) return DEFAULT_PREFERENCES;
@@ -90,6 +139,7 @@ export function parsePreferences(text: string | null): Preferences {
   const panels = "panels" in value && typeof value.panels === "object" ? value.panels : null;
   const stored = (side: PanelSide): unknown =>
     panels !== null && side in panels ? (panels as Record<string, unknown>)[side] : null;
+  const exported = "export" in value ? parseExport(value.export) : undefined;
   return {
     version: 1,
     panels: {
@@ -97,6 +147,7 @@ export function parsePreferences(text: string | null): Preferences {
       right: parsePanel("right", stored("right")),
     },
     recentColors,
+    ...(exported !== undefined && { export: exported }),
   };
 }
 
@@ -136,11 +187,25 @@ export function createPreferencesStore(storage: Storage | null): StoreApi<Prefer
         recentColors: [color, ...recentColors.filter((c) => c !== color)].slice(0, RECENT_COLORS),
       }));
     },
+    setExport: (settings) => {
+      set({ export: settings });
+    },
   }));
-  store.subscribe(({ version, panels, recentColors }, previous) => {
-    if (panels === previous.panels && recentColors === previous.recentColors) return;
+  store.subscribe(({ version, panels, recentColors, export: exported }, previous) => {
+    if (
+      panels === previous.panels &&
+      recentColors === previous.recentColors &&
+      exported === previous.export
+    ) {
+      return;
+    }
     try {
-      const value: Preferences = { version, panels, recentColors };
+      const value: Preferences = {
+        version,
+        panels,
+        recentColors,
+        ...(exported !== undefined && { export: exported }),
+      };
       storage?.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(value));
     } catch {
       // A full or unavailable storage keeps the preferences for this session only.

@@ -5,7 +5,7 @@ import { PanelLeft } from "lucide-react";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "../test/axe";
-import { ToggleButton } from "./ToggleButton";
+import { ToggleButton, ToggleButtonGroup } from "./ToggleButton";
 
 test("t5 a toggle button reports its state and toggles with Space and Enter", async () => {
   const user = userEvent.setup();
@@ -60,5 +60,35 @@ test("a rail toggle button can have a tooltip that adds to its name", async () =
   screen.getByRole("button", { name: "Hand" });
   await user.tab();
   expect((await screen.findByRole("tooltip")).textContent).toBe("Hand (H)");
+  await expectNoAxeViolations();
+});
+
+test("a toggle button group is one tab stop with one pressed button, moved by the arrow keys", async () => {
+  // SPEC-EXP-001 section 8: the scale presets.
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const { rerender } = render(
+    <ToggleButtonGroup label="Scale" selectedKey="1" onChange={onChange}>
+      <ToggleButton id="1" label="1×" />
+      <ToggleButton id="2" label="2×" />
+    </ToggleButtonGroup>,
+  );
+  expect(screen.getByRole("radiogroup", { name: "Scale" })).toBeTruthy();
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "1×" }));
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "2×" }));
+  await user.keyboard(" ");
+  expect(onChange).toHaveBeenLastCalledWith("2");
+  rerender(
+    <ToggleButtonGroup label="Scale" selectedKey={null} onChange={onChange}>
+      <ToggleButton id="1" label="1×" />
+      <ToggleButton id="2" label="2×" />
+    </ToggleButtonGroup>,
+  );
+  expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("aria-checked"))).toEqual([
+    "false",
+    "false",
+  ]);
   await expectNoAxeViolations();
 });

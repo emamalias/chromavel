@@ -90,6 +90,12 @@ pub trait ParamSet {
         false
     }
 
+    /// Whether the set's parameters are a creation tool's style, remembered
+    /// for its next node (SPEC-EDT-006 FR-33).
+    fn style(&self) -> bool {
+        false
+    }
+
     /// The history label code of a `SetParam` of `param`.
     fn label(&self, _param: &str) -> &'static str {
         super::resolvers::LABELS[2]
@@ -318,6 +324,31 @@ impl ParamRegistry {
             selection: None,
             created: Vec::new(),
         })
+    }
+}
+
+impl ParamRegistry {
+    /// The targets of a `SetParam` of `param` whose style is remembered
+    /// (FR-33), back to front: none unless `param` is a style parameter.
+    pub(crate) fn style_targets(
+        &self,
+        cx: &ResolveContext<'_>,
+        ids: Option<&[NodeId]>,
+        param: &str,
+    ) -> Vec<NodeId> {
+        let Some((set, _)) = self.find(param).filter(|(set, _)| set.style()) else {
+            return Vec::new();
+        };
+        let pcx = ParamContext {
+            document: cx.document,
+            text: cx.text,
+            fonts: None,
+        };
+        targets(cx, ids)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|&id| set.applies(&pcx, id))
+            .collect()
     }
 }
 

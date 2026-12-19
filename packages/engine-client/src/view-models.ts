@@ -38,13 +38,18 @@ export interface ViewModelStores {
   tool: StoreApi<ModelState<ToolState>>;
 }
 
+/** The `Selection` state of an empty selection; with `ids`, a selection without values. */
+export function emptySelection(ids: string[] = []): SelectionState {
+  return { ids, bounds: null, schemas: [], common: {}, mixed: [], choices: {}, notes: {} };
+}
+
 /** The state of every model when a session starts: empty, at revision 0. */
 export function createViewModelStores(): ViewModelStores {
   return {
     layerTree: createStore<LayerTreeState>(() => ({ revision: 0, rows: [], byId: new Map() })),
     selection: createStore<ModelState<SelectionState>>(() => ({
       revision: 0,
-      state: { ids: [], bounds: null },
+      state: emptySelection(),
     })),
     history: createStore<ModelState<HistoryState>>(() => ({
       revision: 0,

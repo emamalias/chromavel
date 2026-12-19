@@ -226,9 +226,70 @@ impl Session {
                 selection: &self.selection,
                 ids: &mut self.ids,
                 text: &text,
+                params: &self.params,
             },
             &Command::SetProps { ids, patch },
         )?;
+        let tx = Transaction {
+            id: TransactionId::generate(&mut self.ids),
+            origin: chromavel_core::Origin {
+                actor: self.actor,
+                session: self.id,
+                kind: chromavel_core::OriginKind::User,
+            },
+            base_revision: doc.revision(),
+            ops: resolution.ops,
+            label: resolution.label,
+            undoable: true,
+        };
+        let changes = active
+            .interaction
+            .update(doc, tx, &mut self.ids)
+            .map_err(|error| op_error(&error))?;
+        self.render_changes(&changes);
+        Ok(CommandOutcome::default())
+    }
+
+    /// `SetParam` with `interaction` (SPEC-EDT-006 section 7): replaces the
+    /// preview of that client interaction with the parameter's ops, resolved
+    /// against the state at begin. On failure the previous preview stays
+    /// applied.
+    pub(super) fn preview_param(
+        &mut self,
+        id: u32,
+        ids: Option<&[NodeId]>,
+        param: &str,
+        value: &crate::protocol::ParamValue,
+    ) -> Result<CommandOutcome, EngineError> {
+        let active = self
+            .interaction
+            .as_mut()
+            .filter(|active| active.owner == Owner::Client(id))
+            .ok_or_else(no_interaction)?;
+        let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let (selection, typesetter, params) = (&self.selection, &self.typesetter, &self.params);
+        // The preview is reverted while the command resolves, then put back.
+        // Reapplying cannot fail on the document it was reverted from.
+        let (resolution, changes, _) = active.rebase(doc, &mut self.ids, |doc, generator| {
+            let text = typesetter.extents(doc);
+            params.resolve(
+                &ResolveContext {
+                    document: doc,
+                    selection,
+                    ids: generator,
+                    text: &text,
+                    params,
+                },
+                ids,
+                param,
+                value,
+                true,
+            )
+        });
+        self.render_changes(&changes);
+        let resolution = resolution?;
+        let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let active = self.interaction.as_mut().ok_or_else(no_interaction)?;
         let tx = Transaction {
             id: TransactionId::generate(&mut self.ids),
             origin: chromavel_core::Origin {

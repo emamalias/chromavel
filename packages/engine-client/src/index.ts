@@ -26,6 +26,7 @@ export {
 export { type AssetStore, isAssetHash, MemoryAssetStore, storeConformance } from "./jobs/store";
 export {
   createViewModelStores,
+  emptySelection,
   type LayerTreeState,
   type ModelState,
   type ViewModelStores,

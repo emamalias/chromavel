@@ -10,6 +10,7 @@ import {
   type EngineClient,
   type LayerRow,
 } from "@chromavel/engine-client";
+import { emptySelection } from "@chromavel/engine-client";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { actionMessage } from "../editor/selection-announcer";
@@ -57,7 +58,7 @@ function setup(options: { readOnly?: boolean; reject?: boolean } = {}) {
   const select = (ids: string[]) => {
     stores.selection.setState({
       revision: stores.selection.getState().revision + 1,
-      state: { ids, bounds: null },
+      state: { ...emptySelection(ids), bounds: null },
     });
   };
   const run = (id: CommandId) => services.commands.runCommand(id, ctx);
@@ -278,7 +279,7 @@ test("t3 FR-20, FR-31: the context menu, Edit and Arrange menus in order", () =>
 });
 
 test("t3 FR-33: the announcement of each action", () => {
-  const selection = { ids: ["a"], bounds: null };
+  const selection = { ...emptySelection(["a"]), bounds: null };
   const say = (kind: Parameters<typeof actionMessage>[0]["kind"], count = 1, name?: string) =>
     actionMessage({ kind, count, serial: 1, ...(name === undefined ? {} : { name }) }, selection);
   expect(say("duplicated", 2)).toBe("Duplicated 2 layers");

@@ -191,6 +191,92 @@
       }
     },
     {
+      "note": "the schemas of the parameter sets (SPEC-EDT-006 TR-9)",
+      "query": { "type": "GetParamSchemas" },
+      "result": {
+        "type": "ParamSchemas",
+        "schemas": [
+          { "id": "chromavel.props.layout" },
+          { "id": "chromavel.props.appearance" },
+          { "id": "chromavel.props.rectangle" },
+          { "id": "chromavel.props.polygon" },
+          { "id": "chromavel.props.star" },
+          { "id": "chromavel.props.text" },
+          { "id": "chromavel.props.fill" },
+          { "id": "chromavel.props.stroke" }
+        ]
+      }
+    },
+    {
+      "note": "the opacity of both ellipses differs",
+      "query": { "type": "GetViewModel", "model": "Selection" },
+      "result": {
+        "patch": {
+          "state": {
+            "schemas": [
+              "chromavel.props.layout",
+              "chromavel.props.appearance",
+              "chromavel.props.fill",
+              "chromavel.props.stroke"
+            ],
+            "mixed": [
+              "chromavel.props.appearance.opacity",
+              "chromavel.props.layout.x",
+              "chromavel.props.layout.y"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "note": "set the opacity of both by one parameter",
+      "command": {
+        "type": "SetParam",
+        "param": "chromavel.props.appearance.opacity",
+        "value": 50
+      },
+      "expect": {
+        "Selection": {
+          "ids": ["@a", "@b"],
+          "mixed": ["chromavel.props.layout.x", "chromavel.props.layout.y"],
+          "common": { "chromavel.props.appearance.opacity": 50 }
+        },
+        "History": { "undoLabel": { "code": "command.set_props", "params": { "count": 2 } } }
+      }
+    },
+    {
+      "note": "the second ellipse's opacity",
+      "query": { "type": "GetNodeProps", "id": "@b" },
+      "result": { "node": { "opacity": 0.5 } }
+    },
+    {
+      "note": "a parameter value of another kind",
+      "command": {
+        "type": "SetParam",
+        "param": "chromavel.props.appearance.opacity",
+        "value": "half"
+      },
+      "error": "param.invalid"
+    },
+    {
+      "note": "a parameter no set has",
+      "command": { "type": "SetParam", "param": "chromavel.props.nothing", "value": 1 },
+      "error": "param.unknown"
+    },
+    {
+      "note": "undo the parameter",
+      "command": { "type": "Undo" },
+      "expect": {
+        "Selection": {
+          "mixed": [
+            "chromavel.props.appearance.opacity",
+            "chromavel.props.layout.x",
+            "chromavel.props.layout.y"
+          ]
+        }
+      }
+    },
+    {
       "note": "remove one",
       "command": { "type": "Select", "ids": ["@b"], "mode": "Remove" },
       "expect": { "Selection": { "ids": ["@a"] } }

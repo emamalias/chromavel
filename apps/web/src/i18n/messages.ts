@@ -218,6 +218,10 @@ const en = {
   "error.selection.empty": "Select a layer first.",
   "error.selection.locked": "Locked or hidden layers cannot be moved or resized.",
   "error.selection.invalid": "Enter a finite number; sizes must be greater than zero.",
+  "error.param.unknown": "That property does not exist in this version.",
+  "error.param.invalid": "That value is not allowed for this property.",
+  "error.param.not_applicable": "That property does not apply to the selected layers.",
+  "error.param.duplicate": "A property set with that name is already registered.",
   "error.gpu.error": "The graphics device reported an error. Reload the page to continue.",
   "error.gpu.device_lost": "The graphics device was lost and could not be recovered.",
 } as const;

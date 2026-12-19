@@ -92,6 +92,7 @@ fn resolve(session: &mut Session, command: &Command) -> Result<Resolution, Engin
             selection: &session.selection,
             ids: &mut session.ids,
             text: &text,
+            params: &session.params,
         },
         command,
     )

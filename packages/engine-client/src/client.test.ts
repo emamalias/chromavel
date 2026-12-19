@@ -25,6 +25,7 @@ import {
   type ToolState,
   type ViewModelPatch,
 } from "./generated/protocol";
+import { emptySelection } from "./view-models";
 
 const info: EngineInfo = {
   version: "0.1.0",
@@ -447,9 +448,7 @@ describe("t7 view models", () => {
   test("a gap in one model does not hold back the others", () => {
     const { client, transport } = readyClient();
     transport.reply(event({ model: "LayerTree", revision: 2, reset: [a] }));
-    transport.reply(
-      event({ model: "Selection", revision: 1, state: { ids: [a.id], bounds: null } }),
-    );
+    transport.reply(event({ model: "Selection", revision: 1, state: emptySelection([a.id]) }));
     expect(client.viewModels.selection.getState().state.ids).toEqual([a.id]);
     expect(client.viewModels.layerTree.getState().revision).toBe(0);
   });
@@ -473,7 +472,7 @@ describe("t7 view models", () => {
 
   test("a failed snapshot lets the next gap ask again", async () => {
     const { client, transport } = readyClient();
-    transport.reply(event({ model: "Selection", revision: 2, state: { ids: [], bounds: null } }));
+    transport.reply(event({ model: "Selection", revision: 2, state: emptySelection() }));
     transport.reply({
       kind: "result",
       id: 1,
@@ -481,7 +480,7 @@ describe("t7 view models", () => {
       error: { code: "bridge.unknown_command", severity: "error" },
     });
     await vi.runAllTimersAsync();
-    transport.reply(event({ model: "Selection", revision: 3, state: { ids: [], bounds: null } }));
+    transport.reply(event({ model: "Selection", revision: 3, state: emptySelection() }));
     expect(transport.queryIds()).toEqual([1, 2]);
     expect(client.viewModels.selection.getState().revision).toBe(0);
   });

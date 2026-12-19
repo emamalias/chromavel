@@ -108,6 +108,7 @@ test-rust:
     cargo test -p chromavel-io --release --test perf
     cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
     cargo test -p chromavel-engine --release --test input_perf -- --ignored
+    cargo test -p chromavel-engine --release --lib -- --ignored session::params::tests::t8
 
 # The WebAssembly adapter's tests, compiled to WebAssembly and run in Node (wasm-bindgen-test), with and without test hooks.
 test-wasm:

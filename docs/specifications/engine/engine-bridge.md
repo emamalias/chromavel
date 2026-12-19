@@ -280,6 +280,7 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | `UpdateInteraction` | `interaction`, `ids?`, `patch: PropPatch` | Replace the preview with `SetProps` of the patch, resolved against the state at begin | Unchanged | — | — |
 | `CommitInteraction` | `interaction` | One history step with the last preview | Unchanged | `command.set_props` `{count}` | One step on commit |
 | `CancelInteraction` | `interaction` | Revert the preview | Unchanged | — | — |
+| `SetParam` | `ids?`, `param`, `value: ParamValue`, `interaction?` | Give every target the parameter's value ([SPEC-EDT-006](../editor/properties-panel.md) section 7), resolving to `SetProps` ops; a target that already has the value is left out. With `interaction`, replace that client interaction's preview, resolved against the state at begin. `param.unknown`, `param.invalid`, `param.not_applicable`, `selection.locked` (layout parameters) | Unchanged | `command.set_props` `{count}`; for layout parameters `command.move`, `command.resize` or `command.rotate` | Yes; with `interaction`, one step on commit |
 | `EditText` | `id`, `range: [start, end]` (UTF-8 bytes), `insert` | Replace that range of a text node's content (SPEC-TYP-001); both ends must be grapheme boundaries (`text.invalid_offset`); another kind fails with `op.kind_mismatch` | Unchanged | `command.edit_text` | Yes |
 | `RegisterFont` | `bytes` | Register the faces in a font file (SPEC-TYP-001 FR-1); answered with `CommandOutcome.fonts: FontFace[]`; `font.invalid`, `font.too_large`. Allowed in read-only sessions | Unchanged | — | No (editor state) |
 
@@ -308,6 +309,7 @@ Commands are `{ type: "<Name>", ...parameters }`, with `camelCase` parameter nam
 | `GetNodeProps { id }` | `{ type: "NodeProps", node: Node }`: every property of the node in op format; `op.node_not_found` for an unknown ID; `session.no_document` without a document |
 | `SerializeDocument` | `{ type: "Document", bytes, formatVersion }`: the document as `document.json` (SPEC-ENG-004); `session.no_document` without a document |
 | `ListFonts` | `{ type: "Fonts", families: FontFamily[] }`: registered families with their faces, and the bundled families that load at first use (no faces yet), in name order (SPEC-TYP-001) |
+| `GetParamSchemas` | `{ type: "ParamSchemas", schemas: ParamSchema[] }`: the schema of every registered parameter set, in registration order (SPEC-EDT-006); static for a session |
 | `GetMemoryStats` | `{ type: "MemoryStats", historyBytes, historyBudget, nodeCount, heapBytes: number \| null }`: history memory and budget, the document's node count, and the size of WebAssembly linear memory (`null` natively). Cache bytes are added with the caches (M2.4) |
 
 ### Rust API (M2.3)
@@ -355,6 +357,7 @@ View-model patches are applied to stores by the client package; components do no
 | `session.no_interaction` | An interaction command names an interaction that is not active |
 | `command.not_a_group` | `Ungroup` of a node that is not a group |
 | `command.mixed_pages` | `Group` of nodes on different pages |
+| `param.unknown`, `param.invalid`, `param.not_applicable`, `param.duplicate` | `SetParam` names no registered parameter, carries a value its schema does not allow, or applies to none of its targets; a parameter set is registered twice ([SPEC-EDT-006](../editor/properties-panel.md) section 7) |
 | `op.*`, `history.*` | The op and history errors of [SPEC-ENG-002](operations-and-history.md#errors), with `opIndex` and the subject's ID in `params` |
 | `engine.panic` | Fatal; carries the panic message in `debug` |
 | `gpu.unavailable`, `gpu.device_lost` | Rendering initialization failure; device lost (notice, recoverable) |
@@ -514,3 +517,4 @@ M2.3:
 | 2026-12-17 | M3.2 (T-0180): open question 7's interim rule ends: a remote transaction keeps the active interaction, its preview applied again over the new state, and cancels it only when the preview no longer applies (SPEC-COL-001 FR-12, step 8) |
 | 2026-12-17 | M3.4 (SPEC-EDT-002, T-0197 – T-0199): additive: the transform commands `MoveBy`, `ResizeTo`, `ResizeBy`, `RotateBy`, `Flip` and `SetTransform` with `BoxAnchor` and `FlipAxis`; the resize and rotate `Cursor` values; the `Tool` view model's optional `readout`; codes `selection.empty`, `selection.locked` and `selection.invalid`; `ResolveContext.text`. The protocol version does not change |
 | 2026-12-19 | M3.8 (SPEC-EDT-006, T-0211): open question 2 resolved. Planned additions, all additive: `SelectionState.schemas`, `common`, `mixed`, `choices` and `notes`; the types `ParamSchema`, `ParamSpec`, `ParamKind`, `ParamUnit` and `ParamValue`; the command `SetParam { ids?, param, value, interaction? }`, which with `interaction` replaces a client interaction's preview; the query `GetParamSchemas`; codes `param.unknown`, `param.invalid`, `param.not_applicable` and `param.duplicate`. Sections 6 and 7 take the commands, the query and the codes into their tables when T-0217 builds them. The protocol version does not change |
+| 2026-12-19 | M3.8 (SPEC-EDT-006, T-0217): implemented as planned: `SetParam` and `GetParamSchemas` in the tables of section 7; `ResolveContext.params`; `Session::register_param_set`; `CommandKind::SetParam`. The protocol version does not change |

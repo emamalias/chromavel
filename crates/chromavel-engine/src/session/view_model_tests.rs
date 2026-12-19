@@ -7,8 +7,8 @@ use chromavel_core::{
 
 use super::*;
 use crate::protocol::{
-    LayerRow, NewNode, NodeKindTag, ReorderTarget, SelectMode, SelectionState, ViewModelKind,
-    ViewModelPatch, ViewRect, codes,
+    LayerRow, NewNode, NodeKindTag, ReorderTarget, SelectMode, ViewModelKind, ViewModelPatch,
+    ViewRect, codes,
 };
 
 fn new_session() -> Session {
@@ -358,17 +358,15 @@ fn selection_patches_carry_bounds_and_only_changes() {
     let ViewModelPatch::Selection { state, .. } = &sent[0] else {
         panic!("unexpected {sent:?}");
     };
+    assert_eq!(state.ids, ids);
     assert_eq!(
-        state,
-        &SelectionState {
-            ids: ids.clone(),
-            bounds: Some(ViewRect {
-                x: 0.0,
-                y: 0.0,
-                width: 110.0,
-                height: 60.0
-            }),
-        }
+        state.bounds,
+        Some(ViewRect {
+            x: 0.0,
+            y: 0.0,
+            width: 110.0,
+            height: 60.0
+        })
     );
 
     // Adding a node already selected changes nothing and sends nothing.

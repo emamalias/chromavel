@@ -16,6 +16,7 @@ mod host;
 mod imports;
 mod interactions;
 mod naming;
+pub mod params;
 mod registry;
 mod remote;
 mod rendering;
@@ -42,6 +43,7 @@ use chromavel_core::{
 #[cfg(feature = "test-hooks")]
 pub use capture::Capture;
 pub use host::{Host, SequentialHost};
+pub use params::{ParamContext, ParamRead, ParamRegistry, ParamSet};
 pub use registry::{CommandKind, CommandResolver, Registry, Resolution, ResolveContext};
 pub use remote::TransactionObserver;
 pub use resolvers::LABELS;
@@ -66,6 +68,8 @@ pub struct Session {
     /// In back-to-front document order; every ID exists.
     selection: Vec<NodeId>,
     registry: Registry,
+    /// The parameter sets of the properties panel (SPEC-EDT-006).
+    params: ParamRegistry,
     view_models: view_models::ViewModels,
     interaction: Option<interactions::Active>,
     /// Events not yet drained, in order.
@@ -97,6 +101,8 @@ impl Session {
         let id = SessionId::generate(&mut ids);
         let mut registry = Registry::default();
         resolvers::register_builtin(&mut registry);
+        let mut params = ParamRegistry::default();
+        params::register_builtin(&mut params);
         let mut tools = tools::Tools::default();
         tools::register_builtin(&mut tools);
         Self {
@@ -108,6 +114,7 @@ impl Session {
             history: History::new(),
             selection: Vec::new(),
             registry,
+            params,
             view_models: view_models::ViewModels::new(tools.state()),
             interaction: None,
             events: Vec::new(),
@@ -127,6 +134,18 @@ impl Session {
     #[must_use]
     pub fn typesetter(&self) -> &Typesetter {
         &self.typesetter
+    }
+
+    /// Registers a parameter set after the others (SPEC-EDT-006 FR-6); before
+    /// the first document, as tools are.
+    ///
+    /// # Errors
+    ///
+    /// `param.duplicate` when its ID or a parameter ID is already registered.
+    pub fn register_param_set(&mut self, set: Box<dyn ParamSet>) -> Result<(), EngineError> {
+        self.params.register(set)?;
+        self.publish(false);
+        Ok(())
     }
 
     /// The settings the session was started with.
@@ -198,6 +217,10 @@ impl Session {
                 | Command::SetToolLock { .. }
                 | Command::BeginTextEdit { .. }
                 | Command::EndTextEdit
+                | Command::SetParam {
+                    interaction: Some(_),
+                    ..
+                }
                 | Command::Unregistered
         ) {
             // A gesture in progress ends with its interaction (SPEC-EDT-003 FR-18).
@@ -241,6 +264,7 @@ impl Session {
             format_version: self.format_version,
             viewport: self.navigation.view().state(),
             tool: self.tool_state(),
+            params: &self.params,
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -275,6 +299,12 @@ impl Session {
             } => self.update_interaction(interaction, ids, patch),
             Command::CommitInteraction { interaction } => self.commit_interaction(interaction),
             Command::CancelInteraction { interaction } => self.cancel_interaction(interaction),
+            Command::SetParam {
+                ids,
+                param,
+                value,
+                interaction: Some(interaction),
+            } => self.preview_param(interaction, ids.as_deref(), &param, &value),
             Command::RegisterFont { bytes } => self.register_font(bytes),
             Command::LoadDocument {
                 bytes,
@@ -336,6 +366,7 @@ impl Session {
                 selection: &self.selection,
                 ids: &mut self.ids,
                 text: &text,
+                params: &self.params,
             },
             command,
         )
@@ -513,6 +544,9 @@ impl Session {
             Query::GetMemoryStats => Ok(self.memory_stats()),
             Query::ListFonts => Ok(self.list_fonts()),
             Query::SerializeDocument => self.serialize_document(),
+            Query::GetParamSchemas => Ok(QueryResult::ParamSchemas {
+                schemas: self.params.schemas().to_vec(),
+            }),
             #[cfg(feature = "test-hooks")]
             Query::DebugPanic => self.debug_panic(),
             Query::Unregistered => Err(unknown()),

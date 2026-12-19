@@ -8,7 +8,7 @@
 // canvas host's semantics and the zoom control by keyboard (section 8).
 import { expect, type Page, test } from "./fixtures";
 import { decodePng } from "./png";
-import { workerGraphics } from "./shell";
+import { newDesign, workerGraphics } from "./shell";
 
 interface View {
   zoom: number;
@@ -32,7 +32,7 @@ function center({ zoom, origin, canvasSize }: View): [number, number] {
 }
 
 async function openEditor(page: Page): Promise<View> {
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
   // The new design is fitted once the canvas has a size.
   await page.waitForFunction(() => {

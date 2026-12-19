@@ -16,6 +16,7 @@ import type { TestInfo } from "@playwright/test";
 
 import { expect, type Page, test } from "./fixtures";
 import { encodePng } from "./png";
+import { newDesign } from "./shell";
 
 const CLI = fileURLToPath(new URL("../../../target/debug/chromavel", import.meta.url));
 const GOLDEN = new URL("../../../tests/golden/", import.meta.url);
@@ -87,7 +88,7 @@ const CASES: Case[] = [
 
 /** Opens the editor of the test-hooks build and waits for its test hooks. */
 async function openEditor(page: Page): Promise<void> {
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
 }
 

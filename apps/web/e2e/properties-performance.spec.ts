@@ -6,6 +6,7 @@
 // 50 ms. Then the time from a canvas click to the panel showing the clicked node, over 30
 // clicks (TR-1: at most 50 ms at the 95th percentile).
 import { expect, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 type Point = [number, number];
 
@@ -20,7 +21,7 @@ interface Scene {
 /** 100 rectangles in a 10 × 10 grid in the artboard; nothing selected. */
 async function openScene(page: Page): Promise<Scene> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

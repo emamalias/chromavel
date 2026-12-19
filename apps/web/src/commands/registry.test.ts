@@ -137,3 +137,38 @@ test("SPEC-EDT-002 the Arrange commands need a selection and announce what they 
     "arrange.align",
   );
 });
+
+test("SPEC-EDT-009 t14 the stored project's commands and the File menu's order", () => {
+  const services = testServices();
+  registerAppCommands(services.commands);
+  const goHome = vi.fn();
+  const ctx = { ...testContext("editor", services), goHome };
+
+  // Without an engine there is no document to rename.
+  expect(services.commands.getCommand("file.rename")?.isEnabled(ctx)).toBe(false);
+  services.commands.runCommand("file.rename", ctx);
+  expect(services.ui.getState().renamingDesign).toBe(false);
+  const documentInfo = createStore(() => ({ state: { readOnly: false } }));
+  const client = { status: "ready", viewModels: { documentInfo } } as unknown as EngineClient;
+  const withEngine = { ...ctx, services: { ...services, client } };
+  expect(services.commands.getCommand("file.rename")?.isEnabled(withEngine)).toBe(true);
+  services.commands.runCommand("file.rename", withEngine);
+  expect(services.ui.getState().renamingDesign).toBe(true);
+
+  services.commands.runCommand("file.home", ctx);
+  expect(goHome).toHaveBeenCalledOnce();
+  // Both belong to the editor.
+  const appIds = services.commands.getCommands("app").map((spec) => spec.id);
+  expect(appIds).not.toContain("file.rename");
+  expect(appIds).not.toContain("file.home");
+
+  expect(appMenus.find((menu) => menu.id === "file")?.items).toEqual([
+    "file.newDesign",
+    "separator",
+    "file.rename",
+    "separator",
+    "file.placeImage",
+    "separator",
+    "file.home",
+  ]);
+});

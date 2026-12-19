@@ -3,6 +3,7 @@
 // the panic message under Details; Escape does not close it; the next request rejects
 // with `bridge.session_poisoned`.
 import { expect, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 /**
  * Sends a query through the test hooks; returns "resolved", or the message of the
@@ -22,7 +23,7 @@ async function outcome(page: Page, type: "DebugPanic" | "GetEngineInfo"): Promis
 }
 
 test("t19 a deliberate panic opens the recovery dialog over an open menu", async ({ page }) => {
-  await page.goto("/edit/panic");
+  await newDesign(page);
   await expect(page.getByRole("status")).toHaveText(/^Engine .* ready$/);
   await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
 

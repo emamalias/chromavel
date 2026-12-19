@@ -6,6 +6,7 @@
 // colors: a color committed is offered after a reload; its last-used style: a fill and a
 // stroke set in the panel, then a rectangle drawn with the tool has them.
 import { expect, type Locator, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 type Json = Record<string, unknown>;
 
@@ -18,7 +19,7 @@ interface ShapeSpec {
 /** Opens a new design with shapes in its artboard; returns their IDs, the first selected. */
 async function openScene(page: Page, shapes: ShapeSpec[]): Promise<string[]> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

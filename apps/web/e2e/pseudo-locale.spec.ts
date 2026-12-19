@@ -5,7 +5,7 @@
 // messages). Strings React Aria supplies itself are accepted by open question 6. Test-hooks
 // build.
 import { expect, type Page, test } from "./fixtures";
-import { openEditor, panic, withoutOffscreenCanvas } from "./shell";
+import { newDesign, openEditor, panic, withoutOffscreenCanvas } from "./shell";
 
 const PSEUDO = "?locale=en-XA";
 
@@ -122,7 +122,7 @@ test("t17 recovery dialog", async ({ page }) => {
 });
 
 test("t17 the layers panel filled, with its context menu (SPEC-EDT-005 T-16)", async ({ page }) => {
-  await page.goto(`/edit/new${PSEUDO}`);
+  await newDesign(page, PSEUDO);
   await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
   // Layer names are document data: shown with `translate="no"`, inside translated row names.
   await page.evaluate(async () => {
@@ -156,7 +156,7 @@ test("t17 the layers panel filled, with its context menu (SPEC-EDT-005 T-16)", a
 test("t17 the properties panel filled, with the picker open (SPEC-EDT-006 T-24)", async ({
   page,
 }) => {
-  await page.goto(`/edit/new${PSEUDO}`);
+  await newDesign(page, PSEUDO);
   await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
   await page.evaluate(async () => {
     const hooks = window.chromavelTestHooks;
@@ -192,7 +192,7 @@ test("t17 the properties panel filled, with the picker open (SPEC-EDT-006 T-24)"
 });
 
 test("t17 the alignment bar with a tooltip open (SPEC-EDT-007 T-19)", async ({ page }) => {
-  await page.goto(`/edit/new${PSEUDO}`);
+  await newDesign(page, PSEUDO);
   await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
   await page.evaluate(async () => {
     const hooks = window.chromavelTestHooks;
@@ -225,7 +225,7 @@ test("t17 the canvas's context menu and the shortcuts dialog (SPEC-EDT-008 T-24)
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/edit/new${PSEUDO}`);
+  await newDesign(page, PSEUDO);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

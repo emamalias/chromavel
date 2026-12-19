@@ -1,7 +1,7 @@
 // The application's long-lived services, created once at start-up (main.tsx) and given to
 // components through context, so that tests can supply their own.
 
-import type { EngineClient } from "@chromavel/engine-client";
+import type { EngineClient, ProjectsClient } from "@chromavel/engine-client";
 import { createContext, useContext } from "react";
 import type { StoreApi } from "zustand/vanilla";
 
@@ -16,6 +16,8 @@ export interface Services {
   engine: StoreApi<EngineState>;
   /** The engine client, for the development panel; `null` in component tests. */
   client: EngineClient | null;
+  /** The project store in the job worker (SPEC-EDT-009); `null` in component tests. */
+  projects: ProjectsClient | null;
   /** The bridge inspector's records: development and test-hooks builds only, else `null`. */
   inspector: StoreApi<InspectorState> | null;
   theme: StoreApi<ThemeState>;

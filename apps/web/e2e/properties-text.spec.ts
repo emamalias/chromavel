@@ -4,6 +4,7 @@
 // edited keeps the caret, and the next typed character lands where it was; a text in a
 // family that is neither registered nor bundled shows the note naming the family drawn.
 import { expect, type Locator, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 type Json = Record<string, unknown>;
 
@@ -11,7 +12,7 @@ const P = "chromavel.props.";
 
 async function open(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/new");
+  await newDesign(page);
   await page.waitForFunction(() => {
     const viewport = window.chromavelTestHooks?.viewport();
     return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;

@@ -15,6 +15,30 @@ const en = {
   "editor.untitled": "Untitled design",
   "editor.newDesign.page": "Page 1",
   "editor.newDesign.artboard": "Artboard",
+  "editor.opening": "Opening the design…",
+  "editor.title.rename": "Rename design",
+  "editor.title.field": "Design name",
+  "editor.save.saving": "Saving…",
+  "editor.save.saved": "All changes saved",
+  "editor.save.failed": "Changes not saved",
+  "editor.report.title": "This design was opened with changes",
+  "editor.report.migrated": "It was updated from an older version of Chromavel.",
+  "editor.report.fonts":
+    "{count, plural, one {1 font is not available; another font is shown.} other {# fonts are not available; another font is shown.}}",
+  "editor.report.clamped":
+    "{count, plural, one {1 value was out of range and was corrected.} other {# values were out of range and were corrected.}}",
+  "editor.report.unknown":
+    "It contains content from a newer version of Chromavel, which is kept but not shown.",
+  "project.notFound.title": "Design not found",
+  "project.notFound.body":
+    "There is no design at this address in this browser. Designs are stored in the browser they were made in.",
+  "project.home": "Back to your designs",
+  "project.cannotOpen.title": "This design can't be opened",
+  "project.cannotOpen.tooNew":
+    "It was saved by a newer version of Chromavel (format version {fileVersion}); this version opens up to format version {supportedVersion}.",
+  "project.cannotOpen.damaged": "Its stored data is damaged.",
+  "project.cannotOpen.unchanged": "The stored design has not been changed.",
+  "project.cannotOpen.download": "Download the stored data",
   "editor.text.proxy": "Text of {name}",
   "editor.canvas.description":
     "The design canvas. Pan with the arrow keys; select and inspect layers in the Layers panel.",
@@ -70,6 +94,8 @@ const en = {
   "menu.help": "Help",
   "command.file.newDesign": "New design",
   "command.file.placeImage": "Place image…",
+  "command.file.rename": "Rename design",
+  "command.file.home": "Back to your designs",
   "place.busy": "Placing images…",
   "place.failed.unsupported": "{name} could not be placed: it is not a supported image type.",
   "place.failed.tooLarge": "{name} could not be placed: it is too large.",
@@ -318,6 +344,14 @@ const en = {
   "error.session.read_only": "This design is open for viewing only.",
   "error.document.invalid_name": "Enter a name of up to 200 characters.",
   "error.project.too_large": "This design is too large to save as one file in the browser.",
+  "error.project.not_found": "This design is not in this browser.",
+  "error.project.conflict": "This design was changed in another tab.",
+  "error.project.locked": "This design is open in another tab.",
+  "error.project.quota_exceeded": "The browser's storage for this site is full.",
+  "error.project.storage_failed": "The browser could not store the design.",
+  "error.project.storage_cleared":
+    "This design is no longer stored in this browser. The browser's storage for this site was cleared.",
+  "error.project.storage_unavailable": "Designs can't be stored in this browser window.",
   "error.selection.empty": "Select a layer first.",
   "error.selection.locked": "Locked or hidden layers cannot be moved or resized.",
   "error.selection.invalid": "Enter a finite number; sizes must be greater than zero.",
@@ -441,6 +475,11 @@ export function errorMessage(error: EngineError): string {
     }
   }
   return t("error.generic", { code: error.code });
+}
+
+/** The localized message of a failed project request (SPEC-EDT-009 section 7). */
+export function projectErrorMessage(code: string): string {
+  return errorMessage({ code, severity: "error" });
 }
 
 /** The localized history label of an undo or redo step (SPEC-ENG-003 section 7). */

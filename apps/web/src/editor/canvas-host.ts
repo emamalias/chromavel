@@ -1,7 +1,6 @@
 // The canvas host's link to the engine (SPEC-EDT-001 section 5, FR-9, FR-10, TR-4): the
 // editor's canvas moves to the engine's worker, which draws on it; its size, pixel ratio
-// and the theme's pasteboard color follow as commands. Until stored projects arrive
-// (M3.11) the editor opens a new design.
+// and the theme's pasteboard color follow as commands.
 
 import type { Color, Command, EngineClient } from "@chromavel/engine-client";
 
@@ -183,26 +182,4 @@ function sameMeasure(a: CanvasMeasure, b: CanvasMeasure): boolean {
     a.pixelSize[0] === b.pixelSize[0] &&
     a.pixelSize[1] === b.pixelSize[1]
   );
-}
-
-/** The size of the design the editor opens (SPEC-EDT-001 step 8): Full HD. */
-export const NEW_DESIGN_SIZE: [number, number] = [1920, 1080];
-
-/** Clients that were asked to open the new design, so a remounted editor keeps it. */
-const opened = new WeakSet<object>();
-
-/**
- * Opens a new white design of `NEW_DESIGN_SIZE` in `client`'s engine, once per client:
- * the editor's document until stored projects arrive (M3.11). The viewport then fits
- * its artboard (FR-9).
- */
-export function openNewDesign(
-  client: Pick<EngineClient, "dispatch">,
-  names: { name: string; pageName: string; artboardName: string },
-): void {
-  if (opened.has(client)) return;
-  opened.add(client);
-  client
-    .dispatch({ type: "NewDocument", ...names, artboardSize: NEW_DESIGN_SIZE })
-    .catch(() => undefined);
 }

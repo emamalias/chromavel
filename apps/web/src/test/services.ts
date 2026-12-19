@@ -13,6 +13,7 @@ export function testServices(commands: CommandRegistry = createCommandRegistry()
   return {
     engine: createStore<EngineState>(() => ({ status: "starting", info: null, failure: null })),
     client: null,
+    projects: null,
     inspector: null,
     theme: createThemeStore(null, { dataset: {} }),
     preferences: createPreferencesStore(null),
@@ -23,5 +24,5 @@ export function testServices(commands: CommandRegistry = createCommandRegistry()
 }
 
 export function testContext(scope: Scope, services: Services = testServices()): CommandContext {
-  return { scope, services, openNewDesign: () => undefined };
+  return { scope, services, openNewDesign: () => undefined, goHome: () => undefined };
 }

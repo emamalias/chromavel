@@ -5,6 +5,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
 
 import { useServices } from "../app/services";
+import { createDesign } from "../editor/new-design";
+import { leaveCurrentSession } from "../editor/project-session";
 import type { CommandContext } from "./context";
 import type { Scope } from "./registry";
 import { handleShortcut } from "./shortcuts";
@@ -18,7 +20,15 @@ export function useCommandContext(scope: Scope): CommandContext {
       scope,
       services,
       openNewDesign: () => {
-        void navigate({ to: "/edit/$projectId", params: { projectId: crypto.randomUUID() } });
+        void createDesign(services.projects).then(async (projectId) => {
+          if (projectId === null) return;
+          // The editor is left once the new project is stored (SPEC-EDT-009 FR-68).
+          await leaveCurrentSession();
+          await navigate({ to: "/edit/$projectId", params: { projectId } });
+        });
+      },
+      goHome: () => {
+        void leaveCurrentSession().then(() => navigate({ to: "/" }));
       },
     }),
     [scope, services, navigate],

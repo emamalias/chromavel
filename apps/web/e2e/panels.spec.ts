@@ -3,6 +3,7 @@
 // Chromium). T-17 in the browser: the handle by keyboard, its reset, "Reset panel sizes",
 // and no handles while the panels overlay. Production build.
 import { expect, type Page, test } from "./fixtures";
+import { newDesign } from "./shell";
 
 async function openEditor(page: Page) {
   await page.addInitScript(() => {
@@ -16,7 +17,7 @@ async function openEditor(page: Page) {
     }).observe({ type: "layout-shift", buffered: true });
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/edit/panels");
+  await newDesign(page);
   await expect(page.getByRole("status")).toHaveText(/ready$/);
 }
 

@@ -116,7 +116,16 @@ export function CanvasContextMenu({
   );
 }
 
-export function CanvasHost({ ref, ctx }: { ref?: Ref<HTMLElement>; ctx?: CommandContext }) {
+export function CanvasHost({
+  ref,
+  ctx,
+  loading = false,
+}: {
+  ref?: Ref<HTMLElement>;
+  ctx?: CommandContext;
+  /** The design is being opened (SPEC-EDT-009 FR-21). */
+  loading?: boolean;
+}) {
   const { engine, client, theme, ui, applePlatform } = useServices();
   const starting = useStore(engine, (state) => state.status === "starting");
   const layer = useRef<HTMLDivElement>(null);
@@ -188,9 +197,9 @@ export function CanvasHost({ ref, ctx }: { ref?: Ref<HTMLElement>; ctx?: Command
           <CanvasContextMenu layer={layer} client={client} ctx={ctx} />
         )}
         <div ref={live} aria-live="polite" className={styles.liveRegion} />
-        {starting && (
+        {(starting || loading) && (
           <p aria-hidden className={styles.loading}>
-            {t("engine.starting")}
+            {t(starting ? "engine.starting" : "editor.opening")}
           </p>
         )}
       </RegionBoundary>

@@ -22,6 +22,12 @@
 // (SPEC-EDT-009 FR-14) as `render_thumbnail`; the worker reads either back, one poll per
 // task, and answers on the port with the PNG's bytes, or without them.
 //
+// An export (SPEC-EXP-001 section 5, TR-4) is a task the session advances by steps: after
+// an `Export` command, and after each host reply while the task waits, the worker calls
+// `stepExport` once per macrotask, in the message queue, until the task is idle, so that
+// input, commands and frames are served between steps, also while the page is hidden. The
+// output's pixels for the encoder and the file's bytes move by transfer.
+//
 // In the test-hooks build the worker also serves `debug_capture` (the canvas's frame read
 // back for the browser goldens, SPEC-RND-001 T-13) and `debug_lose_context`; each answers
 // on the `MessagePort` the message carries.
@@ -80,6 +86,14 @@ export interface EngineBridgeLike {
   ): DebugCaptureLike;
   /** Test-hooks builds only. */
   debugCaptureExport?(scale: number): DebugCaptureLike;
+  /** One step of the export task; absent in builds before SPEC-EXP-001. */
+  stepExport?(): ExportStepLike;
+}
+
+/** `stepExport`'s answer: what the step did, and the messages to post. */
+export interface ExportStepLike {
+  step: "idle" | "waiting" | "more";
+  replies: FromEngine[];
 }
 
 /** Attempts of a capture before it reports that the session did not settle. */
@@ -115,6 +129,8 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
   let canvas: OffscreenCanvas | undefined;
   let contexts = new Map<string, unknown>();
   let contextLost = false;
+  /** Whether a step of the export task is scheduled. */
+  let stepping = false;
   // A module that does not load and a bridge that cannot be created (for example
   // without a random source for IDs) both fail the load.
   const bridge = load()
@@ -162,16 +178,41 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
       fatal({ code: "engine.panic", severity: "fatal", debug: panicMessage ?? describe(reason) });
       return;
     }
-    for (const reply of replies) {
-      // Imported bytes move to the main thread rather than being copied (SPEC-AST-001).
-      const transfer =
-        reply.kind === "host_request" &&
-        reply.request.type === "Job" &&
-        reply.request.job.type === "ImportAsset"
-          ? [reply.request.job.bytes.buffer]
-          : [];
-      scope.postMessage(reply, transfer);
-    }
+    for (const reply of replies) scope.postMessage(reply, transferOf(reply));
+  }
+
+  /** Steps the export task once per macrotask, after the messages queued, until it is idle. */
+  function stepExport(): void {
+    if (stepping) return;
+    stepping = true;
+    const tick = (): void => {
+      queue = queue.then(async () => {
+        const engine = await bridge;
+        if (poisoned || engine?.stepExport === undefined) {
+          stepping = false;
+          return;
+        }
+        let result: ExportStepLike;
+        try {
+          result = engine.stepExport();
+        } catch (reason) {
+          stepping = false;
+          fatal({
+            code: "engine.panic",
+            severity: "fatal",
+            debug: panicMessage ?? describe(reason),
+          });
+          return;
+        }
+        await run(() => result.replies);
+        if (result.step === "idle") {
+          stepping = false;
+          return;
+        }
+        setTimeout(tick, 0);
+      });
+    };
+    setTimeout(tick, 0);
   }
 
   async function handle(engine: Awaited<typeof bridge>, message: unknown): Promise<void> {
@@ -190,6 +231,7 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
     const attached = attachedCanvas(message);
     if (attached === undefined) {
       await run(() => engine.handle(message));
+      if (startsExportStep(message)) stepExport();
       return;
     }
     canvas = attached;
@@ -319,6 +361,38 @@ export function serveEngine(scope: WorkerScope, load: () => Promise<EngineModule
       await handle(await bridge, message);
     });
   });
+}
+
+/**
+ * The buffers of `reply` that move rather than being copied: an import's bytes
+ * (SPEC-AST-001), an export's pixels for its encoder and the exported file (SPEC-EXP-001
+ * FR-25).
+ */
+function transferOf(reply: FromEngine): Transferable[] {
+  if (reply.kind === "host_request" && reply.request.type === "Job") {
+    const { job } = reply.request;
+    if (job.type === "ImportAsset") return [job.bytes.buffer];
+    if (job.type === "EncodeImage") return [job.pixels.buffer];
+  }
+  if (reply.kind === "result" && reply.ok && reply.value.type === "CommandOutcome") {
+    const exported = reply.value.exported;
+    if (exported !== undefined) return [exported.bytes.buffer];
+  }
+  return [];
+}
+
+/** Whether `message` can start or wake the export task: `Export`, or a host reply. */
+function startsExportStep(message: unknown): boolean {
+  if (typeof message !== "object" || message === null || !("kind" in message)) return false;
+  if (message.kind === "host_reply") return true;
+  return (
+    message.kind === "command" &&
+    "command" in message &&
+    typeof message.command === "object" &&
+    message.command !== null &&
+    "type" in message.command &&
+    message.command.type === "Export"
+  );
 }
 
 /** Polls `readback` once per task and answers on `port`. */

@@ -89,3 +89,29 @@ test("the worker starts with the first request, not before", async () => {
   worker.answer({ kind: "list", id: 1, hashes: [] });
   expect(await hashes).toEqual([]);
 });
+
+test("an encoding's pixels are transferred, and ending the worker answers what waits", async () => {
+  // SPEC-EXP-001 FR-23, TR-5: the export's encode worker gets the pixels by transfer;
+  // a cancelled export ends it, which answers its pending job as failed.
+  const worker = new FakeWorker();
+  const host = new JobHost(() => worker);
+  const pixels = new Uint8Array(4);
+  const pending = host.run({
+    type: "Job",
+    job: {
+      type: "EncodeImage",
+      width: 1,
+      height: 1,
+      pixels,
+      format: "chromavel.export.png",
+      options: {},
+    },
+  });
+  expect(worker.posted[0]?.[1]).toEqual([pixels.buffer]);
+  host.terminate();
+  expect(worker.terminated).toBe(true);
+  expect((await pending).type).toBe("Failed");
+  expect((await host.run({ type: "Job", job: { type: "CheckAssets", hashes: [] } })).type).toBe(
+    "Failed",
+  );
+});

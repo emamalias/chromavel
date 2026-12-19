@@ -6,19 +6,24 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
+  type Encoder,
   EngineClient,
   type EngineClientOptions,
   EngineRequestError,
   type EngineTransport,
+  type ExportProgress,
   READY_TIMEOUT_MS,
   REQUEST_TIMEOUT_MS,
   type ToWorker,
 } from "./client";
 import {
+  type CommandOutcome,
   type EngineError,
   type EngineEvent,
   type EngineInfo,
+  type ExportRequest,
   type FromEngine,
+  type HostReply,
   type HostRequest,
   type LayerRow,
   PROTOCOL_VERSION,
@@ -617,4 +622,229 @@ test("renderThumbnail asks the worker on a port for the thumbnail (SPEC-EDT-009 
   expect(await thumbnail).toEqual(new Uint8Array([3]));
   client.dispose();
   expect(await client.renderThumbnail(512)).toBeNull();
+});
+
+describe("export (SPEC-EXP-001 T-20, the client's part)", () => {
+  const request: ExportRequest = {
+    target: { type: "Artboard", id: "00000000000000000000000000000003" },
+    scale: 2,
+    format: "chromavel.export.png",
+  };
+
+  class FakeEncoder implements Encoder {
+    readonly runs: HostRequest[] = [];
+    terminated = false;
+    answer: (request: HostRequest) => Promise<HostReply> = () =>
+      Promise.resolve({ type: "Encoded", bytes: new Uint8Array([1, 2, 3]) });
+
+    run(request: HostRequest): Promise<HostReply> {
+      this.runs.push(request);
+      return this.answer(request);
+    }
+
+    terminate(): void {
+      this.terminated = true;
+    }
+  }
+
+  function exporting(encoder: FakeEncoder | null = new FakeEncoder()) {
+    const transport = new FakeTransport();
+    const host = vi.fn(() => Promise.resolve<HostReply>({ type: "AssetsChecked", present: [] }));
+    const started: FakeEncoder[] = [];
+    const client = EngineClient.start(transport, {
+      ...options,
+      host,
+      ...(encoder !== null && {
+        encoder: () => {
+          started.push(encoder);
+          return encoder;
+        },
+      }),
+    });
+    transport.ready();
+    return { transport, client, host, started };
+  }
+
+  const encodeJob = (id: number): FromEngine => ({
+    kind: "host_request",
+    id,
+    request: {
+      type: "Job",
+      job: {
+        type: "EncodeImage",
+        width: 1,
+        height: 1,
+        pixels: new Uint8Array(4),
+        format: "chromavel.export.png",
+        options: {},
+      },
+    },
+  });
+
+  const exported = {
+    bytes: new Uint8Array([9]),
+    mediaType: "image/png",
+    extension: "png",
+    size: [2, 2] as [number, number],
+    warnings: [],
+  };
+
+  const answer = (id: number): FromEngine => ({
+    kind: "result",
+    id,
+    ok: true,
+    value: { type: "CommandOutcome", created: [], exported } satisfies CommandOutcome,
+  });
+
+  test("submits Export under its task, routes EncodeImage to an encode worker and ends it", async () => {
+    const { transport, client, host, started } = exporting();
+    const progress: ExportProgress[] = [];
+    const handle = client.export(request, (step) => progress.push(step));
+    const sent = transport.sent.at(-1);
+    expect(sent).toEqual({
+      kind: "command",
+      id: handle.task,
+      command: { type: "Export", request },
+    });
+    transport.reply({
+      kind: "event",
+      event: { type: "Progress", task: handle.task, fraction: 0.35, stage: "render" },
+    });
+    transport.reply({
+      kind: "event",
+      event: { type: "Progress", task: handle.task + 99, fraction: 0.5, stage: "render" },
+    });
+    expect(progress).toEqual([{ fraction: 0.35, stage: "render" }]);
+    expect(started).toHaveLength(0);
+    transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    expect(host).not.toHaveBeenCalled();
+    expect(started).toHaveLength(1);
+    const encoder = started[0];
+    expect(encoder?.runs).toHaveLength(1);
+    const reply = transport.sent.at(-1);
+    expect(reply).toMatchObject({ kind: "host_reply", id: 7, reply: { type: "Encoded" } });
+    expect(transport.transfers.at(-1)).toHaveLength(1);
+    expect(encoder?.terminated).toBe(false);
+    transport.reply(answer(handle.task));
+    await expect(handle.result).resolves.toEqual(exported);
+    expect(encoder?.terminated).toBe(true);
+  });
+
+  test("a failed export ends the encode worker and rejects with the code", async () => {
+    const { transport, client, started } = exporting();
+    const handle = client.export(request);
+    transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    transport.reply({
+      kind: "result",
+      id: handle.task,
+      ok: false,
+      error: { code: "export.device_lost", severity: "error" },
+    });
+    expect((await failureOf(handle.result)).code).toBe("export.device_lost");
+    expect(started[0]?.terminated).toBe(true);
+  });
+
+  test("cancel sends CancelTask and ends the encode worker", async () => {
+    const { transport, client, started } = exporting();
+    const handle = client.export(request);
+    transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    handle.cancel();
+    expect(transport.sent.at(-1)).toMatchObject({
+      kind: "command",
+      command: { type: "CancelTask", task: handle.task },
+    });
+    expect(started[0]?.terminated).toBe(true);
+    transport.reply({
+      kind: "result",
+      id: handle.task,
+      ok: false,
+      error: { code: "export.cancelled", severity: "info" },
+    });
+    expect((await failureOf(handle.result)).code).toBe("export.cancelled");
+    const sent = transport.sent.length;
+    handle.cancel();
+    expect(transport.sent.length).toBe(sent);
+  });
+
+  test("a failing or missing encode worker is export.encode_failed", async () => {
+    const failing = new FakeEncoder();
+    failing.answer = () =>
+      Promise.resolve({
+        type: "Failed",
+        error: { code: "asset.storage_failed", severity: "error", debug: "did not load" },
+      });
+    const first = exporting(failing);
+    first.client.export(request);
+    first.transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    expect(first.transport.sent.at(-1)).toMatchObject({
+      kind: "host_reply",
+      reply: { type: "Failed", error: { code: "export.encode_failed", debug: "did not load" } },
+    });
+
+    const throwing = new FakeEncoder();
+    throwing.answer = () => Promise.reject(new Error("crashed"));
+    const second = exporting(throwing);
+    second.client.export(request);
+    second.transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    expect(second.transport.sent.at(-1)).toMatchObject({
+      reply: { type: "Failed", error: { code: "export.encode_failed" } },
+    });
+
+    const none = exporting(null);
+    none.client.export(request);
+    none.transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    expect(none.transport.sent.at(-1)).toMatchObject({
+      reply: { type: "Failed", error: { code: "export.encode_failed" } },
+    });
+    // Without a running export there is no encode worker to send it to.
+    const idle = exporting();
+    idle.transport.reply(encodeJob(8));
+    await vi.runAllTimersAsync();
+    expect(idle.started).toHaveLength(0);
+    expect(idle.transport.sent.at(-1)).toMatchObject({
+      reply: { type: "Failed", error: { code: "export.encode_failed" } },
+    });
+  });
+
+  test("debugHoldEncode keeps the encoded file until released", async () => {
+    const { transport, client } = exporting();
+    client.export(request);
+    client.debugHoldEncode(true);
+    transport.reply(encodeJob(7));
+    await vi.runAllTimersAsync();
+    expect(transport.sent.some((message) => message.kind === "host_reply")).toBe(false);
+    client.debugHoldEncode(false);
+    await vi.runAllTimersAsync();
+    expect(transport.sent.at(-1)).toMatchObject({ kind: "host_reply", id: 7 });
+  });
+
+  test("listExporters and estimateExport wrap their queries", async () => {
+    const { transport, client } = exporting();
+    const listed = client.listExporters();
+    const list = transport.sent.at(-1);
+    expect(list).toMatchObject({ kind: "query", query: { type: "ListExporters" } });
+    transport.reply({
+      kind: "result",
+      id: list?.kind === "query" ? list.id : -1,
+      ok: true,
+      value: { type: "Exporters", exporters: [] },
+    });
+    await expect(listed).resolves.toEqual([]);
+    const estimated = client.estimateExport(request);
+    const estimate = transport.sent.at(-1);
+    expect(estimate).toMatchObject({ query: { type: "EstimateExport", request } });
+    transport.reply({
+      kind: "result",
+      id: estimate?.kind === "query" ? estimate.id : -1,
+      ok: true,
+      value: { type: "ExportEstimate", size: [2, 2], bytes: 2, max_scale: 4 },
+    });
+    await expect(estimated).resolves.toMatchObject({ bytes: 2, max_scale: 4 });
+  });
 });

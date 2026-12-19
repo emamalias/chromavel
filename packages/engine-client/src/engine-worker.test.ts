@@ -10,6 +10,7 @@ import type { DebugReply } from "./client";
 import {
   type DebugCaptureLike,
   type EngineModule,
+  type ExportStepLike,
   type SelectionImageReply,
   type SelectionPictureLike,
   serveEngine,
@@ -512,4 +513,104 @@ test("a thumbnail is asked of the bridge with its size and answered on the port"
   const bare = new FakeScope();
   serveEngine(bare, () => Promise.resolve(fakeModule([])));
   expect(await requestPicture(bare, "render_thumbnail")).toEqual({});
+});
+
+test("an export is stepped once per task until idle, between messages, moving its buffers", async () => {
+  // SPEC-EXP-001 section 5 and TR-4: each step is a macrotask of its own, after the
+  // messages that arrived; a host reply wakes a task that waits; the encoder's pixels and
+  // the file move by transfer.
+  const scope = new (class extends FakeScope {
+    readonly transfers: Transferable[][] = [];
+    override postMessage(message: FromEngine, transfer: Transferable[] = []): void {
+      super.postMessage(message);
+      this.transfers.push(transfer);
+    }
+  })();
+  const log: string[] = [];
+  const pixels = new Uint8Array(4);
+  const bytes = new Uint8Array(2);
+  const steps: ExportStepLike[] = [
+    { step: "more", replies: [] },
+    {
+      step: "waiting",
+      replies: [
+        {
+          kind: "host_request",
+          id: 1,
+          request: {
+            type: "Job",
+            job: {
+              type: "EncodeImage",
+              width: 1,
+              height: 1,
+              pixels,
+              format: "chromavel.export.png",
+              options: {},
+            },
+          },
+        },
+      ],
+    },
+    { step: "idle", replies: [] },
+    {
+      step: "idle",
+      replies: [
+        {
+          kind: "result",
+          id: 5,
+          ok: true,
+          value: {
+            type: "CommandOutcome",
+            created: [],
+            exported: {
+              bytes,
+              mediaType: "image/png",
+              extension: "png",
+              size: [1, 1],
+              warnings: [],
+            },
+          },
+        },
+      ],
+    },
+  ];
+  serveEngine(scope, () =>
+    Promise.resolve({
+      setPanicReporter: () => undefined,
+      createBridge: () => ({
+        handle(message) {
+          log.push(`handle ${(message as { kind: string }).kind}`);
+          return [];
+        },
+        attachCanvas: () => Promise.resolve([]),
+        renderFrame: () => Promise.resolve([]),
+        setFrameRequester: () => undefined,
+        stepExport() {
+          log.push("step");
+          return steps.shift() ?? { step: "idle", replies: [] };
+        },
+      }),
+    }),
+  );
+  const run = async () => {
+    for (let index = 0; index < 10; index++) await settle();
+  };
+  scope.deliver({ kind: "command", id: 5, command: { type: "Export", request: {} } });
+  await settle();
+  scope.deliver({ kind: "input", event: {} });
+  await run();
+  // The input arrived before the first step ran, and was handled before it.
+  expect(log).toEqual(["handle command", "handle input", "step", "step", "step"]);
+  const encode = scope.posted.findIndex((message) => message.kind === "host_request");
+  expect(scope.transfers[encode]).toEqual([pixels.buffer]);
+  // Idle: no more steps until a host reply arrives.
+  scope.deliver({
+    kind: "host_reply",
+    id: 1,
+    reply: { type: "Encoded", bytes: new Uint8Array(1) },
+  });
+  await run();
+  expect(log.slice(5)).toEqual(["handle host_reply", "step"]);
+  const answer = scope.posted.findIndex((message) => message.kind === "result");
+  expect(scope.transfers[answer]).toEqual([bytes.buffer]);
 });

@@ -1,6 +1,7 @@
 // Entry of the job worker (SPEC-AST-001 section 5; ADR-023): a second instance of the
 // engine's WebAssembly module, which hashes, probes and decodes images, with the OPFS
-// asset store; and the project storage of SPEC-EDT-009 (OPFS and the IndexedDB index).
+// asset store; and the project storage of SPEC-EDT-009 (OPFS and the IndexedDB index). The
+// same script is an export's encode worker (SPEC-EXP-001 FR-23), which loads the module only.
 import init, * as wasm from "#engine-wasm";
 
 import { ASSETS_DIRECTORY, OpfsAssetStore } from "./jobs/opfs-store";
@@ -27,7 +28,7 @@ serveJobs(
   {
     module: async () => {
       await ready();
-      return { importJob: wasm.importJob, decodeJob: wasm.decodeJob };
+      return { importJob: wasm.importJob, decodeJob: wasm.decodeJob, encodeJob: wasm.encodeJob };
     },
     store: () => OpfsAssetStore.open(),
     scratchStore: async () => {

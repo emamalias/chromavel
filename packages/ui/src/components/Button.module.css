@@ -176,3 +176,12 @@
     }
   }
 }
+
+/* ToggleButtonGroup (SPEC-EXP-001 section 8): its buttons side by side. */
+@layer components {
+  .toggleGroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}

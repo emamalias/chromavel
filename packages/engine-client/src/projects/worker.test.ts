@@ -33,6 +33,10 @@ const module: JobModule = {
     type: "Failed",
     error: { code: "asset.decode_failed", severity: "error" },
   }),
+  encodeJob: (): HostReply => ({
+    type: "Failed",
+    error: { code: "export.encode_failed", severity: "error" },
+  }),
 };
 
 class Scope implements JobScope {

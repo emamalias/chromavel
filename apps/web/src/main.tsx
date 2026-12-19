@@ -22,6 +22,7 @@ import { registerAppCommands } from "./commands/app-commands";
 import { createCommandRegistry } from "./commands/registry";
 import { isApplePlatform } from "./commands/shortcuts";
 import { createInspector } from "./dev/inspector";
+import { lastExport } from "./features/export/deliver";
 import { applyLocale } from "./i18n/locale";
 import { locales } from "./i18n/messages";
 import { createEngineStore } from "./stores/engine";
@@ -91,7 +92,7 @@ function startApplication(): Services {
           jobs,
           typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(PROJECTS_CHANNEL),
         );
-  installTestHooks(client, jobs, projects);
+  installTestHooks(client, jobs, projects, lastExport);
 
   const commands = createCommandRegistry();
   registerAppCommands(commands);

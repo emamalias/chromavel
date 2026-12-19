@@ -1,0 +1,74 @@
+/* The export dialog (SPEC-EXP-001 section 8): one column of fields, the scale's buttons
+   beside the custom field, the options in a two-column grid, and the summary, notes,
+   progress and failure under them. Logical properties throughout (TR-13). */
+@layer components {
+  .form {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: min(28rem, 80vw);
+  }
+
+  .scale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  .withSlider {
+    display: grid;
+    grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  .summary {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .summary:empty {
+    display: none;
+  }
+
+  .error,
+  .failure p {
+    margin: 0;
+    font-size: var(--font-size-s);
+    color: var(--color-danger);
+  }
+
+  .failure {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  .note {
+    margin: 0;
+    font-size: var(--font-size-s);
+    color: var(--color-text-muted);
+  }
+
+  .visuallyHidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The status bar's "Exporting… 40%" (section 8): a quiet button, not a live region. */
+  .status {
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -4,6 +4,9 @@
 // `sendInput` forwards the canvas host's normalized input (SPEC-EDT-001); it has no reply.
 // `attachCanvas` moves the editor's canvas to the engine, which draws on it.
 // `renderSelection` asks the worker for the selection's picture (SPEC-EDT-008 FR-24).
+// `export` runs the export task of SPEC-EXP-001 (FR-9, FR-23, section 7): it submits
+// `Export`, routes the task's `EncodeImage` job to an encode worker started for that export
+// and ended with it, and reports `Progress`; `cancel` sends `CancelTask` and ends the worker.
 // `debugCapture` and `debugLoseContext` exist for browser tests against the test-hooks
 // build (SPEC-RND-001 T-13); other builds answer them with an error.
 
@@ -14,6 +17,9 @@ import {
   type EngineError,
   type EngineEvent,
   type EngineInfo,
+  type Exported,
+  type ExporterInfo,
+  type ExportRequest,
   type FromEngine,
   type HostReply,
   type HostRequest,
@@ -23,6 +29,7 @@ import {
   type QueryResult,
   type ResultValue,
   type SessionConfig,
+  type TaskStage,
   type ToEngine,
 } from "./generated/protocol";
 import { createViewModelStores, type ViewModelStores, ViewModelSync } from "./view-models";
@@ -103,6 +110,41 @@ export interface EngineClientOptions {
    * `JobHost.run`. Without it, every request is answered `asset.storage_failed`.
    */
   host?: (request: HostRequest) => Promise<HostReply>;
+  /**
+   * Starts the encode worker of one export (SPEC-EXP-001 FR-23), in the browser a second
+   * job worker. Without it, `EncodeImage` is answered `export.encode_failed`.
+   */
+  encoder?: () => Encoder;
+}
+
+/** A worker that performs one export's `EncodeImage` job; ended when the export ends. */
+export interface Encoder {
+  /** Never rejects: failures are `Failed` replies. The pixels are transferred. */
+  run(request: HostRequest): Promise<HostReply>;
+  terminate(): void;
+}
+
+/** What `export`'s progress callback receives (SPEC-EXP-001 FR-9). */
+export interface ExportProgress {
+  fraction: number;
+  stage: TaskStage;
+}
+
+/** A running export (SPEC-EXP-001 section 7). */
+export interface ExportHandle {
+  /** The request ID of the `Export` command: the task of `Progress` and `CancelTask`. */
+  readonly task: number;
+  /** The file, or an `EngineRequestError` (`export.cancelled` after `cancel`). */
+  readonly result: Promise<Exported>;
+  /** Ends the export at any stage; does nothing once it has ended. */
+  cancel(): void;
+}
+
+/** The export whose `EncodeImage` the client routes to its encode worker. */
+interface RunningExport {
+  task: number;
+  encoder: Encoder | null;
+  ended: boolean;
 }
 
 /** SPEC-ENG-003, "Errors". */
@@ -127,6 +169,10 @@ export class EngineClient {
   readonly #transport: EngineTransport;
   readonly #requestTimeoutMs: number;
   readonly #host: (request: HostRequest) => Promise<HostReply>;
+  readonly #encoder: (() => Encoder) | null;
+  #export: RunningExport | null = null;
+  /** Test hooks: `Encoded` replies wait here while held (SPEC-EXP-001 T-10). */
+  #encodeHold: (() => void)[] | null = null;
   readonly #sync: ViewModelSync;
   #status: EngineStatus = "starting";
   #info: EngineInfo | null = null;
@@ -180,6 +226,7 @@ export class EngineClient {
     });
     this.#requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
     this.#host = options.host ?? noHost;
+    this.#encoder = options.encoder ?? null;
     this.ready = new Promise<void>((resolve, reject) => {
       this.#resolveReady = resolve;
       this.#rejectReady = reject;
@@ -252,6 +299,85 @@ export class EngineClient {
     const value = await this.#request((id) => ({ kind: "query", id, query }));
     if (value.type === "CommandOutcome") throw new EngineRequestError(unexpected(value));
     return value;
+  }
+
+  /** `ListExporters` (SPEC-EXP-001 FR-17): the registered exporters, in order. */
+  async listExporters(): Promise<ExporterInfo[]> {
+    const result = await this.query({ type: "ListExporters" });
+    if (result.type !== "Exporters") throw new EngineRequestError(unexpected(result));
+    return result.exporters;
+  }
+
+  /** `EstimateExport` (FR-18): the output's size, the file's rough size and validity. */
+  async estimateExport(
+    request: ExportRequest,
+  ): Promise<Extract<QueryResult, { type: "ExportEstimate" }>> {
+    const result = await this.query({ type: "EstimateExport", request });
+    if (result.type !== "ExportEstimate") throw new EngineRequestError(unexpected(result));
+    return result;
+  }
+
+  /**
+   * Exports (SPEC-EXP-001 FR-9 – FR-25): submits `Export` and reports its `Progress` to
+   * `onProgress`. The encode worker starts when the task asks for its encoding and ends
+   * with the export; `cancel` sends `CancelTask` and ends it, and `result` then rejects
+   * with `export.cancelled`. The engine runs one export at a time (`export.busy`).
+   */
+  export(request: ExportRequest, onProgress?: (progress: ExportProgress) => void): ExportHandle {
+    const task = this.#nextId;
+    const running: RunningExport = { task, encoder: null, ended: false };
+    const unsubscribe = this.on("Progress", (event) => {
+      if (event.task === task && !running.ended) {
+        onProgress?.({ fraction: event.fraction, stage: event.stage });
+      }
+    });
+    const end = () => {
+      running.ended = true;
+      unsubscribe();
+      running.encoder?.terminate();
+      running.encoder = null;
+      if (this.#export === running) this.#export = null;
+    };
+    // A second export is refused by the engine; the first keeps its encoder.
+    this.#export ??= running;
+    const result = this.#request((id) => ({
+      kind: "command",
+      id,
+      command: { type: "Export", request },
+    })).then(
+      (value) => {
+        end();
+        if (value.type !== "CommandOutcome" || value.exported === undefined) {
+          throw new EngineRequestError(unexpected(value));
+        }
+        return value.exported;
+      },
+      (reason: unknown) => {
+        end();
+        throw reason;
+      },
+    );
+    return {
+      task,
+      result,
+      cancel: () => {
+        if (running.ended) return;
+        this.dispatch({ type: "CancelTask", task }).catch(() => undefined);
+        running.encoder?.terminate();
+        running.encoder = null;
+      },
+    };
+  }
+
+  /** Test hook: while `hold` is on, encoded files wait before they reach the engine. */
+  debugHoldEncode(hold: boolean): void {
+    if (hold) {
+      this.#encodeHold ??= [];
+      return;
+    }
+    const waiting = this.#encodeHold ?? [];
+    this.#encodeHold = null;
+    for (const release of waiting) release();
   }
 
   /**
@@ -409,21 +535,47 @@ export class EngineClient {
 
   /** Performs a host request and sends its reply, moving the pixels rather than copying them. */
   #perform(id: number, request: HostRequest): void {
-    this.#host(request)
-      .catch((reason: unknown) => noHost(request, String(reason)))
-      .then(
-        (reply) => {
-          if (this.#status !== "ready") return;
-          const transfer =
-            reply.type === "Imported" || reply.type === "Decoded"
-              ? [reply.image.pixels.buffer]
-              : reply.type === "Font"
-                ? [reply.bytes.buffer]
-                : [];
-          this.#transport.send({ kind: "host_reply", id, reply }, transfer);
-        },
-        () => undefined,
-      );
+    const performed =
+      request.type === "Job" && request.job.type === "EncodeImage"
+        ? this.#encode(request)
+        : this.#host(request).catch((reason: unknown) => noHost(request, String(reason)));
+    performed.then(
+      (reply) => {
+        if (this.#status !== "ready") return;
+        const transfer =
+          reply.type === "Imported" || reply.type === "Decoded"
+            ? [reply.image.pixels.buffer]
+            : reply.type === "Font" || reply.type === "Encoded"
+              ? [reply.bytes.buffer]
+              : [];
+        this.#transport.send({ kind: "host_reply", id, reply }, transfer);
+      },
+      () => undefined,
+    );
+  }
+
+  /**
+   * `EncodeImage` in the running export's encode worker (FR-23), never in the shared job
+   * worker; any failure of the worker is `export.encode_failed`.
+   */
+  async #encode(request: HostRequest): Promise<HostReply> {
+    const running = this.#export;
+    if (running === null || running.ended || this.#encoder === null) {
+      return encodeFailed("no encode worker for this export");
+    }
+    let reply: HostReply;
+    try {
+      running.encoder ??= this.#encoder();
+      reply = await running.encoder.run(request);
+    } catch (reason) {
+      return encodeFailed(String(reason));
+    }
+    if (reply.type === "Failed" && !reply.error.code.startsWith("export.")) {
+      return encodeFailed(reply.error.debug ?? reply.error.code);
+    }
+    const hold = this.#encodeHold;
+    if (hold !== null) await new Promise<void>((release) => hold.push(release));
+    return reply;
   }
 
   #onReady(protocol: number, info: EngineInfo, capabilities: Capabilities): void {
@@ -484,6 +636,10 @@ function noHost(_request: HostRequest, debug = "no host performs requests"): Pro
     type: "Failed",
     error: { code: "asset.storage_failed", severity: "error", debug },
   });
+}
+
+function encodeFailed(debug: string): HostReply {
+  return { type: "Failed", error: { code: "export.encode_failed", severity: "error", debug } };
 }
 
 function loadFailed(detail: string): EngineError {

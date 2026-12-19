@@ -40,6 +40,9 @@ import { useScreen } from "../app/useScreen";
 import { appMenus } from "../commands/app-commands";
 import { useCommandContext } from "../commands/useCommands";
 import { AlignmentBar } from "../features/arrange/AlignmentBar";
+import { abandonExport } from "../features/export/deliver";
+import { ExportDialog } from "../features/export/ExportDialog";
+import { ExportButton, ExportStatus } from "../features/export/ExportStatus";
 import { LayersPanel } from "../features/layers/LayersPanel";
 import { PropertiesPanel } from "../features/properties/PropertiesPanel";
 import { t } from "../i18n/messages";
@@ -214,6 +217,8 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
   useEffect(
     () => () => {
       ui.getState().setRenamingDesign(false);
+      // Leaving the editor ends an export without a file (SPEC-EXP-001 section 9).
+      abandonExport(ui);
     },
     [ui],
   );
@@ -234,6 +239,7 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
             }
           />
           <div className={styles.headerEnd}>
+            <ExportButton ctx={ctx} />
             <CommandToggle id="view.togglePropertiesPanel" icon={SlidersHorizontal} ctx={ctx} />
           </div>
         </RegionBoundary>
@@ -241,6 +247,7 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
       <div className={styles.middle}>
         {session !== null && !loading && <StorageNotices session={session} name={title} />}
         {session !== null && <LostLockDialog session={session} name={title} ctx={ctx} />}
+        <ExportDialog />
         <div ref={row} className={styles.row}>
           <Region role="region" label={t("editor.region.tools")} className={styles.toolRail}>
             <RegionBoundary>
@@ -320,6 +327,7 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
         <RegionBoundary>
           <EngineStatus />
           <SaveStatus session={loading ? null : session} />
+          <ExportStatus />
           <BusyStatus busy={(state) => state.preparingFile > 0} message="file.preparing" />
           <BusyStatus busy={(state) => state.placing > 0} message="place.busy" />
           {client !== null && <ZoomControl ctx={ctx} client={client} />}

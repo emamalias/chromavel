@@ -96,6 +96,13 @@ export interface TestHooks {
     /** Stores a new design of 1920 × 1080 named `name`, without opening it; its ID (T-30). */
     create(name: string): Promise<string>;
   };
+  /** Exports (SPEC-EXP-001 section 7, T-10). */
+  exports: {
+    /** The encode worker's replies are held until turned off. */
+    pauseEncode(on: boolean): void;
+    /** The last delivered file, `null` before the first. */
+    last(): { name: string; mediaType: string; bytes: number[] } | null;
+  };
 }
 
 /** A `DecodeImage` reply, with the pixels' length instead of the pixels. */
@@ -179,10 +186,14 @@ function projectHooks(projects: ProjectsClient | null): TestHooks["projects"] {
   };
 }
 
+/** The last delivered export, as `features/export/deliver.ts` records it. */
+export type LastExport = () => { name: string; mediaType: string; bytes: Uint8Array } | null;
+
 export function installTestHooks(
   client: EngineClient,
   jobs: JobHost | null,
   projects: ProjectsClient | null,
+  lastExport: LastExport = () => null,
 ): void {
   client.ready.then(
     () => {
@@ -234,6 +245,15 @@ export function installTestHooks(
             ),
         },
         projects: projectHooks(projects),
+        exports: {
+          pauseEncode: (on) => {
+            client.debugHoldEncode(on);
+          },
+          last: () => {
+            const delivery = lastExport();
+            return delivery === null ? null : { ...delivery, bytes: Array.from(delivery.bytes) };
+          },
+        },
         timeLayerSnapshot: async () => {
           const start = performance.now();
           const result = await client.query({ type: "GetViewModel", model: "LayerTree" });

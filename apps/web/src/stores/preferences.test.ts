@@ -133,3 +133,40 @@ test("t17 invalid, partial and oversized stored data fall back without an error"
   store.getState().addRecentColor("#ff0000ff");
   expect(store.getState().recentColors).toEqual(["#ff0000ff"]);
 });
+
+test("SPEC-EXP-001 t20 the last export's settings are written and read back; damage is dropped", () => {
+  const storage = memoryStorage();
+  const first = createPreferencesStore(storage);
+  expect(first.getState().export).toBeUndefined();
+  const settings = {
+    format: "chromavel.export.jpeg",
+    scale: 1.5,
+    options: {
+      "chromavel.export.jpeg": {
+        "chromavel.export.jpeg.quality": 70,
+        "chromavel.export.jpeg.background": [0, 0, 0, 1] as [number, number, number, number],
+      },
+    },
+  };
+  first.getState().setExport(settings);
+  expect(createPreferencesStore(storage).getState().export).toEqual(settings);
+  // What is not of the settings' shape is left out; the schemas check the rest where used.
+  const damaged = parsePreferences(
+    JSON.stringify({
+      version: 1,
+      export: {
+        format: "chromavel.export.png",
+        scale: 2,
+        options: { "chromavel.export.png": { a: "fast", b: null, c: [1, 2] }, x: 3 },
+      },
+    }),
+  );
+  expect(damaged.export).toEqual({
+    format: "chromavel.export.png",
+    scale: 2,
+    options: { "chromavel.export.png": { a: "fast" } },
+  });
+  expect(parsePreferences(JSON.stringify({ version: 1, export: { scale: 2 } })).export).toBe(
+    undefined,
+  );
+});

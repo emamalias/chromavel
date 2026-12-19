@@ -9,7 +9,7 @@
 // Docked panels have resize handles toward the canvas; which panels are open and their
 // widths are preferences, applied before the first paint (SPEC-EDT-006 FR-36 – FR-40).
 
-import type { DocumentInfo, LoadReport } from "@chromavel/engine-client";
+import { type DocumentInfo, type LoadReport, PROJECTS_CHANNEL } from "@chromavel/engine-client";
 import {
   Layers,
   Region,
@@ -58,8 +58,14 @@ import {
   type SessionState,
   subscribeCurrentSession,
 } from "./project-session";
-import { CannotOpenScreen, DesignNotFoundScreen, downloadBytes } from "./ProjectScreens";
+import {
+  CannotOpenScreen,
+  DesignNotFoundScreen,
+  downloadBytes,
+  OpenElsewhereScreen,
+} from "./ProjectScreens";
 import { ResizeHandle } from "./ResizeHandle";
+import { LostLockDialog, StorageNotices } from "./StorageNotices";
 import { ToolRail } from "./ToolRail";
 import { ZoomControl } from "./ZoomControl";
 
@@ -69,7 +75,17 @@ const NO_SESSION = createStore<SessionState>(() => ({
   save: "saved",
   failure: null,
   lost: false,
+  lastSaved: null,
+  nearlyFull: false,
 }));
+/** The page's `chromavel.projects` channel for the lock's `release` (FR-38); one per page. */
+let releaseChannel: BroadcastChannel | null | undefined;
+function projectsChannel(): BroadcastChannel | null {
+  releaseChannel ??=
+    typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(PROJECTS_CHANNEL);
+  return releaseChannel;
+}
+
 const NO_DOCUMENT = createStore<{ state: DocumentInfo | null }>(() => ({ state: null }));
 
 /** The session of project `id`, current while the editor shows it; `null` without an engine. */
@@ -79,7 +95,13 @@ function useProjectSession(id: string): ProjectSession | null {
     if (client === null || projects === null) return;
     const acquired = acquireSession(
       id,
-      () => new ProjectSession(id, client, projects, { onReport: showLoadReport }),
+      () =>
+        new ProjectSession(id, client, projects, {
+          onReport: showLoadReport,
+          // Absent where the browser has no Web Locks: the save sequence alone guards (FR-40).
+          locks: typeof navigator !== "undefined" && "locks" in navigator ? navigator.locks : null,
+          channel: projectsChannel(),
+        }),
     );
     return () => {
       releaseSession(acquired);
@@ -94,6 +116,15 @@ export function EditorScreen() {
   const session = useProjectSession(projectId);
   const view = useStore(session?.store ?? NO_SESSION, (state) => state.view);
   if (view.phase === "notFound") return <DesignNotFoundScreen />;
+  if (view.phase === "elsewhere" && session !== null) {
+    return (
+      <OpenElsewhereScreen
+        openHere={() => {
+          void session.openHere();
+        }}
+      />
+    );
+  }
   if (view.phase === "cannotOpen") {
     const { download, ...problem } = view;
     return (
@@ -199,6 +230,8 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
         </RegionBoundary>
       </Region>
       <div className={styles.middle}>
+        {session !== null && !loading && <StorageNotices session={session} name={title} />}
+        {session !== null && <LostLockDialog session={session} name={title} ctx={ctx} />}
         <div ref={row} className={styles.row}>
           <Region role="region" label={t("editor.region.tools")} className={styles.toolRail}>
             <RegionBoundary>

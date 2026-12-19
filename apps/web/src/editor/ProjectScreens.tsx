@@ -1,6 +1,7 @@
-// The editor's screens for a project it cannot show (SPEC-EDT-009 FR-22, FR-23, section 8),
-// in the layout of SPEC-EDT-010's not-found screen: "Design not found", and "This design
-// can't be opened" with the reason and "Download the stored data".
+// The editor's screens for a project it cannot show (SPEC-EDT-009 FR-22, FR-23, FR-37,
+// section 8), in the layout of SPEC-EDT-010's not-found screen: "Design not found", "This
+// design can't be opened" with the reason and "Download the stored data", and "This design
+// is open in another tab" with "Open here".
 
 import { Button, Region } from "@chromavel/ui";
 import { Link } from "@tanstack/react-router";
@@ -20,6 +21,26 @@ export function DesignNotFoundScreen() {
           {title}
         </h1>
         <p className={styles.text}>{t("project.notFound.body")}</p>
+        <Link to="/">{t("project.home")}</Link>
+      </Region>
+    </div>
+  );
+}
+
+/** FR-37: another tab holds the project's lock; "Open here" takes it (FR-38). */
+export function OpenElsewhereScreen({ openHere }: { openHere: () => void }) {
+  const title = t("project.elsewhere.title");
+  const heading = useScreen(title);
+  return (
+    <div className={styles.screen}>
+      <Region role="main" label={title} className={styles.main}>
+        <h1 ref={heading} tabIndex={-1} className={styles.heading}>
+          {title}
+        </h1>
+        <p className={styles.text}>{t("project.elsewhere.body")}</p>
+        <Button variant="primary" onPress={openHere}>
+          {t("project.openHere")}
+        </Button>
         <Link to="/">{t("project.home")}</Link>
       </Region>
     </div>

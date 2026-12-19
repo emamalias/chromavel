@@ -105,6 +105,9 @@ export interface UiState {
   /** Whether the editor's title is a text field (SPEC-EDT-009 FR-25). */
   renamingDesign: boolean;
   setRenamingDesign: (renaming: boolean) => void;
+  /** The nearly-full warning was dismissed in this tab (SPEC-EDT-009 section 8). */
+  storageWarningDismissed: boolean;
+  dismissStorageWarning: () => void;
 }
 
 export function createUiStore(): StoreApi<UiState> {
@@ -151,6 +154,10 @@ export function createUiStore(): StoreApi<UiState> {
     renamingDesign: false,
     setRenamingDesign: (renamingDesign) => {
       set({ renamingDesign });
+    },
+    storageWarningDismissed: false,
+    dismissStorageWarning: () => {
+      set({ storageWarningDismissed: true });
     },
   }));
 }

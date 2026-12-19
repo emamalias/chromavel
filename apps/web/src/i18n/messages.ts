@@ -39,6 +39,21 @@ const en = {
   "project.cannotOpen.damaged": "Its stored data is damaged.",
   "project.cannotOpen.unchanged": "The stored design has not been changed.",
   "project.cannotOpen.download": "Download the stored data",
+  "project.elsewhere.title": "This design is open in another tab",
+  "project.elsewhere.body":
+    "A design is edited in one tab at a time. Open it here to continue in this tab; the other tab stops saving it.",
+  "project.openHere": "Open here",
+  "project.lost.title": "This design was opened in another tab",
+  "project.lost.body": "Changes made here are no longer saved.",
+  "project.downloadCopy": "Download a copy",
+  "project.copy.done": "Downloaded {file}",
+  "project.copy.missing":
+    "{count, plural, one {1 image could not be included} other {# images could not be included}}",
+  "project.banner.failed": "Your changes can't be saved in this browser.",
+  "project.banner.retry": "Try again",
+  "project.nearlyFull":
+    "Browser storage is almost full. Download copies of your designs and delete what you no longer need.",
+  "project.dismiss": "Dismiss",
   "editor.text.proxy": "Text of {name}",
   "editor.canvas.description":
     "The design canvas. Pan with the arrow keys; select and inspect layers in the Layers panel.",
@@ -326,6 +341,8 @@ const en = {
   "engine.failed": "The engine stopped.",
   "engine.failed.title": "The engine stopped",
   "engine.failed.details": "Details",
+  "engine.failed.lastSaved": "Your design was last saved at {time}. Reloading opens that version.",
+  "engine.failed.neverSaved": "Your design was never saved.",
   "engine.disposed": "The engine was shut down.",
   "error.bridge.load_failed":
     "The engine could not be loaded. Check your connection and reload the page.",

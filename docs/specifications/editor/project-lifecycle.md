@@ -522,8 +522,8 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0065; T-
 - [x] 7. The editor opens a stored project by its route: reading, `LoadDocument`, the loading state, "Design not found" and "This design can't be opened" with the raw download, the load report's notice (the editor's part of T-17). `file.newDesign` creates a stored project of the default size at once, so that the editor is reachable until step 16; the end-to-end helpers open designs that way.
 - [x] 8. The autosave scheduler and its effects: saves, immediate saves, `beforeunload`, the status bar's state, the thumbnail (T-12).
 - [x] 9. The title's rename and `file.rename`, `file.home`; leaving the editor (T-14 in part, T-17). Steps 7 – 9 done in [T-0233](../../tasks/backlog.md), with the `window` test hooks of section 7; the lock's part of leaving (FR-26) comes with step 10, and a conflict shows "Changes not saved" until its dialog does.
-- [ ] 10. The project lock: the "open in another tab" screen, "Open here", the lost-lock dialog, the conflict as a lost lock (T-13).
-- [ ] 11. The storage banner and "Download a copy"; the nearly-full warning; the failure dialog's line about the last save (T-17).
+- [x] 10. The project lock: the "open in another tab" screen, "Open here", the lost-lock dialog, the conflict as a lost lock (T-13).
+- [x] 11. The storage banner and "Download a copy"; the nearly-full warning; the failure dialog's line about the last save (T-17). Steps 10 – 11 done in [T-0234](../../tasks/backlog.md), with `project-storage.spec.ts` begun (T-24's banner and T-25's two tabs); the home screen's warning and refusals come with steps 14 – 15.
 - [ ] 12. `file.saveToFile` with the picker, the kept handle and the download; file names (T-14).
 - [ ] 13. `file.openFile` on both screens with the picker and the file input, import messages (T-11's messages in the interface); the File menu's order (T-14).
 - [ ] 14. The home screen: the list, cards, relative times, loading and empty states, refresh from other tabs, dropped files (T-15).

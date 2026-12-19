@@ -10,7 +10,8 @@
 // `assets.spec.ts` (SPEC-AST-001 T-12 and imports through the job worker),
 // `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11), `viewport.spec.ts` (SPEC-EDT-001 T-8),
 // `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17); SPEC-EDT-008's
-// `clipboard.spec.ts` (T-21, T-22), `shortcuts.spec.ts` (T-23) and `context-menu.spec.ts` (T-24). Build both first:
+// `clipboard.spec.ts` (T-21, T-22), `shortcuts.spec.ts` (T-23) and `context-menu.spec.ts` (T-24);
+// SPEC-EDT-009's `project-storage.spec.ts` (T-24, T-25). Build both first:
 // `just test-e2e` does.
 // The shell suites import `test` from `e2e/fixtures.ts`, which stands in for graphics
 // where a browser has none (TD-29).
@@ -81,6 +82,7 @@ export default defineConfig({
         "clipboard.spec.ts",
         "shortcuts.spec.ts",
         "context-menu.spec.ts",
+        "project-storage.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

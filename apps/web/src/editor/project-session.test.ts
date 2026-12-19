@@ -2,7 +2,8 @@
 // SPEC-EDT-009 T-17 (the editor's part, without the interface) and the session's wiring of
 // T-12: opening a stored project by its ID, with its outcomes; saves through the save
 // sequence; a conflict; the immediate save of a hidden page; `beforeunload`; the thumbnail
-// on leaving; and one current session at a time.
+// on leaving; and one current session at a time. T-13: the lock with a fake
+// `navigator.locks` and channel; "Download a copy"; the nearly-full estimate.
 
 import {
   type Command,
@@ -18,6 +19,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { SAVE_PAUSE_MS } from "./autosave";
+import { type LockManagerLike, lockName, TAKE_OVER_WAIT_MS } from "./project-lock";
 import {
   acquireSession,
   currentSession,
@@ -123,6 +125,7 @@ function fakeProjects(stored: { record: ProjectRecord; bytes: Uint8Array | null 
   const saves: { saveSeq: number; text: string }[] = [];
   const thumbnails: number[] = [];
   let failNext: ProjectRequestError | null = null;
+  const estimate = { usage: 0 };
   const projects: SessionProjects = {
     read: (id) => {
       if (stored === null || current?.id !== id) {
@@ -148,6 +151,9 @@ function fakeProjects(stored: { record: ProjectRecord; bytes: Uint8Array | null 
       return Promise.resolve(current ?? record(id));
     },
     raw: () => Promise.resolve(stored?.bytes ?? null),
+    estimate: () => Promise.resolve({ usage: estimate.usage, quota: 100, persisted: false }),
+    pack: (id, document) =>
+      Promise.resolve({ file: document?.bytes ?? new Uint8Array(), missing: 0 }),
   };
   return {
     projects,
@@ -160,6 +166,7 @@ function fakeProjects(stored: { record: ProjectRecord; bytes: Uint8Array | null 
     failNext: (error: ProjectRequestError) => {
       failNext = error;
     },
+    estimate,
   };
 }
 
@@ -405,4 +412,171 @@ test("one session is current: a remount keeps it, another project waits for it t
   await vi.advanceTimersByTimeAsync(0);
   expect(second.left).toBe(true);
   expect(currentSession()).toBeNull();
+});
+
+/** `navigator.locks` for one origin: exclusive locks with `ifAvailable`, `steal` and `signal`. */
+class FakeLocks implements LockManagerLike {
+  readonly held = new Map<string, object>();
+  readonly #waiting = new Map<string, (() => void)[]>();
+
+  request(name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) {
+    return new Promise<unknown>((resolve, reject) => {
+      const grant = () => {
+        const entry = { reject };
+        this.held.set(name, entry);
+        void Promise.resolve(callback({ name, mode: "exclusive" })).then((value) => {
+          if (this.held.get(name) === entry) {
+            this.held.delete(name);
+            this.#waiting.get(name)?.shift()?.();
+          }
+          resolve(value);
+        });
+      };
+      const holder = this.held.get(name) as { reject: (error: unknown) => void } | undefined;
+      if (options.steal === true) {
+        this.held.delete(name);
+        holder?.reject(new DOMException("stolen", "AbortError"));
+        grant();
+      } else if (holder === undefined) {
+        grant();
+      } else if (options.ifAvailable === true) {
+        void Promise.resolve(callback(null)).then(resolve);
+      } else {
+        const queue = this.#waiting.get(name) ?? [];
+        this.#waiting.set(name, queue);
+        queue.push(grant);
+        options.signal?.addEventListener("abort", () => {
+          queue.splice(queue.indexOf(grant), 1);
+          reject(new DOMException("aborted", "AbortError"));
+        });
+      }
+    });
+  }
+}
+
+/** `chromavel.projects` between pages: a message reaches every other page's channel. */
+function channelHub() {
+  const channels: FakeChannel[] = [];
+  class FakeChannel extends EventTarget {
+    constructor() {
+      super();
+      channels.push(this);
+    }
+    postMessage(data: unknown) {
+      for (const channel of channels) {
+        if (channel !== this) {
+          queueMicrotask(() => channel.dispatchEvent(new MessageEvent("message", { data })));
+        }
+      }
+    }
+  }
+  return () => new FakeChannel() as unknown as BroadcastChannel;
+}
+
+test("t13 the lock is taken when free; held elsewhere shows the other-tab state without reading", async () => {
+  const locks = new FakeLocks();
+  const first = fakeClient();
+  const store = fakeProjects({ record: record(ID), bytes: BYTES });
+  const read = vi.spyOn(store.projects, "read");
+  const a = new TestSession(ID, first.client, store.projects, { locks });
+  await a.open();
+  expect(a.store.getState().view.phase).toBe("open");
+  expect(locks.held.has(lockName(ID))).toBe(true);
+
+  const second = fakeClient();
+  const b = new TestSession(ID, second.client, store.projects, { locks });
+  await b.open();
+  expect(b.store.getState().view).toEqual({ phase: "elsewhere" });
+  expect(read).toHaveBeenCalledOnce();
+  expect(second.commands).toEqual([]);
+
+  // Leaving lets go of it.
+  await a.leave();
+  expect(locks.held.has(lockName(ID))).toBe(false);
+});
+
+test("t13 Open here: the holder saves, lets go and reports the loss; the other opens", async () => {
+  const locks = new FakeLocks();
+  const channel = channelHub();
+  const store = fakeProjects({ record: record(ID), bytes: BYTES });
+  const first = fakeClient();
+  const a = new TestSession(ID, first.client, store.projects, { locks, channel: channel() });
+  await a.open();
+  first.dirty();
+
+  const second = fakeClient();
+  const b = new TestSession(ID, second.client, store.projects, { locks, channel: channel() });
+  await b.open();
+  expect(b.store.getState().view.phase).toBe("elsewhere");
+  const opened = b.openHere();
+  expect(b.store.getState().view.phase).toBe("loading");
+  await vi.advanceTimersByTimeAsync(0);
+  await opened;
+  // A saved its change before letting go, so B reads it.
+  expect(store.saves).toHaveLength(1);
+  expect(a.store.getState()).toMatchObject({ lost: true, save: "failed" });
+  expect(b.store.getState().view.phase).toBe("open");
+  expect(second.commands.filter((command) => command.type === "LoadDocument")).toHaveLength(1);
+
+  // A saves nothing more.
+  first.dirty();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(store.saves).toHaveLength(1);
+  // A's copy still works (FR-43).
+  expect(new TextDecoder().decode((await a.copy()).file)).toMatch(/serial/);
+});
+
+test("t13 a holder that does not answer loses the lock to a steal after 2 s", async () => {
+  const locks = new FakeLocks();
+  const channel = channelHub();
+  const store = fakeProjects({ record: record(ID), bytes: BYTES });
+  // A listens on no channel, as a page that is frozen would not answer.
+  const a = new TestSession(ID, fakeClient().client, store.projects, { locks });
+  await a.open();
+  const b = new TestSession(ID, fakeClient().client, store.projects, { locks, channel: channel() });
+  await b.open();
+  const opened = b.openHere();
+  await vi.advanceTimersByTimeAsync(TAKE_OVER_WAIT_MS - 1);
+  expect(b.store.getState().view.phase).toBe("loading");
+  expect(a.store.getState().lost).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await opened;
+  // The steal rejects A's request with `AbortError` (FR-39).
+  expect(a.store.getState().lost).toBe(true);
+  expect(b.store.getState().view.phase).toBe("open");
+});
+
+test("t13 without Web Locks the editor opens and the save sequence guards (FR-40)", async () => {
+  const store = fakeProjects({ record: record(ID), bytes: BYTES });
+  const first = fakeClient();
+  const a = new TestSession(ID, first.client, store.projects, { locks: null });
+  const b = new TestSession(ID, fakeClient().client, store.projects, { locks: null });
+  await a.open();
+  await b.open();
+  expect(a.store.getState().view.phase).toBe("open");
+  expect(b.store.getState().view.phase).toBe("open");
+  // B writes first; A's next save fails its claim and reports the loss.
+  store.bump();
+  first.dirty();
+  await vi.advanceTimersByTimeAsync(SAVE_PAUSE_MS);
+  expect(a.store.getState()).toMatchObject({ lost: true, save: "failed" });
+});
+
+test("the nearly-full estimate is read on opening and after a failed save (FR-44)", async () => {
+  const { client, dirty } = fakeClient();
+  const store = fakeProjects({ record: record(ID), bytes: BYTES });
+  const session = new TestSession(ID, client, store.projects);
+  await session.open();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(session.store.getState().nearlyFull).toBe(false);
+  store.estimate.usage = 95;
+  store.failNext(new ProjectRequestError({ code: "project.quota_exceeded" }));
+  dirty();
+  await vi.advanceTimersByTimeAsync(SAVE_PAUSE_MS);
+  expect(session.store.getState()).toMatchObject({
+    nearlyFull: true,
+    failure: "project.quota_exceeded",
+  });
+  // The time of the last completed save, for the failure dialog (FR-69).
+  expect(session.store.getState().lastSaved).toBe(Date.parse("2026-12-19T10:00:00Z"));
 });

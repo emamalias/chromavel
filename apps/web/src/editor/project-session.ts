@@ -16,6 +16,7 @@ import {
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import { Autosave, ConflictError, type SaveState } from "./autosave";
+import { isReleaseMessage, type LockManagerLike, ProjectLock, takeOver } from "./project-lock";
 
 /** The thumbnail's longer side (FR-14). */
 export const THUMBNAIL_SIDE = 512;
@@ -36,6 +37,8 @@ export type CannotOpen =
 export type SessionView =
   | { phase: "loading" }
   | { phase: "notFound" }
+  /** Another tab holds the project's lock (FR-37). */
+  | { phase: "elsewhere" }
   | ({ phase: "cannotOpen"; download: boolean } & CannotOpen)
   | { phase: "open"; record: ProjectRecord };
 
@@ -46,6 +49,10 @@ export interface SessionState {
   failure: string | null;
   /** Another tab has the project (FR-39, FR-40). */
   lost: boolean;
+  /** When the stored document was last written (ms since the epoch), for FR-69. */
+  lastSaved: number | null;
+  /** The storage estimate is at `NEARLY_FULL` or more (FR-44). */
+  nearlyFull: boolean;
 }
 
 export type SessionClient = Pick<
@@ -53,7 +60,19 @@ export type SessionClient = Pick<
   "dispatch" | "query" | "on" | "renderThumbnail" | "onStatusChange" | "status"
 >;
 
-export type SessionProjects = Pick<ProjectsClient, "read" | "save" | "setThumbnail" | "raw">;
+export type SessionProjects = Pick<
+  ProjectsClient,
+  "read" | "save" | "setThumbnail" | "raw" | "pack" | "estimate"
+>;
+
+/** Usage of the quota from which storage is nearly full (FR-44). */
+export const NEARLY_FULL = 0.9;
+
+/** `chromavel.projects` as the lock uses it: "Open here" posts `release` on it (FR-38). */
+export type ReleaseChannel = Pick<
+  BroadcastChannel,
+  "postMessage" | "addEventListener" | "removeEventListener"
+>;
 
 export interface SessionOptions {
   /** Shown once after opening when the load report is not clean (FR-24). */
@@ -61,6 +80,9 @@ export interface SessionOptions {
   /** The page whose visibility, `pagehide` and `beforeunload` the session follows. */
   window?: Window;
   now?: () => number;
+  /** `navigator.locks`; without it the save sequence alone guards the project (FR-40). */
+  locks?: LockManagerLike | null;
+  channel?: ReleaseChannel | null;
 }
 
 /** Whether a load report noticed nothing (FR-24). */
@@ -103,6 +125,7 @@ export class ProjectSession {
   #saveSeq = 0;
   #cleanup: (() => void)[] = [];
   #left: Promise<void> | null = null;
+  #lock: ProjectLock | null = null;
   /** Holders of the session (`acquireSession`); it leaves when the last lets go. */
   holders = 0;
 
@@ -122,6 +145,8 @@ export class ProjectSession {
       save: "saved",
       failure: null,
       lost: false,
+      lastSaved: null,
+      nearlyFull: false,
     }));
   }
 
@@ -129,16 +154,44 @@ export class ProjectSession {
     return this.#left !== null;
   }
 
-  /** Reads the project and loads it into the engine (FR-20 – FR-24). */
-  async open(): Promise<void> {
-    const view = await this.#load();
-    if (this.left) return;
+  /**
+   * Takes the project's lock, reads the project and loads it into the engine (FR-20 –
+   * FR-24, FR-36); with `here`, takes the lock from the tab that holds it (FR-38).
+   */
+  async open(here = false): Promise<void> {
+    const view = await this.#lockAndLoad(here);
+    if (this.left) {
+      this.#lock?.release();
+      return;
+    }
     this.store.setState({ view });
     if (view.phase === "open") this.#start(view.record);
+    else if (view.phase !== "elsewhere") this.#lock?.release();
+  }
+
+  /** "Open here" (FR-38). */
+  openHere(): Promise<void> {
+    this.store.setState({ view: { phase: "loading" } });
+    return this.open(true);
+  }
+
+  async #lockAndLoad(here: boolean): Promise<SessionView> {
+    if (!UUID.test(this.id)) return { phase: "notFound" };
+    const locks = this.#options.locks ?? null;
+    if (locks !== null) {
+      const lock = here
+        ? await takeOver(locks, this.id, this.#options.channel ?? null)
+        : await ProjectLock.request(locks, this.id, "ifAvailable");
+      if (lock === null) return { phase: "elsewhere" };
+      this.#lock = lock;
+      lock.onLost = () => {
+        this.#lose();
+      };
+    }
+    return this.#load();
   }
 
   async #load(): Promise<SessionView> {
-    if (!UUID.test(this.id)) return { phase: "notFound" };
     let stored: Awaited<ReturnType<SessionProjects["read"]>>;
     try {
       stored = await this.#projects.read(this.id);
@@ -176,6 +229,8 @@ export class ProjectSession {
 
   #start(record: ProjectRecord): void {
     this.#saveSeq = record.saveSeq;
+    this.store.setState({ lastSaved: time(record.modified) });
+    this.#checkEstimate();
     const autosave = new Autosave(
       {
         now: this.#options.now ?? Date.now,
@@ -209,6 +264,16 @@ export class ProjectSession {
         }
       }),
     );
+    const channel = this.#options.channel ?? null;
+    if (channel !== null) {
+      const onMessage = (event: MessageEvent) => {
+        if (isReleaseMessage(event.data) && event.data.id === this.id) void this.#handOver();
+      };
+      channel.addEventListener("message", onMessage);
+      this.#cleanup.push(() => {
+        channel.removeEventListener("message", onMessage);
+      });
+    }
     const view = this.#view;
     if (view === null) return;
     const flush = () => {
@@ -243,8 +308,10 @@ export class ProjectSession {
         result.formatVersion,
       );
       this.#saveSeq = record.saveSeq;
+      this.store.setState({ lastSaved: time(record.modified) });
       return { thumbnailAt: time(record.thumbnailAt) };
     } catch (error) {
+      this.#checkEstimate();
       if (error instanceof ProjectRequestError) {
         if (error.code === "project.conflict") throw new ConflictError();
         // After a claim, the claimed value is this writer's (FR-8).
@@ -259,6 +326,44 @@ export class ProjectSession {
     const png = await this.#client.renderThumbnail(THUMBNAIL_SIDE).catch(() => null);
     if (png === null) return;
     await this.#projects.setThumbnail(this.id, png).catch(() => undefined);
+  }
+
+  /** Reads the storage estimate for the nearly-full warning (FR-44). */
+  #checkEstimate(): void {
+    this.#projects.estimate().then(
+      ({ usage, quota }) => {
+        this.store.setState({ nearlyFull: quota > 0 && usage / quota >= NEARLY_FULL });
+      },
+      () => undefined,
+    );
+  }
+
+  /** Another tab asked for the project (FR-38): save, let go of the lock, and stop. */
+  async #handOver(): Promise<void> {
+    await this.#autosave?.flush();
+    this.#lock?.release();
+    this.#lose();
+  }
+
+  /** The lock is gone: no more saves, and the lost-lock dialog (FR-39). */
+  #lose(): void {
+    if (this.left) return;
+    this.#autosave?.markLost();
+    this.store.setState({ lost: true, save: "failed" });
+  }
+
+  /**
+   * "Download a copy" (FR-43): a project file of the document as the engine holds it, with
+   * the assets the store has; `missing` counts those it lacked. Works after a failed save
+   * and after the lock was lost.
+   */
+  async copy(): Promise<{ file: Uint8Array; missing: number }> {
+    const result = await this.#client.query({ type: "SerializeDocument" });
+    if (result.type !== "Document") throw new Error(`unexpected ${result.type}`);
+    return this.#projects.pack(this.id, {
+      bytes: result.bytes,
+      formatVersion: result.formatVersion,
+    });
   }
 
   /** "Try again" (FR-42). */
@@ -284,6 +389,7 @@ export class ProjectSession {
       new Promise<void>((resolve) => setTimeout(resolve, LEAVE_TIMEOUT_MS)),
     ]).finally(() => {
       autosave?.dispose();
+      this.#lock?.release();
       for (const cleanup of this.#cleanup) cleanup();
       this.#cleanup = [];
     });

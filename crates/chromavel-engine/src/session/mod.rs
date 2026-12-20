@@ -28,6 +28,7 @@ mod rendering;
 mod resolvers;
 mod rulers;
 pub mod selection;
+pub mod snap;
 mod structure;
 mod text_edit;
 pub mod tools;

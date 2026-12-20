@@ -177,6 +177,8 @@ pub struct ToolView<'a> {
     pub read_only: bool,
     /// The creation tools' last-used styles (SPEC-EDT-006 FR-33).
     pub styles: &'a super::creation::Styles,
+    /// The view options (SPEC-EDT-011 FR-1).
+    pub options: &'a crate::protocol::ViewOptions,
 }
 
 /// What a tool may do: lent to [`Tool::on_input`] for one input.
@@ -232,6 +234,29 @@ impl ToolContext<'_> {
         let rect = Rect::from_points(view.screen_to_page(a), view.screen_to_page(b));
         let extents = session.typesetter.extents(doc);
         doc.query_rect(page, rect, mode, scope, &extents)
+    }
+
+    /// What a gesture that moves, resizes or creates `exclude` snaps to
+    /// (SPEC-EDT-011 FR-31, FR-32), from the shown page, the view options
+    /// and the viewport now; none while `snapping` is off.
+    #[must_use]
+    pub fn snap_targets(&self, exclude: &[NodeId]) -> super::snap::Targets {
+        let session = &*self.session;
+        let Some(doc) = session.document.as_ref() else {
+            return super::snap::Targets::none();
+        };
+        let Some(&page) = doc.pages().first() else {
+            return super::snap::Targets::none();
+        };
+        let extents = session.typesetter.extents(doc);
+        super::snap::Targets::collect(
+            doc,
+            page,
+            exclude,
+            &session.view_options,
+            session.navigation.view(),
+            &extents,
+        )
     }
 
     /// Changes the selection as `Select` does (SPEC-EDT-002 FR-2); unknown IDs
@@ -525,6 +550,7 @@ impl Session {
             text: &self.typesetter,
             read_only: self.config.read_only,
             styles: &self.styles,
+            options: &self.view_options,
         }
     }
 

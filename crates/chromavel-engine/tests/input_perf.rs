@@ -13,7 +13,10 @@
 //! each, and the arrange availability of the selection at most 0.5 ms.
 //! SPEC-EDT-008 T-11 (TR-1, TR-2): copying 500 selected nodes takes at most
 //! 20 ms, and pasting them at most 30 ms. SPEC-EDT-009 T-30 (TR-2):
-//! `SerializeDocument` of a 500-node document takes at most 5 ms. Run by
+//! `SerializeDocument` of a 500-node document takes at most 5 ms.
+//! SPEC-EDT-011 T-17 (TR-1, TR-2): collecting the snap targets of 20 moved
+//! nodes among 1,000 visible candidates takes at most 2 ms, and snapping
+//! their box with the smart-guide overlay at most 0.3 ms per event. Run by
 //! `just test-rust`.
 
 #![allow(
@@ -729,4 +732,58 @@ fn spec_edt_009_t30_serializing_500_nodes_takes_at_most_five_milliseconds() {
     let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(runs);
     println!("SerializeDocument of 500 nodes ({length} bytes): {mean:.3} ms");
     assert!(mean <= 5.0, "SerializeDocument: {mean} ms");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_011_t17_snapping_among_1000_candidates() {
+    use chromavel_engine::core::{Point, Vec2};
+    use chromavel_engine::protocol::ViewOptions;
+    use chromavel_engine::render::OverlayList;
+    use chromavel_engine::session::snap::{self, Axes, Targets};
+
+    let mut session = document();
+    // Every shape in view: 1,000 visible candidates.
+    session.set_viewport(chromavel_engine::render::Viewport::new(Point::ORIGIN, 0.25));
+    let doc = session.document().unwrap();
+    let page = doc.pages()[0];
+    let first = session.selection()[0];
+    let parent = doc.parent(first).unwrap();
+    let twenty: Vec<NodeId> = doc.children(parent).iter().copied().take(20).collect();
+    let extents = session.typesetter().extents(doc);
+    let view = *session.viewport();
+    let options = ViewOptions::default();
+
+    let rounds = 200_u32;
+    let started = Instant::now();
+    let mut targets = Targets::none();
+    for _ in 0..rounds {
+        targets = Targets::collect(doc, page, &twenty, &options, &view, &extents);
+    }
+    let collect = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(rounds);
+    assert!(!targets.is_empty());
+
+    let bounds = twenty
+        .iter()
+        .filter_map(|&id| snap::page_bounds(doc, id, &extents))
+        .reduce(|a, b| a.union(b))
+        .unwrap();
+    let moves = 5_000_u32;
+    let mut snapped = 0_u32;
+    let started = Instant::now();
+    for index in 0..moves {
+        let offset = Vec2::new(f64::from(index % 997) * 0.37, f64::from(index % 211) * 0.53);
+        let result = targets.snap_box(bounds + offset, Axes::BOTH);
+        let mut out = OverlayList::default();
+        snap::overlay(&result, &view, &mut out);
+        snapped += u32::from(!result.matches.is_empty());
+        std::hint::black_box(&out);
+    }
+    let per_event = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(moves);
+    println!(
+        "snap targets: {collect:.4} ms to collect; {per_event:.4} ms per event ({snapped} of {moves} snapped)"
+    );
+    assert!(snapped > 0);
+    assert!(collect <= 2.0, "collect: {collect} ms");
+    assert!(per_event <= 0.3, "per event: {per_event} ms");
 }

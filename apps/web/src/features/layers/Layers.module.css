@@ -84,6 +84,13 @@
     color: var(--color-text-muted);
   }
 
+  /* SPEC-IMG-001 FR-27: the image has adjustments. */
+  .adjusted {
+    display: inline-flex;
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
   .name {
     flex: 1;
     min-inline-size: 0;

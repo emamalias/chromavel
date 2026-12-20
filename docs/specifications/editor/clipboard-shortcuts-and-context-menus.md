@@ -156,6 +156,7 @@ The shortcut map of FR-36. "—" means no shortcut. Where a row gives two shortc
 | `view.zoomTo100` | ⌘0 | Ctrl+0 | key | Existing |
 | `view.fitAll`, `view.fitSelection`, `view.fitArtboard` | ⇧1, ⇧2, ⇧3 | Shift+1, 2, 3 | code | Existing |
 | `view.nextRegion`, `view.previousRegion` | F6, ⇧F6 | F6, Shift+F6 | key | Existing |
+| `view.showOriginal` (held: runs on key down, ends on key up) | \\ | \\ | key | New ([SPEC-IMG-001](../image-processing/adjustment-pipeline.md) section 8) |
 | `tool.select`, `tool.hand`, `tool.rectangle`, `tool.ellipse`, `tool.line`, `tool.polygon`, `tool.star`, `tool.text` | V, H, R, O, L, Y, ⇧Y, T | V, H, R, O, L, Y, Shift+Y, T | key | Existing |
 | `help.shortcuts` | ⌘/; ⇧/ (the `?` key) | Ctrl+/; Shift+/ | code | New |
 | `help.about` | — | — | | |
@@ -655,6 +656,7 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | The shortcut map gains `view.showOriginal` on `\` of SPEC-IMG-001 (T-0253), a held command in no menu, suspended in text fields but not on a focused slider; the shortcuts dialog lists it in the View group |
 | 2026-12-20 | The shortcut map gains `file.export` (`Mod`+`Shift`+`E`) of SPEC-EXP-001 (T-0243) |
 | 2026-12-19 | Implemented (T-0229): steps 12 – 13; `clipboard.spec.ts` (T-21, T-22), `shortcuts.spec.ts` (T-23) and `context-menu.spec.ts` (T-24) pass in Chromium and Firefox, and the pseudo-locale test covers the canvas's menu and the dialog. Fixed while testing, under the maintainer's standing instruction of 2026-12-16: Firefox sends no `contextmenu` event for `Shift`+`F10`, so the canvas and the layers panel handle `Shift`+`F10` and the context-menu key themselves and ignore the keyboard `contextmenu` event Chromium sends right after (within 500 ms); the layers panel opens its menu once its `Select` has landed, so that the first item focused is the selection's; in forced colors the focused menu item's shortcut takes the item's `HighlightText`. The browser runner of the shared script (`script.spec.ts`) gained the script's `keep`, which T-0225 added for the fragment's bytes. Eleven acceptance criteria verified; WebKit waits for CI (T-0215) |
 | 2026-12-19 | Steps 10 – 11 built (T-0228). Decided while building, under the maintainer's standing instruction of 2026-12-16: a `contextmenu` event whose `button` is not 2, or that comes from touch or pen, is treated as opened from the keyboard and asks `GetContextTarget` without a point; a gesture in progress is recognized by held buttons other than the secondary one or by the tool's readout; the text-input proxy keeps the browser's own menu (spelling and input methods); `CanvasHost` receives the editor's `CommandContext` to build the menus; `edit.pasteHere` has no shortcut and is disabled when no context point is set |

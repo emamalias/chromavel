@@ -4,34 +4,48 @@
 // view model reports (FR-1, FR-2, FR-16). It has no code for a particular set or parameter
 // (TR-6) and keeps no copy of a value (TR-5); every edit is an engine command (edit.ts).
 // Values alone update at most every 100 ms (FR-31), and a control renders only when its own
-// value changes (TR-4).
+// value changes (TR-4). Consecutive sets of one group are one section with resets, a
+// hold-to-compare control and the unknown adjustments (SPEC-IMG-001 section 8, TR-16), driven by
+// `ParamSchema.group`, `ParamSpec.default` and the view model alone.
 
-import type {
-  DocumentInfo,
-  EngineClient,
-  Label,
-  ParamSchema,
-  ParamSpec,
-  ParamValue,
-  SelectionState,
+import {
+  type DocumentInfo,
+  type EngineClient,
+  EngineRequestError,
+  type Label,
+  type ParamSchema,
+  type ParamSpec,
+  type ParamValue,
+  type SelectionState,
 } from "@chromavel/engine-client";
 import {
+  Button,
   ColorField,
+  IconButton,
   NumberField,
   parseHex,
   type Rgba,
+  RotateCcw,
   Select,
   SelectItem,
   Slider,
+  STEP_BURST_MS,
   Switch,
+  Tooltip,
+  TooltipTrigger,
   TriangleAlert,
+  X,
 } from "@chromavel/ui";
 import { createContext, memo, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import { useServices } from "../../app/services";
-import { labelMessage, messageOr, t } from "../../i18n/messages";
-import { paramEdit } from "./edit";
+import { shortcutsFor } from "../../commands/registry";
+import { formatShortcut } from "../../commands/shortcuts";
+import { holdCompare, releaseCompare } from "../../editor/compare";
+import { activeLocale } from "../../i18n/catalog";
+import { labelMessage, type MessageId, messageOr, t } from "../../i18n/messages";
+import { paramEdit, reportRejected } from "./edit";
 import styles from "./Properties.module.css";
 import { useThrottledSelection } from "./selection";
 
@@ -102,20 +116,278 @@ export function PropertiesPanel({ client }: { client: EngineClient }) {
   if (document === null || selection.ids.length === 0) {
     return <p className={styles.empty}>{t("editor.properties.empty")}</p>;
   }
+  const runs = groupRuns(
+    selection.schemas
+      .map((id) => schemas?.get(id))
+      .filter((schema): schema is ParamSchema => schema !== undefined),
+  );
+  const lastGrouped = runs.findLastIndex((run) => run.group !== undefined);
+  const unknown = selection.unknownAdjustments;
   return (
     <div className={styles.sections}>
-      {selection.schemas.map((id) => {
-        const schema = schemas?.get(id);
-        return schema === undefined ? null : (
-          <Section
-            key={id}
-            schema={schema}
+      {runs.map((run, index) =>
+        run.group === undefined ? (
+          run.schemas.map((schema) => (
+            <Section
+              key={schema.id}
+              schema={schema}
+              selection={selection}
+              document={document}
+              client={client}
+            />
+          ))
+        ) : (
+          <GroupSection
+            key={run.schemas[0]?.id}
+            group={run.group}
+            schemas={run.schemas}
+            unknown={index === lastGrouped ? unknown : []}
             selection={selection}
             document={document}
             client={client}
           />
-        );
-      })}
+        ),
+      )}
+      {lastGrouped === -1 && unknown.length > 0 && (
+        <UnknownList ids={unknown} readOnly={document.readOnly} client={client} />
+      )}
+    </div>
+  );
+}
+
+/** Consecutive schemas of one group, or one schema without a group. */
+interface Run {
+  group: string | undefined;
+  schemas: ParamSchema[];
+}
+
+function groupRuns(schemas: ParamSchema[]): Run[] {
+  const runs: Run[] = [];
+  for (const schema of schemas) {
+    const last = runs.at(-1);
+    if (schema.group !== undefined && last?.group === schema.group) last.schemas.push(schema);
+    else runs.push({ group: schema.group, schemas: [schema] });
+  }
+  return runs;
+}
+
+/** Whether a parameter shows the changed indicator: its value differs from its schema's
+ * default, or is mixed (SPEC-IMG-001 section 8). */
+function isChanged(spec: ParamSpec, selection: SelectionState): boolean {
+  if (spec.default === undefined) return false;
+  if (selection.mixed.includes(spec.id)) return true;
+  const value = selection.common[spec.id];
+  return typeof value === "number" && value !== spec.default;
+}
+
+interface GroupSectionProps {
+  group: string;
+  schemas: ParamSchema[];
+  unknown: string[];
+  selection: SelectionState;
+  document: DocumentInfo;
+  client: EngineClient;
+}
+
+/** One section for the consecutive sets of a group, with its heading's actions. */
+function GroupSection({ group, schemas, unknown, selection, document, client }: GroupSectionProps) {
+  const headingId = useId();
+  const { ui } = useServices();
+  const withDefaults = schemas.some((schema) =>
+    schema.params.some((spec) => spec.default !== undefined),
+  );
+  const changed = schemas.some((schema) =>
+    schema.params.some((spec) => isChanged(spec, selection)),
+  );
+  const resetAll = () => {
+    client
+      .dispatch({ type: "ResetAdjustments" })
+      .then(() => {
+        ui.getState().announce("adjustResetAll");
+      })
+      .catch((reason: unknown) => {
+        rejected(reason);
+      });
+  };
+  return (
+    <section className={styles.section} aria-labelledby={headingId}>
+      <div className={styles.heading}>
+        <h3 id={headingId} className={styles.title}>
+          {messageOr(`properties.group.${group}`, group)}
+        </h3>
+        {withDefaults && (
+          <div className={styles.actions}>
+            <CompareButton />
+            <Button
+              variant="quiet"
+              isDisabled={document.readOnly}
+              {...(changed ? {} : { "aria-disabled": true })}
+              onPress={() => {
+                if (changed) resetAll();
+              }}
+            >
+              {t("properties.adjust.resetAll")}
+            </Button>
+          </div>
+        )}
+      </div>
+      {schemas.map((schema) => (
+        <SetGroup
+          key={schema.id}
+          schema={schema}
+          selection={selection}
+          document={document}
+          client={client}
+        />
+      ))}
+      {unknown.length > 0 && (
+        <UnknownList ids={unknown} readOnly={document.readOnly} client={client} />
+      )}
+    </section>
+  );
+}
+
+/** Raises the toast of a rejected command. */
+function rejected(reason: unknown): void {
+  if (reason instanceof EngineRequestError) reportRejected(reason.error);
+}
+
+/** One set of a group: a group of controls named by the set, with its reset. */
+function SetGroup({ schema, selection, document, client }: SectionProps) {
+  const nameId = useId();
+  const { ui } = useServices();
+  const name = sectionLabel(schema.id);
+  const several = schema.params.length > 1;
+  const changed = schema.params.some((spec) => isChanged(spec, selection));
+  const resettable = schema.params.some((spec) => spec.default !== undefined);
+  const reset = resettable ? (
+    <IconButton
+      label={t("properties.adjust.reset", { name })}
+      icon={RotateCcw}
+      isDisabled={document.readOnly}
+      {...(changed ? {} : { unavailableReason: t("properties.adjust.resetUnavailable") })}
+      onPress={() => {
+        client
+          .dispatch({ type: "ResetAdjustments", adjustment: schema.id })
+          .then(() => {
+            ui.getState().announce("adjustReset", { name });
+          })
+          .catch((reason: unknown) => {
+            rejected(reason);
+          });
+      }}
+    />
+  ) : null;
+  return (
+    <div role="group" aria-labelledby={nameId} className={styles.set}>
+      {several ? (
+        <h4 id={nameId} className={styles.subtitle}>
+          {name}
+        </h4>
+      ) : (
+        <span id={nameId} hidden>
+          {name}
+        </span>
+      )}
+      {schema.params.map((spec, index) => (
+        <div key={spec.id} className={styles.adjustRow}>
+          <Control
+            spec={spec}
+            value={selection.common[spec.id]}
+            mixed={selection.mixed.includes(spec.id)}
+            choices={selection.choices[spec.id]}
+            note={selection.notes[spec.id]}
+            readOnly={document.readOnly}
+            inHeading={false}
+            changed={isChanged(spec, selection)}
+            client={client}
+          />
+          {index === 0 && reset}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** "Hold to compare": the selected images without adjustments while held (FR-22). */
+function CompareButton() {
+  const services = useServices();
+  const pressed = useStore(services.ui, (state) => state.comparing);
+  const command = services.commands.getCommand("view.showOriginal");
+  const shortcut =
+    command === undefined ? undefined : shortcutsFor(command, services.applePlatform)[0];
+  const label = t("properties.adjust.compare");
+  return (
+    // A long press on a touch screen opens no context menu on it.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <span
+      className={styles.compare}
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
+    >
+      <TooltipTrigger>
+        <Button
+          variant="quiet"
+          aria-pressed={pressed}
+          onPressStart={() => {
+            holdCompare(services);
+          }}
+          onPressEnd={() => {
+            releaseCompare(services);
+          }}
+          onBlur={() => {
+            releaseCompare(services);
+          }}
+        >
+          {label}
+        </Button>
+        <Tooltip>
+          {shortcut === undefined
+            ? label
+            : t("properties.adjust.compareTooltip", {
+                shortcut: formatShortcut(shortcut, services.applePlatform),
+              })}
+        </Tooltip>
+      </TooltipTrigger>
+    </span>
+  );
+}
+
+interface UnknownListProps {
+  ids: string[];
+  readOnly: boolean;
+  client: EngineClient;
+}
+
+/** The unknown adjustments of the selected images, each with its removal (FR-26). */
+function UnknownList({ ids, readOnly, client }: UnknownListProps) {
+  const headingId = useId();
+  return (
+    <div className={styles.unknown}>
+      <h4 id={headingId} className={styles.subtitle}>
+        {t("properties.adjust.unknown.list")}
+      </h4>
+      <ul aria-labelledby={headingId} className={styles.unknownList}>
+        {ids.map((id) => (
+          <li key={id} className={styles.unknownItem}>
+            <span>{t("properties.adjust.unknown")}</span>
+            <code className={styles.unknownId}>{id}</code>
+            <IconButton
+              label={t("properties.adjust.unknown.remove", { id })}
+              icon={X}
+              isDisabled={readOnly}
+              onPress={() => {
+                client
+                  .dispatch({ type: "RemoveAdjustment", at: { id } })
+                  .catch((reason: unknown) => {
+                    rejected(reason);
+                  });
+              }}
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -139,6 +411,7 @@ function Section({ schema, selection, document, client }: SectionProps) {
       note={selection.notes[spec.id]}
       readOnly={document.readOnly}
       inHeading={inHeading}
+      changed={false}
       client={client}
     />
   );
@@ -167,6 +440,8 @@ interface ControlProps {
   note: Label | undefined;
   readOnly: boolean;
   inHeading: boolean;
+  /** Whether the value differs from the schema's default or is mixed (SPEC-IMG-001). */
+  changed: boolean;
   client: EngineClient;
 }
 
@@ -196,12 +471,14 @@ function ControlView({
   note,
   readOnly,
   inHeading,
+  changed,
   client,
 }: ControlProps) {
   use(ControlRenderProbe)?.(spec.id);
   const { ui } = useServices();
   const edit = useMemo(() => paramEdit(client, spec.id), [client, spec.id]);
   const noteId = useId();
+  const changedId = useId();
   const { label, name } = paramLabels(spec.id);
   const disabled = readOnly || (value === undefined && !mixed);
   const onInvalid = () => {
@@ -223,6 +500,7 @@ function ControlView({
           disabled={disabled}
           edit={edit}
           onInvalid={onInvalid}
+          {...(changed ? { describedBy: changedId } : {})}
         />
       );
       break;
@@ -289,7 +567,21 @@ function ControlView({
   if (inHeading) return field;
   return (
     <div className={spec.wide ? styles.wide : styles.cell}>
-      {field}
+      {/* The indicator's place is kept whether it shows or not, so that the field is not
+          mounted again (and does not lose focus) when the value leaves its default. */}
+      {spec.default !== undefined ? (
+        <div className={styles.indicated}>
+          <span className={styles.changed} data-changed={changed || undefined} aria-hidden="true" />
+          {field}
+          {changed && (
+            <span id={changedId} hidden>
+              {t("properties.adjust.changed")}
+            </span>
+          )}
+        </div>
+      ) : (
+        field
+      )}
       {noteText !== null && (
         <p id={noteId} className={styles.note}>
           <TriangleAlert aria-hidden size="1em" />
@@ -312,10 +604,32 @@ interface NumberControlProps {
   disabled: boolean;
   edit: ReturnType<typeof paramEdit>;
   onInvalid: () => void;
+  /** The ID of the "Changed from default" description, while the indicator shows. */
+  describedBy?: string;
 }
 
-/** A number field, and the slider beside it when the schema asks for one (FR-16). */
+/** The value as read by assistive technology: the sign as a word where the range has
+ * negative values, the unit in words (SPEC-IMG-001 section 8). */
+export function valueText(kind: NumberKind, value: number | null, mixed: boolean): string {
+  if (mixed || value === null) return t("properties.mixed");
+  const format = new Intl.NumberFormat(activeLocale(), {
+    maximumFractionDigits: kind.precision,
+  });
+  const magnitude = Math.abs(value);
+  const sign = kind.min >= 0 || value === 0 ? "plain" : value > 0 ? "plus" : "minus";
+  const shown = sign === "plain" ? value : magnitude;
+  return t(`properties.valueText.${kind.unit}.${sign}` as MessageId, {
+    value: format.format(shown),
+    count: shown,
+  });
+}
+
+/** A number field, and the slider beside it when the schema asks for one (FR-16). A drag on
+ * the slider is one interaction; a run of key steps is one too, committed when the steps
+ * pause or focus leaves; `Escape` cancels either; `Home` and a double-click on the thumb
+ * set the default (SPEC-IMG-001 section 8). */
 function NumberControl({
+  spec,
   kind,
   label,
   name,
@@ -324,8 +638,31 @@ function NumberControl({
   disabled,
   edit,
   onInvalid,
+  describedBy,
 }: NumberControlProps) {
   const [sliding, setSliding] = useState<number | null>(null);
+  // Whether a slider interaction is open, and the timer that commits a run of key steps.
+  const open = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopTimer = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const finish = (cancelled: boolean) => {
+    stopTimer();
+    if (!open.current) return;
+    open.current = false;
+    setSliding(null);
+    edit.end(cancelled);
+  };
+  useEffect(
+    () => () => {
+      finish(false);
+    },
+    // Commits an open run when the control goes away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const field = (
     <NumberField
       label={label}
@@ -346,30 +683,64 @@ function NumberControl({
       onEditStart={edit.begin}
       onEditChange={edit.change}
       onEditEnd={edit.end}
+      {...(describedBy === undefined ? {} : { describedBy })}
     />
   );
   if (!kind.slider) return field;
+  const reset = typeof spec.default === "number" ? spec.default : undefined;
   return (
     <div className={styles.withSlider}>
       {field}
-      <Slider
-        label={name}
-        labelHidden
-        value={sliding ?? value ?? kind.min}
-        minValue={kind.min}
-        maxValue={kind.max}
-        step={kind.step}
-        isDisabled={disabled}
-        onChange={(next) => {
-          if (sliding === null) edit.begin();
-          setSliding(next);
-          edit.change(next);
+      {/* Focus leaving the slider commits a run of key steps. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <div
+        className={styles.sliderCell}
+        onBlur={() => {
+          finish(false);
         }}
-        onChangeEnd={() => {
-          setSliding(null);
-          edit.end(false);
-        }}
-      />
+      >
+        <Slider
+          label={name}
+          labelHidden
+          value={sliding ?? value ?? reset ?? kind.min}
+          minValue={kind.min}
+          maxValue={kind.max}
+          step={kind.step}
+          isDisabled={disabled}
+          valueText={valueText(kind, sliding ?? value, mixed && sliding === null)}
+          {...(describedBy === undefined ? {} : { describedBy })}
+          {...(reset === undefined
+            ? {}
+            : {
+                resetValue: reset,
+                onReset: () => {
+                  finish(false);
+                  if (mixed || value !== reset) edit.commit(reset);
+                },
+              })}
+          onChange={(next) => {
+            if (!open.current) {
+              open.current = true;
+              edit.begin();
+            }
+            setSliding(next);
+            edit.change(next);
+          }}
+          onChangeEnd={(_, source) => {
+            if (source === "pointer") {
+              finish(false);
+              return;
+            }
+            stopTimer();
+            timer.current = setTimeout(() => {
+              finish(false);
+            }, STEP_BURST_MS);
+          }}
+          onCancel={() => {
+            finish(true);
+          }}
+        />
+      </div>
     </div>
   );
 }

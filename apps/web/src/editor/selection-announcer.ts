@@ -64,6 +64,14 @@ export function actionMessage(
       return t("editor.action.invalidValue", { name: name ?? "" });
     case "unavailable":
       return name ?? null;
+    case "adjustReset":
+      return t("announce.adjust.reset", { name: name ?? "" });
+    case "adjustResetAll":
+      return t("announce.adjust.resetAll");
+    case "compareOn":
+      return t("announce.compare.on");
+    case "compareOff":
+      return t("announce.compare.off");
     case "alignedLeft":
     case "alignedHorizontalCenter":
     case "alignedRight":

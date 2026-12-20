@@ -4,7 +4,7 @@
 // placements run (SPEC-EDT-004 FR-25) and project files are built (SPEC-EDT-009), and the layers panel's expanded rows and the row
 // being renamed (SPEC-EDT-005 FR-4, FR-17), and whether the design's title is being renamed
 // (SPEC-EDT-009 FR-25), and the export dialog with the state of an export (SPEC-EXP-001
-// FR-27 – FR-31). Not persisted.
+// FR-27 – FR-31), and whether the compare control is held (SPEC-IMG-001 FR-22). Not persisted.
 
 import type { DocumentId, NodeId, TaskStage } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -59,6 +59,10 @@ export type ClipboardActionKind = "copied" | "cut" | "pasted" | "pastedText";
 /** An undo or a redo done (SPEC-ENG-002 section 8); `name` is the step's label. */
 export type HistoryActionKind = "undid" | "redid";
 
+/** An adjustment reset, named by `name`, or every one; the compare preview starting or
+ * ending (SPEC-IMG-001 section 8). */
+export type AdjustActionKind = "adjustReset" | "adjustResetAll" | "compareOn" | "compareOff";
+
 export type ActionKind =
   | TransformKind
   | LayerActionKind
@@ -66,7 +70,8 @@ export type ActionKind =
   | ArrangeActionKind
   | UnavailableActionKind
   | ClipboardActionKind
-  | HistoryActionKind;
+  | HistoryActionKind
+  | AdjustActionKind;
 
 /** The last action done, numbered so that a repeat is a change: how many layers it acted
  * on, and the new name of a rename. */
@@ -137,6 +142,10 @@ export interface UiState {
   setExportOpen: (open: boolean) => void;
   exporting: ExportPhase;
   setExporting: (phase: ExportPhase) => void;
+  /** Whether the canvas shows the selected images without their adjustments, while the
+   * compare control or its key is held (SPEC-IMG-001 FR-22). */
+  comparing: boolean;
+  setComparing: (comparing: boolean) => void;
 }
 
 export function createUiStore(): StoreApi<UiState> {
@@ -206,6 +215,10 @@ export function createUiStore(): StoreApi<UiState> {
     exporting: { phase: "settings" },
     setExporting: (exporting) => {
       set({ exporting });
+    },
+    comparing: false,
+    setComparing: (comparing) => {
+      set({ comparing });
     },
   }));
 }

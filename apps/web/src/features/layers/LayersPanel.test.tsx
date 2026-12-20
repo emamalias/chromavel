@@ -157,6 +157,19 @@ test("t4 rows under a hidden ancestor are dimmed", async () => {
   expect(rowNamed("Artboard 1, artboard").querySelector("[class*=dimmed]")).toBeNull();
 });
 
+test("t4 an adjusted image has its badge, named in the row (SPEC-IMG-001 T-25)", () => {
+  const { stores } = setup();
+  expect(rowNamed("Photo, image, hidden").querySelector("[data-adjusted]")).toBeNull();
+  const photo = stores.layerTree.getState().byId.get("I");
+  if (photo === undefined) throw new Error("no photo");
+  act(() => {
+    upsert(stores, { ...photo, adjusted: true });
+  });
+  const adjusted = rowNamed("Photo, image, hidden, has adjustments");
+  const badge = adjusted.querySelector("[data-adjusted]");
+  expect(badge?.getAttribute("title")).toBe("Has adjustments");
+});
+
 test("t4 expanding and collapsing by the expander and the keyboard", async () => {
   const { user, dispatched } = setup();
   const group = rowNamed(/^Group 1/);

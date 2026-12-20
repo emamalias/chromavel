@@ -107,8 +107,13 @@ export function handleShortcut(
 ): boolean {
   if (isOwnEvent(event) || event.defaultPrevented || shortcutsSuspended(document)) return false;
   const typing = isTextField(document.activeElement);
+  // A slider takes no typed text; a held command's key works on one (SPEC-IMG-001 section 8).
+  const onSlider =
+    document.activeElement instanceof HTMLInputElement && document.activeElement.type === "range";
   for (const spec of registry.getCommands(ctx.scope)) {
-    if (spec.suspendInTextFields === true && typing) continue;
+    if (spec.suspendInTextFields === true && typing && !(spec.release !== undefined && onSlider)) {
+      continue;
+    }
     const matches = shortcutsFor(spec, apple).some(
       (shortcut) => shortcut.native !== true && matchesShortcut(event, shortcut, apple),
     );
@@ -118,6 +123,32 @@ export function handleShortcut(
     return true;
   }
   return false;
+}
+
+/**
+ * Releases the held commands (those with `release`) whose shortcut's key `event` releases,
+ * whatever the modifiers are by then (SPEC-IMG-001 section 8).
+ */
+export function handleShortcutRelease(
+  event: KeyboardEvent,
+  registry: CommandRegistry,
+  ctx: CommandContext,
+  apple: boolean,
+): void {
+  for (const spec of registry.getCommands(ctx.scope)) {
+    if (spec.release === undefined) continue;
+    const released = shortcutsFor(spec, apple).some((shortcut) =>
+      shortcut.code === undefined
+        ? event.key.toLowerCase() === shortcut.key.toLowerCase()
+        : event.code === shortcut.code,
+    );
+    if (released) spec.release(ctx);
+  }
+}
+
+/** Releases every held command: the window lost focus or the page was hidden. */
+export function releaseHeldCommands(registry: CommandRegistry, ctx: CommandContext): void {
+  for (const spec of registry.getCommands(ctx.scope)) spec.release?.(ctx);
 }
 
 // Opening context menus from the keyboard (SPEC-EDT-005 FR-19, SPEC-EDT-008 FR-45).

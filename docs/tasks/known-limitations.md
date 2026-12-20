@@ -60,7 +60,6 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-46 | An exported image is limited to 64 megapixels, as well as 16,384 px per side | v0.1 | With the export framework (M7.1) at the earliest |
 | KL-47 | An export interrupted by a reset of the graphics device fails and must be started again | v0.1 | Not scheduled |
 | KL-48 | The file size shown before an export is a rough estimate | v0.1 | M7.1 |
-| KL-49 | `Escape` does not cancel a slider drag in the properties panel | v0.1 | M4.2 |
 
 ## Details
 
@@ -487,16 +486,6 @@ Where the browser has no Web Locks, the second tab opens the project, and the fi
 
 **Planned.** An estimate from the design's content with the export framework (M7.1).
 
-### KL-49 — `Escape` does not cancel a slider drag in the properties panel
-
-**What you experience.** Dragging a slider in the properties panel, such as opacity or an adjustment's amount, previews the change on the canvas and records one undo step when you release it. Pressing `Escape` during the drag does not put the old value back; the drag goes on.
-
-**Why.** The panel's sliders were specified with a pointer drag and the arrow keys only ([SPEC-EDT-006](../specifications/editor/properties-panel.md)); the cancellation of FR-19 belongs to the drag on a field's label.
-
-**What to do.** Release the slider and undo (`Mod`+`Z`), or drag on the field's label instead, where `Escape` cancels.
-
-**Planned.** With the adjustment controls of M4.2: [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) section 8 specifies `Escape` for a slider's drag and for a run of its key steps, and T-0253 builds it and lifts this entry.
-
 ## Limitations for self-hosters and integrators
 
 | Limitation | Detail |
@@ -521,6 +510,7 @@ Recorded to save discussion; reasons are in [vision.md](../product/vision.md) an
 
 | ID | Limitation | Lifted by |
 | --- | --- | --- |
+| KL-49 | `Escape` did not cancel a slider drag in the properties panel | M4.2 (T-0253): `Escape` and a cancelled pointer cancel a slider's drag and a run of its key steps ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) section 8) |
 | KL-21 | Images still loading and images whose file was missing looked the same on the canvas: a plain gray box | M3.11 (T-0206): a missing image's placeholder carries an icon, on screen and in export ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-74) |
 | KL-27 | When the canvas could not draw, the editor showed an empty canvas without saying why | M3.11 (T-0176): the canvas shows what happened with "Reload", and the engine's notices are toasts ([SPEC-EDT-009](../specifications/editor/project-lifecycle.md) FR-71 – FR-73) |
 | KL-29 | A text box placed with the text tool held the word "Text", in English, until it could be edited | M3.6 (T-0208): a placed text box starts empty and is edited at once ([SPEC-TYP-002](../specifications/typography/text-editing.md) FR-6) |

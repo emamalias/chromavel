@@ -24,6 +24,7 @@ import {
   LockOpen,
   type Selection,
   Shapes,
+  SlidersHorizontal,
   TextField,
   Tree,
   TreeButton as Button,
@@ -116,6 +117,7 @@ export function rowName(row: LayerRow): string {
     kind: row.kind,
     hidden: String(!row.visible),
     locked: String(row.locked),
+    adjusted: String(row.adjusted),
   });
 }
 
@@ -492,6 +494,12 @@ const RowContent = memo(function RowContent({ row, selected, open, level }: RowC
         {row.name}
         {renaming && <RenameField row={row} />}
       </span>
+      {/* SPEC-IMG-001 FR-27: a mark, not a control; the row's name says it too. */}
+      {row.adjusted && (
+        <span className={styles.adjusted} title={t("layers.adjusted")} data-adjusted="">
+          <SlidersHorizontal aria-hidden size="1em" />
+        </span>
+      )}
       {!readOnly && (
         // FR-25: the start of the keyboard drag mode; React Aria names it. Pointer drags
         // start anywhere on the row.

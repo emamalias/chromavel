@@ -23,6 +23,10 @@
   }
 
   /* Slider */
+  .sliderBox {
+    display: contents;
+  }
+
   .track {
     position: relative;
     block-size: var(--target-size-min);

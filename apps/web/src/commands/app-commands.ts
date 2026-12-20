@@ -5,10 +5,11 @@
 // (FR-31), the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23), and the
 // clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34), and the project
 // commands and the File menu of SPEC-EDT-009 (section 3), and "Export…" of SPEC-EXP-001
-// (FR-27).
+// (FR-27), and "Show original" of SPEC-IMG-001 (section 8), held.
 
 import type { Command, EngineClient, Label } from "@chromavel/engine-client";
 
+import { holdCompare, releaseCompare } from "../editor/compare";
 import { canPlace, pickImages } from "../editor/place-images";
 import { browserPickers, saveToFile } from "../editor/project-files";
 import { currentSession } from "../editor/project-session";
@@ -24,6 +25,16 @@ import { moveToRegion } from "./regions";
 import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registry";
 
 const always = () => true;
+
+/** Whether the selection is one or more images, all of them (SPEC-IMG-001 section 8). */
+function imagesSelected(client: EngineClient | null): boolean {
+  if (client?.status !== "ready" || client.viewModels.documentInfo.getState().state === null) {
+    return false;
+  }
+  const { ids } = client.viewModels.selection.getState().state;
+  const { byId } = client.viewModels.layerTree.getState();
+  return ids.length > 0 && ids.every((id) => byId.get(id)?.kind === "image");
+}
 /** Renaming needs what placing does: a ready engine with an editable document. */
 const canRename = canPlace;
 
@@ -436,6 +447,22 @@ const commands: CommandSpec[] = [
     isEnabled: always,
     run: (ctx) => {
       ctx.services.preferences.getState().resetPanels();
+    },
+  },
+  {
+    // SPEC-IMG-001 section 8: held, so in no menu; enabled when the Adjust section is shown,
+    // which is for a selection of images only.
+    id: "view.showOriginal",
+    titleKey: "command.view.showOriginal",
+    scope: "editor",
+    defaultShortcut: [{ key: "\\" }],
+    suspendInTextFields: true,
+    isEnabled: (ctx) => imagesSelected(ctx.services.client),
+    run: (ctx) => {
+      holdCompare(ctx.services);
+    },
+    release: (ctx) => {
+      releaseCompare(ctx.services);
     },
   },
   themeCommand("system", "command.view.theme.system"),

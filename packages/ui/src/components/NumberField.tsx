@@ -63,6 +63,8 @@ export interface NumberFieldProps {
   /** Names of the stepper buttons; the buttons are shown when both are given. */
   incrementLabel?: string;
   decrementLabel?: string;
+  /** The ID of an element that describes the field, such as "Changed from default". */
+  describedBy?: string;
 }
 
 interface Scrub {
@@ -98,6 +100,7 @@ export function NumberField({
   onEditEnd,
   incrementLabel,
   decrementLabel,
+  describedBy,
 }: NumberFieldProps) {
   const { locale, direction } = useLocale();
   const id = useId();
@@ -424,7 +427,11 @@ export function NumberField({
           aria-valuemax={Number.isFinite(maxValue) ? maxValue : undefined}
           aria-valuetext={numeric !== null ? format(numeric) : isMixed ? mixedLabel : undefined}
           aria-invalid={error !== undefined || undefined}
-          aria-describedby={error !== undefined ? messageId : undefined}
+          aria-describedby={
+            [error !== undefined ? messageId : undefined, describedBy]
+              .filter((part) => part !== undefined)
+              .join(" ") || undefined
+          }
           disabled={isDisabled}
           placeholder={isMixed && live === null ? mixedLabel : undefined}
           value={shown}

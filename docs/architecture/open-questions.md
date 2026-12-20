@@ -139,6 +139,8 @@ The WebGL2 fallback (`wgpu-core`, the GLES backend and `naga`'s WGSL-to-GLSL tra
 
 **Investigation (M4.1 for proxies, M8.1 for tiles):** memory profile of decode paths; whether the decoded original must live in the WebAssembly heap or can live only on the GPU; behavior on GPU memory pressure.
 
+**M4.1 (2026-12-20):** the adjustment pipeline adds no copy of an image in the WebAssembly heap: it runs on the GPU from the asset's mip chain, on the level the screen or the export needs, and an adjusted result is at most 4,096 texels on a side (64 MiB), by visible region above that ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) FR-19). Results are counted in the content cache's budget. Still open: where the decoded original lives, and behavior under GPU memory pressure (M8.1).
+
 ## OQ-09: Color management beyond sRGB
 
 **Why it matters:** print (CMYK), wide-gamut displays (Display P3), embedded ICC profiles in photos, and high bit depth all affect the file format and every pipeline stage.

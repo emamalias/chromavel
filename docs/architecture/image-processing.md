@@ -33,16 +33,20 @@ Each adjustment registers a definition:
 
 ```rust
 pub trait AdjustmentDef {
-    fn id(&self) -> AdjustmentId;              // e.g. "chromavel.adjust.exposure"
-    fn params_schema(&self) -> ParamSchema;    // names, types, ranges, defaults, UI hints
-    fn passes(&self, params: &Params, ctx: &PassContext) -> Vec<PassDesc>;
-    fn working_space(&self) -> WorkingSpace;   // Gamma or Linear
-    fn footprint(&self, params: &Params) -> Footprint; // per-pixel, or a neighborhood radius
+    fn id(&self) -> &str;                       // e.g. "chromavel.adjust.exposure"
+    fn params(&self) -> &[AdjustmentParam];     // names, ranges, defaults, steps, units
+    fn working_space(&self) -> WorkingSpace;    // Gamma or Linear
+    fn footprint(&self, values: &[f64]) -> Footprint; // per-pixel, or a neighborhood radius
+    fn shader(&self) -> ShaderFn;               // one WGSL function of a color and its uniforms
+    fn is_identity(&self, values: &[f64]) -> bool;
+    fn uniforms(&self, values: &[f64]) -> [f32; 4];
 }
 ```
 
-- `ParamSchema` drives the properties panel generically: a new adjustment appears in the UI without UI code.
-- `passes` returns fragment-shader passes with uniforms. Consecutive per-pixel adjustments are **fused** into one shader pass by the pipeline, so a stack of six basic adjustments costs one pass.
+The trait and its registry are in `chromavel-render` ([ADR-027](technical-decisions.md#adr-027-adjustment-definitions-and-their-registry-in-chromavel-render)); the exact definition, the shader contract and how values are read are in [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md#6-data-structures).
+
+- The parameters drive the properties panel generically: the engine turns them into a parameter set, so a new adjustment appears in the UI without UI code.
+- A per-pixel adjustment is one shader function. Consecutive per-pixel adjustments are **fused** into one shader pass by the pipeline, so a stack of six basic adjustments costs one pass. Adjustments that need passes of their own (neighborhood filters, M4.5) extend the trait with a pass description when they arrive.
 - `footprint` tells the tiled executor how much border each tile needs (zero for color operations, the kernel radius for blurs).
 
 ### Planned adjustments and filters
@@ -75,9 +79,9 @@ An adjustment layer applies its stack to the composited result of everything ben
 ## GPU execution
 
 - One implementation in WGSL ([ADR-014](technical-decisions.md#adr-014-one-gpu-implementation-of-image-adjustments)).
-- Float intermediates where available ([ADR-009](technical-decisions.md#adr-009-color-pipeline)).
+- Float intermediates where available, between the passes of a chain that needs several ([ADR-009](technical-decisions.md#adr-009-color-pipeline)); a fused per-pixel chain has none and computes in `f32` within its one pass.
 - Separable kernels (Gaussian blur) run as horizontal and vertical passes; large radii downsample first.
-- Shaders are authored as small composable functions and assembled per fused pass; `naga` validates them at build time in CI.
+- Shaders are authored as small composable functions and assembled per fused pass; `naga` validates them at build time in CI, and each assembled chain before its pipeline is created.
 
 ## CPU work
 

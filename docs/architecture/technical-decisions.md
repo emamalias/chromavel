@@ -23,7 +23,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [006](#adr-006-typed-message-bridge-between-ui-and-engine) | Typed message bridge; UI holds no document truth | Accepted | — |
 | [007](#adr-007-node-tree-with-stable-ids-mutated-only-by-reversible-ops) | Node tree, stable IDs, reversible ops | Accepted | — |
 | [008](#adr-008-project-file-is-a-zip-container-with-json-and-content-addressed-assets) | ZIP container with JSON document and content-addressed assets | Accepted | — |
-| [009](#adr-009-color-pipeline) | sRGB working space, gamma-space compositing, linear-light filters | Proposed | M2.4, M4.1 |
+| [009](#adr-009-color-pipeline) | sRGB working space, gamma-space compositing, linear-light filters | Proposed | M2.4, M4.1 (fused chain), M4.5 (float intermediates) |
 | [010](#adr-010-text-stack) | Parley and Skrifa for text, system fonts off; monochrome emoji in the MVP | Accepted | M2.7 spike (T-0050) |
 | [011](#adr-011-frontend-stack) | React, TypeScript, Vite, Zustand, React Aria Components, CSS Modules | Accepted | — |
 | [012](#adr-012-the-mvp-is-local-first-with-no-backend) | MVP is local-first without a backend | Accepted | — |
@@ -41,6 +41,7 @@ Architecture decision records (ADRs). **This is the source of truth for why the 
 | [024](#adr-024-vello_cpu-as-the-vector-rasterizer) | `vello_cpu` as the vector rasterizer, curves flattened by the adapter; WebAssembly SIMD and `opt-level = 3` for the rasterizer | Accepted | M2.6 spike (T-0048) |
 | [025](#adr-025-text-input-through-a-hidden-textarea-proxy) | Text input and IME composition through a hidden `textarea` proxy at the caret | Accepted | M3.6 (T-0209) |
 | [026](#adr-026-raster-encoders-in-chromavel-imaging-the-exporter-registry-in-chromavel-engine) | Raster encoders (PNG, JPEG through `jpeg-encoder`) in `chromavel-imaging`; the `Exporter` trait and registry in `chromavel-engine`; `chromavel-io` not involved | Accepted | — |
+| [027](#adr-027-adjustment-definitions-and-their-registry-in-chromavel-render) | `AdjustmentDef` and the adjustment registry in `chromavel-render`, owned by the session and lent to the renderer; the stack as plain data in `chromavel-core` | Accepted | — |
 
 ## Record format
 
@@ -209,9 +210,11 @@ The ranges cover three runs. Firefox rounds times to whole milliseconds.
 
 ## ADR-009: Color pipeline
 
-**Status:** Proposed — compositing confirmed in M2.4; intermediates confirm in M4.1 · **Date:** 2026-12-15
+**Status:** Proposed — compositing confirmed in M2.4; the fused adjustment chain confirms in M4.1, float intermediates with the first multi-pass chain in M4.5 · **Date:** 2026-12-15
 
 **M2.4 confirmation (2026-12-16):** the compositor composites premultiplied, gamma-encoded sRGB in 8-bit targets, and the computed expected values of SPEC-RND-001 T-5 hold on the software adapter, WebGL2 and WebGPU (T-13). Float intermediates and dithering are confirmed with the first adjustment chain in M4.1 (SPEC-RND-001 open question 3).
+
+**M4.1 scope (2026-12-20, maintainer's standing instruction of 2026-12-16):** every adjustment of M4.1 and M4.2 is per-pixel, and a chain of them is fused into one pass that computes in `f32` and writes its 8-bit result once ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) TR-3), so no intermediate target exists yet and nothing loses precision between adjustments on any backend. M4.1 confirms that; the `Rgba16Float` intermediates of this record are built and confirmed with the first chain that needs more than one pass (M4.5). The fused pass does not dither in M4.1; whether it must is SPEC-IMG-001's open question 4, decided in M4.2.
 
 **Decision:**
 
@@ -556,3 +559,20 @@ Native vello_cpu figures are with the adapter's flattening; without it vello_cpu
 **Alternatives:** the exporters in `chromavel-io` as planned (it would need the codecs, or a dependency on `chromavel-imaging`, and could not name `ParamSchema` without a dependency on the engine, which the rules forbid; the trait would have to move down with a schema type of its own). A new `chromavel-export` crate (a boundary with nothing on the other side yet: two small exporters and a trait). The browser's encoders, `canvas.toBlob` and `convertToBlob` (a second implementation whose bytes and quality scale differ from the native build's, against ADR-001 and NFR-23).
 
 **Consequences:** the direction of dependencies does not change (`chromavel-engine` already depends on `chromavel-imaging`, ADR-023), and `just deps-check` needs no new rule. `jpeg-encoder` is a new dependency and adds to the WebAssembly binary, which every worker loads. The crate tables and the repository layout are corrected with this record. A plugin exporter (Phase 12) registers with the engine as built-in ones do.
+
+## ADR-027: Adjustment definitions and their registry in chromavel-render
+
+**Status:** Accepted · **Date:** 2026-12-20 · **Decided by:** maintainer's standing instruction, 2026-12-16 ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md))
+
+**Context:** M4.1 adds the adjustment extension point. The planned layout put the adjustment registry with the other registries in `chromavel-engine` ([rust-engine-architecture.md](rust-engine-architecture.md#registries)) and the pipeline in `chromavel-render`. But the renderer needs every definition while it draws (its shader function, working space, identity test and uniform values), and `chromavel-render` may not depend on `chromavel-engine` ([crate dependency rules](system-overview.md#crate-dependency-rules)). The engine needs the same definitions to validate commands and to describe parameters to the properties panel, and it already depends on the renderer.
+
+**Decision:**
+
+- **The `AdjustmentDef` trait and `AdjustmentRegistry` live in `chromavel_render::adjust`**, with the built-in definitions and their WGSL. A definition describes its parameters with plain numbers (range, default, step, precision, unit) and knows no protocol type.
+- **The session owns the registry**, created with the built-in definitions when the session starts, as every registry is; it lends it to the renderer in each `RenderRequest`, as it lends the typesetter. The renderer keeps only what it derives from it (compiled pipelines).
+- **The engine exposes the definitions:** it validates the adjustment commands against them, answers `ListAdjustments`, and registers one parameter set per definition, mapping the definition's parameters to `ParamSchema`.
+- **`chromavel-core` holds the stack as plain data** (`AdjustmentInstance`: an ID, a flag and JSON parameters) and validates its structure only. It gains no registry.
+
+**Alternatives:** the trait in `chromavel-engine` with a second, renderer-side trait that the engine adapts each definition to (two descriptions of one adjustment that must agree, for no gain). The trait in `chromavel-core` (the core would hold shader sources and a GPU-facing contract, against its rule of no GPU knowledge). A new crate below both for the definitions (a boundary for one trait and, in the MVP, six small definitions).
+
+**Consequences:** the direction of dependencies does not change, and `just deps-check` needs no new rule. A plugin adjustment (Phase 12) registers with the session as a built-in one does. The `Registries` sketch in the engine architecture names where the type lives.

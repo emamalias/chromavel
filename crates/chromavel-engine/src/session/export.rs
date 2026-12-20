@@ -327,6 +327,7 @@ impl Session {
                 tile: Some(task.tiles[task.done]),
             },
             text: &self.typesetter,
+            adjustments: &self.adjustments,
         });
         let wanted = renderer.take_wanted_assets();
         match result {

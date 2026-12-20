@@ -35,6 +35,7 @@ pub mod viewport;
 
 use std::collections::BTreeSet;
 
+use chromavel_render::adjust::AdjustmentRegistry;
 use chromavel_render::chromavel_text::Typesetter;
 
 use chromavel_core::{
@@ -102,6 +103,8 @@ pub struct Session {
     imports: imports::Imports,
     /// Fonts and text layouts (SPEC-TYP-001 section 5).
     typesetter: Typesetter,
+    /// The adjustment definitions, lent to the renderer (SPEC-IMG-001, ADR-027).
+    adjustments: AdjustmentRegistry,
     /// The file format version the document was read from; the current one
     /// for a new document (SPEC-ENG-004).
     format_version: u32,
@@ -121,6 +124,21 @@ pub struct Session {
 struct Dirty {
     revision: Option<chromavel_core::Revision>,
     committed: bool,
+}
+
+/// The built-in adjustments, and with `test-hooks` the test adjustment
+/// (SPEC-IMG-001 FR-16).
+fn builtin_adjustments() -> AdjustmentRegistry {
+    #[allow(unused_mut, reason = "changed with test-hooks")]
+    let mut registry = chromavel_render::adjust::builtin();
+    #[cfg(feature = "test-hooks")]
+    {
+        // The test adjustment is coherent; a refusal would be a bug caught by its tests.
+        let _ = registry.register(std::sync::Arc::new(
+            chromavel_render::adjust::testing::Invert,
+        ));
+    }
+    registry
 }
 
 impl Session {
@@ -163,6 +181,7 @@ impl Session {
             styles: creation::Styles::default(),
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
+            adjustments: builtin_adjustments(),
             format_version: chromavel_io::FORMAT_VERSION,
             pasted: None,
             copies: std::cell::Cell::new(0),
@@ -175,6 +194,34 @@ impl Session {
     #[must_use]
     pub fn typesetter(&self) -> &Typesetter {
         &self.typesetter
+    }
+
+    /// The adjustment definitions (SPEC-IMG-001, ADR-027).
+    #[must_use]
+    pub fn adjustments(&self) -> &AdjustmentRegistry {
+        &self.adjustments
+    }
+
+    /// Registers an adjustment definition after the others (SPEC-IMG-001 section 7).
+    ///
+    /// # Errors
+    ///
+    /// `adjust.duplicate` for an ID already registered or a definition the registry
+    /// refuses; the cause is the debug detail.
+    pub fn register_adjustment(
+        &mut self,
+        def: std::sync::Arc<dyn chromavel_render::adjust::AdjustmentDef>,
+    ) -> Result<(), EngineError> {
+        self.adjustments.register(def).map_err(|error| {
+            EngineError::new(
+                crate::protocol::codes::ADJUST_DUPLICATE,
+                crate::protocol::Severity::Error,
+            )
+            .with_debug(error.to_string())
+        })?;
+        // Content keys follow the registry, as they follow the fonts.
+        self.fonts_changed();
+        Ok(())
     }
 
     /// Registers an exporter after the built-in ones (SPEC-EXP-001 FR-14).

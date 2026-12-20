@@ -365,6 +365,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
                 tile: None,
             },
             text: session.typesetter(),
+            adjustments: session.adjustments(),
         })?
         .wait()?;
     image_file::write_png(&args.output, &image)?;

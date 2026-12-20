@@ -248,6 +248,7 @@ fn pixel_at(session: &mut Session, x: u32, y: u32) -> [u8; 4] {
                 viewport: Viewport::new(chromavel_core::Point::ORIGIN, 1.0),
             },
             text: &chromavel_render::chromavel_text::Typesetter::default(),
+            adjustments: &chromavel_render::adjust::AdjustmentRegistry::new(),
         })
         .unwrap()
         .wait()
@@ -399,6 +400,7 @@ fn pasteboard_pixel(session: &mut Session) -> ([u8; 4], (u32, u32)) {
                 viewport: Viewport::new(chromavel_core::Point::new(-32.0, -32.0), 1.0),
             },
             text: &chromavel_render::chromavel_text::Typesetter::default(),
+            adjustments: &chromavel_render::adjust::AdjustmentRegistry::new(),
         })
         .unwrap()
         .wait()

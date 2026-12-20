@@ -31,6 +31,7 @@ pub(crate) struct Builder {
     ids: SequentialIds,
     pub(crate) page: PageId,
     pub(crate) text: Typesetter,
+    pub(crate) adjustments: crate::adjust::AdjustmentRegistry,
 }
 
 impl Builder {
@@ -43,6 +44,7 @@ impl Builder {
             ids,
             page,
             text: Typesetter::default(),
+            adjustments: crate::adjust::AdjustmentRegistry::new(),
         }
     }
 
@@ -162,6 +164,7 @@ pub(crate) fn render(renderer: &mut Renderer, builder: &Builder) -> crate::Image
             document: &builder.document,
             page: builder.page,
             text: &builder.text,
+            adjustments: &builder.adjustments,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(Point::ORIGIN, 1.0),
             },
@@ -288,6 +291,7 @@ fn hidden_and_culled_nodes_are_not_produced() {
         document: &builder.document,
         page: builder.page,
         text: &builder.text,
+        adjustments: &builder.adjustments,
         mode: RenderMode::Screen {
             viewport: Viewport::new(Point::ORIGIN, 1.0),
         },
@@ -355,6 +359,7 @@ pub(crate) fn screen(builder: &Builder, origin: Point) -> RenderRequest<'_> {
         document: &builder.document,
         page: builder.page,
         text: &builder.text,
+        adjustments: &builder.adjustments,
         mode: RenderMode::Screen {
             viewport: Viewport::new(origin, 1.0),
         },
@@ -743,6 +748,7 @@ fn overlay_lands_on_device_pixels_and_is_never_exported() {
                 document: &builder.document,
                 page: builder.page,
                 text: &builder.text,
+                adjustments: &builder.adjustments,
                 mode: RenderMode::Export {
                     area: ExportArea::Artboard(artboard),
                     scale: 1.0,

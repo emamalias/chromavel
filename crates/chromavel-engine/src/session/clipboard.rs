@@ -839,6 +839,7 @@ impl Session {
                     tile: None,
                 },
                 text: &self.typesetter,
+                adjustments: &self.adjustments,
             })
             .ok()
     }

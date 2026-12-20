@@ -1,0 +1,48 @@
+{
+  "description": "SPEC-IMG-001 T-10: the image-25 scene with the test adjustment `chromavel.test.invert` at 0.6 on the image; drawn at 25%, adjusted from mip level 2 (test-hooks builds only).",
+  "view": {
+    "origin": [-412, -412],
+    "zoom": 0.25
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "ImportImage",
+        "bytes": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAm0lEQVR42u3SsQ2AMBADwB+COnWGYAhGYigmYYgMQQPKEnHBvWS5fuuqqt55qR69RVPJ52fHByCAAAIIIIAAAggggAACCCCAgPXdrj2auID4AAQQQAABBBBAAAEEEEAAAQQQsL77MaKJC4gPQAABBBBAAAEEEEAAAQQQQAAB6/u5tzOZuID4AAQQQAABBBBAAAEEEEAAAQT8UMAHnZfYLCyS3y8AAAAASUVORK5CYII=",
+        "name": "pattern.png"
+      },
+      "bind": ["image"]
+    },
+    {
+      "command": {
+        "type": "SetProps",
+        "ids": ["@image"],
+        "patch": {
+          "kind": "image",
+          "adjustments": [
+            {
+              "id": "chromavel.test.invert",
+              "params": {
+                "amount": 0.6
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

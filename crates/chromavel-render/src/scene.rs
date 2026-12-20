@@ -7,6 +7,8 @@ use chromavel_core::{
 };
 use chromavel_text::Typesetter;
 
+use crate::adjust::AdjustmentRegistry;
+
 use crate::content::{
     Content, NodeKindTag, ProduceContext, ProduceRequest, ProduceResult, ScaleBucket,
 };
@@ -135,6 +137,8 @@ pub struct RenderRequest<'a> {
     pub mode: RenderMode<'a>,
     /// The layouts of the document's text nodes (SPEC-TYP-001 section 5).
     pub text: &'a Typesetter,
+    /// The adjustment definitions the session registered (SPEC-IMG-001, ADR-027).
+    pub adjustments: &'a AdjustmentRegistry,
 }
 
 /// How a frame ended.
@@ -190,6 +194,8 @@ pub(crate) struct FrameSpec<'a> {
 pub(crate) struct Pass<'a> {
     /// The layouts of text nodes.
     pub(crate) text: &'a Typesetter,
+    /// The adjustment definitions.
+    pub(crate) adjustments: &'a AdjustmentRegistry,
     /// Screen decorations: outlines and checkerboards.
     pub(crate) decorations: bool,
     /// The artboard whose background paint is left out.
@@ -212,6 +218,7 @@ impl Renderer {
         document: &Document,
         page: PageId,
         text: &Typesetter,
+        adjustments: &AdjustmentRegistry,
         spec: &FrameSpec<'_>,
     ) -> bool {
         let FrameSpec {
@@ -227,6 +234,7 @@ impl Renderer {
         let root = self.frame.add_layer(size, Self::clear_color(clear));
         let mut pass = Pass {
             text,
+            adjustments,
             decorations,
             omit_background,
             target: Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1])),
@@ -428,6 +436,11 @@ impl Renderer {
                 Rect::ZERO
             },
             text: pass.text,
+            adjustments: pass.adjustments,
+            image_texels: match node.kind() {
+                NodeKind::Image(image) => self.assets.size_of(image.asset()),
+                _ => None,
+            },
         };
         let key = self.producers[producer].cache_key(node, &request);
         let frame = self.stats.frame;
@@ -456,6 +469,7 @@ impl Renderer {
                 slots: Vec::new(),
                 awaiting_asset: false,
                 rasterized_texels: 0,
+                adjust: &mut self.adjust,
             };
             let result = self.producers[producer].produce(&mut ctx, node, &request);
             let created = std::mem::take(&mut ctx.created);

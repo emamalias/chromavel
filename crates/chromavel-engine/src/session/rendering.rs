@@ -141,6 +141,7 @@ impl Session {
                 viewport: view.render_view(),
             },
             text: &self.typesetter,
+            adjustments: &self.adjustments,
         });
         let wanted = renderer.take_wanted_assets();
         if matches!(result, Ok(FrameOutcome::Refining)) {

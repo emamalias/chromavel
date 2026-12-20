@@ -1433,6 +1433,9 @@ pub mod codes {
     pub const PARAM_NOT_APPLICABLE: &str = "param.not_applicable";
     /// A parameter set or parameter ID is already registered.
     pub const PARAM_DUPLICATE: &str = "param.duplicate";
+    /// A definition of an adjustment ID already registered, or one the registry
+    /// refuses (SPEC-IMG-001 section 7); never sent over the bridge.
+    pub const ADJUST_DUPLICATE: &str = "adjust.duplicate";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

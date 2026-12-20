@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use chromavel_core::{Affine, AssetHash, ChangeSet, Color, Node, NodeId, NodeKind, PageId, Rect};
 
 use crate::RenderError;
+use crate::adjust::gpu::AdjustPipelines;
 use crate::assets::{AssetImage, AssetTexture, AssetTextures};
 use crate::atlas::ContentAtlas;
 use crate::cache::ContentCache;
@@ -130,6 +131,12 @@ pub struct RenderStats {
     /// Whether the last frame's content and targets exceeded the cache budget even
     /// after eviction: it was drawn anyway (edge case "cache budget exceeded").
     pub over_budget: bool,
+    /// Adjustment passes of the last frame (SPEC-IMG-001 T-5).
+    pub adjustment_passes: u32,
+    /// Adjustment pipelines compiled since the device was created (TR-12).
+    pub adjustment_pipelines: u32,
+    /// Adjustment chains that failed since the device was created (FR-18).
+    pub adjustment_failures: u32,
 }
 
 /// The size of the screen target.
@@ -171,6 +178,8 @@ pub struct Renderer {
     pub(crate) cache: ContentCache,
     pub(crate) atlas: ContentAtlas,
     pub(crate) assets: AssetTextures,
+    /// The adjustment pipeline's GPU state (SPEC-IMG-001).
+    pub(crate) adjust: AdjustPipelines,
     pub(crate) producers: Vec<Box<dyn ContentProducer>>,
     pub(crate) checkerboard: TextureHandle,
     /// The missing-image icon (SPEC-EDT-009 FR-74).
@@ -307,6 +316,7 @@ impl Renderer {
     fn with_gpu(gpu: Gpu, surface: Option<SurfaceState>, config: RendererConfig) -> Self {
         let binding = Binding::new(&gpu.device);
         let pipelines = QuadPipelines::new(&gpu.device, &binding);
+        let adjust = AdjustPipelines::new(&gpu.device);
         let mut textures = TextureStore::default();
         let swatches = SwatchAtlas::new(&gpu.device, &binding, &mut textures);
         let checkerboard = textures.create(
@@ -390,6 +400,7 @@ impl Renderer {
             cache: ContentCache::default(),
             atlas: ContentAtlas::default(),
             assets: AssetTextures::default(),
+            adjust,
             producers: vec![
                 Box::new(VectorProducer::new()),
                 Box::new(ImageProducer),
@@ -552,6 +563,12 @@ impl Renderer {
         Ok(FrameOutcome::Complete)
     }
 
+    /// The number of adjustment chains that failed to compile since the last call
+    /// (SPEC-IMG-001 FR-18): the session reports `adjust.shader_failed` once.
+    pub fn take_adjustment_failures(&mut self) -> u32 {
+        std::mem::take(&mut self.adjust.untaken)
+    }
+
     /// Renders `request` into an offscreen target and starts reading it back (FR-8):
     /// screen mode at the size of [`Self::resize`], export mode at the size of its area.
     /// Natively, `wait()` for the image; in browsers, poll it once per task.
@@ -598,7 +615,11 @@ impl Renderer {
         self.stats.evictions = 0;
         self.stats.asset_evictions = 0;
         self.stats.over_budget = false;
+        self.adjust.passes = 0;
         let built = self.build_mode(request)?;
+        self.stats.adjustment_passes = self.adjust.passes;
+        self.stats.adjustment_pipelines = self.adjust.compiled;
+        self.stats.adjustment_failures = self.adjust.failures;
         self.enforce_budget();
         self.enforce_asset_budget();
         let freed = self.cache.take_freed();
@@ -790,6 +811,7 @@ impl Renderer {
                     request.document,
                     request.page,
                     request.text,
+                    request.adjustments,
                     &FrameSpec {
                         page_to_pixels: viewport.page_to_pixels(device_pixel_ratio),
                         size: [width_px, height_px],
@@ -858,6 +880,7 @@ impl Renderer {
                     request.document,
                     request.page,
                     request.text,
+                    request.adjustments,
                     &FrameSpec {
                         page_to_pixels,
                         size,

@@ -88,6 +88,7 @@ fn render_scene_with(
                 viewport: scripted.view.unwrap(),
             },
             text: scripted.session.typesetter(),
+            adjustments: scripted.session.adjustments(),
         })
         .unwrap()
         .wait()
@@ -496,6 +497,7 @@ fn render_unloaded(scene: &str, missing: bool, export: Option<f64>) -> Image {
             page,
             mode,
             text: scripted.session.typesetter(),
+            adjustments: scripted.session.adjustments(),
         })
         .unwrap()
         .wait()
@@ -602,6 +604,7 @@ fn rendering_and_comparing_1024_pixels_takes_under_a_second() {
             viewport: scripted.view.unwrap(),
         },
         text: scripted.session.typesetter(),
+        adjustments: scripted.session.adjustments(),
     };
     let mut render = || {
         // Each frame draws everything again, as a golden test's fresh renderer does.
@@ -652,6 +655,7 @@ fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
                 tile: None,
             },
             text: scripted.session.typesetter(),
+            adjustments: scripted.session.adjustments(),
         })
         .unwrap()
         .wait()
@@ -815,6 +819,7 @@ fn export_session(renderer: &mut Renderer, scripted: &script::Scripted) -> Image
                 tile: None,
             },
             text: scripted.session.typesetter(),
+            adjustments: scripted.session.adjustments(),
         })
         .unwrap()
         .wait()
@@ -1190,6 +1195,7 @@ fn export_task_matches_the_screen_at_the_same_zoom() {
                         ),
                     },
                     text: scripted.session.typesetter(),
+                    adjustments: scripted.session.adjustments(),
                 })
                 .unwrap()
                 .wait()
@@ -1231,6 +1237,7 @@ fn export_task_transparent_png_has_straight_alpha() {
                     tile: None,
                 },
                 text: scripted.session.typesetter(),
+                adjustments: scripted.session.adjustments(),
             })
             .unwrap()
             .wait()
@@ -1281,6 +1288,165 @@ fn export_task_tiles_match_a_single_tile() {
         assert!(
             difference.passes(Tolerance::SAME_BACKEND),
             "{scene} at {scale}×: {difference}"
+        );
+    }
+}
+
+/// The adjusted image scenes and the export of adjusted images (SPEC-IMG-001 T-10's
+/// native part, T-17): the test adjustment is registered in test-hooks builds only.
+#[cfg(feature = "test-hooks")]
+mod adjusted {
+    use chromavel_engine::core::Point;
+    use chromavel_engine::exporters::ExportLimits;
+    use chromavel_engine::protocol::{ExportRequest, ExportTarget, ParamValue, Query, QueryResult};
+    use chromavel_engine::render::Viewport;
+
+    use super::*;
+
+    /// `invert` at 0.6 of a code value: `c + (255 − 2c) × 0.6`.
+    fn inverted(value: u8) -> u8 {
+        let c = f64::from(value);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "0 – 255"
+        )]
+        let out = (c + (255.0 - 2.0 * c) * 0.6).round() as u8;
+        out
+    }
+
+    fn invert_rgb([r, g, b, a]: [u8; 4]) -> [u8; 4] {
+        [inverted(r), inverted(g), inverted(b), a]
+    }
+
+    #[test]
+    #[ignore = "needs Lavapipe; run with just test-golden"]
+    fn image_inverted_at_100_percent() {
+        // SPEC-IMG-001 T-10: the image-100 scene with `invert` at 0.6, texel for pixel.
+        let image = check_image("image-invert", Tolerance::SAME_BACKEND);
+        assert_near(pixel(&image, 96, 96), invert_rgb(BLACK), 1, "black");
+        assert_near(pixel(&image, 97, 96), invert_rgb(WHITE), 1, "white");
+        assert_near(pixel(&image, 140, 100), invert_rgb(IMAGE_RED), 1, "red");
+        assert_near(pixel(&image, 159, 140), invert_rgb(IMAGE_BLUE), 1, "blue");
+        assert_eq!(pixel(&image, 94, 94), WHITE);
+    }
+
+    #[test]
+    #[ignore = "needs Lavapipe; run with just test-golden"]
+    fn image_inverted_at_25_percent_from_its_mip_level() {
+        // SPEC-IMG-001 T-10, T-6: at a quarter the chain runs on mip level 2, so the
+        // checkerboard is an even gray and the bands keep their inverted colours.
+        let image = check_image("image-invert-25", Tolerance::SAME_BACKEND);
+        for y in 120..136 {
+            for x in 120..128 {
+                assert_near(pixel(&image, x, y), [128, 128, 128, 255], 6, "checkerboard");
+            }
+        }
+        assert_near(pixel(&image, 132, 121), invert_rgb(IMAGE_RED), 2, "red");
+        assert_near(pixel(&image, 132, 130), invert_rgb(IMAGE_BLUE), 2, "blue");
+    }
+
+    /// The first artboard of `scripted`'s document on screen at `zoom`, over the
+    /// artboard, through a renderer of its own.
+    fn screen(scripted: &mut script::Scripted, zoom: f64) -> Image {
+        let document = scripted.session.document().unwrap();
+        let mut renderer =
+            Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
+        scripted
+            .host
+            .upload_images(&mut renderer, document)
+            .unwrap();
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "small"
+        )]
+        let side = (200.0 * zoom) as u32;
+        renderer.resize(side, side, 1.0);
+        renderer
+            .render_to_image(&RenderRequest {
+                document,
+                page: document.pages()[0],
+                mode: RenderMode::Screen {
+                    viewport: Viewport::new(Point::new(0.0, 0.0), zoom),
+                },
+                text: scripted.session.typesetter(),
+                adjustments: scripted.session.adjustments(),
+            })
+            .unwrap()
+            .wait()
+            .unwrap()
+    }
+
+    fn export_bytes(scripted: &mut script::Scripted, scale: f64) -> Vec<u8> {
+        let artboard = first_artboard(scripted);
+        let mut options = std::collections::BTreeMap::new();
+        options.insert(
+            "chromavel.export.png.transparent".to_owned(),
+            ParamValue::Bool(false),
+        );
+        scripted
+            .host
+            .run_export(
+                &mut scripted.session,
+                ExportRequest {
+                    target: ExportTarget::Artboard { id: artboard },
+                    scale,
+                    format: "chromavel.export.png".to_owned(),
+                    options,
+                },
+            )
+            .unwrap()
+            .bytes
+    }
+
+    #[test]
+    #[ignore = "needs Lavapipe; run with just test-golden"]
+    fn adjusted_images_export_as_drawn_tiled_or_not_and_after_a_reload() {
+        // SPEC-IMG-001 T-17: `invert` at 0.6 exported at 1×, 2× and 0.5× (mip level 1)
+        // equals the canvas at 100%, 200% and 50% within the "export versus screen"
+        // tolerance, leaving out the artboard's outline.
+        for scale in [1.0, 2.0, 0.5] {
+            let mut scripted = scene_with_renderer("image-invert");
+            let exported = export_png(&mut scripted, scale, false);
+            let screen = screen(&mut scripted, scale);
+            let difference =
+                golden::compare(&inner(&screen), &inner(&exported), Tolerance::CROSS_BACKEND)
+                    .unwrap();
+            eprintln!("image-invert at {scale}×: {difference}");
+            assert!(
+                difference.passes(Tolerance::CROSS_BACKEND),
+                "image-invert at {scale}×: {difference}"
+            );
+        }
+
+        // With 64-pixel tiles the file is the untiled one, byte for byte.
+        let mut scripted = scene_with_renderer("image-invert");
+        let untiled = export_bytes(&mut scripted, 2.0);
+        scripted.session.set_export_limits(ExportLimits {
+            tile: 64,
+            ..ExportLimits::default()
+        });
+        assert!(export_bytes(&mut scripted, 2.0) == untiled, "tiled export");
+
+        // Saved and loaded again, the stack renders the same frame.
+        let before = screen(&mut scripted, 1.0);
+        let Ok(QueryResult::Document { bytes, .. }) =
+            scripted.session.query(&Query::SerializeDocument)
+        else {
+            panic!("no document");
+        };
+        assert!(String::from_utf8_lossy(&bytes).contains("chromavel.test.invert"));
+        scripted
+            .session
+            .dispatch(Command::LoadDocument {
+                bytes,
+                format_version: None,
+            })
+            .unwrap();
+        assert!(
+            screen(&mut scripted, 1.0).rgba == before.rgba,
+            "after a reload"
         );
     }
 }

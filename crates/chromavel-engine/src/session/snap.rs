@@ -523,6 +523,11 @@ impl Targets {
         };
         let mut delta = Vec2::ZERO;
         let mut picked = [false, false];
+        // The equal-spacing targets each axis was corrected with. The matches are
+        // reported against those of the moved box and, besides, against these:
+        // moving on the other axis can end the overlap with a neighbour that made
+        // the spacing the correction snapped to.
+        let mut spacings: [Vec<SpacingTarget>; 2] = [Vec::new(), Vec::new()];
         for (index, axis) in [Axis::X, Axis::Y].into_iter().enumerate() {
             if !axis_on(axes, axis) {
                 continue;
@@ -532,12 +537,22 @@ impl Targets {
                 set(&mut delta, axis, correction.delta);
                 picked[index] = correction.objects;
             }
+            spacings[index] = spacing;
         }
         let moved = bounds + delta;
         let mut matches = Vec::new();
         for (index, axis) in [Axis::X, Axis::Y].into_iter().enumerate() {
             if picked[index] {
-                let spacing = self.spacing_targets(moved, axis);
+                let mut spacing = self.spacing_targets(moved, axis);
+                for target in std::mem::take(&mut spacings[index]) {
+                    let known = spacing.iter().any(|other| {
+                        other.role == target.role
+                            && (other.coord - target.coord).abs() <= COINCIDENT
+                    });
+                    if !known {
+                        spacing.push(target);
+                    }
+                }
                 self.coincident(
                     axis,
                     &shift(&lines(axis), along(delta, axis)),

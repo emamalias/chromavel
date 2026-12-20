@@ -20,8 +20,12 @@ etagere = { version = "0.3.1", default-features = false }
 vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "u8_pipeline"] }
 # The other OQ-02 candidate, for the rasterizer benchmark only (`raster-spike`).
 tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd"], optional = true }
+# Runtime validation of assembled adjustment shaders (SPEC-IMG-001 TR-4); the version `wgpu` links.
+naga = { version = "31.0.0", features = ["wgsl-in"] }
 
 [features]
+# The test adjustment `chromavel.test.invert` (SPEC-IMG-001 FR-16); never in builds served to users.
+test-hooks = []
 # The OQ-02 spike's other rasterizer and the benchmark (T-0048, TD-38); never in a build.
 raster-spike = ["dep:tiny-skia"]
 
@@ -34,6 +38,8 @@ pollster = "0.4.0"
 [dev-dependencies]
 # Validates the shaders and translates them to GLSL ES 3.0, the WebGL2 baseline (coding standards, "Shaders").
 naga = { version = "31.0.0", features = ["wgsl-in", "glsl-out"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+serde_json = "1.0.157"
 
 [lints]
 workspace = true

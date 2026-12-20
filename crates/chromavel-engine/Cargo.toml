@@ -8,7 +8,7 @@ license.workspace = true
 
 [features]
 # Debug-only queries such as `DebugPanic` (SPEC-ENG-003, "M1.3 subset"). Never enabled in builds served to users.
-test-hooks = []
+test-hooks = ["chromavel-render/test-hooks"]
 # Command scripts (`script`): documents built from bridge commands, for the CLI and golden runs.
 script = ["dep:serde_json"]
 

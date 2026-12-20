@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod adjust;
 mod assets;
 mod atlas;
 mod cache;

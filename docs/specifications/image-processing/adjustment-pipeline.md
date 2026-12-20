@@ -423,7 +423,7 @@ M4.1 (tasks in the [backlog](../../tasks/backlog.md); T-0244 approved this speci
 
 - [x] 1. `AdjustmentInstance` in the model with serialization and validation; `ImagePatch` support; the file and op encodings, the snapshot and the JSON Schema (T-15, core part of T-8 and T-11). T-0245.
 - [ ] 2. `AdjustmentDef` and `AdjustmentRegistry` in `chromavel-render` with effective values (T-1; T-0246); the session's registry, `ListAdjustments` and the `ParamSchema` extensions `group` and `default` (T-0248).
-- [ ] 3. Shader assembly: template, uniform packing, working-space conversions, validation at build time and at runtime (T-18's unit part, T-11's uniform part). T-0246.
+- [x] 3. Shader assembly: template, uniform packing, working-space conversions, validation at build time and at runtime (T-18's unit part, T-11's uniform part). T-0246.
 - [ ] 4. Pipeline execution in the image producer; the pipeline cache; result caching and invalidation (T-3, T-19, T-18's GPU part). T-0247.
 - [ ] 5. `invert` test adjustment behind `test-hooks` (T-0246); identity skipping; pass counter (T-4, T-5). T-0247.
 - [ ] 6. Commands and resolvers; scrubbing through interactions (T-9, T-16, T-11's command part). T-0248.

@@ -60,6 +60,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-46 | An exported image is limited to 64 megapixels, as well as 16,384 px per side | v0.1 | With the export framework (M7.1) at the earliest |
 | KL-47 | An export interrupted by a reset of the graphics device fails and must be started again | v0.1 | Not scheduled |
 | KL-48 | The file size shown before an export is a rough estimate | v0.1 | M7.1 |
+| KL-49 | `Escape` does not cancel a slider drag in the properties panel | v0.1 | M4.2 |
 
 ## Details
 
@@ -485,6 +486,16 @@ Where the browser has no Web Locks, the second tab opens the project, and the fi
 **What to do.** Export and look at the file; JPEG with a lower quality, or PNG with "Smallest file", gives smaller files.
 
 **Planned.** An estimate from the design's content with the export framework (M7.1).
+
+### KL-49 — `Escape` does not cancel a slider drag in the properties panel
+
+**What you experience.** Dragging a slider in the properties panel, such as opacity or an adjustment's amount, previews the change on the canvas and records one undo step when you release it. Pressing `Escape` during the drag does not put the old value back; the drag goes on.
+
+**Why.** The panel's sliders were specified with a pointer drag and the arrow keys only ([SPEC-EDT-006](../specifications/editor/properties-panel.md)); the cancellation of FR-19 belongs to the drag on a field's label.
+
+**What to do.** Release the slider and undo (`Mod`+`Z`), or drag on the field's label instead, where `Escape` cancels.
+
+**Planned.** With the adjustment controls of M4.2 (SPEC-IMG-001 section 8).
 
 ## Limitations for self-hosters and integrators
 

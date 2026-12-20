@@ -427,7 +427,8 @@ pub(crate) fn schema(def: &dyn AdjustmentDef) -> ParamSchema {
                     unit: unit(param.unit),
                     slider: true,
                 },
-                wide: false,
+                // A slider needs the row's width for its track, as opacity's has.
+                wide: true,
                 default: Some(ParamValue::Number(param.default)),
             })
             .collect(),

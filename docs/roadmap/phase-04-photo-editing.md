@@ -32,11 +32,11 @@ flowchart LR
 - **Testing:** reference-image tests; identity test for neutral parameters; preview-versus-export equality for per-pixel adjustments; fusion test (N per-pixel adjustments produce one pass); round trip of unknown adjustments.
 - **Performance:** [NFR-03](../product/non-functional-requirements.md#interaction): parameter change to preview within 33 ms on a 24 MP image; six fused adjustments cost one pass.
 - **Acceptance criteria:**
-  - [ ] The original asset is never modified.
-  - [ ] Preview and export of per-pixel adjustments match within tolerance.
-  - [ ] Adding an adjustment requires implementing one definition and registering it, with no changes to the pipeline or UI code.
-  - [ ] A document with an unknown adjustment loads, renders without it, and saves it back unchanged.
-  - [ ] ADR-014 is accepted or replaced.
+  - [x] The original asset is never modified.
+  - [x] Preview and export of per-pixel adjustments match within tolerance.
+  - [x] Adding an adjustment requires implementing one definition and registering it, with no changes to the pipeline or UI code.
+  - [x] A document with an unknown adjustment loads, renders without it, and saves it back unchanged.
+  - [x] ADR-014 is accepted or replaced.
 - **Complexity:** Large
 
 ## M4.2 — Basic adjustments

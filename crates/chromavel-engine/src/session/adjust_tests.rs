@@ -421,6 +421,60 @@ fn t16_commands_apply_to_several_images_and_skip_other_nodes() {
 }
 
 #[test]
+fn t16_the_asset_is_never_modified() {
+    // Criterion 1: the store's bytes and hash are those imported after any sequence of
+    // adjustment commands.
+    let mut f = Fixture::new();
+    let image = f.image();
+    let hash = match f.session.document().unwrap().node(image).unwrap().kind() {
+        NodeKind::Image(data) => data.asset(),
+        _ => panic!("not an image"),
+    };
+    let ids = Some(vec![image]);
+    for command in [
+        Command::AddAdjustment {
+            ids: ids.clone(),
+            adjustment: FLIP.to_owned(),
+            index: None,
+            params: numbers(&[("amount", 0.5)]),
+            enabled: None,
+        },
+        Command::AddAdjustment {
+            ids: ids.clone(),
+            adjustment: GAIN.to_owned(),
+            index: Some(0),
+            params: BTreeMap::new(),
+            enabled: Some(false),
+        },
+        Command::SetAdjustmentParams {
+            ids: ids.clone(),
+            at: by_id(GAIN),
+            params: numbers(&[("gain", 40.0)]),
+            interaction: None,
+        },
+        Command::ReorderAdjustment {
+            ids: ids.clone(),
+            from: 0,
+            to: 1,
+        },
+        Command::RemoveAdjustment {
+            ids: ids.clone(),
+            at: by_id(FLIP),
+        },
+        Command::ResetAdjustments {
+            ids: ids.clone(),
+            adjustment: None,
+        },
+        Command::Undo,
+    ] {
+        f.run(command).unwrap();
+    }
+    let stored = f.host.store.get(hash).unwrap().unwrap();
+    assert_eq!(stored, png());
+    assert_eq!(chromavel_imaging::hash(&stored), hash);
+}
+
+#[test]
 fn t16_set_params_keeps_the_others_and_appends_by_id() {
     let mut f = Fixture::new();
     let (a, b) = (f.image(), f.image());
@@ -701,6 +755,7 @@ fn t16_list_adjustments_and_the_schemas_name_ranges_defaults_and_groups() {
     let spec = &gain.schema.params[0];
     assert_eq!(spec.id, "test.gain.gain");
     assert_eq!(spec.default, Some(ParamValue::Number(0.0)));
+    assert!(spec.wide, "a slider takes the row");
     assert_eq!(
         spec.kind,
         ParamKind::Number {

@@ -43,6 +43,9 @@ const CASES: Case[] = [
     "image-100",
     "image-25",
     "image-400",
+    // SPEC-IMG-001 T-10's M4.1 part: the test adjustment `invert`, only in the test-hooks build.
+    "image-invert",
+    "image-invert-25",
     "shapes",
     "caps-joins",
     "shape-edges",

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved (M4.1 part: the pipeline, steps 1 – 9); the M4.2 part (the six adjustments and their interface, steps 10 – 15) is completed and approved by M4.2 |
+| **Status** | Implemented for M4.1 (the pipeline, steps 1 – 9; every M4.1 criterion verified); the M4.2 part (the six adjustments and their interface, steps 10 – 15) is completed and approved by M4.2 |
 | **Milestone** | [M4.1](../../roadmap/phase-04-photo-editing.md#m41--adjustment-pipeline) (pipeline), [M4.2](../../roadmap/phase-04-photo-editing.md#m42--basic-adjustments) (six adjustments and UI) |
 | **Features** | PH-03, PH-04, PH-05, PH-06; foundation for PH-07 – PH-10, PH-14 |
 | **Priority** | P0 |
@@ -125,12 +125,12 @@ The asset's texture is not ready: the producer answers as today (placeholder, th
 
 **Panel** (FR-17, step 9). For each definition the session registers a `ParamSet` after the built-in ones, in the order the definitions were registered:
 
-- Its ID is the adjustment's ID; each parameter's ID is `<adjustment ID>.<parameter name>`. Its schema is generated from the definition: number parameters with the definition's range, step, precision and unit, `slider: true`, and the new optional members `default` (on `ParamSpec`) and `group` (on `ParamSchema`), which the panel ignores until M4.2.
+- Its ID is the adjustment's ID; each parameter's ID is `<adjustment ID>.<parameter name>`. Its schema is generated from the definition: number parameters with the definition's range, step, precision and unit, `slider: true` and `wide: true` (a slider beside its field needs the row for its track, as the opacity slider of SPEC-EDT-006 has), and the new optional members `default` (on `ParamSpec`) and `group` (on `ParamSchema`), which the panel ignores until M4.2.
 - It applies to image nodes.
 - **Read:** the effective value of the parameter in the first instance of that ID in the node's stack, whether enabled or not; the parameter's default when the stack has no such instance.
 - **Write:** the first instance of that ID gets the value; a node without one gets a new enabled instance appended to its stack, holding that parameter. Writing the default to a node without an instance produces no op. Each write is one `SetProps` op with the whole new stack.
 
-`SelectionState.schemas` then lists the set for a selection of image nodes, `common` and `mixed` carry its values, and the panel of SPEC-EDT-006 draws the section: a heading and one number field with a slider per parameter, scrubbed through `SetParam` with `interaction`. No file under `apps/web/src/features/properties` or `packages/ui` changes. A set or parameter without a catalog message shows its ID (SPEC-EDT-006 TR-11), which is what the test adjustment shows; M4.2 adds the messages of the six, the "Adjust" group, reset and compare controls, and imposes the canonical order of FR-21 on appended instances.
+`SelectionState.schemas` then lists the set for a selection of image nodes, `common` and `mixed` carry its values, and the panel of SPEC-EDT-006 draws the section: a heading and one number field with a slider per parameter, scrubbed through `SetParam` with `interaction`. No file under `apps/web/src/features/properties` or `packages/ui` changes. Every set and parameter has a catalog message (SPEC-EDT-006 TR-11, checked by its T-24), so the test adjustment's are "Invert" and "Amount"; M4.2 adds the messages of the six, the "Adjust" group, reset and compare controls, and imposes the canonical order of FR-21 on appended instances.
 
 **Loading.** `chromavel-core` reads and writes stacks without knowing definitions. When the session loads a document (`LoadDocument`), it rewrites every stored parameter of a known instance that differs from its effective value to the effective value, before the document is installed, and adds the count to the load report's `clamped`; it lists the unknown IDs in the report. Stacks that arrive by other ways (paste, remote transactions, `SetProps`) are not rewritten: FR-14 makes them safe as they are.
 
@@ -379,24 +379,24 @@ The column M says which milestone builds the test; "4.1, 4.2" means M4.1 builds 
 | T-18 | Unit (render) and GPU | 4.1 | Shaders: every registered definition alone, and all in registration order, assemble, validate under the WebGL2 capabilities and translate to GLSL ES 3.00 (beside `quad.wgsl` in `shader_tests`); a definition's function appears once however often it is in the chain. A test definition whose source is invalid: `assemble` returns `AdjustmentError::Shader`; registered past the registry's check, its node is drawn unadjusted, `adjustment_failures` is 1 after any number of frames, the session emits `adjust.shader_failed` once, and nothing panics | TR-4, FR-18 |
 | T-19 | Integration (GPU) | 4.1 | Cache: a parameter change produces the node's result again and no other node's; a change to another property of another node produces nothing; two nodes with one asset and different stacks hold two results and one asset texture; an evicted result is produced again; after a recreated device the frame equals the one before; a 8,192 px image at 100% in a 1,024 px canvas produces a region no larger than the canvas plus the grid margin, and a pan inside the same grid cell reuses it | FR-10, FR-19 |
 | T-20 | Unit (engine) | 4.1 | Parameter sets: an image selection lists the adjustment sets after the built-in ones, a selection with a shape does not; a node without an instance reads the default; `SetParam` appends an instance, updates the first of two, and with the default on a bare node records nothing; two images with different values are mixed; `SetParam` with a value out of range is `param.invalid`; the `Selection` view model is sent again when a stack changes by undo | FR-17 |
-| T-21 | End-to-end (`adjustments.spec.ts`, test-hooks build) | 4.1 | With an image placed and selected, the panel shows a section for `chromavel.test.invert` with one slider and field; typing 1 inverts the canvas (a captured pixel) and one undo restores it; a slider drag changes the canvas during the drag and is one undo step; `Escape` during the drag restores the value; two images with different values show "Mixed", and a typed value reaches both; save, reload: the value and the pixels are back; axe finds nothing in the section. In the production build the same selection shows no such section, and opening the saved design reports content from a newer version and shows the image unadjusted. No file of `features/properties` or `packages/ui` differs from before M4.1 (checked in review) | FR-3, FR-16, FR-17, US-3, US-4 |
+| T-21 | End-to-end (`adjustments.spec.ts`, test-hooks build) | 4.1 | With an image placed and selected, the panel shows a section for `chromavel.test.invert` with one slider and field; typing 1 inverts the canvas (a captured pixel) and one undo restores it; a slider drag changes the canvas during the drag and is one undo step; `Escape` during a drag on the field's label restores the value (the slider has no `Escape` of its own in SPEC-EDT-006: KL-49); two images with different values show "Mixed", and a typed value reaches both; save, reload: the value and the pixels are back; axe finds nothing in the section. In the production build the same selection shows no such section, and opening the saved design reports content from a newer version and shows the image unadjusted. No file of `features/properties` or `packages/ui` differs from before M4.1 (checked in review) | FR-3, FR-16, FR-17, US-3, US-4 |
 
 ## 11. Acceptance criteria
 
 M4.1 (the phase file's criteria, with how each is verified):
 
-- [ ] The original asset is never modified: the asset store's bytes and hash are unchanged after any sequence of adjustment commands, and removing or disabling every adjustment gives byte-identical frames (T-4, T-16).
-- [ ] An instance at its defaults is an exact identity and runs no pass (T-1, T-4).
-- [ ] Preview and export of per-pixel adjustments match within tolerance, at 1× and 2×, tiled and untiled, natively and through `chromavel export` (T-6, T-17).
-- [ ] Six active instances execute as one pass, and a parameter change compiles nothing (T-5).
-- [ ] Scrubbing a parameter previews continuously and creates one undo step (T-9, T-21).
-- [ ] Adding an adjustment requires implementing one definition and registering it, with no changes to the pipeline or UI code: demonstrated by the `invert` test adjustment, which appears in the panel of the test-hooks build (T-21).
-- [ ] A document with an unknown adjustment loads, renders without it, and saves it back unchanged (T-8, T-21).
-- [ ] Adjustments persist through save and reload (T-17, T-21).
-- [ ] The same scenes render within the cross-backend tolerance on WebGL2 in Chromium and Firefox (T-10).
-- [ ] The parameter-to-frame time of T-12 is within 33 ms natively at fit zoom.
-- [ ] A production build registers no adjustment and shows no adjustment section (T-16, T-21).
-- [ ] ADR-014 is accepted or replaced, on the evidence of the criteria above.
+- [x] The original asset is never modified: the asset store's bytes and hash are unchanged after any sequence of adjustment commands, and removing or disabling every adjustment gives byte-identical frames (T-4, T-16).
+- [x] An instance at its defaults is an exact identity and runs no pass (T-1, T-4).
+- [x] Preview and export of per-pixel adjustments match within tolerance, at 1× and 2×, tiled and untiled, natively and through `chromavel export` (T-6, T-17).
+- [x] Six active instances execute as one pass, and a parameter change compiles nothing (T-5).
+- [x] Scrubbing a parameter previews continuously and creates one undo step (T-9, T-21).
+- [x] Adding an adjustment requires implementing one definition and registering it, with no changes to the pipeline or UI code: demonstrated by the `invert` test adjustment, which appears in the panel of the test-hooks build (T-21).
+- [x] A document with an unknown adjustment loads, renders without it, and saves it back unchanged (T-8, T-21).
+- [x] Adjustments persist through save and reload (T-17, T-21).
+- [x] The same scenes render within the cross-backend tolerance on WebGL2 in Chromium and Firefox (T-10).
+- [x] The parameter-to-frame time of T-12 is within 33 ms natively at fit zoom.
+- [x] A production build registers no adjustment and shows no adjustment section (T-16, T-21).
+- [x] ADR-014 is accepted or replaced, on the evidence of the criteria above.
 
 M4.2:
 
@@ -428,8 +428,8 @@ M4.1 (tasks in the [backlog](../../tasks/backlog.md); T-0244 approved this speci
 - [x] 5. `invert` test adjustment behind `test-hooks` (T-0246); identity skipping; pass counter (T-4, T-5). T-0247.
 - [x] 6. Commands and resolvers; scrubbing through interactions (T-9, T-16, T-11's command part). T-0248.
 - [x] 7. Unknown-ID handling: `DocumentInfo`, the load report, effective values on load (T-8). T-0248.
-- [ ] 8. Export-resolution execution, regions and the tiling hook (T-6, T-17, T-12). T-0247; the CLI part of T-17 with T-0249.
-- [ ] 9. Schema-driven panel section (generic): the parameter sets (T-20; T-0248), then the browser tests, the golden scenes in browsers and the closing of M4.1 (T-21, T-10). T-0249.
+- [x] 8. Export-resolution execution, regions and the tiling hook (T-6, T-17, T-12). T-0247; the CLI part of T-17 with T-0249.
+- [x] 9. Schema-driven panel section (generic): the parameter sets (T-20; T-0248), then the browser tests, the golden scenes in browsers and the closing of M4.1 (T-21, T-10). T-0249.
 
 M4.2:
 
@@ -463,3 +463,4 @@ M4.2:
 | 2026-12-20 | Completed for M4.1 and approved for that part under the maintainer's standing instruction of 2026-12-16 (T-0244): the stack as `ImageData.adjustments` with JSON parameters, structure limits in the core (FR-15) and whole-stack replacement in `ImagePatch` (TD-51); definitions and the registry in `chromavel-render`, owned by the session (ADR-027); effective values (FR-14); the fused pass, its uniform block and fixed function signature; level selection from the scale bucket, regions above 4,096 texels (FR-19) and bilinear sampling of results (TD-52); 8-bit results without dithering, float intermediates and tiling deferred to M4.5 (TR-3, TR-7, TD-50); `chromavel.test.invert` only behind `test-hooks` (FR-16); commands addressed by index or ID, with `adjust.not_found`, `adjust.stack_full`, `adjust.duplicate` and `adjust.shader_failed` added; `ListAdjustments`, `DocumentInfo.unknownAdjustments` and the load report; one parameter set per definition for the panel (FR-17); requirements FR-14 – FR-19 and TR-8 – TR-13, tests T-15 – T-21, the acceptance criteria split by milestone, open questions 4 – 10; `SetComparePreview` and section 8's controls marked M4.2; checklist mapped to T-0245 – T-0249 |
 | 2026-12-20 | T-0247: steps 4 and 5 done, and step 8 natively (its CLI part follows with T-0249): the chain runs in the image producer as one pass from the level that covers the scale bucket, by visible region above 4,096 texels; T-3 – T-6, T-12 (natively in release on Lavapipe, p95 5.1 ms), T-17 without its CLI part, T-18's GPU part and T-19 in `just test-golden`; the golden scenes `image-invert` and `image-invert-25` need the CLI's `test-hooks` feature. The `adjust.shader_failed` notice is emitted by the session with the other codes in T-0248. Maintainer's standing instruction, 2026-12-16 |
 | 2026-12-20 | T-0248: steps 2, 6 and 7 done, and the parameter sets of step 9: the six commands with their resolvers in `session::adjust`, scrubbing by `SetAdjustmentParams` with `interaction`, `ListAdjustments`, one `ParamSet` per definition with `group` and `default` in the schema, `DocumentInfo.unknownAdjustments` and `LoadReport.unknownAdjustments`, effective values written on `LoadDocument` and counted in `clamped`, and the `adjust.shader_failed` notice once per session. T-8, T-9 (with a frame between previews), T-11's command part (64 cases), T-16, T-18's notice and T-20 in the session tests; the codes a production build reaches in the shared script. Maintainer's standing instruction, 2026-12-16 |
+| 2026-12-20 | T-0249: steps 8 and 9 done and the M4.1 part implemented, every M4.1 acceptance criterion verified: T-17's CLI part (`chromavel export` of the saved project equals `run_export` byte for byte), T-21 in `adjustments.spec.ts` on both builds in Chromium and Firefox (axe in Chromium, TD-28), and T-10's scenes `image-invert` and `image-invert-25` in `compositor.spec.ts` (0 of 65,536 pixels differ on WebGL2 in Chromium and Firefox); the asset store's bytes unchanged after any sequence of commands added to T-16. Adjustment parameters are `wide` in their schema, since a slider beside its field has no room for its track otherwise, and the test adjustment has the catalog messages "Invert" and "Amount", as SPEC-EDT-006 TR-11 requires of every set. T-21's `Escape` is checked on the label drag: the panel's slider has none (KL-49). ADR-014 accepted; ADR-009's M4.1 scope confirmed. Maintainer's standing instruction, 2026-12-16 |

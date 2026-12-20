@@ -214,6 +214,8 @@ The ranges cover three runs. Firefox rounds times to whole milliseconds.
 
 **M2.4 confirmation (2026-12-16):** the compositor composites premultiplied, gamma-encoded sRGB in 8-bit targets, and the computed expected values of SPEC-RND-001 T-5 hold on the software adapter, WebGL2 and WebGPU (T-13). Float intermediates and dithering are confirmed with the first adjustment chain in M4.1 (SPEC-RND-001 open question 3).
 
+**M4.1 confirmation (2026-12-20):** the fused chain computes in `f32` and writes 8 bits once; an identity is byte-identical and runs no pass, and the chains' results match the CPU reference within one code value (SPEC-IMG-001 T-3, T-4). Float intermediates and dithering stay for M4.5 and M4.2 as below.
+
 **M4.1 scope (2026-12-20, maintainer's standing instruction of 2026-12-16):** every adjustment of M4.1 and M4.2 is per-pixel, and a chain of them is fused into one pass that computes in `f32` and writes its 8-bit result once ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) TR-3), so no intermediate target exists yet and nothing loses precision between adjustments on any backend. M4.1 confirms that; the `Rgba16Float` intermediates of this record are built and confirmed with the first chain that needs more than one pass (M4.5). The fused pass does not dither in M4.1; whether it must is SPEC-IMG-001's open question 4, decided in M4.2.
 
 **Decision:**
@@ -327,7 +329,9 @@ Most of Parley's extra size is ICU4X's segmentation and normalization data.
 
 ## ADR-014: One GPU implementation of image adjustments
 
-**Status:** Proposed — confirm in [M4.1](../roadmap/phase-04-photo-editing.md#m41--adjustment-pipeline) · **Date:** 2026-12-15
+**Status:** Accepted 2026-12-20 on the evidence of M4.1 ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) section 11), under the maintainer's standing instruction of 2026-12-16 · **Date:** 2026-12-15
+
+**M4.1 evidence (2026-12-20):** one WGSL implementation per adjustment, fused into one pass, serves the canvas and the export: the export at 1×, 2× and 0.5× equals the canvas at 100%, 200% and 50% within the cross-backend tolerance, tiled exports equal untiled ones byte for byte, `chromavel export` gives the bytes of the export task, and the golden scenes match on the software adapter and on WebGL2 in Chromium and Firefox (T-6, T-10, T-17). A parameter change reaches a frame in 4.9 ms at the 95th percentile natively (T-12), and no CPU implementation exists.
 
 **Decision:** Each adjustment and filter is implemented once as WGSL fragment-shader passes, used for both interactive preview (on a proxy) and full-resolution export (tiled when needed). Native and server builds use the same shaders through native `wgpu`. CPU implementations exist only for operations that are inherently CPU-bound (codecs, flood fill, selection algorithms, healing).
 

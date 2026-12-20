@@ -1449,4 +1449,48 @@ mod adjusted {
             "after a reload"
         );
     }
+
+    #[test]
+    #[ignore = "needs Lavapipe; run with just test-golden"]
+    fn the_saved_project_exports_through_the_cli_as_through_the_export_task() {
+        // SPEC-IMG-001 T-17, CLI part: `chromavel export` of the saved project gives the
+        // bytes `LocalHost::run_export` gives for the session that saved it.
+        use chromavel_engine::io::{Manifest, write_project};
+
+        let mut scripted = scene_with_renderer("image-invert");
+        let expected = export_bytes(&mut scripted, 1.0);
+        let directory =
+            std::env::temp_dir().join(format!("chromavel-adjusted-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let input = directory.join("inverted.chromavel");
+        let output = directory.join("inverted.png");
+        let document = scripted.session.document().unwrap();
+        let store = &scripted.host.store;
+        let mut source = |hash| {
+            store
+                .get(hash)
+                .map_err(|error| std::io::Error::other(error.0))
+        };
+        write_project(
+            document,
+            &Manifest::new(document, "2026-12-20T00:00:00Z", "2026-12-20T00:00:00Z"),
+            &mut source,
+            None,
+            std::fs::File::create(&input).unwrap(),
+        )
+        .unwrap();
+        let arguments = [
+            "chromavel",
+            "export",
+            input.to_str().unwrap(),
+            "--adapter",
+            "software",
+            "-o",
+            output.to_str().unwrap(),
+        ];
+        let cli = <chromavel_cli::Cli as clap::Parser>::try_parse_from(arguments).unwrap();
+        chromavel_cli::run(&cli.command).unwrap();
+        assert!(std::fs::read(&output).unwrap() == expected, "CLI export");
+        std::fs::remove_dir_all(&directory).unwrap();
+    }
 }

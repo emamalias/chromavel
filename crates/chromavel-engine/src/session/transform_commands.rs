@@ -71,7 +71,7 @@ fn resolution(
 ) -> Resolution {
     let plan = Plan::new(cx.document, ids, cx.text);
     Resolution {
-        ops: plan.ops(transform::snap(gesture)),
+        ops: plan.ops(gesture),
         label,
         selection: None,
         created: Vec::new(),
@@ -282,7 +282,7 @@ pub(super) fn set_transform(
         gesture = Affine::translate(point - corner) * gesture;
     }
     let plan = Plan::new(doc, ids, text);
-    (plan.ops(transform::snap(gesture)), label)
+    (plan.ops(gesture), label)
 }
 
 #[cfg(test)]

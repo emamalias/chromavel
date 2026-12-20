@@ -1,6 +1,6 @@
-//! SPEC-EDT-003 T-8, SPEC-EDT-002 T-9 and SPEC-EDT-004 T-9, WebAssembly half:
-//! the recorded input, the selection recording and the creation recording
-//! replay through the WebAssembly adapter to the view-model states the native
+//! SPEC-EDT-003 T-8, SPEC-EDT-002 T-9, SPEC-EDT-004 T-9 and SPEC-EDT-011
+//! T-12 and T-13, WebAssembly half: the recorded input and the selection,
+//! creation, editing and snapping recordings replay through the WebAssembly adapter to the view-model states the native
 //! tests check. Runs in Node (`just test-wasm`).
 
 #![cfg(target_arch = "wasm32")]
@@ -52,4 +52,10 @@ fn t9_recorded_creation_replays_in_webassembly() {
 #[wasm_bindgen_test]
 fn t10_recorded_editing_replays_in_webassembly() {
     replay_in_webassembly(replay::EDITING);
+}
+
+/// SPEC-EDT-011 T-12 and T-13: the snapping recording.
+#[wasm_bindgen_test]
+fn spec_edt_011_t12_t13_recorded_snapping_replays_in_webassembly() {
+    replay_in_webassembly(replay::SNAPPING);
 }

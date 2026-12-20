@@ -323,7 +323,7 @@ fn ops(cx: &ResolveContext<'_>, moves: &[(NodeId, Vec2)]) -> Vec<Op> {
     moves
         .iter()
         .flat_map(|&(id, delta)| {
-            Plan::new(cx.document, &[id], cx.text).ops(transform::snap(Affine::translate(delta)))
+            Plan::new(cx.document, &[id], cx.text).ops(Affine::translate(delta))
         })
         .collect()
 }

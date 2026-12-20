@@ -5,19 +5,20 @@
 //! which `Select` and `SelectAll` use as well, and every transform from
 //! `session::transform`, which the transform commands use.
 
-use std::f64::consts::FRAC_1_SQRT_2;
+use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
 use chromavel_core::{
     Affine, Color, Document, HitScope, Label, NodeId, Op, ParentRef, Point, Rect, RectMode, Vec2,
 };
 use chromavel_render::{OverlayItem, OverlayList};
 
-use super::{Tool, ToolContext, ToolInput, ToolView};
+use super::{SnapCache, Tool, ToolContext, ToolInput, ToolView};
 use crate::protocol::{
     Command, Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, SelectMode,
 };
 use crate::session::resolvers::{LABELS, counted};
 use crate::session::selection;
+use crate::session::snap::{self, Axes, Sides, Snap};
 use crate::session::transform::{self, Handle, OrientedBox, Plan};
 use crate::session::viewport::Viewport;
 
@@ -155,6 +156,12 @@ struct Transforming {
     start: Point,
     /// The pointer, in canvas CSS px.
     position: Point,
+    /// The nodes the gesture changes, never snap candidates (SPEC-EDT-011
+    /// FR-32): the copies with `Alt`.
+    exclude: Vec<NodeId>,
+    /// The union of the moved nodes' page bounds at the drag's start, for
+    /// snapping a move (SPEC-EDT-011 FR-34).
+    bounds: Option<Rect>,
 }
 
 /// A burst of nudges (FR-29): one interaction that later nudges extend.
@@ -197,6 +204,8 @@ pub struct SelectTool {
     /// The selection before the first press of the latest click sequence
     /// (SPEC-TYP-002 FR-4).
     before_clicks: Vec<NodeId>,
+    /// The gesture's snap targets (SPEC-EDT-011).
+    snap: SnapCache,
 }
 
 impl SelectTool {
@@ -379,7 +388,12 @@ impl SelectTool {
         if ids.is_empty() {
             return None;
         }
-        let plan = Plan::new(doc, &ids, &view.text.extents(doc));
+        let extents = view.text.extents(doc);
+        let plan = Plan::new(doc, &ids, &extents);
+        let bounds = ids
+            .iter()
+            .filter_map(|&id| snap::page_bounds(doc, id, &extents))
+            .reduce(|a, b| a.union(b));
         let (plan, prefix, label, copies) = if modifiers.alt {
             let resolution = ctx
                 .resolve(&Command::Duplicate {
@@ -404,6 +418,7 @@ impl SelectTool {
             (plan, Vec::new(), counted(LABELS[9], ids.len()), None)
         };
         ctx.begin_interaction().ok()?;
+        let exclude = copies.clone().unwrap_or(ids);
         if let Some(copies) = copies {
             ctx.preview(prefix.clone(), label.clone()).ok()?;
             ctx.select(&copies, SelectMode::Replace);
@@ -415,6 +430,8 @@ impl SelectTool {
             label,
             start,
             position: start,
+            exclude,
+            bounds,
         })
     }
 
@@ -474,24 +491,44 @@ impl SelectTool {
             label,
             start,
             position: start,
+            exclude: ids,
+            bounds: None,
         })
     }
 
     /// Previews the gesture with the pointer at `position` and `modifiers`,
-    /// and returns its readout (FR-31).
+    /// snapped unless `Mod` is held (SPEC-EDT-011 FR-30), and returns its
+    /// readout (FR-31).
     fn update_gesture(
         ctx: &mut ToolContext<'_>,
+        cache: &mut SnapCache,
         moving: &Transforming,
         modifiers: Modifiers,
     ) -> Option<Readout> {
-        let viewport = ctx.view().viewport;
+        let viewport = *ctx.view().viewport;
         let pointer = viewport.screen_to_page(moving.position);
+        let snapping = !modifiers.command;
+        let mut snapped = Snap::default();
         let (gesture, kind, value) = match &moving.kind {
             Kind::Move => {
                 // FR-20, constrained with `Shift`.
                 let mut delta = pointer - viewport.screen_to_page(moving.start);
+                let mut axes = Axes::BOTH;
                 if modifiers.shift {
                     delta = constrain(delta);
+                    // SPEC-EDT-011 FR-34: only the constrained axis; a
+                    // diagonal does not snap.
+                    axes = match (delta.x == 0.0, delta.y == 0.0) {
+                        (false, true) => Axes::X,
+                        (true, false) => Axes::Y,
+                        _ => Axes::NONE,
+                    };
+                }
+                if snapping && let Some(bounds) = moving.bounds {
+                    snapped = cache
+                        .get(ctx, &moving.exclude)
+                        .snap_box(bounds + delta, axes);
+                    delta += snapped.delta;
                 }
                 (
                     Affine::translate(delta),
@@ -507,16 +544,24 @@ impl SelectTool {
                 forced,
                 min,
             } => {
-                let point = bounds.to_box(pointer)?;
+                let mut point = bounds.to_box(pointer)? - *offset;
                 let proportional = *forced || (*proportional != modifiers.shift);
-                let (anchor, sx, sy) = resize(
-                    bounds,
-                    *handle,
-                    point - *offset,
-                    proportional,
-                    modifiers.alt,
-                    *min,
-                );
+                if snapping && upright(bounds) {
+                    let targets = cache.get(ctx, &moving.exclude);
+                    let (snap, by) = snap_resize(
+                        targets,
+                        bounds,
+                        *handle,
+                        point,
+                        proportional,
+                        modifiers.alt,
+                        *min,
+                    );
+                    point += by;
+                    snapped = snap;
+                }
+                let (anchor, sx, sy) =
+                    resize(bounds, *handle, point, proportional, modifiers.alt, *min);
                 (
                     transform::scale_about(bounds, anchor, sx, sy),
                     ReadoutKind::Size,
@@ -545,7 +590,7 @@ impl SelectTool {
                 )
             }
         };
-        let gesture = transform::snap(gesture);
+        ctx.show_snap(snapped);
         let mut ops = moving.prefix.clone();
         ops.extend(moving.plan.ops(gesture));
         // A preview that fails keeps the previous one (SPEC-EDT-003 FR-16).
@@ -613,9 +658,8 @@ impl SelectTool {
             let step = if modifiers.shift { NUDGE.1 } else { NUDGE.0 };
             nudge.delta += direction * step;
             nudge.last = time;
-            let ops = nudge
-                .plan
-                .ops(transform::snap(Affine::translate(nudge.delta)));
+            // Nudges never snap (SPEC-EDT-011 FR-38).
+            let ops = nudge.plan.ops(Affine::translate(nudge.delta));
             let _ = ctx.preview(ops, nudge.label.clone());
         }
         true
@@ -767,7 +811,8 @@ impl Tool for SelectTool {
                     };
                     if let Some(moving) = self.gesture.as_mut() {
                         moving.position = *position;
-                        self.readout = Self::update_gesture(ctx, moving, *modifiers);
+                        self.readout =
+                            Self::update_gesture(ctx, &mut self.snap, moving, *modifiers);
                         self.cursor = match &moving.kind {
                             Kind::Move => Cursor::Move,
                             Kind::Resize { bounds, handle, .. } => handle_cursor(bounds, *handle),
@@ -792,7 +837,7 @@ impl Tool for SelectTool {
                 }
                 if let Some(moving) = self.gesture.as_mut() {
                     moving.position = *position;
-                    self.readout = Self::update_gesture(ctx, moving, *modifiers);
+                    self.readout = Self::update_gesture(ctx, &mut self.snap, moving, *modifiers);
                 }
                 if matches!(input, ToolInput::DragEnd { .. }) {
                     self.marquee = None;
@@ -800,6 +845,7 @@ impl Tool for SelectTool {
                     if self.gesture.take().is_some() {
                         ctx.commit_interaction();
                     }
+                    self.snap.clear();
                     self.cursor = Self::cursor_at(ctx, *position, *modifiers);
                 }
             }
@@ -807,7 +853,7 @@ impl Tool for SelectTool {
                 if let Some(marquee) = &self.marquee {
                     Self::update_marquee(ctx, marquee, *modifiers);
                 } else if let Some(moving) = self.gesture.as_mut() {
-                    self.readout = Self::update_gesture(ctx, moving, *modifiers);
+                    self.readout = Self::update_gesture(ctx, &mut self.snap, moving, *modifiers);
                 } else {
                     self.update_hover(ctx, *modifiers);
                 }
@@ -904,6 +950,7 @@ impl Tool for SelectTool {
         self.gesture = None;
         self.readout = None;
         self.nudge = None;
+        self.snap.clear();
         self.cursor = Cursor::Default;
     }
 }
@@ -1038,6 +1085,80 @@ fn handle_cursor(bounds: &OrientedBox, handle: Handle) -> Cursor {
         d if d < 112.5 => Cursor::NsResize,
         _ => Cursor::NeswResize,
     }
+}
+
+/// Whether `bounds` is upright on the page: its frame turns it by a
+/// multiple of 90° (SPEC-EDT-011 FR-36).
+fn upright(bounds: &OrientedBox) -> bool {
+    let quarter = bounds.rotation() / FRAC_PI_2;
+    (quarter - quarter.round()).abs() < 1e-9
+}
+
+/// SPEC-EDT-011 FR-36: snaps the sides of the upright `bounds` that a resize
+/// by `handle` to the box-space point `point` drags, and returns the snap with
+/// the correction of `point`, in box units. With proportions kept only the
+/// axis that decides the size is matched.
+fn snap_resize(
+    targets: &snap::Targets,
+    bounds: &OrientedBox,
+    handle: Handle,
+    point: Point,
+    proportional: bool,
+    from_center: bool,
+    min: (f64, f64),
+) -> (Snap, Vec2) {
+    let (anchor, sx, sy) = resize(bounds, handle, point, proportional, from_center, min);
+    let (moves_x, moves_y) = handle.axes();
+    let (use_x, use_y) = if proportional && handle.is_corner() {
+        // The axis with the larger free factor decides the size.
+        let (_, fx, fy) = resize(bounds, handle, point, false, from_center, min);
+        (fx.abs() >= fy.abs(), fx.abs() < fy.abs())
+    } else if proportional {
+        (moves_x, !moves_x && moves_y)
+    } else {
+        (moves_x, moves_y)
+    };
+    let gesture = transform::scale_about(bounds, anchor, sx, sy);
+    let Some(rect) = bounds
+        .corners()
+        .map(|corner| gesture * corner)
+        .into_iter()
+        .map(|p| Rect::from_points(p, p))
+        .reduce(|a, b| a.union(b))
+    else {
+        return (Snap::default(), Vec2::ZERO);
+    };
+    let dragged = gesture * bounds.at(handle.unit());
+    let [a, b, c, d, ..] = bounds.frame.as_coeffs();
+    let (column_x, column_y) = (Vec2::new(a, b), Vec2::new(c, d));
+    let mut sides = Sides::default();
+    // The page side that a box axis's dragged side lies on.
+    let mut side = |column: Vec2| {
+        if column.x.abs() > column.y.abs() {
+            if (dragged.x - rect.x1).abs() < (dragged.x - rect.x0).abs() {
+                sides.right = true;
+            } else {
+                sides.left = true;
+            }
+        } else if (dragged.y - rect.y1).abs() < (dragged.y - rect.y0).abs() {
+            sides.bottom = true;
+        } else {
+            sides.top = true;
+        }
+    };
+    if use_x {
+        side(column_x);
+    }
+    if use_y {
+        side(column_y);
+    }
+    let snap = targets.snap_sides(rect, sides);
+    // The frame's columns are orthonormal: its inverse is its transpose.
+    let by = Vec2::new(
+        if use_x { snap.delta.dot(column_x) } else { 0.0 },
+        if use_y { snap.delta.dot(column_y) } else { 0.0 },
+    );
+    (snap, by)
 }
 
 /// FR-20, `Shift`: `delta` along the nearest of the horizontal, vertical and

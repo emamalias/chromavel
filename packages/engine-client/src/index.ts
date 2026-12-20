@@ -38,6 +38,7 @@ export type { ProjectRecord } from "./projects/index-db";
 export type * from "./projects/messages";
 export {
   createViewModelStores,
+  DEFAULT_VIEW_OPTIONS,
   emptySelection,
   type LayerTreeState,
   type ModelState,

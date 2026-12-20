@@ -6,13 +6,17 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import type {
   DocumentInfo,
+  GuidesState,
   HistoryState,
   LayerRow,
   NodeId,
+  RulersState,
   SelectionState,
   ToolState,
   ViewModelKind,
   ViewModelPatch,
+  ViewOptions,
+  ViewOptionsState,
   ViewportState,
 } from "./generated/protocol";
 
@@ -36,7 +40,26 @@ export interface ViewModelStores {
   documentInfo: StoreApi<ModelState<DocumentInfo | null>>;
   viewport: StoreApi<ModelState<ViewportState>>;
   tool: StoreApi<ModelState<ToolState>>;
+  guides: StoreApi<ModelState<GuidesState>>;
+  viewOptions: StoreApi<ModelState<ViewOptionsState>>;
+  rulers: StoreApi<ModelState<RulersState | null>>;
 }
+
+/** The view options a session starts with (SPEC-EDT-011 FR-1). */
+export const DEFAULT_VIEW_OPTIONS: ViewOptions = {
+  rulers: false,
+  unit: "px",
+  grid: false,
+  gridSpacing: 10,
+  gridMajor: 10,
+  pixelGrid: true,
+  guides: true,
+  guidesLocked: false,
+  snapping: true,
+  snapGuides: true,
+  snapGrid: true,
+  snapObjects: true,
+};
 
 /**
  * The `Selection` state of an empty selection, whose arrange commands are
@@ -88,6 +111,12 @@ export function createViewModelStores(): ViewModelStores {
       revision: 0,
       state: { tools: [], active: "", current: "", cursor: "default", locked: false },
     })),
+    guides: createStore<ModelState<GuidesState>>(() => ({ revision: 0, state: { guides: [] } })),
+    viewOptions: createStore<ModelState<ViewOptionsState>>(() => ({
+      revision: 0,
+      state: { options: DEFAULT_VIEW_OPTIONS, unitSize: 1 },
+    })),
+    rulers: createStore<ModelState<RulersState | null>>(() => ({ revision: 0, state: null })),
   };
 }
 
@@ -146,6 +175,12 @@ export class ViewModelSync {
         return this.stores.viewport.getState().revision;
       case "Tool":
         return this.stores.tool.getState().revision;
+      case "Guides":
+        return this.stores.guides.getState().revision;
+      case "ViewOptions":
+        return this.stores.viewOptions.getState().revision;
+      case "Rulers":
+        return this.stores.rulers.getState().revision;
     }
   }
 
@@ -168,6 +203,15 @@ export class ViewModelSync {
         return;
       case "Tool":
         this.stores.tool.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "Guides":
+        this.stores.guides.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "ViewOptions":
+        this.stores.viewOptions.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "Rulers":
+        this.stores.rulers.setState({ revision: patch.revision, state: patch.state });
         return;
     }
   }

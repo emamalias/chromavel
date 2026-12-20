@@ -598,7 +598,11 @@ fn t14_labels_are_the_documented_codes() {
             "command.reorder_adjustment",
             "command.set_adjustment",
             "command.toggle_adjustment",
-            "command.reset_adjustments"
+            "command.reset_adjustments",
+            "command.add_guide",
+            "command.move_guide",
+            "command.remove_guide",
+            "command.clear_guides"
         ]
     );
 }

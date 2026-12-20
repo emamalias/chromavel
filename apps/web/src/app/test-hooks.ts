@@ -11,6 +11,7 @@ import {
   type DocumentInfo,
   type EngineClient,
   type EngineEvent,
+  type GuidesState,
   type HistoryState,
   type HostReply,
   type JobHost,
@@ -19,9 +20,11 @@ import {
   type ProjectsClient,
   type Query,
   type QueryResult,
+  type RulersState,
   type SelectionState,
   type ViewModelPatch,
   ViewModelSync,
+  type ViewOptionsState,
   type ViewportState,
 } from "@chromavel/engine-client";
 
@@ -33,6 +36,9 @@ export interface StoreStates {
   Selection: SelectionState;
   History: HistoryState;
   DocumentInfo: DocumentInfo | null;
+  Guides: GuidesState;
+  ViewOptions: ViewOptionsState;
+  Rulers: RulersState | null;
 }
 
 export type FrameStats = Extract<EngineEvent, { type: "FrameStats" }>;
@@ -220,6 +226,9 @@ export function installTestHooks(
           Selection: stores.selection.getState().state,
           History: stores.history.getState().state,
           DocumentInfo: stores.documentInfo.getState().state,
+          Guides: stores.guides.getState().state,
+          ViewOptions: stores.viewOptions.getState().state,
+          Rulers: stores.rulers.getState().state,
         }),
         viewport: () => stores.viewport.getState().state,
         canvasBackingSize,

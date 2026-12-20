@@ -11,8 +11,9 @@ use chromavel_core::{AssetHash, Document, HistoryState, NodeId, NodeKind, Parent
 use chromavel_render::chromavel_text::Typesetter;
 
 use crate::protocol::{
-    ArtboardInfo, DocumentInfo, EngineEvent, HistoryView, LayerRow, NodeKindTag, PageInfo,
-    SelectionState, ToolState, ViewModelKind, ViewModelPatch, ViewRect, ViewportState,
+    ArtboardInfo, DocumentInfo, EngineEvent, GuidesState, HistoryView, LayerRow, NodeKindTag,
+    PageInfo, RulersState, SelectionState, ToolState, ViewModelKind, ViewModelPatch, ViewOptions,
+    ViewOptionsState, ViewRect, ViewportState,
 };
 
 /// The view models last sent, with their revisions.
@@ -31,6 +32,12 @@ pub(crate) struct ViewModels {
     viewport: ViewportState,
     tool_revision: u32,
     tool: ToolState,
+    guides_revision: u32,
+    guides: GuidesState,
+    view_options_revision: u32,
+    view_options: ViewOptionsState,
+    rulers_revision: u32,
+    rulers: Option<RulersState>,
 }
 
 /// What the view models are built from.
@@ -52,6 +59,12 @@ pub(crate) struct Sources<'a> {
     pub(crate) params: &'a super::params::ParamRegistry,
     /// The adjustment definitions, for the unknown IDs (SPEC-IMG-001 FR-11).
     pub(crate) adjustments: &'a chromavel_render::adjust::AdjustmentRegistry,
+    /// The view, for the rulers (SPEC-EDT-011 FR-8).
+    pub(crate) view: super::viewport::Viewport,
+    /// The view options (SPEC-EDT-011 FR-1).
+    pub(crate) view_options: &'a ViewOptions,
+    /// The resolution that converts units (SPEC-EDT-011 FR-6).
+    pub(crate) dpi: f64,
 }
 
 impl ViewModels {
@@ -75,7 +88,8 @@ impl ViewModels {
     }
 
     /// Patches for every model that changed, in the order `DocumentInfo`,
-    /// `LayerTree`, `Selection`, `History`, `Viewport`, `Tool`. With `reset`, every model sends
+    /// `LayerTree`, `Selection`, `History`, `Viewport`, `Tool`, `Guides`,
+    /// `ViewOptions`, `Rulers`. With `reset`, every model sends
     /// its full state and the layer tree a `reset`.
     pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
         let mut patches = Vec::new();
@@ -125,6 +139,38 @@ impl ViewModels {
             self.tool = sources.tool.clone();
             self.tool_revision += 1;
             patches.push(self.snapshot(ViewModelKind::Tool));
+        }
+
+        let guides = super::guides::state(sources.document);
+        if reset || guides != self.guides {
+            self.guides = guides;
+            self.guides_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::Guides));
+        }
+
+        let options = *sources.view_options;
+        let view_options = ViewOptionsState {
+            options,
+            unit_size: super::rulers::unit_size(options.unit, sources.dpi),
+        };
+        if reset || view_options != self.view_options {
+            self.view_options = view_options;
+            self.view_options_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::ViewOptions));
+        }
+
+        // FR-8: absent while the rulers are off or no document is open.
+        let rulers = (options.rulers && sources.document.is_some()).then(|| {
+            let bounds = self
+                .selection
+                .bounds
+                .map(|rect| Rect::new(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height));
+            super::rulers::scale(options.unit, sources.dpi, &sources.view, bounds)
+        });
+        if reset || rulers != self.rulers {
+            self.rulers = rulers;
+            self.rulers_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::Rulers));
         }
 
         patches
@@ -204,6 +250,18 @@ impl ViewModels {
             ViewModelKind::Viewport => ViewModelPatch::Viewport {
                 revision: self.viewport_revision,
                 state: self.viewport,
+            },
+            ViewModelKind::Guides => ViewModelPatch::Guides {
+                revision: self.guides_revision,
+                state: self.guides.clone(),
+            },
+            ViewModelKind::ViewOptions => ViewModelPatch::ViewOptions {
+                revision: self.view_options_revision,
+                state: self.view_options,
+            },
+            ViewModelKind::Rulers => ViewModelPatch::Rulers {
+                revision: self.rulers_revision,
+                state: self.rulers,
             },
         }
     }

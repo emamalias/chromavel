@@ -30,7 +30,7 @@ import {
   type ToolState,
   type ViewModelPatch,
 } from "./generated/protocol";
-import { emptySelection } from "./view-models";
+import { DEFAULT_VIEW_OPTIONS, emptySelection } from "./view-models";
 
 const info: EngineInfo = {
   version: "0.1.0",
@@ -474,6 +474,35 @@ describe("t7 view models", () => {
     // A repeated revision is ignored.
     transport.reply(event({ model: "Tool", revision: 1, state: { ...state, cursor: "grab" } }));
     expect(client.viewModels.tool.getState().state.cursor).toBe("grabbing");
+  });
+
+  test("SPEC-EDT-011 the guides, view options and rulers models are kept as sent", () => {
+    const { client, transport } = readyClient();
+    expect(client.viewModels.guides.getState()).toEqual({ revision: 0, state: { guides: [] } });
+    expect(client.viewModels.viewOptions.getState().state).toEqual({
+      options: DEFAULT_VIEW_OPTIONS,
+      unitSize: 1,
+    });
+    expect(client.viewModels.rulers.getState().state).toBeNull();
+    const guides = {
+      guides: [
+        { id: "00000000000000000000000000000004", axis: "vertical" as const, position: 12.5 },
+      ],
+    };
+    transport.reply(event({ model: "Guides", revision: 1, state: guides }));
+    expect(client.viewModels.guides.getState()).toEqual({ revision: 1, state: guides });
+    const options = {
+      options: { ...DEFAULT_VIEW_OPTIONS, rulers: true, unit: "mm" as const },
+      unitSize: 96 / 25.4,
+    };
+    transport.reply(event({ model: "ViewOptions", revision: 1, state: options }));
+    expect(client.viewModels.viewOptions.getState()).toEqual({ revision: 1, state: options });
+    const scale = { first: -26, spacing: 100, firstValue: -50, step: 50, divisions: 5 };
+    const rulers = { unit: "px" as const, decimals: 0, horizontal: scale, vertical: scale };
+    transport.reply(event({ model: "Rulers", revision: 1, state: rulers }));
+    expect(client.viewModels.rulers.getState()).toEqual({ revision: 1, state: rulers });
+    transport.reply(event({ model: "Rulers", revision: 2, state: null }));
+    expect(client.viewModels.rulers.getState()).toEqual({ revision: 2, state: null });
   });
 
   test("a failed snapshot lets the next gap ask again", async () => {

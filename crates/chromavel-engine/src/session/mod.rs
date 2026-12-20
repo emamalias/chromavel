@@ -16,6 +16,7 @@ mod export;
 mod files;
 mod fonts;
 mod gestures;
+mod guides;
 mod host;
 mod imports;
 mod interactions;
@@ -25,6 +26,7 @@ mod registry;
 mod remote;
 mod rendering;
 mod resolvers;
+mod rulers;
 pub mod selection;
 mod structure;
 mod text_edit;
@@ -32,6 +34,7 @@ pub mod tools;
 pub mod transform;
 mod transform_commands;
 mod view_models;
+mod view_options;
 pub mod viewport;
 
 use std::collections::BTreeSet;
@@ -122,6 +125,9 @@ pub struct Session {
     /// The image nodes drawn without their adjustments while the compare
     /// control is held (SPEC-IMG-001 FR-22): editor state, not saved.
     compare: BTreeSet<NodeId>,
+    /// The view options (SPEC-EDT-011 FR-1): editor state, kept across
+    /// documents.
+    view_options: crate::protocol::ViewOptions,
 }
 
 /// The document's revision at the last `DocumentDirty` or document open,
@@ -200,6 +206,7 @@ impl Session {
             dirty: Dirty::default(),
             shader_failed_sent: false,
             compare: BTreeSet::new(),
+            view_options: crate::protocol::ViewOptions::default(),
         }
     }
 
@@ -353,6 +360,7 @@ impl Session {
                 | Command::SetTool { .. }
                 | Command::SetToolLock { .. }
                 | Command::SetComparePreview { .. }
+                | Command::SetViewOptions { .. }
                 | Command::CancelTask { .. }
                 | Command::BeginTextEdit { .. }
                 | Command::EndTextEdit
@@ -409,6 +417,9 @@ impl Session {
             tool: self.tool_state(),
             params: &self.params,
             adjustments: &self.adjustments,
+            view: *self.navigation.view(),
+            view_options: &self.view_options,
+            dpi: self.dpi(),
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -510,6 +521,24 @@ impl Session {
                 Ok(CommandOutcome::default())
             }
             Command::CancelTask { task } => Ok(self.cancel_task(task)),
+            Command::SetViewOptions { options } => self.set_view_options(&options),
+            Command::AddGuide { axis, position } => {
+                let position = position.unwrap_or_else(|| {
+                    guides::default_position(
+                        self.navigation.view(),
+                        axis,
+                        self.view_options.unit,
+                        self.dpi(),
+                    )
+                });
+                let outcome = self.resolve(&Command::AddGuide {
+                    axis,
+                    position: Some(position),
+                })?;
+                // An added guide is shown (FR-21).
+                self.view_options.guides = true;
+                Ok(outcome)
+            }
             Command::Undo => self.step(true),
             Command::Redo => self.step(false),
             Command::Unregistered => Err(unknown()),
@@ -938,3 +967,6 @@ mod document_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod export_tests;
+
+#[cfg(test)]
+mod guides_tests;

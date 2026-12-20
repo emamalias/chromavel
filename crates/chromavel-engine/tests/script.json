@@ -841,6 +841,73 @@
       "error": "adjust.not_applicable"
     },
     {
+      "note": "add a vertical guide (SPEC-EDT-011 FR-21)",
+      "command": { "type": "AddGuide", "axis": "vertical", "position": 120.5 },
+      "expect": {
+        "Guides": { "guides": [{ "axis": "vertical", "position": 120.5 }] },
+        "History": { "undoLabel": { "code": "command.add_guide" } }
+      }
+    },
+    {
+      "note": "add a horizontal guide at the center of the view",
+      "command": { "type": "AddGuide", "axis": "horizontal" },
+      "expect": { "Guides": { "guides": [{ "axis": "vertical" }, { "axis": "horizontal" }] } }
+    },
+    {
+      "note": "move a guide that does not exist",
+      "command": { "type": "SetGuide", "id": "ffffffffffffffffffffffffffffffff", "position": 1 },
+      "error": "guide.not_found"
+    },
+    {
+      "note": "add a guide out of range",
+      "command": { "type": "AddGuide", "axis": "vertical", "position": 2000000000 },
+      "error": "guide.invalid"
+    },
+    {
+      "note": "remove no guides: no history step",
+      "command": { "type": "RemoveGuides", "ids": [] },
+      "expect": { "History": { "undoLabel": { "code": "command.add_guide" } } }
+    },
+    {
+      "note": "clear the guides",
+      "command": { "type": "ClearGuides" },
+      "expect": {
+        "Guides": { "guides": [] },
+        "History": { "undoLabel": { "code": "command.clear_guides", "params": { "count": 2 } } }
+      }
+    },
+    {
+      "note": "undo the clearing",
+      "command": { "type": "Undo" },
+      "expect": {
+        "Guides": {
+          "guides": [{ "axis": "vertical", "position": 120.5 }, { "axis": "horizontal" }]
+        }
+      }
+    },
+    {
+      "note": "rulers in millimeters (SPEC-EDT-011 FR-2): editor state, no history step",
+      "command": { "type": "SetViewOptions", "options": { "rulers": true, "unit": "mm" } },
+      "expect": {
+        "ViewOptions": {
+          "options": { "rulers": true, "unit": "mm", "guides": true },
+          "unitSize": 2.834645669291339
+        },
+        "Rulers": { "unit": "mm" },
+        "History": { "undoLabel": { "code": "command.add_guide" } }
+      }
+    },
+    {
+      "note": "a grid spacing out of range",
+      "command": { "type": "SetViewOptions", "options": { "gridSpacing": 0 } },
+      "error": "view.invalid_option"
+    },
+    {
+      "note": "rulers off",
+      "command": { "type": "SetViewOptions", "options": { "rulers": false, "unit": "px" } },
+      "expect": { "Rulers": null }
+    },
+    {
       "note": "engine information",
       "query": { "type": "GetEngineInfo" },
       "result": { "type": "EngineInfo", "protocol": 1 }

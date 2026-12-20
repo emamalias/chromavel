@@ -7,7 +7,7 @@
 | **Features** | ED-06, ED-07 (M3.3); ED-08, PH-02 (M3.4) |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`session::selection`, the select tool in `session::tools::select`, transform commands), `chromavel-render` (overlay primitives), `apps/web/src/editor` (tool rail, announcements, menus) |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-20 |
 
 ## 1. Feature overview
 
@@ -332,3 +332,4 @@ M3.4:
 | 2026-12-17 | Step 16 done (T-0200), M3.4 implemented: the Arrange menu (Flip horizontal `Shift`+`H`, Flip vertical `Shift`+`V`, Rotate 90° clockwise and counter-clockwise), enabled with a selection; arrow keys with a selection reach the engine with their default prevented; the readout drawn next to the pointer, hidden from assistive technology; announcements of nudges (the selection's new position) and of the Arrange commands, debounced with the selection's; the editor grid is as wide as the window, so that the header with the Arrange menu fits 512 px (the document title shrinks). T-25 gained `overlay-resize`; T-26 and T-27 in `apps/web/e2e/selection.spec.ts` (axe skipped in Firefox, TD-28); T-28 in `crates/chromavel-engine/tests/input_perf.rs` |
 | 2026-12-19 | SPEC-EDT-006 (T-0211) builds on this specification without changing it: the panel's position, size and rotation are read from the box of FR-22 and written through `Plan::ops` as `SetTransform` does, for each selected node by itself; the readout of FR-31 stays and agrees with the panel for a single node (its FR-10 – FR-12, FR-32). An aspect-lock flag (FR-25) did not arrive with the panel: images keep their proportions in numeric resizes too |
 | 2026-12-19 | [SPEC-EDT-007](alignment-and-distribution.md) (T-0221) builds on this specification without changing it: `Align` and `Distribute` take a node's bounds from the box of FR-22, move only transformable nodes (FR-33) and give each its translation through `Plan::ops`; the Arrange menu gains an "Align and distribute" submenu after the rotation items |
+| 2026-12-20 | [SPEC-EDT-011](rulers-guides-snapping.md) (T-0255, M3.13) fills the snapping hook of section 5: the identity `transform::snap` is replaced by the service `session::snap`, called by the select tool where it computes a move or a resize (its FR-34, FR-36), since a hook from gesture to gesture cannot know which sides a resize moves; nudges and the numeric commands stay unsnapped (its FR-38); a press on a guide comes after the handles and the rotation zone and before nodes (its FR-27); the readout gains the kind `guide`. This specification's text is amended when that is built (T-0259, T-0260) |

@@ -243,9 +243,9 @@ flowchart LR
 - **Objective:** precise layout aids and keyboard-first access to every command.
 - **Scope:** rulers with units; pixel grid at high zoom and configurable layout grid; draggable guides stored per page; snapping to guides, grid, artboard edges and centers, and other nodes' edges and centers, with smart-guide overlays and equal-spacing hints; temporary snapping disable modifier; command palette with fuzzy search over the command registry. Out of scope: layout grids with columns, measurement tool.
 - **Features:** ED-04, ED-05, ED-18.
-- **Technical considerations:** write SPEC-EDT-011 first; snapping is an engine service used by move, resize and creation interactions; candidate search must stay fast for large documents (limit to visible nodes; introduces the spatial index if needed, [TD-05](../tasks/technical-debt.md)); guides are document data, grid and ruler visibility are editor state.
+- **Technical considerations:** follow [SPEC-EDT-011](../specifications/editor/rulers-guides-snapping.md); snapping is an engine service (`session::snap`) used by move, resize, creation and guide interactions; candidate search must stay fast for large documents: targets are collected from visible nodes once per gesture and matched by binary search, without the spatial index ([TD-05](../tasks/technical-debt.md) stays, triggered if the budget cannot be held); guides are document data with ops of their own ([ADR-028](../architecture/technical-decisions.md#adr-028-guides-are-page-data-with-their-own-ops)); grid and ruler visibility, the guides' lock and visibility, the unit and the snapping options are editor state, remembered per device.
 - **Dependencies:** M3.4, M3.10.
-- **Deliverables:** snapping service; guide ops; ruler and grid rendering in the overlay pass; palette UI.
+- **Deliverables:** snapping service; guide ops; grid, guide and smart-guide rendering in the overlay pass; rulers drawn by the interface from a scale the engine computes, since the overlay has no text (SPEC-EDT-011 open question 3); palette UI.
 - **Testing:** unit tests of snap candidate selection and thresholds; input scripts for snapping during move and resize; palette keyboard and accessibility tests.
 - **Performance:** snapping adds under 1 ms per pointer event with 1,000 visible nodes.
 - **Acceptance criteria:**

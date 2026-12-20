@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// A premultiplied RGBA8 mip chain of `level0` (`width` × `height`), 2 × 2 box filter.
-fn chain(level0: Vec<u8>, width: u32, height: u32) -> (Vec<u8>, u32) {
+pub(crate) fn chain(level0: Vec<u8>, width: u32, height: u32) -> (Vec<u8>, u32) {
     let levels = level_count([width, height]);
     let mut out = level0.clone();
     let mut previous = level0;
@@ -95,16 +95,17 @@ impl Builder {
     }
 }
 
-fn hash(byte: u8) -> AssetHash {
+pub(crate) fn hash(byte: u8) -> AssetHash {
     AssetHash::from_bytes([byte; 32])
 }
 
-fn image_at(renderer: &mut Renderer, builder: &Builder, zoom: f64) -> crate::Image {
+pub(crate) fn image_at(renderer: &mut Renderer, builder: &Builder, zoom: f64) -> crate::Image {
     renderer
         .render_to_image(&RenderRequest {
             document: &builder.document,
             page: builder.page,
             text: &builder.text,
+            adjustments: &builder.adjustments,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(Point::ORIGIN, zoom),
             },

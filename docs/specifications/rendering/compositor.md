@@ -95,6 +95,8 @@ pub struct RenderRequest<'a> {
     pub document: &'a Document,
     pub page: PageId,
     pub mode: RenderMode<'a>,
+    pub text: &'a Typesetter,                 // SPEC-TYP-001
+    pub adjustments: &'a AdjustmentRegistry,  // lent by the session (SPEC-IMG-001, ADR-027)
 }
 
 pub enum RenderMode<'a> {
@@ -189,7 +191,7 @@ enum DrawItem {
 | `PendingReadback::block()` | Rust, native | Waits until the read-back has completed, so that the next `poll` has the image |
 | `Renderer::register_producer(Box<dyn ContentProducer>)` | Rust | Extension point |
 | `Renderer::memory_stats()` | Rust | Cache and pool bytes |
-| `Renderer::stats()` | Rust | Draw calls, content productions and evictions of the last frame, and whether it exceeded the budget after eviction, for T-8 – T-11 and `FrameStats` (M3.1) |
+| `Renderer::stats()` | Rust | Draw calls, content productions and evictions of the last frame, and whether it exceeded the budget after eviction, for T-8 – T-11 and `FrameStats` (M3.1); adjustment passes of the last frame, and pipelines compiled and chains failed since the device was created (SPEC-IMG-001) |
 | `Host::request_frame()` | Engine | Added to `Host` (SPEC-ENG-003): the session asks for a frame callback when the document, viewport or pending content needs one; hosts without a display ignore it |
 | `Session::attach_renderer(Renderer)`, `Session::render_frame() -> Option<Result<FrameOutcome, RenderError>>` | Engine | The session feeds each transaction's `ChangeSet` to the renderer and requests a frame; the host calls `render_frame` on its frame callback; `None` without a renderer or document. The browser canvas is attached in M3.1 |
 | `Session::set_viewport(Viewport)` | Engine | The view `render_frame` draws, of the document's first page, until the viewport commands and page switching of SPEC-EDT-001 (M3.1) |
@@ -308,3 +310,4 @@ No direct UI. Visible conventions fixed here: the pasteboard color comes from th
 | 2026-12-20 | [SPEC-EXP-001](../export/raster-export.md) (T-0081) plans two additions to export mode, built by T-0240 and taken into section 6 then: `omit_artboard_background`, which leaves the exported artboard's background paint out (the transparent PNG), and `tile`, a whole-pixel rectangle of the output that becomes the target, so that the export task renders outputs of any size in tiles of at most 2,048 px and stitches them (TR-7, TD-36). The export size rounds up, except that a product within 0.000001 of a whole number is that number. An untiled request above the device's limit still fails with `render.target_too_large` |
 | 2026-12-20 | T-0240 builds the two additions to export mode in section 6: `omit_artboard_background` leaves the background paint of an exported artboard out, and `tile` renders one whole-pixel rectangle of the output into a target of its size, the page-to-pixel transform moved by the tile's origin, so that stitched tiles are the untiled picture (SPEC-EXP-001 T-5). The output size is `export_output_size`; a tile outside the output is `render.invalid_request`. `render_to_image_settled` also reports whether content was loading. TR-7 holds through the export task, which never asks for a target above the device's limit; TD-36 is resolved. Asset textures shown by cached content are no longer evicted by the frame that draws that content, which drew a freed texture under a small asset budget (found by SPEC-EXP-001 T-15) |
 | 2026-12-20 | [SPEC-IMG-001](../image-processing/adjustment-pipeline.md) (T-0244): the fused adjustment chain of M4.1 is one pass into 8-bit content, so the float intermediates of section 5 and open question 3 move to the first multi-pass chain (M4.5). It plans additions built by T-0247 and taken into section 6 then: `RenderRequest.adjustments`, `ProduceRequest.adjustments`, and three counters in `RenderStats` |
+| 2026-12-20 | T-0247 builds the additions SPEC-IMG-001 planned: `RenderRequest.adjustments` (and `text`, which section 6 lacked), `ProduceRequest.adjustments`, and `RenderStats::adjustment_passes` (of the last frame), `adjustment_pipelines` and `adjustment_failures` (since the device was created), with `Renderer::take_adjustment_failures` for the session's notice. The image producer runs an image's chain as one pass into a content texture of its own; `Props(ADJUSTMENTS)` drops that node's content as the invalidation table states. Device-loss recovery rebuilds the pipeline cache |

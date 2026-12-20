@@ -8,6 +8,9 @@
 //! pass ([`assemble`]).
 
 mod assemble;
+pub(crate) mod gpu;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod gpu_tests;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod testing;
 #[cfg(test)]
@@ -21,7 +24,7 @@ use chromavel_core::Value;
 use chromavel_core::adjust::{AdjustmentParams, MAX_ADJUSTMENT_PARAMS, MAX_PARAM_NAME_LEN};
 
 pub use assemble::assemble;
-#[allow(unused_imports, reason = "used by the image producer")]
+#[cfg(test)]
 pub(crate) use assemble::{Link, chain_links};
 
 /// Instances of one chain, and `vec4` parameters of the uniform block (section 5).

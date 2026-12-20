@@ -65,6 +65,13 @@ impl AssetTextures {
     }
 
     /// Whether `hash` has a texture.
+    /// The level-0 size of `hash`'s texture, without marking it used or wanted.
+    pub(crate) fn size_of(&self, hash: AssetHash) -> Option<[u32; 2]> {
+        self.entries
+            .get(&hash)
+            .map(|entry| [entry.texture.width, entry.texture.height])
+    }
+
     pub(crate) fn contains(&self, hash: AssetHash) -> bool {
         self.entries.contains_key(&hash)
     }

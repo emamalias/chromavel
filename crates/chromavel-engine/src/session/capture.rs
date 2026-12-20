@@ -134,6 +134,7 @@ impl Session {
                 page,
                 mode,
                 text: &self.typesetter,
+                adjustments: &self.adjustments,
             })
             .map(Some)
     }

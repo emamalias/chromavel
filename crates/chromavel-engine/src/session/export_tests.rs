@@ -127,6 +127,7 @@ fn untiled(session: &mut Session, artboard: NodeId, scale: f64) -> Vec<u8> {
                 tile: None,
             },
             text: &session.typesetter,
+            adjustments: &session.adjustments,
         })
         .unwrap()
         .wait()

@@ -167,9 +167,9 @@ test-e2e: build-web build-web-test-hooks
 
 # Golden-image tests and the renderer's GPU tests on the software adapter (Lavapipe); on failure the images are in target/golden/<name>/.
 test-golden:
-    cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
+    cargo test -p chromavel-cli --features test-hooks --test golden -- --ignored --test-threads 1
     cargo test -p chromavel-render --lib -- --ignored --test-threads 1 gpu_tests image_tests vector_tests
-    cargo test -p chromavel-render --lib --release -- --ignored --test-threads 1 vector_tests::perf_
+    cargo test -p chromavel-render --lib --release -- --ignored --test-threads 1 --nocapture vector_tests::perf_ adjust::gpu_tests::perf_
     cargo test -p chromavel-cli --test render -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test project -- --ignored --test-threads 1
     cargo test -p chromavel-cli --test export -- --ignored --test-threads 1
@@ -180,7 +180,7 @@ test-golden:
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
 golden-update names:
-    CHROMAVEL_GOLDEN_UPDATE="{{ names }}" cargo test -p chromavel-cli --test golden -- --ignored --test-threads 1
+    CHROMAVEL_GOLDEN_UPDATE="{{ names }}" cargo test -p chromavel-cli --features test-hooks --test golden -- --ignored --test-threads 1
 
 # Regenerate the TypeScript bridge types from Rust (ADR-022) and format them.
 gen-types:

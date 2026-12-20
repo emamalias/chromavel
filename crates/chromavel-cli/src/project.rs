@@ -305,6 +305,7 @@ pub fn thumbnail(
                 tile: None,
             },
             text: session.typesetter(),
+            adjustments: session.adjustments(),
         })?
         .wait()?;
     let mut bytes = Cursor::new(Vec::new());

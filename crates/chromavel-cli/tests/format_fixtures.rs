@@ -245,6 +245,7 @@ fn t5_every_fixture_renders_to_its_golden_image() {
                     tile: None,
                 },
                 text: opened.session.typesetter(),
+                adjustments: opened.session.adjustments(),
             })
             .unwrap()
             .wait()

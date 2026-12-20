@@ -153,7 +153,7 @@ fn t1_registry_checks_definitions() {
         }),
         Err(AdjustmentError::Shader(_))
     ));
-    assert!(builtin().is_empty());
+    assert_eq!(builtin().len(), 6);
 }
 
 // T-1: effective values (FR-14) and `is_identity`.
@@ -326,12 +326,16 @@ proptest! {
     #[test]
     fn t11_any_params_give_finite_uniforms(
         params in prop::collection::btree_map(
-            prop_oneof![Just("amount".to_owned()), "[a-z]{1,8}"],
+            prop_oneof![
+                prop::sample::select(vec!["amount", "stops", "temperature", "tint", "degrees"])
+                    .prop_map(str::to_owned),
+                "[a-z]{1,8}",
+            ],
             json_value(),
             0..6,
         )
     ) {
-        let mut registry = AdjustmentRegistry::new();
+        let mut registry = builtin();
         registry.register(Arc::new(Invert)).expect("registers");
         registry.register(Arc::new(scale())).expect("registers");
         for def in registry.iter() {

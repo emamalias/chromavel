@@ -8,6 +8,9 @@
 //! pass ([`assemble`]).
 
 mod assemble;
+pub mod basic;
+#[cfg(test)]
+mod basic_tests;
 pub(crate) mod gpu;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod gpu_tests;
@@ -67,6 +70,8 @@ pub enum AdjustmentUnit {
     Percent,
     /// Degrees.
     Degrees,
+    /// Photographic stops.
+    Stops,
 }
 
 /// One number parameter of a definition (section 6).
@@ -239,10 +244,23 @@ impl AdjustmentRegistry {
     }
 }
 
-/// The built-in definitions: none in M4.1; the six basic adjustments in M4.2.
+/// The built-in definitions: the six basic adjustments, in their canonical order
+/// (SPEC-IMG-001 FR-20, FR-21).
+///
+/// # Panics
+///
+/// Never: the six are valid definitions, which `basic_tests` checks.
 #[must_use]
 pub fn builtin() -> AdjustmentRegistry {
-    AdjustmentRegistry::new()
+    let mut registry = AdjustmentRegistry::new();
+    for def in basic::all() {
+        // The six are checked by `basic_tests`; a refusal here is a bug in them.
+        #[expect(clippy::expect_used, reason = "the built-in definitions are tested")]
+        registry
+            .register(def)
+            .expect("a built-in adjustment definition is valid");
+    }
+    registry
 }
 
 /// The prefix of every WGSL name a definition declares: `adj_` and its ID with `.` and

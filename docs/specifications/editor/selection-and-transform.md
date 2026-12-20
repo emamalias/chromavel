@@ -7,7 +7,7 @@
 | **Features** | ED-06, ED-07 (M3.3); ED-08, PH-02 (M3.4) |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`session::selection`, the select tool in `session::tools::select`, transform commands), `chromavel-render` (overlay primitives), `apps/web/src/editor` (tool rail, announcements, menus) |
-| **Last updated** | 2026-12-20 |
+| **Last updated** | 2026-12-21 |
 
 ## 1. Feature overview
 
@@ -15,7 +15,7 @@ The select tool: choosing nodes on the canvas and moving, resizing, rotating and
 
 M3.3 delivers selection: click, Shift-click, `Mod`-click, double-click into groups, select-behind, the marquee, keyboard selection, hover and selection outlines, and announcements. M3.4 delivers the transforms: moving, resize handles, rotation, nudging, flips and the numeric commands.
 
-Out of scope: snapping and smart guides (M3.13), skew and distort (M8.8), the tool infrastructure itself (SPEC-EDT-003), panel-based editing and the selection's common and mixed property values (SPEC-EDT-005, SPEC-EDT-006, M3.7 and M3.8), text editing on double-click or `Enter` (SPEC-TYP-002, M3.6), selecting artboards by clicking their name label (labels arrive with M3.14; until then artboards are selected from the layers panel or by keyboard, [KL-28](../../tasks/known-limitations.md#kl-28--artboards-cannot-be-selected-by-clicking-the-canvas)).
+Out of scope: snapping and smart guides (M3.13), skew and distort (M8.8), the tool infrastructure itself (SPEC-EDT-003), panel-based editing and the selection's common and mixed property values (SPEC-EDT-005, SPEC-EDT-006, M3.7 and M3.8), text editing on double-click or `Enter` (SPEC-TYP-002, M3.6), selecting artboards by clicking their name label (labels arrive with M3.14, [SPEC-EDT-012](artboards-and-pages.md) FR-25 – FR-29; until then artboards are selected from the layers panel or by keyboard, [KL-28](../../tasks/known-limitations.md#kl-28--artboards-cannot-be-selected-by-clicking-the-canvas)).
 
 ## 2. User stories
 
@@ -334,3 +334,4 @@ M3.4:
 | 2026-12-19 | [SPEC-EDT-007](alignment-and-distribution.md) (T-0221) builds on this specification without changing it: `Align` and `Distribute` take a node's bounds from the box of FR-22, move only transformable nodes (FR-33) and give each its translation through `Plan::ops`; the Arrange menu gains an "Align and distribute" submenu after the rotation items |
 | 2026-12-20 | [SPEC-EDT-011](rulers-guides-snapping.md) (T-0255, M3.13) fills the snapping hook of section 5: the identity `transform::snap` is replaced by the service `session::snap`, called by the select tool where it computes a move or a resize (its FR-34, FR-36), since a hook from gesture to gesture cannot know which sides a resize moves; nudges and the numeric commands stay unsnapped (its FR-38); a press on a guide comes after the handles and the rotation zone and before nodes (its FR-27); the readout gains the kind `guide`. This specification's text is amended when that is built (T-0259, T-0260) |
 | 2026-12-20 | Section 5 amended by SPEC-EDT-011 (T-0259): the identity snapping hook is gone; a move and an upright box's resize snap through `session::snap` (its FR-30, FR-34, FR-36), `Mod` suspending it; nudges and the numeric commands apply their values as given (its FR-38) |
+| 2026-12-21 | [SPEC-EDT-012](artboards-and-pages.md) (T-0264, M3.14) adds what this specification left to artboard labels: a press in an artboard's label zone selects the artboard and a drag from it moves it, after the handles, the rotation zones and a guide and before nodes (its FR-27, FR-28), which lifts KL-28 when built; a click on an artboard's background still deselects and the marquee still leaves artboards out (FR-6, FR-10). A move by the pointer reparents top-level nodes to the artboard under their centers in every preview (its FR-30 – FR-34); nudges and the numeric commands do not. The selection holds nodes of the active page only (its FR-5). This specification's text is amended when that is built (T-0267, T-0268) |

@@ -82,7 +82,7 @@ Session state is divided by lifetime:
 | State | Persisted in file | Undoable | Examples |
 | --- | --- | --- | --- |
 | Document | Yes | Yes | Nodes, properties, asset references |
-| Editor state | No (may be stored as UI preference) | No | Selection, viewport, active tool, guides visibility |
+| Editor state | No (may be stored as UI preference) | No | Selection, viewport, active tool, guides visibility, the active page (from M3.14, [SPEC-EDT-012](../specifications/editor/artboards-and-pages.md)) |
 | Transient state | No | No | Interaction in progress, hover, caches |
 
 Selection is deliberately not part of the document, so that collaboration can give each participant a selection and undo does not fight with selection changes. History entries remember the selection before and after so undo restores it.

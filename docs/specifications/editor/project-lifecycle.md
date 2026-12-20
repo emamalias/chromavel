@@ -7,7 +7,7 @@
 | **Features** | PL-03, PL-12, TP-08, IO-13 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`DocumentDirty`, `SetDocumentName`, the thumbnail picture, the project jobs in `jobs`), `chromavel-io` (`ProjectWriter`), `chromavel-render` (the missing-image icon), `chromavel-wasm` (the job worker's project functions, the thumbnail's worker message), `packages/engine-client` (generated types, `renderThumbnail`, `src/projects`: the project store in the job worker, the index, `ProjectsClient`), `apps/web/src/features/projects` (home screen, new-design dialog, size presets, autosave, the project lock, files, storage messages), `apps/web/src/features/notices` (engine notices), `apps/web/src/editor` (opening by route, the title, the banner), `apps/web/src/commands` (the File menu's commands), `apps/web/src/app` (routes, screens, the failure dialog) |
-| **Last updated** | 2026-12-20 |
+| **Last updated** | 2026-12-21 |
 
 ## 1. Feature overview
 
@@ -19,7 +19,7 @@ Two small tasks of the milestone are specified here because reopened projects ar
 
 Already specified and only used here: the container and the `document.json` encoding, `LoadDocument` and `SerializeDocument` (SPEC-ENG-004); the asset store, the job worker and `ImportImage` (SPEC-AST-001); the shell, its routes, the command registry and the failure dialog ([SPEC-EDT-010](application-shell.md)); the shortcut map ([SPEC-EDT-008](clipboard-shortcuts-and-context-menus.md)).
 
-Out of scope: accounts, cloud projects and sync (M6.3); version history (M9.4) and restoring the undo history of an earlier session ([KL-14](../../tasks/known-limitations.md#kl-14--undo-history-is-per-session)); editing one project in two tabs at once (M9.5); templates (Phase 6); export to PNG and JPEG (M3.12); several artboards and pages in the new-design dialog (M3.14); folders, search, sorting choices and a trash on the home screen; per-project interface state such as expanded layers or last-used styles (open question 14); persisted working copies of oversized images (open question 15); installing the application or working offline through a service worker.
+Out of scope: accounts, cloud projects and sync (M6.3); version history (M9.4) and restoring the undo history of an earlier session ([KL-14](../../tasks/known-limitations.md#kl-14--undo-history-is-per-session)); editing one project in two tabs at once (M9.5); templates (Phase 6); export to PNG and JPEG (M3.12); several artboards and pages in the new-design dialog (not offered: [SPEC-EDT-012](artboards-and-pages.md), M3.14, adds artboards and pages in the editor, and its "Add artboard…" dialog shares this dialog's size chooser); folders, search, sorting choices and a trash on the home screen; per-project interface state such as expanded layers or last-used styles (open question 14); persisted working copies of oversized images (open question 15); installing the application or working offline through a service worker.
 
 ## 2. User stories
 
@@ -564,6 +564,7 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | [SPEC-EDT-012](artboards-and-pages.md) (T-0264, M3.14): the new-design dialog stays one page with one artboard (its open question 19) and gives its size chooser to the "Add artboard…" dialog; the thumbnail and the summary stay the first artboard of the first page whatever page is active (FR-14, FR-17; its FR-50); `LoadDocument` makes the first page active. The out-of-scope note points there |
 | 2026-12-20 | Implemented (T-0238): steps 19 and 20, the browser tests of T-20 – T-30 and the acceptance criteria verified but WebKit's, which waits for CI (T-0215). Changed while building, under the maintainer's standing instruction of 2026-12-16: the test hooks gain `projects.raw`, `projects.overwrite` and `projects.create`; a truncated project file is refused as "not a Chromavel design", since without the end of the archive no ZIP is found |
 | 2026-12-19 | Approved under the maintainer's standing instruction of 2026-12-16 |
 | 2026-12-19 | Created (T-0065): projects stored as `projects/<id>/document.json` in OPFS beside the shared asset store, with an index in IndexedDB; atomic writes by a flushed partial file moved into place; autosave from `DocumentDirty` 1 s after the last change and at most 5 s after the first; a Web Lock per project with take-over and a save sequence against overwriting; the storage banner with "Download a copy"; `.chromavel` files packed and read in the job worker by the engine's code; the home screen, the new-design dialog with a preset catalog, custom sizes and "From image"; recovery from the last autosave; engine notices and the missing-image icon (T-0176, T-0206). OQ-17 resolved by measurement. T-0080 split into T-0231 – T-0238 |

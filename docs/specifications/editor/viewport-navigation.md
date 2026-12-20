@@ -7,7 +7,7 @@
 | **Features** | ED-03 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `chromavel-engine` (`session::viewport`), `chromavel-wasm` (canvas and frames), `packages/engine-client` (worker frame loop), `apps/web/src/editor` (canvas host, input, zoom control) |
-| **Last updated** | 2026-12-16 |
+| **Last updated** | 2026-12-21 |
 
 ## 1. Feature overview
 
@@ -15,7 +15,7 @@ Zooming and panning the canvas, and the canvas host that connects the engine's r
 
 With this milestone the editor shows a document for the first time. Until stored projects arrive (M3.11, SPEC-EDT-009), opening the editor creates a new design: one page holding one white 1,920 × 1,080 artboard, named from the message catalog.
 
-Out of scope: rulers and grid (M3.13), per-page viewport memory and page switching (M3.14; the viewport shows the document's first page), minimap, the hand tool and its `H` shortcut (they need the tool system, M3.2, SPEC-EDT-003), and animated zoom transitions.
+Out of scope: rulers and grid (M3.13), per-page viewport memory and page switching ([SPEC-EDT-012](artboards-and-pages.md), M3.14; until that is built the viewport shows the document's first page), minimap, the hand tool and its `H` shortcut (they need the tool system, M3.2, SPEC-EDT-003), and animated zoom transitions.
 
 ## 2. User stories
 
@@ -231,3 +231,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1, 2 and the engine half o
 | 2026-12-17 | Step 11 done and the specification implemented (T-0175). T-9 adds the golden scenes `viewport-37` and `viewport-333`, the shapes scene at 37% and 333%, drawn through the scene scripts' views; at 333% edges stay within two pixels. Running the compositor's browser goldens through the session, and removing the M1.4 spike and the compositor harness, moved to T-0177 under the maintainer's standing instruction of 2026-12-16: it needs scene scripts in the live session, exact views beyond the pan limit, and a read-back of the editor's canvas, none of which the viewport needs. TD-24, TD-35, TD-37 and TD-42 now name T-0177. All acceptance criteria verified |
 | 2026-12-17 | M3.2 (SPEC-EDT-003, T-0180): the host no longer decides that a drag pans: pointer events go to the engine raw, and the hand tool pans with a primary drag, Space held and the middle button; the hand cursors come from the engine's `Tool` view model instead of `data-pan`. Two touch points still pan and pinch through `Pan` and `Pinch` input. T-12 passes unchanged through the hand tool |
 | 2026-12-20 | [SPEC-EDT-011](rulers-guides-snapping.md) (T-0260): FR-10 also covers the rulers, which take their room from the canvas and so resize it; presses on the rulers reach the engine as `PointerDown` with `ruler` (SPEC-EDT-003 FR-1) |
+| 2026-12-21 | [SPEC-EDT-012](artboards-and-pages.md) (T-0264, M3.14) gives the session an active page and a viewport remembered per page while the document is open (its FR-1, FR-8): FR-9's fit applies to a page the first time it is shown, `ZoomToFit`, the pan limit and the frame read the active page where they read the first page, and `GoToArtboard` fits an artboard. Plain `PageDown` and `PageUp` keep panning (FR-11); `Alt` with them changes the page. This specification's text is amended when that is built (T-0265) |

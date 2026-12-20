@@ -7,7 +7,7 @@
 | **Features** | ED-14, ED-15, ED-16, LY-06, LY-07, LY-13 |
 | **Priority** | P0 |
 | **Owner crates and packages** | `apps/web/src/features/layers` (the panel), `apps/web/src/commands` (the layer commands and menus), `apps/web/src/stores` (expanded rows, renaming, announcements), `packages/ui` (context menu); tests only in `chromavel-engine` and `chromavel-cli` |
-| **Last updated** | 2026-12-19 |
+| **Last updated** | 2026-12-21 |
 
 ## 1. Feature overview
 
@@ -15,7 +15,7 @@ The layers panel shows the document's node tree in the editor's left panel and l
 
 The panel holds no document state. It renders the `LayerTree` and `Selection` view models of [SPEC-ENG-003](../engine/engine-bridge.md) and sends commands that already exist (`Select`, `SetProps`, `Reorder`, `Group`, `Ungroup`, `Duplicate`, `DeleteNodes`); M3.7 changes neither the engine nor the bridge protocol. The same commands join the command registry of [SPEC-EDT-010](application-shell.md), so they also work from the menus and by shortcut while focus is on the canvas.
 
-Out of scope: row thumbnails (v0.2 polish); search and filter; page rows and switching pages (M3.14; until then the panel lists the rows of every page in the view model's order, without page headings); the selection's properties (SPEC-EDT-006, M3.8); cut, copy and paste, the canvas's context menu and the complete shortcut map with platform variants (SPEC-EDT-008, M3.10, which takes over the context menu introduced here); resizing the panel and remembering its layout (M3.8, [T-0105](../../tasks/backlog.md)); saving which rows are expanded with the project ([KL-32](../../tasks/known-limitations.md#kl-32--the-layers-panel-forgets-which-groups-were-open)); Undo and Redo menu items ([T-0146](../../tasks/backlog.md)).
+Out of scope: row thumbnails (v0.2 polish); search and filter; page rows and switching pages ([SPEC-EDT-012](artboards-and-pages.md), M3.14: a Pages section above the tree, which then lists the active page only; until that is built the panel lists the rows of every page in the view model's order, without page headings); the selection's properties (SPEC-EDT-006, M3.8); cut, copy and paste, the canvas's context menu and the complete shortcut map with platform variants (SPEC-EDT-008, M3.10, which takes over the context menu introduced here); resizing the panel and remembering its layout (M3.8, [T-0105](../../tasks/backlog.md)); saving which rows are expanded with the project ([KL-32](../../tasks/known-limitations.md#kl-32--the-layers-panel-forgets-which-groups-were-open)); Undo and Redo menu items ([T-0146](../../tasks/backlog.md)).
 
 ## 2. User stories
 
@@ -80,7 +80,7 @@ A *row* is one `LayerRow` of the `LayerTree` view model. *Panel order* is the or
 | FR-21 | **What moves.** Dragging a selected row must move every selected node; dragging an unselected row must move that node alone and leave the selection unchanged. |
 | FR-22 | **Where.** A drop must be offered *before* a shown row (directly in front of its node, in the same parent), *after* it (directly behind), or *on* a container row (the front of that container). A line marks a before or after position at the indentation of the level it would land in; a highlight marks a container. Where one line could mean two levels (below the last shown row of an expanded container), the pointer's horizontal position chooses the level. The list scrolls while the pointer is held near its top or bottom edge. The empty area is not a drop target, and nothing but the panel's own rows can be dropped on the panel. |
 | FR-23 | **One command.** A drop must send exactly one `Reorder` with `to: Into { parent, index }`, with `index` counted in the parent's child list without the moved nodes (back = 0), computed by one pure function from the rows, the moved nodes and the drop position (TR-6). The result is one history entry; nodes that change parent keep their place on the canvas (the engine keeps their world transforms); the moved nodes keep their order among themselves; the selection is unchanged. After a drop on a collapsed container, that container is expanded. |
-| FR-24 | **Refused drops.** No drop may be offered, and no command sent, when: the new parent is one of the moved nodes or inside one; a moved node is an artboard and the new parent is not a page; the drop is *on* a row that is not a container; the new parent is on another page than a moved node (pages are M3.14); or the drop would leave the order as it is. |
+| FR-24 | **Refused drops.** No drop may be offered, and no command sent, when: the new parent is one of the moved nodes or inside one; a moved node is an artboard and the new parent is not a page; the drop is *on* a row that is not a container; the new parent is on another page than a moved node (which cannot arise once the tree lists the active page only, [SPEC-EDT-012](artboards-and-pages.md) FR-42); or the drop would leave the order as it is. |
 | FR-25 | **Keyboard.** Everything FR-21 – FR-24 allow must be possible without a pointer, through the tree's keyboard drag mode: started from the focused row, moving between the valid drop positions with the keyboard, each announced by name ("Insert before Rectangle 1", "Drop on Group 2"), dropped with `Enter` and cancelled with `Escape`. The four order commands (FR-26) are the short way to move within a parent. |
 
 ### Commands
@@ -296,7 +296,7 @@ The visual system is [apps/web/DESIGN.md](../../../apps/web/DESIGN.md); this sec
 | `NewDocument` or `LoadDocument` | Expansion starts over (FR-4); the list scrolls to the top |
 | The panel is closed while renaming or dragging | The rename is cancelled; the drag is cancelled; focus goes to the canvas (SPEC-EDT-010 TR-5) |
 | Middle row narrower than 800 CSS px | The panel overlays the canvas (SPEC-EDT-010 FR-11) and behaves the same |
-| A document with several pages (a loaded file) | Rows of every page are listed in the view model's order, without headings; drops across pages are refused (FR-24) until M3.14 |
+| A document with several pages (a loaded file) | Rows of every page are listed in the view model's order, without headings; drops across pages are refused (FR-24); from M3.14 the tree lists the active page only ([SPEC-EDT-012](artboards-and-pages.md) FR-42) |
 
 ## 10. Testing scenarios
 
@@ -375,6 +375,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0063; T-
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | [SPEC-EDT-012](artboards-and-pages.md) (T-0264, M3.14) answers open question 12 for good: pages get a Pages section at the top of the left panel, and the tree lists the rows of the active page only, without headings (its FR-36, FR-42), so a drop across pages cannot be offered; layers move between pages by cut and paste. The out-of-scope note, FR-24 and the edge case point there; the text of section 3 is amended when that is built (T-0265, T-0269) |
 | 2026-12-20 | FR-2 extended by [SPEC-IMG-001](../image-processing/adjustment-pipeline.md) FR-27 (T-0253): an image row with `adjusted` shows a sliders icon after its name, titled "Has adjustments". Since React Aria's tree row takes no `aria-describedby`, the row's accessible name carries it, as for hidden and locked: "Photo, image, has adjustments" (`layers.row`) |
 | 2026-12-20 | [SPEC-IMG-001](../image-processing/adjustment-pipeline.md) (T-0252): `LayerRow.adjusted` is true for an image whose adjustment chain is not empty (FR-27); the layer tree is sent again only when that changes (TR-17). The row's badge is drawn by T-0253 |
 | 2026-12-19 | FR-19 as built, fixed by T-0229: the menu opens once the `Select` of an unselected row has landed, so that its items' states and the item focused first are the new selection's; the keyboard `contextmenu` event Chromium sends right after `Shift`+`F10` no longer opens the menu a second time |

@@ -259,7 +259,7 @@ flowchart LR
 - **Objective:** documents can contain several artboards and pages, enabling multi-size designs and presentations.
 - **Scope:** artboard tool; add, duplicate, reorder, rename, resize artboards; moving nodes between artboards by dragging; pages panel with add, duplicate, reorder, rename, delete; per-page viewport memory; navigation shortcuts; thumbnails of the first artboard for project lists. Out of scope: presentation mode, per-artboard export UI (M7.1).
 - **Features:** ED-02, ED-17.
-- **Technical considerations:** write SPEC-EDT-012 first; the model already supports this (M2.1); a node's parent artboard is determined by its center on drop; artboard presets reuse the size catalog.
+- **Technical considerations:** follow [SPEC-EDT-012](../specifications/editor/artboards-and-pages.md); the model, the ops and the file format already support this (M2.1), so nothing persisted changes; the session gains an active page, which the canvas, the tools, the layers panel, guides and rulers follow, with the viewport remembered per page while the document is open; a node's parent artboard is determined by its center, in every preview of a pointer move and so on drop; artboard labels are drawn by the interface in zones the engine computes and hit-tests, since the overlay has no text; artboard presets reuse the size catalog.
 - **Dependencies:** M3.11.
 - **Deliverables:** artboard interactions; pages feature; commands for page and artboard management.
 - **Testing:** input scripts for reparenting across artboards; file round trip with multiple pages; migration check that single-artboard MVP files open unchanged.

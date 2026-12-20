@@ -144,6 +144,13 @@ impl Session {
             adjustments: &self.adjustments,
         });
         let wanted = renderer.take_wanted_assets();
+        // SPEC-IMG-001 FR-18: a chain that failed is drawn unadjusted; told once.
+        if renderer.take_adjustment_failures() > 0 && !self.shader_failed_sent {
+            self.shader_failed_sent = true;
+            self.events.push(EngineEvent::Notice {
+                notice: EngineError::new(codes::ADJUST_SHADER_FAILED, Severity::Error),
+            });
+        }
         if matches!(result, Ok(FrameOutcome::Refining)) {
             self.ids.0.request_frame();
         }

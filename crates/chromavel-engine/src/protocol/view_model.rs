@@ -257,6 +257,9 @@ pub struct DocumentInfo {
     /// Families text nodes ask for that are neither registered nor bundled, in
     /// name order (SPEC-TYP-001 section 7); the text uses the default family.
     pub missing_fonts: Vec<String>,
+    /// Adjustment IDs of image stacks that this build does not know, each
+    /// once, in ID order (SPEC-IMG-001 FR-11); kept and not drawn.
+    pub unknown_adjustments: Vec<String>,
 }
 
 /// A page of [`DocumentInfo`].

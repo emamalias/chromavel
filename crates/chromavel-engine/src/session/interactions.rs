@@ -243,6 +243,7 @@ impl Session {
                 ids: &mut self.ids,
                 text: &text,
                 params: &self.params,
+                adjustments: &self.adjustments,
             },
             &Command::SetProps { ids, patch },
         )?;
@@ -277,30 +278,58 @@ impl Session {
         param: &str,
         value: &crate::protocol::ParamValue,
     ) -> Result<CommandOutcome, EngineError> {
+        self.preview(id, |cx| cx.params.resolve(cx, ids, param, value, true))?;
+        if let Some(active) = self.interaction.as_mut() {
+            active.param = Some((ids.map(<[NodeId]>::to_vec), param.to_owned()));
+        }
+        Ok(CommandOutcome::default())
+    }
+
+    /// `SetAdjustmentParams` with `interaction` (SPEC-IMG-001 FR-13): as
+    /// [`Self::preview_param`].
+    pub(super) fn preview_adjustment(
+        &mut self,
+        id: u32,
+        ids: Option<&[NodeId]>,
+        at: &crate::protocol::AdjustmentRef,
+        values: &std::collections::BTreeMap<String, crate::protocol::ParamValue>,
+    ) -> Result<CommandOutcome, EngineError> {
+        self.preview(id, |cx| super::adjust::resolve_params(cx, ids, at, values))?;
+        Ok(CommandOutcome::default())
+    }
+
+    /// Replaces the preview of client interaction `id` with the ops `resolve`
+    /// gives, resolved against the state at begin. On failure the previous
+    /// preview stays applied.
+    fn preview(
+        &mut self,
+        id: u32,
+        resolve: impl FnOnce(&ResolveContext<'_>) -> Result<super::registry::Resolution, EngineError>,
+    ) -> Result<(), EngineError> {
         let active = self
             .interaction
             .as_mut()
             .filter(|active| active.owner == Owner::Client(id))
             .ok_or_else(no_interaction)?;
         let doc = self.document.as_mut().ok_or_else(no_document)?;
-        let (selection, typesetter, params) = (&self.selection, &self.typesetter, &self.params);
+        let (selection, typesetter, params, adjustments) = (
+            &self.selection,
+            &self.typesetter,
+            &self.params,
+            &self.adjustments,
+        );
         // The preview is reverted while the command resolves, then put back.
         // Reapplying cannot fail on the document it was reverted from.
         let (resolution, changes, _) = active.rebase(doc, &mut self.ids, |doc, generator| {
             let text = typesetter.extents(doc);
-            params.resolve(
-                &ResolveContext {
-                    document: doc,
-                    selection,
-                    ids: generator,
-                    text: &text,
-                    params,
-                },
-                ids,
-                param,
-                value,
-                true,
-            )
+            resolve(&ResolveContext {
+                document: doc,
+                selection,
+                ids: generator,
+                text: &text,
+                params,
+                adjustments,
+            })
         });
         self.render_changes(&changes);
         let resolution = resolution?;
@@ -322,9 +351,8 @@ impl Session {
             .interaction
             .update(doc, tx, &mut self.ids)
             .map_err(|error| op_error(&error))?;
-        active.param = Some((ids.map(<[NodeId]>::to_vec), param.to_owned()));
         self.render_changes(&changes);
-        Ok(CommandOutcome::default())
+        Ok(())
     }
 
     /// `CommitInteraction`: one history step with the last preview.

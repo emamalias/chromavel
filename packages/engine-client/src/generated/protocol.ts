@@ -24,6 +24,12 @@ export const HISTORY_LABELS = [
   "command.distribute",
   "command.paste",
   "command.set_document_name",
+  "command.add_adjustment",
+  "command.remove_adjustment",
+  "command.reorder_adjustment",
+  "command.set_adjustment",
+  "command.toggle_adjustment",
+  "command.reset_adjustments",
 ] as const;
 
 /**
@@ -308,6 +314,100 @@ export type Command =
       interaction?: number;
     }
   | {
+      type: "AddAdjustment";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The adjustment's ID.
+       */
+      adjustment: string;
+      /**
+       * The position, clamped to the stack's length; absent: the end.
+       */
+      index?: number;
+      /**
+       * Parameter values by name; absent parameters take their defaults.
+       */
+      params?: { [key in string]: ParamValue };
+      /**
+       * Whether it applies; absent: true.
+       */
+      enabled?: boolean;
+    }
+  | {
+      type: "RemoveAdjustment";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The instance.
+       */
+      at: AdjustmentRef;
+    }
+  | {
+      type: "ReorderAdjustment";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The instance's position.
+       */
+      from: number;
+      /**
+       * Its new position.
+       */
+      to: number;
+    }
+  | {
+      type: "SetAdjustmentParams";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The instance.
+       */
+      at: AdjustmentRef;
+      /**
+       * Parameter values by name.
+       */
+      params: { [key in string]: ParamValue };
+      /**
+       * The active client interaction whose preview this replaces.
+       */
+      interaction?: number;
+    }
+  | {
+      type: "SetAdjustmentEnabled";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The instance.
+       */
+      at: AdjustmentRef;
+      /**
+       * Whether it applies.
+       */
+      enabled: boolean;
+    }
+  | {
+      type: "ResetAdjustments";
+      /**
+       * The nodes; absent: the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * The adjustment's ID; absent: every registered one.
+       */
+      adjustment?: string;
+    }
+  | {
       type: "Select";
       /**
        * The nodes; each must exist.
@@ -579,6 +679,7 @@ export type Query =
       canvas?: [number, number];
     }
   | { type: "ListExporters" }
+  | { type: "ListAdjustments" }
   | {
       type: "EstimateExport";
       /**
@@ -786,6 +887,13 @@ export type QueryResult =
       exporters: Array<ExporterInfo>;
     }
   | {
+      type: "Adjustments";
+      /**
+       * The adjustments, in registration order.
+       */
+      adjustments: Array<AdjustmentInfo>;
+    }
+  | {
       type: "ExportEstimate";
       /**
        * The output's size in pixels (FR-2); `null` without a valid target
@@ -864,6 +972,11 @@ export type LoadReport = {
    * Font families the document uses that are neither registered nor bundled.
    */
   missingFonts: Array<string>;
+  /**
+   * Adjustment IDs this build does not know, each once, in ID order; kept
+   * and not drawn (SPEC-IMG-001 FR-11).
+   */
+  unknownAdjustments: Array<string>;
 };
 
 /**
@@ -1169,6 +1282,41 @@ export type PastePlacement =
        */
       canvas: [number, number];
     };
+
+/**
+ * Which instance of a stack a command addresses.
+ */
+export type AdjustmentRef =
+  | {
+      /**
+       * Its position in the stack.
+       */
+      index: number;
+    }
+  | {
+      /**
+       * The adjustment's ID.
+       */
+      id: string;
+    };
+
+/**
+ * One registered adjustment, as `ListAdjustments` gives it.
+ */
+export type AdjustmentInfo = {
+  /**
+   * Its ID, such as `chromavel.adjust.exposure`.
+   */
+  id: string;
+  /**
+   * Its parameter set; the schema's ID is the adjustment's.
+   */
+  schema: ParamSchema;
+  /**
+   * The space it works in: `linear` or `gamma`.
+   */
+  workingSpace: string;
+};
 
 /**
  * What an export draws; one artboard in this milestone (FR-1).
@@ -1756,6 +1904,12 @@ export type ParamSchema = {
    * The toggle drawn in the section's heading (FR-16), by parameter ID.
    */
   switch?: string;
+  /**
+   * A grouping of sections the panel may show together, such as `basic`
+   * for the basic adjustments (SPEC-IMG-001); the panel ignores it until
+   * M4.2.
+   */
+  group?: string;
 };
 
 /**
@@ -1774,6 +1928,11 @@ export type ParamSpec = {
    * Whether its control takes the whole row instead of half of it.
    */
   wide: boolean;
+  /**
+   * The value a node without one reads, where the set has one: an
+   * adjustment's default (SPEC-IMG-001).
+   */
+  default?: ParamValue;
 };
 
 /**
@@ -1926,6 +2085,11 @@ export type DocumentInfo = {
    * name order (SPEC-TYP-001 section 7); the text uses the default family.
    */
   missingFonts: Array<string>;
+  /**
+   * Adjustment IDs of image stacks that this build does not know, each
+   * once, in ID order (SPEC-IMG-001 FR-11); kept and not drawn.
+   */
+  unknownAdjustments: Array<string>;
 };
 
 /**

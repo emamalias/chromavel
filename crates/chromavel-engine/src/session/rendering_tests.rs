@@ -236,19 +236,21 @@ fn device_loss_is_reported_and_recovered() {
 
 /// The pixel at (`x`, `y`) of the session's first page at zoom 1.
 fn pixel_at(session: &mut Session, x: u32, y: u32) -> [u8; 4] {
-    let document = session.document().unwrap().clone();
+    let document = session.document.as_ref().unwrap();
     let page = document.pages()[0];
     let image = session
-        .renderer_mut()
+        .renderer
+        .renderer
+        .as_mut()
         .unwrap()
         .render_to_image(&chromavel_render::RenderRequest {
-            document: &document,
+            document,
             page,
             mode: chromavel_render::RenderMode::Screen {
                 viewport: Viewport::new(chromavel_core::Point::ORIGIN, 1.0),
             },
-            text: &chromavel_render::chromavel_text::Typesetter::default(),
-            adjustments: &chromavel_render::adjust::AdjustmentRegistry::new(),
+            text: &session.typesetter,
+            adjustments: &session.adjustments,
         })
         .unwrap()
         .wait()
@@ -725,4 +727,151 @@ fn a_capture_sets_the_exact_view_and_reads_back_the_settled_frame() {
         }),
         Err(chromavel_render::RenderError::InvalidRequest(_))
     ));
+}
+
+/// A session with a renderer and one 32 × 32 red image filling 16 – 48.
+#[cfg(feature = "test-hooks")]
+fn with_red_image() -> (Session, NodeId) {
+    use std::io::Cursor;
+
+    use image::{ImageFormat, Rgba, RgbaImage};
+
+    let (mut session, _, _) = session();
+    session.attach_renderer(renderer());
+    let mut host = crate::host::LocalHost::default();
+    let mut png = Cursor::new(Vec::new());
+    RgbaImage::from_pixel(32, 32, Rgba([200, 30, 30, 255]))
+        .write_to(&mut png, ImageFormat::Png)
+        .unwrap();
+    assert!(
+        session
+            .submit(
+                1,
+                Command::ImportImage {
+                    bytes: png.into_inner(),
+                    name: "red.png".to_owned(),
+                    target: None,
+                    at: None,
+                    canvas: None,
+                },
+            )
+            .is_none()
+    );
+    host.run(&mut session);
+    let image = session.take_completed()[0].1.as_ref().unwrap().created[0];
+    deselect(&mut session);
+    (session, image)
+}
+
+#[cfg(feature = "test-hooks")]
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn spec_img_001_t9_a_frame_between_previews_shows_the_preview() {
+    use crate::protocol::{AdjustmentRef, ParamValue};
+
+    let (mut session, image) = with_red_image();
+    assert_eq!(pixel_at(&mut session, 32, 32), [200, 30, 30, 255]);
+    session
+        .dispatch(Command::BeginInteraction { interaction: 1 })
+        .unwrap();
+    let preview = |session: &mut Session, amount: f64| {
+        session
+            .dispatch(Command::SetAdjustmentParams {
+                ids: Some(vec![image]),
+                at: AdjustmentRef::Id {
+                    id: "chromavel.test.invert".to_owned(),
+                },
+                params: [("amount".to_owned(), ParamValue::Number(amount))].into(),
+                interaction: Some(1),
+            })
+            .unwrap();
+    };
+    preview(&mut session, 1.0);
+    assert_eq!(pixel_at(&mut session, 32, 32), [55, 225, 225, 255]);
+    preview(&mut session, 0.0);
+    assert_eq!(pixel_at(&mut session, 32, 32), [200, 30, 30, 255]);
+    preview(&mut session, 1.0);
+    session
+        .dispatch(Command::CommitInteraction { interaction: 1 })
+        .unwrap();
+    assert_eq!(pixel_at(&mut session, 32, 32), [55, 225, 225, 255]);
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(pixel_at(&mut session, 32, 32), [200, 30, 30, 255]);
+}
+
+#[cfg(feature = "test-hooks")]
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn spec_img_001_t18_a_failing_chain_is_drawn_unadjusted_with_one_notice() {
+    use std::sync::Arc;
+
+    use chromavel_core::{AdjustmentId, AdjustmentInstance, ImagePatch, KindPatch};
+    use chromavel_render::adjust::{
+        AdjustmentDef, AdjustmentParam, AdjustmentUnit, ShaderFn, WorkingSpace,
+    };
+
+    struct Broken;
+    const PARAMS: [AdjustmentParam; 1] = [AdjustmentParam {
+        name: "amount",
+        min: 0.0,
+        max: 1.0,
+        default: 0.0,
+        step: 0.1,
+        precision: 1,
+        unit: AdjustmentUnit::None,
+    }];
+    impl AdjustmentDef for Broken {
+        fn id(&self) -> &str {
+            "test.broken"
+        }
+        fn params(&self) -> &[AdjustmentParam] {
+            &PARAMS
+        }
+        fn working_space(&self) -> WorkingSpace {
+            WorkingSpace::Gamma
+        }
+        fn shader(&self) -> ShaderFn {
+            ShaderFn {
+                name: "adj_test_broken",
+                source: "fn adj_test_broken(c: vec3<f32>, p: vec4<f32>) -> vec3<f32> {\n    \
+                         return missing;\n}\n",
+            }
+        }
+    }
+
+    let (mut session, image) = with_red_image();
+    session.adjustments.register_unchecked(Arc::new(Broken));
+    session.drain_events();
+    for amount in [0.5, 0.7, 0.9] {
+        let instance = AdjustmentInstance::new(AdjustmentId::new("test.broken").unwrap())
+            .with_params([("amount".to_owned(), serde_json::json!(amount))].into());
+        session
+            .dispatch(Command::SetProps {
+                ids: Some(vec![image]),
+                patch: PropPatch {
+                    kind: Some(KindPatch::Image(ImagePatch {
+                        adjustments: Some(vec![instance]),
+                        ..ImagePatch::default()
+                    })),
+                    ..PropPatch::default()
+                },
+            })
+            .unwrap();
+        deselect(&mut session);
+        assert!(session.render_frame().unwrap().is_ok());
+        assert_eq!(pixel_at(&mut session, 32, 32), [200, 30, 30, 255]);
+    }
+    let notices: Vec<_> = session
+        .drain_events()
+        .into_iter()
+        .filter_map(|event| match event {
+            EngineEvent::Notice { notice }
+                if notice.code == crate::protocol::codes::ADJUST_SHADER_FAILED =>
+            {
+                Some(notice)
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices.len(), 1, "once per session");
 }

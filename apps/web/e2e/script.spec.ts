@@ -81,12 +81,18 @@ function substitute(value: Json, bindings: Map<string, Json>, label: string): Js
 /** Throws unless `actual` matches `pattern`. */
 function check(pattern: Json, actual: Json | undefined, path: string): void {
   if (Array.isArray(pattern)) {
-    if (!Array.isArray(actual) || actual.length !== pattern.length) {
+    // A trailing "..." matches any array that starts with the items before it.
+    const prefix = pattern.at(-1) === "...";
+    const items = prefix ? pattern.slice(0, -1) : pattern;
+    if (
+      !Array.isArray(actual) ||
+      (prefix ? actual.length < items.length : actual.length !== items.length)
+    ) {
       throw new Error(
         `${path}: expected ${JSON.stringify(pattern)}, got ${JSON.stringify(actual)}`,
       );
     }
-    pattern.forEach((item, index) => {
+    items.forEach((item, index) => {
       check(item, actual[index], `${path}[${String(index)}]`);
     });
   } else if (pattern !== null && typeof pattern === "object") {

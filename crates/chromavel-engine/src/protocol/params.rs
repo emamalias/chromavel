@@ -16,6 +16,12 @@ pub struct ParamSchema {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub switch: Option<String>,
+    /// A grouping of sections the panel may show together, such as `basic`
+    /// for the basic adjustments (SPEC-IMG-001); the panel ignores it until
+    /// M4.2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub group: Option<String>,
 }
 
 /// One parameter of a [`ParamSchema`].
@@ -30,6 +36,11 @@ pub struct ParamSpec {
     /// Whether its control takes the whole row instead of half of it.
     #[serde(default)]
     pub wide: bool,
+    /// The value a node without one reads, where the set has one: an
+    /// adjustment's default (SPEC-IMG-001).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub default: Option<ParamValue>,
 }
 
 /// The kind of a parameter's value, which picks its control (FR-16).

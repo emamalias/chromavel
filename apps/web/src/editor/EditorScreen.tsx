@@ -157,7 +157,11 @@ function showLoadReport(report: LoadReport): void {
     lines.push(t("editor.report.fonts", { count: report.missingFonts.length }));
   }
   if (report.clamped > 0) lines.push(t("editor.report.clamped", { count: report.clamped }));
-  if (report.unknownKinds.length > 0 || report.unknownMembers > 0) {
+  if (
+    report.unknownKinds.length > 0 ||
+    report.unknownMembers > 0 ||
+    report.unknownAdjustments.length > 0
+  ) {
     lines.push(t("editor.report.unknown"));
   }
   toastQueue.add(

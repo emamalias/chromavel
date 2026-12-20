@@ -191,7 +191,7 @@
       }
     },
     {
-      "note": "the schemas of the parameter sets (SPEC-EDT-006 TR-9)",
+      "note": "the schemas of the parameter sets (SPEC-EDT-006 TR-9), then one per adjustment (SPEC-IMG-001)",
       "query": { "type": "GetParamSchemas" },
       "result": {
         "type": "ParamSchemas",
@@ -203,7 +203,8 @@
           { "id": "chromavel.props.star" },
           { "id": "chromavel.props.text" },
           { "id": "chromavel.props.fill" },
-          { "id": "chromavel.props.stroke" }
+          { "id": "chromavel.props.stroke" },
+          "..."
         ]
       }
     },
@@ -262,6 +263,26 @@
       "note": "a parameter no set has",
       "command": { "type": "SetParam", "param": "chromavel.props.nothing", "value": 1 },
       "error": "param.unknown"
+    },
+    {
+      "note": "an adjustment this build does not know (SPEC-IMG-001 section 7)",
+      "command": { "type": "AddAdjustment", "adjustment": "chromavel.nothing" },
+      "error": "adjust.unknown"
+    },
+    {
+      "note": "adjustments on shapes",
+      "command": { "type": "ResetAdjustments" },
+      "error": "adjust.not_applicable"
+    },
+    {
+      "note": "an adjustment of shapes by position",
+      "command": { "type": "SetAdjustmentEnabled", "at": { "index": 0 }, "enabled": false },
+      "error": "adjust.not_applicable"
+    },
+    {
+      "note": "the adjustments this build has",
+      "query": { "type": "ListAdjustments" },
+      "result": { "type": "Adjustments" }
     },
     {
       "note": "undo the parameter",

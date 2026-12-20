@@ -50,6 +50,8 @@ pub(crate) struct Sources<'a> {
     pub(crate) tool: ToolState,
     /// The parameter sets, for the selection's values.
     pub(crate) params: &'a super::params::ParamRegistry,
+    /// The adjustment definitions, for the unknown IDs (SPEC-IMG-001 FR-11).
+    pub(crate) adjustments: &'a chromavel_render::adjust::AdjustmentRegistry,
 }
 
 impl ViewModels {
@@ -362,5 +364,6 @@ fn document_info(doc: &Document, sources: &Sources<'_>) -> DocumentInfo {
             .filter(|&hash| doc.asset(hash).is_some())
             .collect(),
         missing_fonts: super::fonts::missing_fonts(doc, &sources.text.registry()),
+        unknown_adjustments: super::adjust::unknown(doc, sources.adjustments),
     }
 }

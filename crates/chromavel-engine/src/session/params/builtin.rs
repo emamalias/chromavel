@@ -62,6 +62,7 @@ fn number(name: &str, min: f64, max: f64, precision: u8, unit: ParamUnit) -> Par
             slider: false,
         },
         wide: false,
+        default: None,
     }
 }
 
@@ -70,6 +71,7 @@ fn toggle(name: &str) -> ParamSpec {
         id: id(name),
         kind: ParamKind::Toggle,
         wide: false,
+        default: None,
     }
 }
 
@@ -78,6 +80,7 @@ fn color(name: &str) -> ParamSpec {
         id: id(name),
         kind: ParamKind::Color { alpha: true },
         wide: true,
+        default: None,
     }
 }
 
@@ -91,6 +94,7 @@ fn choice(name: &str, choices: &[&str], wide: bool) -> ParamSpec {
                 .collect(),
         },
         wide,
+        default: None,
     }
 }
 
@@ -99,6 +103,7 @@ fn schema(name: &str, params: Vec<ParamSpec>, switch: Option<&str>) -> ParamSche
         id: id(name),
         params,
         switch: switch.map(id),
+        group: None,
     }
 }
 

@@ -249,9 +249,9 @@ flowchart LR
 - **Testing:** unit tests of snap candidate selection and thresholds; input scripts for snapping during move and resize; palette keyboard and accessibility tests.
 - **Performance:** snapping adds under 1 ms per pointer event with 1,000 visible nodes.
 - **Acceptance criteria:**
-  - [ ] Dragged nodes snap within a screen-space threshold and show which edge or center matched.
-  - [ ] Guides persist in the file and can be locked, hidden and cleared.
-  - [ ] Every registered command can be run from the palette.
+  - [x] Dragged nodes snap within a screen-space threshold and show which edge or center matched.
+  - [x] Guides persist in the file and can be locked, hidden and cleared.
+  - [x] Every registered command can be run from the palette.
 - **Complexity:** Large
 
 ## M3.14 — Multiple artboards and pages

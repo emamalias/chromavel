@@ -15,7 +15,7 @@ import type { CommandContext } from "../../commands/context";
 import type { Scope } from "../../commands/registry";
 import { t } from "../../i18n/messages";
 import { testContext, testServices } from "../../test/services";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette, COUNT_INTERVAL } from "./CommandPalette";
 
 /** The commands FR-43 leaves out, and no others. */
 const LEFT_OUT = ["edit.pasteHere", "help.commandPalette", "view.showOriginal"];
@@ -167,6 +167,19 @@ test("t21 a disabled command stays listed, does not run, and says why", async ()
   expect(run).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog", { name: "Command palette" })).toBeTruthy();
   expect(within(dialog).getByRole("status").textContent).toBe("Not available now");
+});
+
+test("t21 the reason a row cannot run is not replaced by a count still due", async () => {
+  const { run, open } = setup();
+  const dialog = open();
+  await typeQuery(dialog, "undo");
+  // Chosen before the count of the typed query is announced.
+  await userEvent.keyboard("{Enter}");
+  expect(run).not.toHaveBeenCalled();
+  const status = within(dialog).getByRole("status");
+  expect(status.textContent).toBe("Not available now");
+  await new Promise((resolve) => setTimeout(resolve, COUNT_INTERVAL + 100));
+  expect(status.textContent).toBe("Not available now");
 });
 
 test("t21 the keys: arrows wrap, Home, End, pages, Escape and Mod+K", async () => {

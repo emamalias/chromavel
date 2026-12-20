@@ -4,7 +4,7 @@ Chromavel is an open-source visual design and photo editing platform: a design e
 
 ## Status
 
-**Every milestone of the first release, v0.1 (the MVP), is done; the release itself is not cut yet.** It waits for its [exit criteria](docs/product/mvp-definition.md#exit-criteria): the MVP journeys on three browser engines (T-0090), the times on the reference document (T-0091), and WebKit in CI (T-0215, CI is paused for now). The next milestones are those of v0.2: rulers, grid, guides and snapping (M3.13), multiple artboards and pages (M3.14), then crop, blend modes, filters, presets, adjustment layers and tone tools (M4.3 – M4.8). The live status is in [milestones.md](docs/roadmap/milestones.md).
+**Every milestone of the first release, v0.1 (the MVP), is done; the release itself is not cut yet.** It waits for its [exit criteria](docs/product/mvp-definition.md#exit-criteria): the MVP journeys on three browser engines (T-0090), the times on the reference document (T-0091), and WebKit in CI (T-0215, CI is paused for now). The first milestone of v0.2, rulers, grid, guides, snapping and the command palette (M3.13), is done; next are multiple artboards and pages (M3.14), then crop, blend modes, filters, presets, adjustment layers and tone tools (M4.3 – M4.8). The live status is in [milestones.md](docs/roadmap/milestones.md).
 
 What works today, in the browser:
 
@@ -13,6 +13,8 @@ What works today, in the browser:
 - **Editing**: selection with marquee, groups and select-behind; move, resize and rotate with handles and nudges; in-canvas text editing with IME support; alignment and distribution; cut, copy and paste between designs and other apps; undo and redo of everything.
 - **Panels**: a virtualized layers panel with drag and drop, renaming, locking and hiding; a properties panel generated from the engine's parameter schemas, with expressions and scrubbing in number fields and a color picker.
 - **Photo adjustments**: exposure, temperature and tint, contrast, brightness, saturation and hue, non-destructive, on the GPU, with resets and hold to compare.
+- **Layout aids**: rulers in five units, a layout grid and a pixel grid, guides dragged from the rulers and saved with the design, and snapping to guides, the grid, artboards and other layers with smart guides.
+- **A command palette** on `Ctrl/Cmd`+`K` that finds and runs every command.
 - **Export** to PNG and JPEG at any scale, with progress and cancellation.
 - Keyboard access, screen-reader announcements and localizable text throughout.
 

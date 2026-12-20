@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Approved |
+| **Status** | Implemented |
 | **Milestone** | [M3.13](../../roadmap/phase-03-editor.md#m313--rulers-grid-guides-snapping-and-command-palette) |
 | **Features** | ED-04, ED-05, ED-18 |
 | **Priority** | P1 |
@@ -531,18 +531,18 @@ The visual system is [apps/web/DESIGN.md](../../../apps/web/DESIGN.md), which ga
 
 ## 11. Acceptance criteria
 
-- [ ] 1. Dragged nodes snap within the screen-space threshold to guides, grid lines, artboard edges and centers and other nodes' edges and centers, and the overlay shows which edge or center matched (T-10, T-12, T-15, T-24).
-- [ ] 2. Guides persist in the file and can be locked, hidden and cleared (T-5, T-14, T-23).
-- [ ] 3. Every registered command can be run from the palette, the three of FR-43 excepted (T-21, T-25).
-- [ ] 4. Resizing and drawing snap as moving does, and equal gaps are marked (T-10, T-13, T-15).
-- [ ] 5. Guides are added, moved and removed by the pointer and by the keyboard, each as one undo step, and survive undo and redo exactly (T-6, T-14, T-23, T-26).
-- [ ] 6. The rulers show page coordinates in the chosen unit at every zoom and pan; the layout grid and the pixel grid are drawn as specified (T-8, T-15, T-16, T-22, T-23).
-- [ ] 7. `Mod` held, and the Snapping toggle, turn snapping off, and a gesture without snapping is identical to v0.1's (T-11, T-12, T-24).
-- [ ] 8. Snapping adds under 1 ms per pointer event with 1,000 visible nodes (T-17; T-29 reported).
-- [ ] 9. Files of v0.1 open unchanged, and exports, thumbnails and copied pictures never show guides, grids or smart guides (T-5, T-16, T-23).
-- [ ] 10. The palette and the guides are fully operable by keyboard and pass the accessibility checks; every new string comes from the catalog (T-21, T-26, T-27).
-- [ ] 11. Gestures with snapping, creation and guides replay identically natively and in WebAssembly (T-6, T-12, T-14).
-- [ ] 12. The size budgets hold (T-30).
+- [x] 1. Dragged nodes snap within the screen-space threshold to guides, grid lines, artboard edges and centers and other nodes' edges and centers, and the overlay shows which edge or center matched (T-10, T-12, T-15, T-24).
+- [x] 2. Guides persist in the file and can be locked, hidden and cleared (T-5, T-14, T-23).
+- [x] 3. Every registered command can be run from the palette, the three of FR-43 excepted (T-21, T-25).
+- [x] 4. Resizing and drawing snap as moving does, and equal gaps are marked (T-10, T-13, T-15).
+- [x] 5. Guides are added, moved and removed by the pointer and by the keyboard, each as one undo step, and survive undo and redo exactly (T-6, T-14, T-23, T-26).
+- [x] 6. The rulers show page coordinates in the chosen unit at every zoom and pan; the layout grid and the pixel grid are drawn as specified (T-8, T-15, T-16, T-22, T-23).
+- [x] 7. `Mod` held, and the Snapping toggle, turn snapping off, and a gesture without snapping is identical to v0.1's (T-11, T-12, T-24).
+- [x] 8. Snapping adds under 1 ms per pointer event with 1,000 visible nodes (T-17; T-29 reported).
+- [x] 9. Files of v0.1 open unchanged, and exports, thumbnails and copied pictures never show guides, grids or smart guides (T-5, T-16, T-23).
+- [x] 10. The palette and the guides are fully operable by keyboard and pass the accessibility checks; every new string comes from the catalog (T-21, T-26, T-27).
+- [x] 11. Gestures with snapping, creation and guides replay identically natively and in WebAssembly (T-6, T-12, T-14).
+- [x] 12. The size budgets hold (T-30).
 
 ## 12. Dependencies
 
@@ -577,9 +577,9 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0255; st
 - [x] 18. The two canvas keys in the shortcuts reference; `apps/web/DESIGN.md`; SPEC-EDT-008 and SPEC-EDT-010 amended.
 - [x] 19. `CommandSpec.palette`, `fuzzy.ts` and the palette's list model (T-20).
 - [x] 20. The palette dialog, `help.commandPalette` in the Help menu and on `Mod`+`K` (T-21).
-- [ ] 21. Browser tests: `rulers-guides.spec.ts`, `snapping.spec.ts`, `command-palette.spec.ts`, the accessibility, pseudo-locale and shortcut tests, the overlay scenes in `compositor.spec.ts` (T-15, T-23 – T-28).
-- [ ] 22. `snapping-performance.spec.ts` and `just size-check` (T-29, T-30).
-- [ ] 23. Verify the acceptance criteria; update documentation: this specification's status, the milestone, the feature inventory, the command tables of `CLAUDE.md` and the guidelines, the limitations (grid settings and view options are per device, not saved with the design; guides cannot be locked one by one; the properties panel does not use the ruler's unit; a browser-reserved shortcut, if any) and the debt register if T-17 or T-29 leaves any.
+- [x] 21. Browser tests: `rulers-guides.spec.ts`, `snapping.spec.ts`, `command-palette.spec.ts`, the accessibility, pseudo-locale and shortcut tests, the overlay scenes in `compositor.spec.ts` (T-15, T-23 – T-28).
+- [x] 22. `snapping-performance.spec.ts` and `just size-check` (T-29, T-30).
+- [x] 23. Verify the acceptance criteria; update documentation: this specification's status, the milestone, the feature inventory, the command tables of `CLAUDE.md` and the guidelines, the limitations (grid settings and view options are per device, not saved with the design; guides cannot be locked one by one; the properties panel does not use the ruler's unit; a browser-reserved shortcut, if any) and the debt register if T-17 or T-29 leaves any.
 
 ## Open questions
 
@@ -609,6 +609,7 @@ All resolved under the maintainer's standing instruction of 2026-12-16, with the
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Steps 21 – 23 done (T-0263), and with them the specification: the browser tests `rulers-guides.spec.ts` (T-23), `snapping.spec.ts` (T-24), `command-palette.spec.ts` (T-25 and the palette's part of T-26), `rulers-guides-a11y.spec.ts` (T-26), the additions to `pseudo-locale.spec.ts` (T-27) and `shortcuts.spec.ts` (T-28), `snapping-performance.spec.ts` (T-29) and the overlay scenes in `compositor.spec.ts` (T-15) pass in Chromium and Firefox; `just size-check` holds (T-30: 1,778.2 kB of 3,000 kB, 319.1 kB of 350 kB). The twelve acceptance criteria are verified. Fixed while testing: the rulers were as narrow as a canvas's intrinsic size (a replaced element is not stretched by its offsets), so most of the top ruler took no press; choosing an unavailable row in the palette announced its reason, then the result count due from the last keystroke replaced it; the test capture did not rebuild the overlay for its view. Measured in Chromium (T-29): the engine handles a pointer event of a move among 1,000 visible shapes in 10.6 ms with Snapping on and 11.1 ms with it off, the frames it draws on SwiftShader included, so snapping's share is below the noise of the measurement and within the phase file's 1 ms; no main-thread task over 50 ms; the palette opens in 27 ms (TR-11: 100 ms). TR-14's budgets hold, but the palette and the dialogs load with the first paint, since the build is one bundle (TD-55). `overlay-grid` may differ in up to 8 pixels on the unaliased edge of its turned artboard in browsers (TD-54). Recorded limitations: KL-50 (view settings belong to the browser), KL-51 (guides locked all together), KL-52 (the properties panel in pixels); no shortcut of this specification is reserved by Chromium or Firefox on Linux (KL-08) |
 | 2026-12-20 | Fixed (#188): a move corrected on one axis to an equal spacing kept its match when the correction on the other axis ended the overlap with a neighbour that made the spacing; FR-39's matches are found among the spacing targets of the moved box and those the correction was picked from. Found by T-11's property test |
 | 2026-12-20 | Steps 19 – 20 built (T-0262). Decided while building, under the maintainer's standing instruction of 2026-12-16: the list is `SearchList` of `packages/ui`, React Aria's `Autocomplete` with a `SearchField` and a `ListBox`, and the palette filters and orders the rows itself (`fuzzy.ts`); React Aria skips disabled options, so an unavailable row is an enabled option exposed with `aria-disabled` and acting on it says why (FR-47); FR-49 as React Aria's autocomplete does it: the first row is highlighted as the user types forward, and deleting text clears the highlight until an arrow key is pressed, so that screen readers announce the edit; `Home` and `End` move the highlight whenever a row is highlighted; the `ui` store keeps the context of the screen that opened the palette (`palette`), which is mounted beside the shortcuts reference on every screen; `Modal` gains `placement: "top"` for the upper third; announcements go to the palette's own status region, since the modal hides the page's; a separator follows "Command palette…" in the Help menu |
 | 2026-12-20 | Steps 15 – 18 built (T-0261). Decided while building, under the maintainer's standing instruction of 2026-12-16: the dialogs announce their changes in a status region of their own, since a modal dialog hides the canvas host's live region from assistive technology (FR-54); the stored view options are sent with `SetViewOptions` once the engine is ready, and a refusal leaves the engine's defaults; ruler presses are forwarded with pointer capture on the ruler, relative to the canvas, which takes focus; the guide readout shows the position in the ruler's unit with up to two decimals; `Shift`+`R` is matched by the physical key like the other five |

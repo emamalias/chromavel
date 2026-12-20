@@ -53,31 +53,38 @@ function PaletteBody({ ctx, close }: { ctx: CommandContext; close: () => void })
 
   // FR-50: the count, at most once per interval, ending with the final state.
   const announced = useRef({ at: -Infinity, first: true });
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     if (announced.current.first) {
       announced.current.first = false;
       return;
     }
     const wait = Math.max(0, announced.current.at + COUNT_INTERVAL - performance.now());
-    const timer = setTimeout(() => {
+    pending.current = setTimeout(() => {
       announced.current.at = performance.now();
       setMessage(t("palette.count", { count: results.length }));
     }, wait);
     return () => {
-      clearTimeout(timer);
+      clearTimeout(pending.current);
     };
   }, [results]);
 
+  /** Says why a row cannot run; a count still waiting would replace it, so it is dropped. */
+  const refuse = (reason: string) => {
+    clearTimeout(pending.current);
+    setMessage(reason);
+  };
+
   const unavailable = (id: string) => {
     const row = byId.get(id);
-    setMessage(row?.reason ?? t("palette.unavailable"));
+    refuse(row?.reason ?? t("palette.unavailable"));
   };
 
   const choose = (id: string) => {
     const spec = commands.getCommand(id);
     if (spec?.isEnabled(ctx) !== true) {
       // It was disabled after the list was built (section 9).
-      setMessage(spec?.disabledReason?.(ctx) ?? t("palette.unavailable"));
+      refuse(spec?.disabledReason?.(ctx) ?? t("palette.unavailable"));
       return;
     }
     flushSync(close);

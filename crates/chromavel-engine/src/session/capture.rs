@@ -88,6 +88,9 @@ impl Session {
             let view = &mut self.navigation.view;
             view.origin = Point::new(origin[0], origin[1]);
             view.zoom = zoom;
+            // The overlay is in canvas pixels: rebuilt for the view it is drawn
+            // at (SPEC-EDT-011 T-15).
+            self.refresh_overlay();
             self.request_frame_if_attached();
         }
         let outcome = self

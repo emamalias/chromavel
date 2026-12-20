@@ -48,6 +48,7 @@ impl Session {
         let Some(doc) = self.document.as_mut() else {
             return ApplyOutcome::Rejected(RejectReason::NoDocument);
         };
+        self.tools.remote_changed();
         // An active interaction's preview is re-evaluated over the
         // transaction (SPEC-COL-001 FR-12); one that no longer applies, its
         // node deleted, ends, and so does the tool's gesture.

@@ -259,6 +259,22 @@ impl ToolContext<'_> {
         )
     }
 
+    /// Shows the smart guides of `snap` above the tool's overlay until the
+    /// gesture ends or another snap replaces it (SPEC-EDT-011 FR-39).
+    pub fn show_snap(&mut self, snap: super::snap::Snap) {
+        self.session.tools.snap = snap;
+    }
+
+    /// What snap targets depend on besides the excluded nodes: the viewport,
+    /// the view options and the remote transactions applied (FR-41).
+    fn snap_key(&self) -> SnapKey {
+        SnapKey {
+            viewport: *self.session.navigation.view(),
+            options: self.session.view_options,
+            remote: self.session.tools.remote,
+        }
+    }
+
     /// Changes the selection as `Select` does (SPEC-EDT-002 FR-2); unknown IDs
     /// are dropped.
     pub fn select(&mut self, ids: &[NodeId], mode: SelectMode) {
@@ -389,6 +405,42 @@ impl ToolContext<'_> {
     }
 }
 
+/// What collected snap targets were collected for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SnapKey {
+    viewport: Viewport,
+    options: crate::protocol::ViewOptions,
+    remote: u64,
+}
+
+/// A gesture's snap targets (SPEC-EDT-011 FR-41, TR-1): collected at its
+/// first pointer event and again only after the viewport, the view options
+/// or a remote transaction changed them, or when the excluded nodes change.
+#[derive(Debug, Default)]
+pub struct SnapCache {
+    key: Option<SnapKey>,
+    exclude: Vec<NodeId>,
+    targets: super::snap::Targets,
+}
+
+impl SnapCache {
+    /// The targets of a gesture that moves, resizes or creates `exclude`.
+    pub fn get(&mut self, ctx: &ToolContext<'_>, exclude: &[NodeId]) -> &super::snap::Targets {
+        let key = ctx.snap_key();
+        if self.key != Some(key) || self.exclude != exclude {
+            self.targets = ctx.snap_targets(exclude);
+            self.key = Some(key);
+            self.exclude = exclude.to_vec();
+        }
+        &self.targets
+    }
+
+    /// Forgets the targets, at the end of a gesture.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// The registered tools and the state of the input pipeline.
 #[derive(Debug, Default)]
 pub(crate) struct Tools {
@@ -410,9 +462,19 @@ pub(crate) struct Tools {
     time: Option<f64>,
     /// The tool lock (SPEC-EDT-004 FR-7): creation tools stay active.
     pub(super) locked: bool,
+    /// The smart guides of the gesture in progress (SPEC-EDT-011 FR-39).
+    snap: super::snap::Snap,
+    /// Counts remote transactions, so that snap targets are collected again
+    /// after one (SPEC-EDT-011 FR-41).
+    remote: u64,
 }
 
 impl Tools {
+    /// A remote transaction applied: snap targets are stale (SPEC-EDT-011 FR-41).
+    pub(super) fn remote_changed(&mut self) {
+        self.remote = self.remote.wrapping_add(1);
+    }
+
     /// Whether Space is held: a press goes to the Space tool (FR-15).
     pub(super) fn space_held(&self) -> bool {
         self.space
@@ -530,6 +592,8 @@ impl Session {
                 return;
             };
             tool.overlay(&self.tool_view(), &mut overlay);
+            // Smart guides above the tool's overlay (SPEC-EDT-011 section 5).
+            super::snap::overlay(&self.tools.snap, self.navigation.view(), &mut overlay);
         }
         if overlay != self.tools.overlay {
             self.tools.overlay = overlay;
@@ -579,6 +643,7 @@ impl Session {
         }
         self.tools.gestures.abandon();
         self.tools.selection_at_press = None;
+        self.tools.snap = super::snap::Snap::default();
         if let Some(index) = self.tools.gesture_tool.take()
             && let Some(Some(tool)) = self.tools.entries.get_mut(index)
         {
@@ -590,6 +655,7 @@ impl Session {
     /// and tells the tool.
     fn cancel_gesture(&mut self) {
         self.tools.gestures.abandon();
+        self.tools.snap = super::snap::Snap::default();
         self.text_gesture_cancelled();
         self.cancel_tool_interaction();
         if let Some(selection) = self.tools.selection_at_press.take() {
@@ -768,6 +834,7 @@ impl Session {
                     if ends {
                         self.tools.gesture_tool = None;
                         self.tools.selection_at_press = None;
+                        self.tools.snap = super::snap::Snap::default();
                     }
                 }
             }
@@ -786,5 +853,7 @@ impl Session {
     }
 }
 
+#[cfg(test)]
+mod snapping_tests;
 #[cfg(test)]
 mod tests;

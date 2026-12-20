@@ -770,6 +770,14 @@ fn overlay_after_resizing_a_multi_selection_with_a_rotated_member() {
     check_overlay_scene("overlay-resize");
 }
 
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_a_snapped_move_in_progress() {
+    // SPEC-EDT-011 T-15, FR-39: smart guides, a matched guide and the
+    // equal-spacing markers above the selection's overlay.
+    check_overlay_scene("overlay-snap");
+}
+
 // SPEC-EDT-005 T-9 and T-11: the layers panel's commands against exported images. The
 // images are compared with each other, not with references.
 

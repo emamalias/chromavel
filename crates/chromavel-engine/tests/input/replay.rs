@@ -38,6 +38,9 @@ pub const CREATION: &str = include_str!("creation.json");
 /// The editing recording of SPEC-TYP-002 T-10.
 pub const EDITING: &str = include_str!("editing.json");
 
+/// The snapping recording of SPEC-EDT-011 T-12 and T-13.
+pub const SNAPPING: &str = include_str!("snapping.json");
+
 /// Replaces every string `"$name"` bound in `bindings`.
 fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
     match value {

@@ -12,9 +12,10 @@ use chromavel_core::{
     ShapeGeometry, Size, TextBoxMode, Vec2,
 };
 
-use super::{Tool, ToolContext, ToolInput};
+use super::{SnapCache, Tool, ToolContext, ToolInput};
 use crate::protocol::{Command, Cursor, Modifiers, NewNode, Readout, ReadoutKind};
 use crate::session::creation::{self, DEFAULT_SIZE, MIN_SIZE};
+use crate::session::snap::{Axes, Kinds, Snap};
 
 /// What a [`CreationTool`] creates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,16 +124,19 @@ pub struct CreationTool {
     kind: CreationKind,
     pressed: Option<Pressed>,
     readout: Option<Readout>,
+    /// The gesture's snap targets (SPEC-EDT-011 FR-37).
+    snap: SnapCache,
 }
 
 impl CreationTool {
     /// The tool for `kind`.
     #[must_use]
-    pub const fn new(kind: CreationKind) -> Self {
+    pub fn new(kind: CreationKind) -> Self {
         Self {
             kind,
             pressed: None,
             readout: None,
+            snap: SnapCache::default(),
         }
     }
 
@@ -291,8 +295,15 @@ impl CreationTool {
     /// Creates the default-size node at the canvas point `position` in one
     /// step: centered there (FR-8, FR-14, FR-15), except that a clicked text
     /// box has its top left corner there (FR-17).
-    fn place(&self, ctx: &mut ToolContext<'_>, position: Point, centered: bool) {
-        let at = ctx.view().viewport.screen_to_page(position);
+    fn place(&self, ctx: &mut ToolContext<'_>, position: Point, centered: bool, snap: bool) {
+        let mut at = ctx.view().viewport.screen_to_page(position);
+        if snap {
+            // SPEC-EDT-011 FR-37: a click places by the snapped point.
+            at += ctx
+                .snap_targets(&[])
+                .snap_point(at, Axes::BOTH, Kinds::ALL)
+                .delta;
+        }
         let Some(planned) = self.plan(ctx, at) else {
             return;
         };
@@ -340,6 +351,53 @@ impl CreationTool {
             .filter(|&id| ctx.text_editable(id))
     }
 
+    /// SPEC-EDT-011 FR-37: the page points of the press `start` and the
+    /// pointer `position` (canvas CSS px), each snapped as a point unless
+    /// `Mod` is held, and their smart guides. With `Shift` making a square
+    /// only the pointer's larger extent is matched; a line constrained by
+    /// `Shift` does not snap. `exclude` is the node being drawn.
+    fn snapped(
+        &mut self,
+        ctx: &mut ToolContext<'_>,
+        start: Point,
+        position: Point,
+        modifiers: Modifiers,
+        exclude: &[NodeId],
+    ) -> (Point, Point) {
+        let viewport = *ctx.view().viewport;
+        let mut a = viewport.screen_to_page(start);
+        let mut b = viewport.screen_to_page(position);
+        let constrained_line = self.kind == CreationKind::Line && modifiers.shift;
+        if modifiers.command || constrained_line {
+            ctx.show_snap(Snap::default());
+            return (a, b);
+        }
+        let targets = self.snap.get(ctx, exclude);
+        let press = targets.snap_point(a, Axes::BOTH, Kinds::ALL);
+        a += press.delta;
+        let square =
+            modifiers.shift && !matches!(self.kind, CreationKind::Line | CreationKind::Text);
+        let axes = if square {
+            let d = b - a;
+            if d.x.abs() >= d.y.abs() {
+                Axes::X
+            } else {
+                Axes::Y
+            }
+        } else {
+            Axes::BOTH
+        };
+        let pointer = targets.snap_point(b, axes, Kinds::ALL);
+        b += pointer.delta;
+        let mut matches = press.matches;
+        matches.extend(pointer.matches);
+        ctx.show_snap(Snap {
+            delta: pointer.delta,
+            matches,
+        });
+        (a, b)
+    }
+
     /// Follows the drag to the canvas point `position` with `modifiers`.
     fn draw(&mut self, ctx: &mut ToolContext<'_>, position: Point, modifiers: Modifiers) {
         let Some(pressed) = self.pressed.as_mut() else {
@@ -350,9 +408,8 @@ impl CreationTool {
         let Some(planned) = pressed.planned.clone() else {
             return;
         };
-        let viewport = ctx.view().viewport;
-        let a = viewport.screen_to_page(pressed.start);
-        let b = viewport.screen_to_page(position);
+        let start = pressed.start;
+        let (a, b) = self.snapped(ctx, start, position, modifiers, &[planned.id]);
         let placed = self.drawn(a, b, modifiers);
         self.preview(ctx, &planned, placed);
         let at = [position.x, position.y];
@@ -429,14 +486,24 @@ impl Tool for CreationTool {
                     self.finish(ctx, planned.id);
                 }
                 self.readout = None;
+                self.snap.clear();
             }
-            ToolInput::Click { position, .. } => {
+            ToolInput::Click {
+                position,
+                modifiers,
+                ..
+            } => {
                 if self.pressed.take().is_some() {
                     match self.text_at(ctx, *position) {
                         Some(text) => {
                             ctx.begin_text_edit_at(text, *position, 1);
                         }
-                        None => self.place(ctx, *position, self.kind != CreationKind::Text),
+                        None => self.place(
+                            ctx,
+                            *position,
+                            self.kind != CreationKind::Text,
+                            !modifiers.command,
+                        ),
                     }
                 }
             }
@@ -448,7 +515,8 @@ impl Tool for CreationTool {
             } if self.pressed.is_none() => match key.as_str() {
                 "Enter" => {
                     let center = ctx.view().viewport.center();
-                    self.place(ctx, center, true);
+                    // `Enter` placement does not snap (SPEC-EDT-011 FR-37).
+                    self.place(ctx, center, true, false);
                 }
                 "Escape" => ctx.activate_default_tool(),
                 _ => {}
@@ -472,6 +540,7 @@ impl Tool for CreationTool {
     fn cancel(&mut self) {
         self.pressed = None;
         self.readout = None;
+        self.snap.clear();
     }
 }
 

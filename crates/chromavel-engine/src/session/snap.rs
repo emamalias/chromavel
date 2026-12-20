@@ -215,14 +215,10 @@ pub struct Targets {
 }
 
 /// The page-space bounds of a node's box: its geometry bounds through its
-/// transform, as an axis-aligned rectangle (rotated bounds, T-9).
+/// transform, as an axis-aligned rectangle (rotated bounds, T-9); the
+/// bounds `Align` and `Distribute` use (section 5).
 pub fn page_bounds(doc: &Document, id: NodeId, text: &dyn TextExtents) -> Option<Rect> {
-    let corners = super::transform::node_box(doc, id, text)?.corners();
-    let mut rect = Rect::from_points(corners[0], corners[0]);
-    for corner in &corners[1..] {
-        rect = rect.union_pt(*corner);
-    }
-    Some(rect)
+    super::arrange::bounds(doc, id, text)
 }
 
 /// The page units between drawn layout-grid lines at `zoom` for a grid of

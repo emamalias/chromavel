@@ -15,8 +15,10 @@
 //! 20 ms, and pasting them at most 30 ms. SPEC-EDT-009 T-30 (TR-2):
 //! `SerializeDocument` of a 500-node document takes at most 5 ms.
 //! SPEC-EDT-011 T-17 (TR-1, TR-2): collecting the snap targets of 20 moved
-//! nodes among 1,000 visible candidates takes at most 2 ms, and snapping
-//! their box with the smart-guide overlay at most 0.3 ms per event. Run by
+//! nodes among 1,000 visible candidates takes at most 2 ms, snapping their
+//! box with the smart-guide overlay at most 0.3 ms per event, and the same
+//! drag of them with snapping on takes at most 0.3 ms more per event than
+//! with it off. Run by
 //! `just test-rust`.
 
 #![allow(
@@ -786,4 +788,49 @@ fn spec_edt_011_t17_snapping_among_1000_candidates() {
     assert!(snapped > 0);
     assert!(collect <= 2.0, "collect: {collect} ms");
     assert!(per_event <= 0.3, "per event: {per_event} ms");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_011_t17_dragging_20_nodes_with_snapping_on_against_off() {
+    use chromavel_engine::core::Point;
+    use chromavel_engine::protocol::ViewOptionsPatch;
+
+    // The mean per event of the same drag of 20 nodes among 1,000 visible
+    // candidates, the smart-guide overlay included; the best of two runs.
+    let mean = |snapping: bool| {
+        let mut session = document();
+        let doc = session.document().unwrap();
+        let first = session.selection()[0];
+        let parent = doc.parent(first).unwrap();
+        let twenty: Vec<NodeId> = doc.children(parent).iter().copied().take(20).collect();
+        session
+            .dispatch(Command::Select {
+                ids: twenty,
+                mode: SelectMode::Replace,
+            })
+            .unwrap();
+        // At 25 %, the press at (50, 50) is the first node's center, and
+        // the whole artboard is in view.
+        session.set_viewport(chromavel_engine::render::Viewport::new(
+            Point::new(-150.0, -150.0),
+            0.25,
+        ));
+        session
+            .dispatch(Command::SetViewOptions {
+                options: ViewOptionsPatch {
+                    snapping: Some(snapping),
+                    ..ViewOptionsPatch::default()
+                },
+            })
+            .unwrap();
+        session.drain_events();
+        mean_ms(&mut session, 200);
+        mean_ms(&mut session, 1_000).min(mean_ms(&mut session, 1_000))
+    };
+    let off = mean(false);
+    let on = mean(true);
+    let added = on - off;
+    println!("dragging 20 nodes: {off:.4} ms off, {on:.4} ms on, {added:.4} ms added per event");
+    assert!(added <= 0.3, "snapping adds {added} ms per event");
 }

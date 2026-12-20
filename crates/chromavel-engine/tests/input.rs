@@ -102,3 +102,26 @@ fn t10_recorded_editing_replays_identically() {
         "a notice was sent: {first:?}"
     );
 }
+
+/// SPEC-EDT-011 T-12 and T-13: the snapping recording replays identically,
+/// natively.
+#[test]
+fn spec_edt_011_t12_t13_recorded_snapping_replays_identically() {
+    let replay_snapping = || {
+        let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+        replay::replay_recording(replay::SNAPPING, &mut |message: Value| {
+            let message: ToEngine = serde_json::from_value(message).unwrap();
+            bridge
+                .handle(message)
+                .into_iter()
+                .map(|reply| serde_json::to_value(reply).unwrap())
+                .collect()
+        })
+    };
+    let first = replay_snapping();
+    assert_eq!(first, replay_snapping());
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}

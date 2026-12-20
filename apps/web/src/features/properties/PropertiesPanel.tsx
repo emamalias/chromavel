@@ -57,7 +57,7 @@ function choiceLabel(param: string, value: ParamValue): string {
   return messageOr(`properties.choice.${short(param)}.${text}`, text);
 }
 
-const UNITS = { none: "", length: "", degrees: "°", percent: "%" } as const;
+const UNITS = { none: "", length: "", degrees: "°", percent: "%", stops: "" } as const;
 
 /** Called with a parameter each time its control renders; set by the render-count tests. */
 export const ControlRenderProbe = createContext<((param: string) => void) | null>(null);

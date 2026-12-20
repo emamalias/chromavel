@@ -407,6 +407,7 @@ fn unit(unit: AdjustmentUnit) -> ParamUnit {
         AdjustmentUnit::Percent => ParamUnit::Percent,
         AdjustmentUnit::Degrees => ParamUnit::Degrees,
         AdjustmentUnit::None => ParamUnit::None,
+        AdjustmentUnit::Stops => ParamUnit::Stops,
     }
 }
 

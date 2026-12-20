@@ -731,14 +731,49 @@ fn t16_list_adjustments_and_the_schemas_name_ranges_defaults_and_groups() {
     else {
         panic!("not adjustments");
     };
-    // A production build registers none; a test-hooks build the test adjustment.
-    let expected: &[&str] = if cfg!(feature = "test-hooks") {
-        &["chromavel.test.invert"]
-    } else {
-        &[]
-    };
+    // Every build registers the six basic adjustments in canonical order (SPEC-IMG-001
+    // T-22); a test-hooks build the test adjustment after them.
+    let mut expected = vec![
+        "chromavel.adjust.exposure",
+        "chromavel.adjust.temperature",
+        "chromavel.adjust.contrast",
+        "chromavel.adjust.brightness",
+        "chromavel.adjust.saturation",
+        "chromavel.adjust.hue",
+    ];
+    if cfg!(feature = "test-hooks") {
+        expected.push("chromavel.test.invert");
+    }
     let listed: Vec<&str> = adjustments.iter().map(|info| info.id.as_str()).collect();
     assert_eq!(listed, expected);
+    for info in &adjustments[..6] {
+        assert_eq!(info.schema.group.as_deref(), Some("basic"), "{}", info.id);
+        for spec in &info.schema.params {
+            assert_eq!(spec.default, Some(ParamValue::Number(0.0)), "{}", spec.id);
+        }
+    }
+    let exposure = &adjustments[0].schema.params[0];
+    assert_eq!(exposure.id, "chromavel.adjust.exposure.stops");
+    assert!(matches!(
+        exposure.kind,
+        ParamKind::Number {
+            unit: ParamUnit::Stops,
+            ..
+        }
+    ));
+    let temperature: Vec<&str> = adjustments[1]
+        .schema
+        .params
+        .iter()
+        .map(|spec| spec.id.as_str())
+        .collect();
+    assert_eq!(
+        temperature,
+        [
+            "chromavel.adjust.temperature.temperature",
+            "chromavel.adjust.temperature.tint"
+        ]
+    );
     bare.register_adjustment(Arc::new(Gain)).unwrap();
     // A second registration of the ID is refused.
     let error = bare.register_adjustment(Arc::new(Gain)).unwrap_err();
@@ -846,6 +881,47 @@ fn t9_a_scrub_is_one_step_and_cancel_restores() {
     assert_eq!(f.stack(image)[1].params["amount"], json!(0.3));
     f.run(Command::Undo).unwrap();
     assert_eq!(ids(&f.stack(image)), [GAIN]);
+}
+
+#[test]
+fn t22_an_image_selection_lists_the_six_basic_sets() {
+    // SPEC-IMG-001 T-22: the six basic sets follow the built-in ones, in canonical
+    // order, before any definition registered later; each reads its default.
+    let mut f = Fixture::new();
+    let image = f.image();
+    f.select(&[image]);
+    let state = f.selection();
+    let basic: Vec<&str> = state
+        .schemas
+        .iter()
+        .map(String::as_str)
+        .filter(|id| id.starts_with("chromavel.adjust."))
+        .collect();
+    assert_eq!(
+        basic,
+        [
+            "chromavel.adjust.exposure",
+            "chromavel.adjust.temperature",
+            "chromavel.adjust.contrast",
+            "chromavel.adjust.brightness",
+            "chromavel.adjust.saturation",
+            "chromavel.adjust.hue",
+        ]
+    );
+    let at = |id: &str| state.schemas.iter().position(|schema| schema == id);
+    assert!(at("chromavel.props.layout") < at("chromavel.adjust.exposure"));
+    assert!(at("chromavel.adjust.hue") < at(FLIP));
+    for param in [
+        "chromavel.adjust.exposure.stops",
+        "chromavel.adjust.temperature.tint",
+        "chromavel.adjust.hue.degrees",
+    ] {
+        assert_eq!(
+            state.common.get(param),
+            Some(&ParamValue::Number(0.0)),
+            "{param}"
+        );
+    }
 }
 
 #[test]

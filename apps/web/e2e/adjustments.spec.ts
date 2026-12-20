@@ -3,8 +3,9 @@
 // image: a typed value inverts the image and one undo restores it, a slider drag changes the
 // canvas while it lasts and is one step, Escape during a drag on the label restores the value, two images
 // with different values show "Mixed" and a typed value reaches both, the value and the
-// pixels are back after a reload, and axe finds nothing. In the production build, which
-// registers no adjustment, the version 1 fixture with `invert` added to its image opens
+// pixels are back after a reload, and axe finds nothing; the test adjustment's section
+// follows the six basic ones. In the production build, which registers the six basic
+// adjustments but not the test one, the version 1 fixture with `invert` added to its image opens
 // with the notice of content from a newer version, draws as the fixture does, and shows no
 // adjustment section for the image.
 import { readFile } from "node:fs/promises";
@@ -151,6 +152,10 @@ test.describe("test-hooks build", () => {
     await openDesign(page);
     const [id = ""] = await importImages(page, 1);
     await expect(panel(page).getByRole("heading", { level: 3, name: "Invert" })).toBeVisible();
+    // The test adjustment is registered after the six basic ones (SPEC-IMG-001 FR-20).
+    const headings = await panel(page).getByRole("heading", { level: 3 }).allTextContents();
+    expect(headings.indexOf("Invert")).toBeGreaterThan(headings.indexOf("Hue"));
+    expect(headings.indexOf("Hue")).toBeGreaterThan(-1);
     await expect(amountSlider(page)).toHaveCount(1);
     await expect(amountField(page)).toHaveValue("0");
     await expect.poll(() => pixel(page, id).then((color) => near(color, RED))).toBe(true);
@@ -334,5 +339,7 @@ test.describe("production build", () => {
     await expect(panel(page).getByRole("heading", { level: 3 }).first()).toBeVisible();
     await expect(panel(page).getByRole("heading", { level: 3, name: "Invert" })).toHaveCount(0);
     await expect(panel(page).getByRole("slider", { name: "Amount" })).toHaveCount(0);
+    // The six basic adjustments are there (SPEC-IMG-001 FR-20).
+    await expect(panel(page).getByRole("slider", { name: "Exposure" })).toBeVisible();
   });
 });

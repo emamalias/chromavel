@@ -91,6 +91,8 @@ pub enum ParamUnit {
     Degrees,
     /// Percent.
     Percent,
+    /// Photographic stops (SPEC-IMG-001 section 6).
+    Stops,
 }
 
 /// A parameter's value: a JSON number, boolean, string, or four numbers (sRGB

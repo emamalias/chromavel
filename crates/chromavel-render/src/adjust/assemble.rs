@@ -91,6 +91,8 @@ fn source(chain: &[&dyn AdjustmentDef]) -> Result<String, AdjustmentError> {
                     "    c = {}(c, chain.params[{index}]);",
                     chain[index].shader().name
                 );
+                // Keeps every later step finite (TR-5).
+                body.push_str("    c = clamp(c, vec3<f32>(-1e15), vec3<f32>(1e15));\n");
             }
         }
     }

@@ -108,6 +108,7 @@ test-rust:
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-io --release --test fuzz
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-engine --release --test fuzz t9_
     CHROMAVEL_PROPTEST_CASES=20000 cargo test -p chromavel-engine --release --test fuzz t4_project
+    CHROMAVEL_PROPTEST_CASES=10000 cargo test -p chromavel-render --release --lib adjust::basic_tests::t11
     cargo test -p chromavel-io --release --test perf
     cargo test -p chromavel-engine --release --test imports -- --ignored --test-threads 1
     cargo test -p chromavel-engine --release --test input_perf -- --ignored

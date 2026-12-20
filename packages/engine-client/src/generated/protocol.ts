@@ -1985,7 +1985,7 @@ export type ParamKind =
 /**
  * How a number is shown.
  */
-export type ParamUnit = "none" | "length" | "degrees" | "percent";
+export type ParamUnit = "none" | "length" | "degrees" | "percent" | "stops";
 
 /**
  * A parameter's value: a JSON number, boolean, string, or four numbers (sRGB

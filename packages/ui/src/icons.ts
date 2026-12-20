@@ -33,6 +33,7 @@ export {
   PanelRight,
   Pin,
   Plus,
+  RotateCcw,
   Shapes,
   Slash,
   SlidersHorizontal,
@@ -42,4 +43,5 @@ export {
   Triangle,
   TriangleAlert,
   Type,
+  X,
 } from "lucide-react";

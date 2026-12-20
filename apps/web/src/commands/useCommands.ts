@@ -9,7 +9,7 @@ import { browserPickers, chooseProjectFiles, importProjectFiles } from "../edito
 import { leaveCurrentSession } from "../editor/project-session";
 import type { CommandContext } from "./context";
 import type { Scope } from "./registry";
-import { handleShortcut } from "./shortcuts";
+import { handleShortcut, handleShortcutRelease, releaseHeldCommands } from "./shortcuts";
 
 /** The command context of a screen of `scope`; also listens for the commands' shortcuts. */
 export function useCommandContext(scope: Scope): CommandContext {
@@ -42,9 +42,26 @@ export function useCommandContext(scope: Scope): CommandContext {
     const listener = (event: KeyboardEvent) => {
       handleShortcut(event, services.commands, ctx, services.applePlatform, document);
     };
+    // Held commands (SPEC-IMG-001 section 8) end with their key, and whenever the window
+    // stops receiving the key's release.
+    const keyUp = (event: KeyboardEvent) => {
+      handleShortcutRelease(event, services.commands, ctx, services.applePlatform);
+    };
+    const releaseAll = () => {
+      releaseHeldCommands(services.commands, ctx);
+    };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") releaseAll();
+    };
     document.addEventListener("keydown", listener);
+    document.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
       document.removeEventListener("keydown", listener);
+      document.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", hidden);
     };
   }, [ctx, services]);
   return ctx;

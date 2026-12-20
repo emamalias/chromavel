@@ -57,6 +57,13 @@ export interface CommandSpec {
   /** Marks toggles and members of a choice, such as the selected theme, in menus. */
   isChecked?: (ctx: CommandContext) => boolean;
   run: (ctx: CommandContext) => void;
+  /**
+   * Makes the command a held one, such as "Show original" (SPEC-IMG-001 section 8): `run`
+   * on its key's press (repeats included, so `run` ignores them), `release` on the key's
+   * release, when the window loses focus and when the page is hidden. A held command is in
+   * no menu, since a menu item cannot be held.
+   */
+  release?: (ctx: CommandContext) => void;
 }
 
 /** A menu: command IDs, submenus and separators, in order. */

@@ -65,6 +65,7 @@ const MAP: Record<string, [string[], string[]]> = {
   "view.fitArtboard": [["⇧3"], ["Shift+3"]],
   "view.nextRegion": [["F6"], ["F6"]],
   "view.previousRegion": [["⇧F6"], ["Shift+F6"]],
+  "view.showOriginal": [["\\"], ["\\"]],
   "tool.select": [["V"], ["V"]],
   "tool.hand": [["H"], ["H"]],
   "tool.rectangle": [["R"], ["R"]],

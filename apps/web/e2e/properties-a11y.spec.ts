@@ -236,7 +236,7 @@ test("t24 names, roles, values and descriptions of the controls and handles", as
   );
   const opacity = region.getByRole("slider", { name: "Opacity" });
   await expect(opacity).toHaveValue("100");
-  await expect(opacity).toHaveAttribute("aria-valuetext", "100");
+  await expect(opacity).toHaveAttribute("aria-valuetext", "100 percent");
   await expect(region.getByRole("checkbox", { name: "Fill" })).toBeChecked();
   await expect(region.getByRole("checkbox", { name: "Stroke" })).not.toBeChecked();
   await expect(region.getByRole("button", { name: "Fill color, #D9D9D9" })).toBeVisible();

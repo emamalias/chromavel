@@ -221,7 +221,7 @@ Features plug into the engine through registries created at session start:
 ```rust
 pub struct Registries {
     pub tools: Registry<ToolId, Box<dyn Tool>>, // one instance per session (SPEC-EDT-003)
-    pub adjustments: Registry<AdjustmentId, Box<dyn AdjustmentDef>>,
+    pub adjustments: AdjustmentRegistry, // the type and `AdjustmentDef` are `chromavel-render`'s (ADR-027)
     pub effects: Registry<EffectId, Box<dyn EffectDef>>,
     pub importers: Registry<FormatId, Box<dyn Importer>>,
     pub exporters: Registry<FormatId, Box<dyn Exporter>>,
@@ -230,7 +230,7 @@ pub struct Registries {
 }
 ```
 
-Exporters, their trait and their registry live in this crate and encode through `chromavel-imaging` (ADR-026; [SPEC-EXP-001](../specifications/export/raster-export.md)). Built-in features register themselves the same way plugins eventually will ([plugin-architecture.md](plugin-architecture.md)). Identifiers are namespaced strings such as `chromavel.adjust.exposure`; unknown identifiers found in a file are preserved and rendered as pass-through so that documents survive missing plugins.
+Exporters, their trait and their registry live in this crate and encode through `chromavel-imaging` (ADR-026; [SPEC-EXP-001](../specifications/export/raster-export.md)). Adjustment definitions and their registry type live in `chromavel-render`, which executes them; the session owns the registry and lends it to the renderer ([ADR-027](technical-decisions.md#adr-027-adjustment-definitions-and-their-registry-in-chromavel-render); [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md)). Built-in features register themselves the same way plugins eventually will ([plugin-architecture.md](plugin-architecture.md)). Identifiers are namespaced strings such as `chromavel.adjust.exposure`; unknown identifiers found in a file are preserved and rendered as pass-through so that documents survive missing plugins.
 
 ## Errors
 

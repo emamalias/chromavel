@@ -8,7 +8,7 @@ use chromavel_text::Typesetter;
 
 use crate::RenderError;
 use crate::adjust::gpu::{AdjustPipelines, PassSpec};
-use crate::adjust::{AdjustmentDef, AdjustmentRegistry, effective, uniform_values};
+use crate::adjust::{AdjustmentDef, AdjustmentRegistry, uniform_values};
 use crate::assets::{AssetTexture, AssetTextures};
 use crate::atlas::{AtlasSlot, ContentAtlas};
 use crate::swatch::SwatchAtlas;
@@ -118,6 +118,8 @@ pub struct ProduceRequest<'a> {
     pub text: &'a Typesetter,
     /// The adjustment definitions (SPEC-IMG-001 section 5).
     pub adjustments: &'a AdjustmentRegistry,
+    /// Whether the node is drawn without its adjustments (SPEC-IMG-001 FR-22).
+    pub unadjusted: bool,
     /// For an image node, the level-0 size of its asset's texture when it has one.
     pub(crate) image_texels: Option<[u32; 2]>,
 }
@@ -296,15 +298,9 @@ pub(crate) fn active_chain<'r>(
     registry: &'r AdjustmentRegistry,
     image: &ImageData,
 ) -> Vec<(&'r dyn AdjustmentDef, [f32; 4])> {
-    image
-        .adjustments()
-        .iter()
-        .filter(|instance| instance.enabled)
-        .filter_map(|instance| {
-            let def = registry.get(instance.id.as_str())?.as_ref();
-            let values = effective(def, &instance.params);
-            (!def.is_identity(&values)).then(|| (def, uniform_values(def, &values)))
-        })
+    crate::adjust::active(registry, image.adjustments())
+        .into_iter()
+        .map(|(def, values)| (def, uniform_values(def, &values)))
         .collect()
 }
 
@@ -452,7 +448,11 @@ impl ContentProducer for ImageProducer {
             image.size().width.to_bits(),
             image.size().height.to_bits(),
         );
-        let chain = active_chain(request.adjustments, image);
+        let chain = if request.unadjusted {
+            Vec::new()
+        } else {
+            active_chain(request.adjustments, image)
+        };
         if chain.is_empty() {
             // Mipmapped sampling serves every scale from one texture.
             return ContentKey::of(&base);
@@ -485,7 +485,11 @@ impl ContentProducer for ImageProducer {
         if !(size.width > 0.0 && size.height > 0.0) {
             return ProduceResult::Empty;
         }
-        let chain = active_chain(request.adjustments, image);
+        let chain = if request.unadjusted {
+            Vec::new()
+        } else {
+            active_chain(request.adjustments, image)
+        };
         if chain.is_empty() {
             return Self::unadjusted(ctx, image);
         }

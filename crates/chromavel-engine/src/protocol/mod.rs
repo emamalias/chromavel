@@ -565,6 +565,21 @@ pub enum Command {
         /// On or off.
         locked: bool,
     },
+    /// Hold to compare (SPEC-IMG-001 FR-22): with `show_original`, the image
+    /// nodes among the targets are drawn without their adjustments, replacing
+    /// any earlier set; without, no node is and `ids` is ignored. Editor state:
+    /// no transaction, no history step, not saved; allowed in read-only
+    /// sessions and during an interaction. Fails with `session.no_document`,
+    /// `session.nothing_selected`, the op error of a missing node, and
+    /// `adjust.not_applicable` when no target is an image.
+    SetComparePreview {
+        /// The target nodes; absent for the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// Whether the originals are shown.
+        show_original: bool,
+    },
     /// Starts editing a text node (SPEC-TYP-002 FR-8): ends any other
     /// editing, commits the active interaction, selects the node. Editor state,
     /// not undoable. Fails with `text.not_editable` for a node that is not

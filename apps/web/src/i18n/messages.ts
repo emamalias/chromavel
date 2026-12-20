@@ -608,6 +608,7 @@ const en = {
   "properties.choice.stroke.join.round": "Round",
   "properties.choice.stroke.join.bevel": "Bevel",
   "font.substituted": "Missing font. Shown in {family}.",
+  "adjust.off": "This adjustment is turned off. Changing a value turns it on.",
   "error.param.unknown": "That property does not exist in this version.",
   "error.param.invalid": "That value is not allowed for this property.",
   "error.param.not_applicable": "That property does not apply to the selected layers.",

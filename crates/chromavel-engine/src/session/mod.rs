@@ -119,6 +119,9 @@ pub struct Session {
     /// Whether `adjust.shader_failed` was sent (SPEC-IMG-001 FR-18): once per
     /// session.
     shader_failed_sent: bool,
+    /// The image nodes drawn without their adjustments while the compare
+    /// control is held (SPEC-IMG-001 FR-22): editor state, not saved.
+    compare: BTreeSet<NodeId>,
 }
 
 /// The document's revision at the last `DocumentDirty` or document open,
@@ -196,6 +199,7 @@ impl Session {
             copies: std::cell::Cell::new(0),
             dirty: Dirty::default(),
             shader_failed_sent: false,
+            compare: BTreeSet::new(),
         }
     }
 
@@ -348,6 +352,7 @@ impl Session {
                 | Command::SetPasteboard { .. }
                 | Command::SetTool { .. }
                 | Command::SetToolLock { .. }
+                | Command::SetComparePreview { .. }
                 | Command::CancelTask { .. }
                 | Command::BeginTextEdit { .. }
                 | Command::EndTextEdit
@@ -496,6 +501,9 @@ impl Session {
                 self.tools.locked = locked;
                 Ok(CommandOutcome::default())
             }
+            Command::SetComparePreview { ids, show_original } => self
+                .set_compare_preview(ids.as_deref(), show_original)
+                .map(|()| CommandOutcome::default()),
             Command::BeginTextEdit { id, range } => self.begin_text_edit_command(id, range),
             Command::EndTextEdit => {
                 self.end_text_edit();

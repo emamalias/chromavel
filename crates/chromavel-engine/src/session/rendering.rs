@@ -142,6 +142,7 @@ impl Session {
             },
             text: &self.typesetter,
             adjustments: &self.adjustments,
+            unadjusted: &self.compare,
         });
         let wanted = renderer.take_wanted_assets();
         // SPEC-IMG-001 FR-18: a chain that failed is drawn unadjusted; told once.
@@ -245,6 +246,10 @@ impl Session {
     /// Follows a change of the document: the renderer drops what it
     /// invalidates, and a frame is requested when one is needed.
     pub(super) fn render_changes(&mut self, changes: &ChangeSet) {
+        // A deleted node leaves the compare preview (SPEC-IMG-001 FR-22).
+        if let Some(document) = &self.document {
+            self.compare.retain(|&id| document.node(id).is_some());
+        }
         if let Some(renderer) = &mut self.renderer.renderer
             && !changes.is_empty()
         {
@@ -258,6 +263,7 @@ impl Session {
     /// Follows another document; an export of the old one ends (SPEC-EXP-001
     /// FR-24).
     pub(super) fn render_document(&mut self) {
+        self.compare.clear();
         self.cancel_export();
         self.reset_decodes();
         if let Some(renderer) = &mut self.renderer.renderer {

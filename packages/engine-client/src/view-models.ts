@@ -46,7 +46,17 @@ export interface ViewModelStores {
 export function emptySelection(ids: string[] = []): SelectionState {
   const arrange =
     ids.length === 0 ? { align: "selection.empty", distribute: "selection.empty" } : {};
-  return { ids, bounds: null, schemas: [], common: {}, mixed: [], choices: {}, notes: {}, arrange };
+  return {
+    ids,
+    bounds: null,
+    schemas: [],
+    common: {},
+    mixed: [],
+    choices: {},
+    notes: {},
+    arrange,
+    unknownAdjustments: [],
+  };
 }
 
 /** The state of every model when a session starts: empty, at revision 0. */

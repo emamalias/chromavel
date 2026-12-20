@@ -65,6 +65,8 @@ impl Session {
         capture: Capture,
     ) -> Result<Option<PendingReadback>, RenderError> {
         let invalid = |what: &str| RenderError::InvalidRequest(what.to_owned());
+        // The screen shows the compare preview; an export never does (TR-15).
+        let screen = matches!(capture, Capture::Screen { .. });
         if let Capture::Screen {
             size,
             device_pixel_ratio,
@@ -135,6 +137,11 @@ impl Session {
                 mode,
                 text: &self.typesetter,
                 adjustments: &self.adjustments,
+                unadjusted: if screen {
+                    &self.compare
+                } else {
+                    chromavel_render::NO_NODES
+                },
             })
             .map(Some)
     }

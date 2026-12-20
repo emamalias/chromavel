@@ -609,6 +609,17 @@ export type Command =
       locked: boolean;
     }
   | {
+      type: "SetComparePreview";
+      /**
+       * The target nodes; absent for the selection.
+       */
+      ids?: Array<NodeId>;
+      /**
+       * Whether the originals are shown.
+       */
+      showOriginal: boolean;
+    }
+  | {
       type: "BeginTextEdit";
       /**
        * The text node.
@@ -1825,6 +1836,12 @@ export type LayerRow = {
    * Whether the node has children.
    */
   hasChildren: boolean;
+  /**
+   * Whether the node is an image whose chain is not empty: some enabled
+   * instance of a known adjustment is not an identity (SPEC-IMG-001
+   * FR-27).
+   */
+  adjusted: boolean;
 };
 
 /**
@@ -1871,6 +1888,12 @@ export type SelectionState = {
    * Whether `Align` and `Distribute` would run (SPEC-EDT-007 FR-20).
    */
   arrange: ArrangeState;
+  /**
+   * The distinct adjustment IDs the engine does not know in the stacks of
+   * the selected images, in ID order; empty unless every selected node is
+   * an image (SPEC-IMG-001 FR-26).
+   */
+  unknownAdjustments: Array<string>;
 };
 
 /**

@@ -30,6 +30,11 @@ pub struct LayerRow {
     pub locked: bool,
     /// Whether the node has children.
     pub has_children: bool,
+    /// Whether the node is an image whose chain is not empty: some enabled
+    /// instance of a known adjustment is not an identity (SPEC-IMG-001
+    /// FR-27).
+    #[serde(default)]
+    pub adjusted: bool,
 }
 
 /// The kind of a node, without its data.
@@ -163,6 +168,11 @@ pub struct SelectionState {
     /// Whether `Align` and `Distribute` would run (SPEC-EDT-007 FR-20).
     #[serde(default)]
     pub arrange: ArrangeState,
+    /// The distinct adjustment IDs the engine does not know in the stacks of
+    /// the selected images, in ID order; empty unless every selected node is
+    /// an image (SPEC-IMG-001 FR-26).
+    #[serde(default, rename = "unknownAdjustments")]
+    pub unknown_adjustments: Vec<String>,
 }
 
 /// The code of the error each arrange command would fail with for the

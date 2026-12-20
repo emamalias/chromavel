@@ -106,6 +106,7 @@ pub(crate) fn image_at(renderer: &mut Renderer, builder: &Builder, zoom: f64) ->
             page: builder.page,
             text: &builder.text,
             adjustments: &builder.adjustments,
+            unadjusted: crate::NO_NODES,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(Point::ORIGIN, zoom),
             },

@@ -38,6 +38,9 @@ const SET: &str = LABELS[20];
 const TOGGLE: &str = LABELS[21];
 const RESET: &str = LABELS[22];
 
+/// The note of a turned-off adjustment's parameters (FR-23).
+const NOTE_OFF: &str = "adjust.off";
+
 /// Registers the resolvers of the six commands.
 pub(crate) fn register(registry: &mut Registry) {
     registry.register(CommandKind::AddAdjustment, Box::new(AddAdjustment));
@@ -167,6 +170,29 @@ fn checked(
 }
 
 /// A parameter's value as stored: rounded to its precision.
+/// The position at which a new instance of `def` goes into `stack`, by the
+/// canonical order of FR-21: before the first instance of a registered
+/// definition of the same group with a higher rank, or at the end. Instances
+/// of unknown IDs and of other groups do not count; a definition without a
+/// group is appended.
+pub(crate) fn insertion(
+    registry: &AdjustmentRegistry,
+    stack: &[AdjustmentInstance],
+    def: &dyn AdjustmentDef,
+) -> usize {
+    let (Some(group), Some(rank)) = (def.group(), registry.rank(def.id())) else {
+        return stack.len();
+    };
+    stack
+        .iter()
+        .position(|instance| {
+            let id = instance.id.as_str();
+            registry.rank(id).is_some_and(|other| other > rank)
+                && registry.get(id).and_then(|other| other.group()) == Some(group)
+        })
+        .unwrap_or(stack.len())
+}
+
 fn number_value(param: &AdjustmentParam, value: f64) -> Value {
     Value::from(round(value, param.precision))
 }
@@ -226,11 +252,14 @@ impl CommandResolver for AddAdjustment {
             if stack.len() >= MAX_CHAIN {
                 return Err(error(codes::ADJUST_STACK_FULL));
             }
-            let at = index.map_or(stack.len(), |index| {
-                usize::try_from(index)
-                    .unwrap_or(usize::MAX)
-                    .min(stack.len())
-            });
+            let at = index.map_or_else(
+                || insertion(cx.adjustments, stack, def.as_ref()),
+                |index| {
+                    usize::try_from(index)
+                        .unwrap_or(usize::MAX)
+                        .min(stack.len())
+                },
+            );
             stack.insert(at, instance.clone());
             Ok(())
         })?;
@@ -343,7 +372,8 @@ pub(crate) fn resolve_params(
                 return Err(error(codes::ADJUST_STACK_FULL));
             }
             let id = AdjustmentId::new(def.id()).map_err(|_| error(codes::ADJUST_UNKNOWN))?;
-            stack.push(AdjustmentInstance::new(id).with_params(values));
+            let at = insertion(cx.adjustments, &stack, def.as_ref());
+            stack.insert(at, AdjustmentInstance::new(id).with_params(values));
         }
         if stack != image.adjustments() {
             ops.push(set_stack(id, stack));
@@ -525,6 +555,8 @@ impl ParamSet for AdjustmentSet {
             .find(|instance| instance.id.as_str() == self.def.id())
         {
             instance.params.insert(spec.name.to_owned(), stored);
+            // A change made in the panel is visible (FR-23).
+            instance.enabled = true;
         } else {
             // The default on an image without the instance changes nothing.
             if round(*number, spec.precision).to_bits() == spec.default.to_bits() {
@@ -534,7 +566,9 @@ impl ParamSet for AdjustmentSet {
                 return Err(error(codes::ADJUST_STACK_FULL));
             }
             let adjustment = AdjustmentId::new(self.def.id()).map_err(|_| invalid())?;
-            stack.push(
+            let at = insertion(cx.adjustments, &stack, self.def.as_ref());
+            stack.insert(
+                at,
                 AdjustmentInstance::new(adjustment)
                     .with_params([(spec.name.to_owned(), stored)].into()),
             );
@@ -545,6 +579,43 @@ impl ParamSet for AdjustmentSet {
     fn label(&self, _param: &str) -> &'static str {
         SET
     }
+
+    /// `adjust.off` while the first instance is disabled in a selected image
+    /// (FR-23).
+    fn note(&self, cx: &ParamContext<'_>, ids: &[NodeId], param: &str) -> Option<Label> {
+        self.param(param)?;
+        let off = ids.iter().any(|&id| {
+            Self::image(cx, id).is_some_and(|image| {
+                image
+                    .adjustments()
+                    .iter()
+                    .find(|instance| instance.id.as_str() == self.def.id())
+                    .is_some_and(|instance| !instance.enabled)
+            })
+        });
+        off.then(|| Label::new(NOTE_OFF))
+    }
+}
+
+/// The distinct unknown adjustment IDs in the stacks of the images `ids`, in
+/// ID order; empty unless every one of them is an image (FR-26).
+pub(crate) fn unknown_in(
+    document: &Document,
+    ids: &[NodeId],
+    registry: &AdjustmentRegistry,
+) -> Vec<String> {
+    let mut unknown = BTreeSet::new();
+    for &id in ids {
+        let Some(NodeKind::Image(image)) = document.node(id).map(Node::kind) else {
+            return Vec::new();
+        };
+        for instance in image.adjustments() {
+            if registry.get(instance.id.as_str()).is_none() {
+                unknown.insert(instance.id.as_str().to_owned());
+            }
+        }
+    }
+    unknown.into_iter().collect()
 }
 
 /// The distinct adjustment IDs of image stacks that `registry` does not
@@ -615,5 +686,66 @@ pub(crate) fn apply_effective(
     match document.apply_transaction(&tx, ApplyMode::Strict, ids) {
         Ok(_) => rewritten,
         Err(_) => 0,
+    }
+}
+
+impl super::Session {
+    /// `SetComparePreview` (SPEC-IMG-001 FR-22): replaces the set of image nodes
+    /// drawn without their adjustments, dropping the content of the nodes that
+    /// enter or leave it.
+    pub(super) fn set_compare_preview(
+        &mut self,
+        ids: Option<&[NodeId]>,
+        show_original: bool,
+    ) -> Result<(), EngineError> {
+        let document = self
+            .document
+            .as_ref()
+            .ok_or_else(super::errors::no_document)?;
+        let next: BTreeSet<NodeId> = if show_original {
+            let targets = match ids {
+                Some(ids) => ids,
+                None if self.selection.is_empty() => {
+                    return Err(super::errors::nothing_selected());
+                }
+                None => &self.selection,
+            };
+            if let Some(&missing) = targets.iter().find(|&&id| document.node(id).is_none()) {
+                return Err(super::errors::node_error(
+                    chromavel_core::OpErrorCode::NodeNotFound,
+                    missing,
+                ));
+            }
+            let images: BTreeSet<NodeId> = targets
+                .iter()
+                .copied()
+                .filter(|&id| {
+                    document
+                        .node(id)
+                        .is_some_and(|node| matches!(node.kind(), NodeKind::Image(_)))
+                })
+                .collect();
+            if images.is_empty() {
+                return Err(error(codes::ADJUST_NOT_APPLICABLE));
+            }
+            images
+        } else {
+            BTreeSet::new()
+        };
+        let changed: Vec<NodeId> = self.compare.symmetric_difference(&next).copied().collect();
+        self.compare = next;
+        if !changed.is_empty()
+            && let Some(renderer) = self.renderer.renderer.as_mut()
+        {
+            renderer.invalidate_nodes(&changed);
+            self.ids.0.request_frame();
+        }
+        Ok(())
+    }
+
+    /// The image nodes the compare preview draws without their adjustments.
+    #[must_use]
+    pub fn compare_preview(&self) -> &BTreeSet<NodeId> {
+        &self.compare
     }
 }

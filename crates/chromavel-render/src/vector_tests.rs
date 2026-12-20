@@ -39,6 +39,7 @@ fn view(builder: &Builder, origin: Point, zoom: f64) -> RenderRequest<'_> {
         page: builder.page,
         text: &builder.text,
         adjustments: &builder.adjustments,
+        unadjusted: crate::NO_NODES,
         mode: RenderMode::Screen {
             viewport: Viewport::new(origin, zoom),
         },

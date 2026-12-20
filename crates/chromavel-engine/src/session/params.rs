@@ -32,6 +32,9 @@ pub struct ParamContext<'a> {
     /// The fonts, for choices and notes; absent while values are read and
     /// commands resolved, when text may be laid out.
     pub fonts: Option<&'a FontRegistry>,
+    /// The adjustment definitions, for the canonical order of new instances
+    /// (SPEC-IMG-001 FR-21).
+    pub adjustments: &'a chromavel_render::adjust::AdjustmentRegistry,
 }
 
 /// A node's value of a parameter (FR-8).
@@ -290,6 +293,7 @@ impl ParamRegistry {
             document: cx.document,
             text: cx.text,
             fonts: None,
+            adjustments: cx.adjustments,
         };
         let mut nodes: Vec<NodeId> = targets(cx, ids)?
             .into_iter()
@@ -343,6 +347,7 @@ impl ParamRegistry {
             document: cx.document,
             text: cx.text,
             fonts: None,
+            adjustments: cx.adjustments,
         };
         targets(cx, ids)
             .unwrap_or_default()

@@ -352,6 +352,7 @@ describe("t7 view models", () => {
     visible: true,
     locked: false,
     hasChildren: false,
+    adjusted: false,
   });
   const a = row("0000000000000000000000000000000a", "A", 0);
   const b = row("0000000000000000000000000000000b", "B", 1);

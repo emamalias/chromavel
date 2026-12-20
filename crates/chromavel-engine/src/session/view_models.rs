@@ -87,7 +87,10 @@ impl ViewModels {
             patches.push(self.snapshot(ViewModelKind::DocumentInfo));
         }
 
-        let rows = sources.document.map(layer_rows).unwrap_or_default();
+        let rows = sources
+            .document
+            .map(|doc| layer_rows(doc, sources.adjustments))
+            .unwrap_or_default();
         let order: Vec<NodeId> = rows.iter().map(|row| row.id).collect();
         if reset {
             self.rows = rows.into_iter().map(|row| (row.id, row)).collect();
@@ -208,7 +211,10 @@ impl ViewModels {
 
 /// Every layer row in panel order: pages in document order, each a pre-order
 /// walk listing each parent's children front to back.
-fn layer_rows(doc: &Document) -> Vec<LayerRow> {
+fn layer_rows(
+    doc: &Document,
+    adjustments: &chromavel_render::adjust::AdjustmentRegistry,
+) -> Vec<LayerRow> {
     let mut rows = Vec::with_capacity(doc.node_count());
     for &page in doc.pages() {
         let mut stack: Vec<(ParentRef, usize, u32)> = Vec::new();
@@ -227,6 +233,13 @@ fn layer_rows(doc: &Document) -> Vec<LayerRow> {
                 visible: node.visible(),
                 locked: node.locked(),
                 has_children: !node.children().is_empty(),
+                adjusted: match node.kind() {
+                    NodeKind::Image(image) => {
+                        !chromavel_render::adjust::active(adjustments, image.adjustments())
+                            .is_empty()
+                    }
+                    _ => false,
+                },
             });
             push_children(doc, ParentRef::Node(node.id()), depth + 1, &mut stack);
         }
@@ -278,6 +291,7 @@ fn selection_state(sources: &Sources<'_>) -> SelectionState {
                 document: doc,
                 text: &extents,
                 fonts: None,
+                adjustments: sources.adjustments,
             };
             let mut values = sources.params.selection_values(&cx, selection);
             let fonts = text.registry();
@@ -311,6 +325,9 @@ fn selection_state(sources: &Sources<'_>) -> SelectionState {
         choices: values.choices,
         notes: values.notes,
         arrange,
+        unknown_adjustments: doc
+            .map(|doc| super::adjust::unknown_in(doc, selection, sources.adjustments))
+            .unwrap_or_default(),
     }
 }
 

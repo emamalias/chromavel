@@ -59,7 +59,12 @@ fn render_scene_with(
         env!("CARGO_MANIFEST_DIR")
     );
     let json = std::fs::read_to_string(&path).unwrap();
-    let mut scripted = script::run(&json).unwrap();
+    render_script(&json, size_css_px, device_pixel_ratio, overlay)
+}
+
+/// [`render_scene_with`] for a script given as text.
+fn render_script(json: &str, size_css_px: u32, device_pixel_ratio: f64, overlay: bool) -> Image {
+    let mut scripted = script::run(json).unwrap();
     let document = scripted.session.document().unwrap();
     let mut renderer =
         Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap();
@@ -92,6 +97,7 @@ fn render_scene_with(
             },
             text: scripted.session.typesetter(),
             adjustments: scripted.session.adjustments(),
+            unadjusted: chromavel_engine::render::NO_NODES,
         })
         .unwrap()
         .wait()
@@ -501,6 +507,7 @@ fn render_unloaded(scene: &str, missing: bool, export: Option<f64>) -> Image {
             mode,
             text: scripted.session.typesetter(),
             adjustments: scripted.session.adjustments(),
+            unadjusted: chromavel_engine::render::NO_NODES,
         })
         .unwrap()
         .wait()
@@ -608,6 +615,7 @@ fn rendering_and_comparing_1024_pixels_takes_under_a_second() {
         },
         text: scripted.session.typesetter(),
         adjustments: scripted.session.adjustments(),
+        unadjusted: chromavel_engine::render::NO_NODES,
     };
     let mut render = || {
         // Each frame draws everything again, as a golden test's fresh renderer does.
@@ -659,6 +667,7 @@ fn export_scene(scene: &str, scale: f64, background: Option<Color>) -> Image {
             },
             text: scripted.session.typesetter(),
             adjustments: scripted.session.adjustments(),
+            unadjusted: chromavel_engine::render::NO_NODES,
         })
         .unwrap()
         .wait()
@@ -823,6 +832,7 @@ fn export_session(renderer: &mut Renderer, scripted: &script::Scripted) -> Image
             },
             text: scripted.session.typesetter(),
             adjustments: scripted.session.adjustments(),
+            unadjusted: chromavel_engine::render::NO_NODES,
         })
         .unwrap()
         .wait()
@@ -1199,6 +1209,7 @@ fn export_task_matches_the_screen_at_the_same_zoom() {
                     },
                     text: scripted.session.typesetter(),
                     adjustments: scripted.session.adjustments(),
+                    unadjusted: chromavel_engine::render::NO_NODES,
                 })
                 .unwrap()
                 .wait()
@@ -1241,6 +1252,7 @@ fn export_task_transparent_png_has_straight_alpha() {
                 },
                 text: scripted.session.typesetter(),
                 adjustments: scripted.session.adjustments(),
+                unadjusted: chromavel_engine::render::NO_NODES,
             })
             .unwrap()
             .wait()
@@ -1375,6 +1387,7 @@ mod adjusted {
                 },
                 text: scripted.session.typesetter(),
                 adjustments: scripted.session.adjustments(),
+                unadjusted: chromavel_engine::render::NO_NODES,
             })
             .unwrap()
             .wait()
@@ -1647,6 +1660,130 @@ mod basic_adjustments {
         assert_eq!(
             reference_images::decode(&reference_images::png(&scene)),
             scene
+        );
+    }
+
+    /// The basic parameters of `adjust-order`'s first image, in canonical order.
+    const ORDER: [(&str, &str, f64); 6] = [
+        ("exposure", "stops", 0.5),
+        ("temperature", "temperature", 30.0),
+        ("contrast", "amount", 40.0),
+        ("brightness", "amount", -10.0),
+        ("saturation", "amount", 30.0),
+        ("hue", "degrees", 45.0),
+    ];
+
+    /// Edge of the `adjust-order` frame: the 416 × 112 artboard and the margin of 28.
+    const ORDER_PX: u32 = 472;
+
+    fn add(column: usize, suffix: &str, index: u32, param: &str, value: f64) -> Value {
+        json!({
+            "command": {
+                "type": "AddAdjustment",
+                "ids": [format!("@scene{column}")],
+                "adjustment": format!("chromavel.adjust.{suffix}"),
+                "index": index,
+                "params": { param: value }
+            }
+        })
+    }
+
+    /// The script of `adjust-order` (SPEC-IMG-001 T-7): three `scene` images; (a) the
+    /// six set through `SetParam`, in reverse order unless `canonical`; (b) contrast
+    /// +50 then exposure +1, and (c) exposure +1 then contrast +50, by `AddAdjustment`
+    /// with indexes.
+    fn order_script(canonical: bool) -> Value {
+        let encoded = reference_images::base64(&reference_images::png(&reference_images::scene()));
+        let mut steps = vec![json!({
+            "command": {
+                "type": "NewDocument",
+                "name": "Golden",
+                "pageName": "Page 1",
+                "artboardName": "Artboard",
+                "artboardSize": [416, 112],
+                "background": { "type": "solid", "color": [1, 1, 1, 1] }
+            },
+            "bind": ["artboard"]
+        })];
+        for column in 0..3 {
+            steps.push(json!({
+                "command": {
+                    "type": "ImportImage",
+                    "bytes": encoded,
+                    "name": "scene.png",
+                    "at": [72 + 136 * column, 56]
+                },
+                "bind": [format!("scene{column}")]
+            }));
+        }
+        let mut order = ORDER.to_vec();
+        if !canonical {
+            order.reverse();
+        }
+        for (suffix, param, value) in order {
+            steps.push(json!({
+                "command": {
+                    "type": "SetParam",
+                    "ids": ["@scene0"],
+                    "param": format!("chromavel.adjust.{suffix}.{param}"),
+                    "value": value
+                }
+            }));
+        }
+        steps.push(add(1, "contrast", 0, "amount", 50.0));
+        steps.push(add(1, "exposure", 1, "stops", 1.0));
+        steps.push(add(2, "exposure", 0, "stops", 1.0));
+        steps.push(add(2, "contrast", 1, "amount", 50.0));
+        json!({
+            "description": "SPEC-IMG-001 T-7: the reference scene three times: the six basic \
+                adjustments set through `SetParam` in reverse order (left), contrast +50 then \
+                exposure +1 (middle), exposure +1 then contrast +50 (right); drawn at 100%. \
+                Generated by crates/chromavel-cli/tests/golden.rs (CHROMAVEL_SCENES_UPDATE=1 \
+                rewrites it).",
+            "view": { "origin": [-28, -28], "zoom": 1 },
+            "steps": steps
+        })
+    }
+
+    #[test]
+    fn t7_the_order_scene_is_its_generator_output() {
+        let expected = order_script(false);
+        let path = scene_path("adjust-order");
+        if std::env::var_os("CHROMAVEL_SCENES_UPDATE").is_some() {
+            let text = serde_json::to_string_pretty(&expected).unwrap() + "\n";
+            std::fs::write(&path, text).unwrap();
+        }
+        let actual: Value = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or(Value::Null);
+        assert!(
+            actual == expected,
+            "adjust-order differs from its generator; CHROMAVEL_SCENES_UPDATE=1 rewrites it"
+        );
+    }
+
+    /// The pixels of `image` in the columns `x0 .. x1`, row by row.
+    fn columns(image: &Image, x0: u32, x1: u32) -> Vec<u8> {
+        (0..image.height)
+            .flat_map(|y| {
+                let row = (y * image.width) as usize * 4;
+                image.rgba[row + x0 as usize * 4..row + x1 as usize * 4].to_vec()
+            })
+            .collect()
+    }
+
+    #[test]
+    #[ignore = "needs Lavapipe; run with just test-golden"]
+    fn t7_the_canonical_order_is_kept_and_order_matters() {
+        let image = check_scene("adjust-order", "adjust-order", ORDER_PX, 1.0);
+        let canonical = render_script(&order_script(true).to_string(), ORDER_PX, 1.0, false);
+        assert_eq!(image.rgba, canonical.rgba, "(a) equals the canonical order");
+        // The images sit at 36 – 164, 172 – 300 and 308 – 436 in the frame.
+        assert_ne!(
+            columns(&image, 172, 300),
+            columns(&image, 308, 436),
+            "(b) differs from (c)"
         );
     }
 

@@ -973,7 +973,7 @@ fn t20_the_sets_read_write_and_mix_through_set_param() {
     set(&mut f, vec![b], "test.flip.amount", 0.3).unwrap();
     let stack = f.stack(b);
     assert_eq!(stack[0].params["amount"], json!(0.3));
-    assert!(!stack[0].enabled, "stays disabled");
+    assert!(stack[0].enabled, "enabled by the write (FR-23)");
     assert_eq!(stack[1].params["amount"], json!(0.9));
 
     // Different values are mixed; a typed value reaches both.
@@ -1307,4 +1307,499 @@ fn retarget(command: Command, nodes: &[NodeId; 3]) -> Command {
         },
         other => other,
     }
+}
+
+// M4.2 ---------------------------------------------------------------------
+
+use chromavel_render::adjust::basic::{
+    Brightness, Contrast, Exposure, Hue, Saturation, Temperature,
+};
+
+/// The basic parameters with a non-default value each, in canonical order.
+const BASIC: [(&str, &str, f64); 6] = [
+    (Exposure::ID, "stops", 1.0),
+    (Temperature::ID, "temperature", 30.0),
+    (Contrast::ID, "amount", 50.0),
+    (Brightness::ID, "amount", -20.0),
+    (Saturation::ID, "amount", 40.0),
+    (Hue::ID, "degrees", 90.0),
+];
+
+fn set_param(id: NodeId, param: &str, value: f64) -> Command {
+    Command::SetParam {
+        ids: Some(vec![id]),
+        param: param.to_owned(),
+        value: ParamValue::Number(value),
+        interaction: None,
+    }
+}
+
+fn canonical() -> Vec<&'static str> {
+    BASIC.iter().map(|(id, _, _)| *id).collect()
+}
+
+#[test]
+fn t7_new_basic_instances_take_the_canonical_order() {
+    // SPEC-IMG-001 T-7 (engine): whatever the order of the changes.
+    let mut f = Fixture::new();
+    let (a, b, c, d, e) = (f.image(), f.image(), f.image(), f.image(), f.image());
+    for &(id, param, value) in BASIC.iter().rev() {
+        f.run(set_param(a, &format!("{id}.{param}"), value))
+            .unwrap();
+    }
+    for &(id, param, value) in &BASIC {
+        f.run(set_param(b, &format!("{id}.{param}"), value))
+            .unwrap();
+    }
+    assert_eq!(ids(&f.stack(a)), canonical());
+    assert_eq!(f.stack(a), f.stack(b));
+    // Through `SetAdjustmentParams` by ID.
+    for &(id, param, value) in BASIC.iter().rev() {
+        f.run(Command::SetAdjustmentParams {
+            ids: Some(vec![c]),
+            at: by_id(id),
+            params: numbers(&[(param, value)]),
+            interaction: None,
+        })
+        .unwrap();
+    }
+    assert_eq!(f.stack(c), f.stack(a));
+    // Through `AddAdjustment` without `index`.
+    for &(id, param, value) in BASIC.iter().rev() {
+        f.run(Command::AddAdjustment {
+            ids: Some(vec![d]),
+            adjustment: id.to_owned(),
+            index: None,
+            params: numbers(&[(param, value)]),
+            enabled: None,
+        })
+        .unwrap();
+    }
+    assert_eq!(f.stack(d), f.stack(a));
+    // `AddAdjustment` with `index` keeps its index.
+    f.run(Command::AddAdjustment {
+        ids: Some(vec![e]),
+        adjustment: Contrast::ID.to_owned(),
+        index: None,
+        params: BTreeMap::new(),
+        enabled: None,
+    })
+    .unwrap();
+    f.run(Command::AddAdjustment {
+        ids: Some(vec![e]),
+        adjustment: Exposure::ID.to_owned(),
+        index: Some(1),
+        params: BTreeMap::new(),
+        enabled: None,
+    })
+    .unwrap();
+    assert_eq!(ids(&f.stack(e)), [Contrast::ID, Exposure::ID]);
+}
+
+#[test]
+fn t7_unknown_and_ungrouped_instances_are_not_moved() {
+    let mut f = Fixture::new();
+    let image = f.image();
+    let unknown = instance("vendor.filter.glow", &[]);
+    f.set_stack(
+        image,
+        vec![instance(Contrast::ID, &[("amount", json!(50))]), unknown],
+    );
+    // No later-ranked basic instance: the end, after the unknown one.
+    f.run(set_param(image, "chromavel.adjust.saturation.amount", 10.0))
+        .unwrap();
+    // A higher-ranked one: before it.
+    f.run(set_param(image, "chromavel.adjust.exposure.stops", 1.0))
+        .unwrap();
+    assert_eq!(
+        ids(&f.stack(image)),
+        [
+            Exposure::ID,
+            Contrast::ID,
+            "vendor.filter.glow",
+            Saturation::ID
+        ]
+    );
+    // A definition without a group is appended; it does not count either.
+    f.set_stack(
+        image,
+        vec![instance(Contrast::ID, &[("amount", json!(50))])],
+    );
+    f.run(set_param(image, "test.flip.amount", 0.5)).unwrap();
+    f.run(set_param(image, "chromavel.adjust.hue.degrees", 10.0))
+        .unwrap();
+    assert_eq!(ids(&f.stack(image)), [Contrast::ID, FLIP, Hue::ID]);
+    // `test.gain` is in the group and registered after the six.
+    f.set_stack(image, vec![instance(GAIN, &[("gain", json!(5))])]);
+    f.run(set_param(image, "chromavel.adjust.hue.degrees", 10.0))
+        .unwrap();
+    assert_eq!(ids(&f.stack(image)), [Hue::ID, GAIN]);
+}
+
+#[test]
+fn t7_a_scrub_creates_its_instance_at_one_position() {
+    let mut f = Fixture::new();
+    let image = f.image();
+    f.set_stack(
+        image,
+        vec![
+            instance(Contrast::ID, &[("amount", json!(50))]),
+            instance(Hue::ID, &[("degrees", json!(30))]),
+        ],
+    );
+    f.select(&[image]);
+    f.run(Command::BeginInteraction { interaction: 7 }).unwrap();
+    for value in [5.0, 10.0, 15.0] {
+        f.run(Command::SetParam {
+            ids: None,
+            param: "chromavel.adjust.brightness.amount".to_owned(),
+            value: ParamValue::Number(value),
+            interaction: Some(7),
+        })
+        .unwrap();
+        assert_eq!(
+            ids(&f.stack(image)),
+            [Contrast::ID, Brightness::ID, Hue::ID]
+        );
+    }
+    f.run(Command::CommitInteraction { interaction: 7 })
+        .unwrap();
+    assert_eq!(
+        ids(&f.stack(image)),
+        [Contrast::ID, Brightness::ID, Hue::ID]
+    );
+    assert_eq!(f.stack(image)[1].params["amount"], json!(15.0));
+}
+
+#[test]
+fn t22_a_write_in_the_panel_enables_a_disabled_first_instance() {
+    let mut f = Fixture::new();
+    let (image, other) = (f.image(), f.image());
+    let off = instance(Exposure::ID, &[("stops", json!(1.0))]).with_enabled(false);
+    f.set_stack(image, vec![off.clone()]);
+    f.set_stack(
+        other,
+        vec![instance(Contrast::ID, &[("amount", json!(20))])],
+    );
+    // The note, for that adjustment's parameters only.
+    f.select(&[image, other]);
+    let notes = f.selection().notes;
+    assert_eq!(
+        notes.keys().collect::<Vec<_>>(),
+        ["chromavel.adjust.exposure.stops"]
+    );
+    assert_eq!(notes["chromavel.adjust.exposure.stops"].code, "adjust.off");
+    // `SetAdjustmentParams` leaves it disabled.
+    f.run(Command::SetAdjustmentParams {
+        ids: Some(vec![image]),
+        at: by_id(Exposure::ID),
+        params: numbers(&[("stops", 2.0)]),
+        interaction: None,
+    })
+    .unwrap();
+    assert!(!f.stack(image)[0].enabled);
+    // `SetParam` sets the value and enables it in one step.
+    f.run(set_param(image, "chromavel.adjust.exposure.stops", 1.5))
+        .unwrap();
+    let stack = f.stack(image);
+    assert!(stack[0].enabled);
+    assert_eq!(stack[0].params["stops"], json!(1.5));
+    assert!(f.selection().notes.is_empty());
+    f.run(Command::Undo).unwrap();
+    assert!(!f.stack(image)[0].enabled);
+    assert_eq!(f.stack(image)[0].params["stops"], json!(2.0));
+}
+
+/// The `document.json` bytes of the session's document.
+fn serialized(session: &Session) -> Vec<u8> {
+    let QueryResult::Document { bytes, .. } = session.query(&Query::SerializeDocument).unwrap()
+    else {
+        panic!("no document");
+    };
+    bytes
+}
+
+fn dirty_events(session: &mut Session) -> usize {
+    session
+        .drain_events()
+        .iter()
+        .filter(|event| matches!(event, EngineEvent::DocumentDirty { .. }))
+        .count()
+}
+
+fn compare(ids: Option<Vec<NodeId>>, show_original: bool) -> Command {
+    Command::SetComparePreview { ids, show_original }
+}
+
+#[test]
+fn t23_the_compare_preview_is_editor_state() {
+    let mut f = Fixture::new();
+    let (a, b, shape) = (f.image(), f.image(), f.shape());
+    f.set_stack(a, vec![instance(Exposure::ID, &[("stops", json!(1.0))])]);
+    f.set_stack(b, vec![instance(Hue::ID, &[("degrees", json!(90))])]);
+    f.select(&[a, b, shape]);
+    let (label, bytes) = (f.undo_label(), serialized(&f.session));
+    let revision = f.session.document().unwrap().revision();
+    f.session.drain_events();
+    f.run(compare(None, true)).unwrap();
+    assert_eq!(
+        f.session
+            .compare_preview()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>(),
+        {
+            let mut images = vec![a, b];
+            images.sort();
+            images
+        }
+    );
+    assert_eq!(f.undo_label(), label, "no history step");
+    assert_eq!(dirty_events(&mut f.session), 0);
+    assert_eq!(serialized(&f.session), bytes);
+    assert_eq!(f.session.document().unwrap().revision(), revision);
+    // The rows keep their badge.
+    assert!(layer_row(&f.session, a).adjusted);
+    // Replacing, then releasing; `ids` is ignored with `false`.
+    f.run(compare(Some(vec![b, shape]), true)).unwrap();
+    assert_eq!(f.session.compare_preview().len(), 1);
+    assert!(f.session.compare_preview().contains(&b));
+    f.run(compare(Some(vec![NodeId::from_raw(0xdead)]), false))
+        .unwrap();
+    assert!(f.session.compare_preview().is_empty());
+    // Allowed during an open interaction, which stays open.
+    f.run(Command::BeginInteraction { interaction: 9 }).unwrap();
+    f.run(Command::SetParam {
+        ids: Some(vec![a]),
+        param: "chromavel.adjust.exposure.stops".to_owned(),
+        value: ParamValue::Number(2.0),
+        interaction: Some(9),
+    })
+    .unwrap();
+    f.run(compare(None, true)).unwrap();
+    f.run(Command::CommitInteraction { interaction: 9 })
+        .unwrap();
+    assert_eq!(f.stack(a)[0].params["stops"], json!(2.0));
+}
+
+#[test]
+fn t23_deleted_nodes_leave_the_preview_and_loading_empties_it() {
+    let mut f = Fixture::new();
+    let (a, b, c) = (f.image(), f.image(), f.image());
+    f.run(compare(Some(vec![a, b, c]), true)).unwrap();
+    // By a command.
+    f.run(Command::DeleteNodes { ids: Some(vec![a]) }).unwrap();
+    assert!(!f.session.compare_preview().contains(&a));
+    // By the undo of its insertion: `c` was imported last.
+    f.run(Command::Undo).unwrap();
+    assert!(
+        !f.session.compare_preview().contains(&a),
+        "a node that comes back is not compared"
+    );
+    f.run(compare(Some(vec![a, b, c]), true)).unwrap();
+    f.run(Command::Undo).unwrap();
+    assert!(f.session.document().unwrap().node(c).is_none());
+    assert!(!f.session.compare_preview().contains(&c));
+    // By a remote transaction.
+    let tx = chromavel_core::Transaction {
+        id: chromavel_core::TransactionId::from_raw(0xfeed),
+        origin: chromavel_core::Origin {
+            actor: chromavel_core::ActorId::from_raw(0xa),
+            session: chromavel_core::SessionId::from_raw(0xb),
+            kind: chromavel_core::OriginKind::Remote,
+        },
+        base_revision: f.session.document().unwrap().revision(),
+        ops: vec![chromavel_core::Op::RemoveNode { id: b }],
+        label: chromavel_core::Label::new("remote"),
+        undoable: true,
+    };
+    let outcome = f.session.apply_remote(&serde_json::to_string(&tx).unwrap());
+    assert!(
+        matches!(outcome, chromavel_core::ApplyOutcome::Applied),
+        "{outcome:?}"
+    );
+    assert!(!f.session.compare_preview().contains(&b));
+    assert!(f.session.compare_preview().contains(&a));
+    // `LoadDocument` and `NewDocument` empty it.
+    let bytes = serialized(&f.session);
+    f.run(Command::LoadDocument {
+        bytes,
+        format_version: None,
+    })
+    .unwrap();
+    assert!(f.session.compare_preview().is_empty());
+    f.run(compare(Some(vec![a]), true)).unwrap();
+    f.run(Command::NewDocument {
+        name: "Next".to_owned(),
+        page_name: "Page 1".to_owned(),
+        artboard_name: "Artboard".to_owned(),
+        artboard_size: [10.0, 10.0],
+        background: None,
+    })
+    .unwrap();
+    assert!(f.session.compare_preview().is_empty());
+}
+
+#[test]
+fn t23_the_compare_preview_in_a_read_only_session() {
+    let mut f = Fixture::new();
+    let image = f.image();
+    let bytes = serialized(&f.session);
+    let mut session = Session::new(
+        SessionConfig {
+            read_only: true,
+            ..SessionConfig::default()
+        },
+        Box::new(SequentialHost::new()),
+    );
+    session
+        .dispatch(Command::LoadDocument {
+            bytes,
+            format_version: None,
+        })
+        .unwrap();
+    session.dispatch(compare(Some(vec![image]), true)).unwrap();
+    assert!(session.compare_preview().contains(&image));
+}
+
+#[test]
+fn t23_compare_preview_errors_change_nothing() {
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    let code = |session: &mut Session, command| session.dispatch(command).unwrap_err().code;
+    assert_eq!(code(&mut session, compare(None, true)), codes::NO_DOCUMENT);
+    assert_eq!(code(&mut session, compare(None, false)), codes::NO_DOCUMENT);
+    let mut f = Fixture::new();
+    let (image, shape) = (f.image(), f.shape());
+    f.run(compare(Some(vec![image]), true)).unwrap();
+    f.select(&[]);
+    assert_eq!(f.code(compare(None, true)), codes::NOTHING_SELECTED);
+    assert_eq!(
+        f.code(compare(Some(vec![image, NodeId::from_raw(0xdead)]), true)),
+        "op.node_not_found"
+    );
+    assert_eq!(
+        f.code(compare(Some(vec![shape]), true)),
+        codes::ADJUST_NOT_APPLICABLE
+    );
+    assert!(f.session.compare_preview().contains(&image), "unchanged");
+    // `false` without a selection is fine.
+    f.run(compare(None, false)).unwrap();
+    assert!(f.session.compare_preview().is_empty());
+}
+
+fn layer_row(session: &Session, id: NodeId) -> crate::protocol::LayerRow {
+    match session
+        .query(&Query::GetViewModel {
+            model: ViewModelKind::LayerTree,
+        })
+        .unwrap()
+    {
+        QueryResult::ViewModel {
+            patch: ViewModelPatch::LayerTree { reset, .. },
+        } => reset
+            .unwrap_or_default()
+            .into_iter()
+            .find(|row| row.id == id)
+            .unwrap(),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn t24_unknown_adjustments_of_the_selection() {
+    let mut f = Fixture::new();
+    let (a, b, plain, shape) = (f.image(), f.image(), f.image(), f.shape());
+    f.set_stack(
+        a,
+        vec![
+            instance("vendor.z", &[]),
+            instance(Exposure::ID, &[("stops", json!(1))]),
+            instance("vendor.a", &[]),
+        ],
+    );
+    f.set_stack(
+        b,
+        vec![instance("vendor.a", &[]), instance("vendor.m", &[])],
+    );
+    f.select(&[plain]);
+    assert!(f.selection().unknown_adjustments.is_empty());
+    f.select(&[a, b]);
+    assert_eq!(
+        f.selection().unknown_adjustments,
+        ["vendor.a", "vendor.m", "vendor.z"]
+    );
+    f.select(&[a, b, shape]);
+    assert!(f.selection().unknown_adjustments.is_empty());
+    // Sent again after `RemoveAdjustment` by ID, and after an undo.
+    f.select(&[a, b]);
+    f.session.drain_events();
+    f.run(Command::RemoveAdjustment {
+        ids: None,
+        at: by_id("vendor.a"),
+    })
+    .unwrap();
+    let sent = |f: &mut Fixture| {
+        f.session
+            .drain_events()
+            .into_iter()
+            .find_map(|event| match event {
+                EngineEvent::ViewModel {
+                    patch: ViewModelPatch::Selection { state, .. },
+                } => Some(state.unknown_adjustments),
+                _ => None,
+            })
+    };
+    assert_eq!(sent(&mut f).unwrap(), ["vendor.m", "vendor.z"]);
+    f.run(Command::Undo).unwrap();
+    assert_eq!(sent(&mut f).unwrap(), ["vendor.a", "vendor.m", "vendor.z"]);
+}
+
+#[test]
+fn t24_the_layer_row_marks_an_adjusted_image() {
+    let mut f = Fixture::new();
+    let (image, shape) = (f.image(), f.shape());
+    assert!(!layer_row(&f.session, image).adjusted, "no stack");
+    assert!(!layer_row(&f.session, shape).adjusted);
+    assert!(!layer_row(&f.session, f.artboard).adjusted);
+    for stack in [
+        vec![instance(Exposure::ID, &[("stops", json!(0))])],
+        vec![instance(Exposure::ID, &[("stops", json!(1))]).with_enabled(false)],
+        vec![instance("vendor.filter.glow", &[("x", json!(1))])],
+    ] {
+        f.set_stack(image, stack.clone());
+        assert!(!layer_row(&f.session, image).adjusted, "{stack:?}");
+    }
+    f.set_stack(image, vec![instance(Exposure::ID, &[("stops", json!(1))])]);
+    assert!(layer_row(&f.session, image).adjusted);
+    // It follows an interaction's preview and its cancellation.
+    f.set_stack(image, Vec::new());
+    f.run(Command::BeginInteraction { interaction: 3 }).unwrap();
+    f.run(Command::SetParam {
+        ids: Some(vec![image]),
+        param: "chromavel.adjust.contrast.amount".to_owned(),
+        value: ParamValue::Number(10.0),
+        interaction: Some(3),
+    })
+    .unwrap();
+    assert!(layer_row(&f.session, image).adjusted);
+    f.run(Command::CancelInteraction { interaction: 3 })
+        .unwrap();
+    assert!(!layer_row(&f.session, image).adjusted);
+    // Between two non-default values, the layer tree is not sent (TR-17).
+    f.set_stack(
+        image,
+        vec![instance(Contrast::ID, &[("amount", json!(10))])],
+    );
+    f.session.drain_events();
+    f.run(set_param(image, "chromavel.adjust.contrast.amount", 20.0))
+        .unwrap();
+    assert!(
+        !f.session.drain_events().iter().any(|event| matches!(
+            event,
+            EngineEvent::ViewModel {
+                patch: ViewModelPatch::LayerTree { .. }
+            }
+        )),
+        "no LayerTree patch"
+    );
 }

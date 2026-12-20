@@ -366,6 +366,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
             },
             text: session.typesetter(),
             adjustments: session.adjustments(),
+            unadjusted: chromavel_engine::render::NO_NODES,
         })?
         .wait()?;
     image_file::write_png(&args.output, &image)?;

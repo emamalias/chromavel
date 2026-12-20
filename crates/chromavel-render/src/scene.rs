@@ -5,6 +5,8 @@
 use chromavel_core::{
     Affine, Color, Document, NoTextExtents, Node, NodeId, NodeKind, PageId, Paint, Point, Rect,
 };
+use std::collections::BTreeSet;
+
 use chromavel_text::Typesetter;
 
 use crate::adjust::AdjustmentRegistry;
@@ -139,7 +141,13 @@ pub struct RenderRequest<'a> {
     pub text: &'a Typesetter,
     /// The adjustment definitions the session registered (SPEC-IMG-001, ADR-027).
     pub adjustments: &'a AdjustmentRegistry,
+    /// Image nodes drawn without their adjustments: the compare preview of a screen
+    /// frame (SPEC-IMG-001 FR-22); [`NO_NODES`] elsewhere.
+    pub unadjusted: &'a BTreeSet<NodeId>,
 }
+
+/// An empty set of nodes, for [`RenderRequest::unadjusted`].
+pub const NO_NODES: &BTreeSet<NodeId> = &BTreeSet::new();
 
 /// How a frame ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +204,8 @@ pub(crate) struct Pass<'a> {
     pub(crate) text: &'a Typesetter,
     /// The adjustment definitions.
     pub(crate) adjustments: &'a AdjustmentRegistry,
+    /// Image nodes drawn without their adjustments.
+    pub(crate) unadjusted: &'a BTreeSet<NodeId>,
     /// Screen decorations: outlines and checkerboards.
     pub(crate) decorations: bool,
     /// The artboard whose background paint is left out.
@@ -219,6 +229,7 @@ impl Renderer {
         page: PageId,
         text: &Typesetter,
         adjustments: &AdjustmentRegistry,
+        unadjusted: &BTreeSet<NodeId>,
         spec: &FrameSpec<'_>,
     ) -> bool {
         let FrameSpec {
@@ -235,6 +246,7 @@ impl Renderer {
         let mut pass = Pass {
             text,
             adjustments,
+            unadjusted,
             decorations,
             omit_background,
             target: Rect::new(0.0, 0.0, f64::from(size[0]), f64::from(size[1])),
@@ -437,6 +449,7 @@ impl Renderer {
             },
             text: pass.text,
             adjustments: pass.adjustments,
+            unadjusted: pass.unadjusted.contains(&node.id()),
             image_texels: match node.kind() {
                 NodeKind::Image(image) => self.assets.size_of(image.asset()),
                 _ => None,

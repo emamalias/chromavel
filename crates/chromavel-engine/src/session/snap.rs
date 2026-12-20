@@ -188,14 +188,18 @@ struct Candidate {
     artboard: bool,
 }
 
-/// The drawn grids of one visible, upright artboard (FR-31 d).
+/// The drawn grids of one visible, upright artboard (FR-11 – FR-13, FR-31 d).
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct GridFrame {
-    bounds: Rect,
+pub(super) struct GridFrame {
+    /// The artboard's page bounds; its top left corner is the grids' origin.
+    pub(super) bounds: Rect,
     /// Page units between drawn layout-grid lines, per axis.
-    layout: Option<(f64, f64)>,
+    pub(super) layout: Option<(f64, f64)>,
     /// Page units between pixel-grid lines, per axis.
-    pixel: Option<(f64, f64)>,
+    pub(super) pixel: Option<(f64, f64)>,
+    /// Page units between the layout grid's lines when all are drawn, per
+    /// axis: when `layout` is coarser, only major lines are drawn.
+    pub(super) minor: (f64, f64),
 }
 
 /// What a gesture may snap to, collected once and reused until the
@@ -334,7 +338,28 @@ fn grid_frame(
         bounds,
         layout,
         pixel,
+        minor: (options.grid_spacing * a, options.grid_spacing * d),
     })
+}
+
+/// The drawn grids of the visible, upright artboards of `page`, in page
+/// order (FR-11 – FR-14).
+pub(super) fn grid_frames(
+    doc: &Document,
+    page: PageId,
+    options: &ViewOptions,
+    viewport: &Viewport,
+    text: &dyn TextExtents,
+) -> Vec<GridFrame> {
+    let visible = viewport.visible_page_rect();
+    doc.children(ParentRef::Page(page))
+        .iter()
+        .filter(|&&id| is_artboard(doc, id) && shown(doc, id))
+        .filter_map(|&id| {
+            let bounds = page_bounds(doc, id, text).filter(|&bounds| meets(bounds, visible))?;
+            grid_frame(doc, id, bounds, options, viewport.zoom)
+        })
+        .collect()
 }
 
 impl Targets {

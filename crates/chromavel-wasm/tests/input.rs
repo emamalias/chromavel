@@ -59,3 +59,9 @@ fn t10_recorded_editing_replays_in_webassembly() {
 fn spec_edt_011_t12_t13_recorded_snapping_replays_in_webassembly() {
     replay_in_webassembly(replay::SNAPPING);
 }
+
+/// SPEC-EDT-011 T-14: the guide recording.
+#[wasm_bindgen_test]
+fn spec_edt_011_t14_recorded_guides_replay_in_webassembly() {
+    replay_in_webassembly(replay::GUIDES);
+}

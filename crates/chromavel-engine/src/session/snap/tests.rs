@@ -391,6 +391,7 @@ fn t10_grid_only_when_nothing_else_is_in_reach_and_never_for_centers() {
         bounds: Rect::new(0.0, 0.0, 1_000.0, 1_000.0),
         layout: Some((100.0, 100.0)),
         pixel: None,
+        minor: (100.0, 100.0),
     };
     let mut targets = on_x(6.0, &[]);
     targets.grids.push(grid);

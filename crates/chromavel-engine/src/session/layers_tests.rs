@@ -132,6 +132,7 @@ impl Fixture {
                 modifiers,
                 pointer_type: PointerType::Mouse,
                 pressure: None,
+                ruler: None,
             },
             Phase::Move => InputEvent::PointerMove {
                 pointer_id: 1,

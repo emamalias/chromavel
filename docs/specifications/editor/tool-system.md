@@ -31,7 +31,7 @@ Out of scope: the select tool and its overlays (SPEC-EDT-002, M3.3 and M3.4), cr
 
 | ID | Requirement |
 | --- | --- |
-| FR-1 | The canvas host forwards every pointer event over the canvas to the engine as `PointerDown`, `PointerMove`, `PointerUp`, `PointerCancel` and `PointerLeave` input (section 7), with the position in canvas CSS pixels (SPEC-EDT-001 FR-1), button, buttons, modifiers, pointer type and pressure; a move carries the positions of the coalesced events it replaces. Interpretation happens in the engine. |
+| FR-1 | The canvas host forwards every pointer event over the canvas to the engine as `PointerDown`, `PointerMove`, `PointerUp`, `PointerCancel` and `PointerLeave` input (section 7), with the position in canvas CSS pixels (SPEC-EDT-001 FR-1), button, buttons, modifiers, pointer type and pressure; a move carries the positions of the coalesced events it replaces. A press on a ruler ([SPEC-EDT-011](rulers-guides-snapping.md) FR-26) is sent the same way, with the position in canvas CSS pixels (outside the canvas) and `ruler`, the axis of the guides that ruler creates; the session, not the tool, then drags a guide. Interpretation happens in the engine. |
 | FR-2 | The host captures the pointer on `PointerDown`. A browser `pointercancel`, or a loss of capture while the pointer is down, is sent as `PointerCancel`. |
 | FR-3 | A second touch point while one is down cancels the first touch's gesture (`PointerCancel`); two touch points pan and pinch as in SPEC-EDT-001 FR-5 (`Pan`, `Pinch`). |
 | FR-4 | Keyboard events go to the focused DOM control first. The host forwards a key to the engine as `KeyDown` or `KeyUp` only when: focus is on the canvas and no shortcut handled the key; or the key is Space and focus is neither in a text field nor on a control that Space activates (SPEC-EDT-001 section 8); or the key is Escape while a pointer is down on the canvas; or the key is a modifier and focus is not in a text field. |
@@ -60,7 +60,7 @@ Out of scope: the select tool and its overlays (SPEC-EDT-002, M3.3 and M3.4), cr
 | FR-17 | Escape while a gesture is in progress cancels it: the session reverts the tool's interaction, so the document and history are exactly as before the gesture began, and tells the tool to drop its gesture state; the rest of that pointer's gesture is ignored. `PointerCancel` does the same. Escape with no gesture in progress reaches the tool as a key. |
 | FR-18 | A command that commits the active interaction (SPEC-ENG-003, "Interactions"), `SetTool`, `NewDocument` and `LoadDocument` interrupt a gesture in progress: the interaction is committed (or discarded with the old document) and the tool drops its gesture state; the rest of that pointer's gesture is ignored. |
 | FR-19 | The tool in charge reports a cursor, which may depend on its state and on what the pointer hovers; the session publishes it when it changes. |
-| FR-20 | The tool in charge may draw an overlay: rectangles and lines in canvas CSS pixels, drawn over the document at device-pixel precision, never exported. The session rebuilds it after each input, command and viewport change, and requests a frame only when it changed. |
+| FR-20 | The tool in charge may draw an overlay: rectangles and lines in canvas CSS pixels, drawn over the document at device-pixel precision, never exported. The session rebuilds it after each input, command and viewport change, and requests a frame only when it changed. Below the tool's overlay the session draws the grids and the guides, and above it the smart guides ([SPEC-EDT-011](rulers-guides-snapping.md) FR-14, FR-25, FR-39). |
 
 ### Hand tool
 
@@ -185,7 +185,7 @@ All additive to SPEC-ENG-003; the protocol version does not change. Positions ar
 
 | Interface | Kind | Description |
 | --- | --- | --- |
-| `InputEvent::PointerDown { pointerId, position, button, buttons, modifiers?, pointerType, pressure? }` | Input | `button` is `"Primary" \| "Middle" \| "Secondary" \| "Other"`; `buttons` the browser's bit mask; `modifiers` `{ shift?, alt?, mod? }` (absent: false); `pointerType` `"Mouse" \| "Pen" \| "Touch"`; `pressure` 0 – 1, default 0.5 |
+| `InputEvent::PointerDown { pointerId, position, button, buttons, modifiers?, pointerType, pressure?, ruler? }` | Input | `button` is `"Primary" \| "Middle" \| "Secondary" \| "Other"`; `buttons` the browser's bit mask; `modifiers` `{ shift?, alt?, mod? }` (absent: false); `pointerType` `"Mouse" \| "Pen" \| "Touch"`; `pressure` 0 – 1, default 0.5; `ruler` `"horizontal" \| "vertical"` for a press on a ruler (SPEC-EDT-011 FR-26), absent on the canvas |
 | `InputEvent::PointerMove { pointerId, position, buttons, modifiers?, pointerType, pressure?, coalesced? }` | Input | `coalesced`: earlier positions folded into this event, oldest first |
 | `InputEvent::PointerUp { pointerId, position, button, buttons, modifiers?, pointerType }` | Input | |
 | `InputEvent::PointerCancel { pointerId }` | Input | FR-2, FR-3, FR-17 |
@@ -313,3 +313,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 | 2026-12-17 | SPEC-EDT-002 (T-0199): `Tool::readout`, reported in the `Tool` view model's optional `readout`; `ToolContext::time` and `ToolContext::interaction_active`, for interactions that outlive a gesture (nudge bursts) |
 | 2026-12-19 | [SPEC-EDT-008](clipboard-shortcuts-and-context-menus.md) (T-0064) brings the context menus FR-12 waits for: a secondary press on the canvas asks the engine with the query `GetContextTarget` and opens a registry menu; it still starts no tool gesture, and opens nothing during a gesture or while a text is edited. Built by T-0228 |
 | 2026-12-19 | FR-12 updated for what T-0228 built: the canvas host handles `contextmenu`, asks `GetContextTarget` and opens the "Selection" or "Canvas" menu |
+| 2026-12-20 | [SPEC-EDT-011](rulers-guides-snapping.md) (T-0260): `PointerDown.ruler` for presses on the rulers, which the session turns into a guide drag whatever the tool; guide gestures belong to the session as text editing does, and the select tool hands a press on a guide over with `ToolContext::begin_guide_drag`. FR-20: the session draws the grids and the guides below the tool's overlay and the smart guides above it. `Readout` gained the kind `guide` |

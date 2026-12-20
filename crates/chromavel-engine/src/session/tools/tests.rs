@@ -224,6 +224,7 @@ fn down(session: &mut Session, button: PointerButton, at: [f64; 2], time: f64) {
             modifiers: Modifiers::default(),
             pointer_type: PointerType::Mouse,
             pressure: None,
+            ruler: None,
         },
         Some(time),
     );
@@ -671,6 +672,7 @@ fn t15_malformed_pointer_input_is_a_notice_and_changes_nothing() {
         modifiers: Modifiers::default(),
         pointer_type: PointerType::Mouse,
         pressure: None,
+        ruler: None,
     });
     session.handle_input(InputEvent::PointerMove {
         pointer_id: 1,

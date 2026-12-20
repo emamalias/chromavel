@@ -161,6 +161,7 @@ fn pointer(kind: u8, x: f64) -> InputEvent {
             modifiers: Modifiers::default(),
             pointer_type: PointerType::Mouse,
             pressure: None,
+            ruler: None,
         },
         1 => InputEvent::PointerMove {
             pointer_id: 1,
@@ -239,6 +240,7 @@ fn t10_a_marquee_over_1000_nodes_takes_under_two_milliseconds_per_move() {
         modifiers: Modifiers::default(),
         pointer_type: PointerType::Mouse,
         pressure: None,
+        ruler: None,
     });
     for index in 1..=moves {
         let reach = 10.0 + f64::from(index % 101) * 10.0;

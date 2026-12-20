@@ -1,7 +1,8 @@
 //! Random command sequences through the session (SPEC-ENG-003 T-10): no
 //! panic, and after every command the document validates and the selection
 //! names only existing nodes, in document order; guide commands and view
-//! options (SPEC-EDT-011 T-19) among them. Pasted content and
+//! options, and pointer input with presses on the rulers (SPEC-EDT-011
+//! T-19) among them. Pasted content and
 //! context-menu points (SPEC-EDT-008 T-9): no panic, and a failed paste
 //! changes nothing and answers with one of its codes.
 
@@ -11,8 +12,9 @@ use chromavel_core::{
 };
 
 use chromavel_engine::protocol::{
-    Command, CommandOutcome, EngineError, HostReply, HostRequest, Job, NewNode, PasteContent,
-    PastePlacement, Query, QueryResult, ReorderTarget, SelectMode, Unit, ViewOptionsPatch, codes,
+    Command, CommandOutcome, EngineError, HostReply, HostRequest, InputEvent, Job, Modifiers,
+    NewNode, PasteContent, PastePlacement, PointerButton, PointerType, Query, QueryResult,
+    ReorderTarget, SelectMode, Unit, ViewOptionsPatch, codes,
 };
 use chromavel_engine::session::{SequentialHost, Session};
 use proptest::prelude::*;
@@ -51,6 +53,18 @@ enum Step {
     RemoveGuides(Vec<Target>),
     ClearGuides,
     ViewOptions(ViewOptionsPatch),
+    /// Pointer input on the 800 × 600 canvas (SPEC-EDT-011 T-19).
+    Pointer(Pointer),
+}
+
+/// A pointer event: a press, possibly on a ruler, a move or a release, or
+/// Escape.
+#[derive(Clone, Debug)]
+enum Pointer {
+    Down([f64; 2], Option<bool>, bool),
+    Move([f64; 2], bool),
+    Up([f64; 2]),
+    Escape,
 }
 
 #[derive(Clone, Debug)]
@@ -148,7 +162,69 @@ fn step() -> impl Strategy<Value = Step> {
         1 => prop::collection::vec(target(), 0..3).prop_map(Step::RemoveGuides),
         1 => Just(Step::ClearGuides),
         2 => view_options().prop_map(Step::ViewOptions),
+        8 => pointer().prop_map(Step::Pointer),
     ]
+}
+
+/// Pointer events at points on, near and off the canvas.
+fn pointer() -> impl Strategy<Value = Pointer> {
+    let at = (-50.0..850.0_f64, -50.0..650.0_f64).prop_map(|(x, y)| [x, y]);
+    prop_oneof![
+        2 => (at.clone(), prop::option::of(any::<bool>()), any::<bool>())
+            .prop_map(|(at, ruler, command)| Pointer::Down(at, ruler, command)),
+        4 => (at.clone(), any::<bool>()).prop_map(|(at, command)| Pointer::Move(at, command)),
+        2 => at.prop_map(Pointer::Up),
+        1 => Just(Pointer::Escape),
+    ]
+}
+
+/// The input event of `pointer`.
+fn input(pointer: &Pointer) -> InputEvent {
+    let modifiers = |command| Modifiers {
+        command,
+        ..Modifiers::default()
+    };
+    match pointer {
+        Pointer::Down(at, ruler, command) => InputEvent::PointerDown {
+            pointer_id: 1,
+            position: *at,
+            button: PointerButton::Primary,
+            buttons: 1,
+            modifiers: modifiers(*command),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            ruler: ruler.map(|vertical| {
+                if vertical {
+                    GuideAxis::Vertical
+                } else {
+                    GuideAxis::Horizontal
+                }
+            }),
+        },
+        Pointer::Move(at, command) => InputEvent::PointerMove {
+            pointer_id: 1,
+            position: *at,
+            buttons: 1,
+            modifiers: modifiers(*command),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            coalesced: Vec::new(),
+        },
+        Pointer::Up(at) => InputEvent::PointerUp {
+            pointer_id: 1,
+            position: *at,
+            button: PointerButton::Primary,
+            buttons: 0,
+            modifiers: Modifiers::default(),
+            pointer_type: PointerType::Mouse,
+        },
+        Pointer::Escape => InputEvent::KeyDown {
+            key: "Escape".to_owned(),
+            code: "Escape".to_owned(),
+            modifiers: Modifiers::default(),
+            repeat: false,
+        },
+    }
 }
 
 /// Guide positions, valid or not.
@@ -342,6 +418,7 @@ impl Script {
             },
             Step::ClearGuides => Command::ClearGuides,
             Step::ViewOptions(patch) => Command::SetViewOptions { options: *patch },
+            Step::Pointer(_) => unreachable!("input is not a command"),
         }
     }
 }
@@ -362,12 +439,25 @@ proptest! {
     ) {
         let mut session = Session::new(Default::default(), Box::new(SequentialHost::new()));
         session.dispatch(new_document()).unwrap();
+        session
+            .dispatch(Command::SetCanvasSize {
+                size: [800.0, 600.0],
+                device_pixel_ratio: 1.0,
+                pixel_size: [800, 600],
+            })
+            .unwrap();
+        let mut time = 0.0;
         for step in &steps {
+            if let Step::Pointer(pointer) = step {
+                time += 16.0;
+                session.handle_input_at(input(pointer), Some(time));
+            } else {
             let doc = session.document().unwrap();
             let guides = doc.page(doc.pages()[0]).unwrap().guides().iter().map(chromavel_core::Guide::id).collect();
             let script = Script { nodes: nodes(doc), guides };
             let command = script.command(step);
             let _ = session.dispatch(command);
+            }
             let doc = session.document().unwrap();
             prop_assert!(doc.validate().is_ok(), "{step:?}: {:?}", doc.validate());
             let order = nodes(doc);

@@ -1,0 +1,77 @@
+{
+  "description": "SPEC-EDT-011 T-15, FR-13, FR-14: at zoom 1,600 % the pixel grid at every whole unit of the 8 x 8 artboard, below the layout grid (every 4 units), over a rectangle that starts half a unit off the pixel edges; nothing outside the artboard.",
+  "view": {
+    "origin": [-4, -4],
+    "zoom": 16
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [8, 8],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Half",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [3, 3],
+          "fill": {
+            "type": "solid",
+            "color": [0.9, 0.15, 0.1, 1]
+          },
+          "transform": [1, 0, 0, 1, 2.5, 2]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": [],
+        "mode": "Replace"
+      }
+    },
+    {
+      "command": {
+        "type": "SetCanvasSize",
+        "size": [256, 256],
+        "devicePixelRatio": 1,
+        "pixelSize": [256, 256]
+      }
+    },
+    {
+      "command": {
+        "type": "ZoomTo",
+        "zoom": 16
+      }
+    },
+    {
+      "command": {
+        "type": "SetViewOptions",
+        "options": {
+          "grid": true,
+          "gridSpacing": 4,
+          "gridMajor": 10,
+          "pixelGrid": true
+        }
+      }
+    }
+  ]
+}

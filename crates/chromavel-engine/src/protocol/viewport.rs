@@ -99,6 +99,11 @@ pub enum InputEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         pressure: Option<f64>,
+        /// The press began on the ruler that creates guides of this axis
+        /// (SPEC-EDT-011 FR-26); absent for presses on the canvas.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ruler: Option<chromavel_core::GuideAxis>,
     },
     /// A pointer moved.
     PointerMove {

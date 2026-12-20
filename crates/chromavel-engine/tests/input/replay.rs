@@ -7,7 +7,8 @@
 //! first node its outcome created is then substituted for the string
 //! `"$<bind>"` in later messages, since node IDs are random in WebAssembly.
 //! The `Selection` model is compared by its count and bounds for the same
-//! reason, and the `Tool` model's `textInput` without its node. [`replay_recording`] sends every message, then asks for each
+//! reason, the `Guides` model without the guides' IDs, and the `Tool`
+//! model's `textInput` without its node. [`replay_recording`] sends every message, then asks for each
 //! expected model, and returns every reply in order; it panics if a model
 //! differs from `expect`.
 //!
@@ -41,6 +42,9 @@ pub const EDITING: &str = include_str!("editing.json");
 /// The snapping recording of SPEC-EDT-011 T-12 and T-13.
 pub const SNAPPING: &str = include_str!("snapping.json");
 
+/// The guide recording of SPEC-EDT-011 T-14.
+pub const GUIDES: &str = include_str!("guides.json");
+
 /// Replaces every string `"$name"` bound in `bindings`.
 fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
     match value {
@@ -64,6 +68,17 @@ fn comparable(model: &str, state: &Value) -> Value {
             "count": state["ids"].as_array().map_or(0, Vec::len),
             "bounds": state["bounds"],
         })
+    } else if model == "guides" {
+        // Guide IDs are random in WebAssembly too.
+        let mut state = state.clone();
+        if let Some(guides) = state["guides"].as_array_mut() {
+            for guide in guides {
+                if let Some(guide) = guide.as_object_mut() {
+                    guide.remove("id");
+                }
+            }
+        }
+        state
     } else if model == "tool" && state["textInput"].is_object() {
         let mut state = state.clone();
         if let Some(text_input) = state["textInput"].as_object_mut() {

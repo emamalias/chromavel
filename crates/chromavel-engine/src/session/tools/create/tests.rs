@@ -101,6 +101,7 @@ impl Fixture {
             modifiers,
             pointer_type: PointerType::Mouse,
             pressure: None,
+            ruler: None,
         });
     }
 

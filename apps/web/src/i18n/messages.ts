@@ -288,6 +288,7 @@ const en = {
   "editor.readout.size": "{width, number, ::.#} × {height, number, ::.#}",
   "editor.readout.angle": "{angle, number, ::.#}°",
   "editor.readout.length": "{length, number, ::.#} · {angle, number, ::.#}°",
+  "editor.readout.guide": "{position, number, ::.#}",
   "editor.selection.cleared": "Selection cleared",
   "editor.selection.named":
     "{count, plural, one {# selected: {names}} other {# selected: {names}}}",

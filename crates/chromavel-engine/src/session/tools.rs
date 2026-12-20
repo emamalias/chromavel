@@ -13,8 +13,8 @@ mod hand;
 mod select;
 
 use chromavel_core::{
-    Document, HitOptions, HitScope, Label, NodeId, Op, PageId, Point, Rect, RectMode, Vec2,
-    tolerance_from_screen,
+    Document, GuideId, HitOptions, HitScope, Label, NodeId, Op, PageId, Point, Rect, RectMode,
+    Vec2, tolerance_from_screen,
 };
 
 pub use create::{CreationKind, CreationTool};
@@ -241,38 +241,28 @@ impl ToolContext<'_> {
     /// and the viewport now; none while `snapping` is off.
     #[must_use]
     pub fn snap_targets(&self, exclude: &[NodeId]) -> super::snap::Targets {
-        let session = &*self.session;
-        let Some(doc) = session.document.as_ref() else {
-            return super::snap::Targets::none();
-        };
-        let Some(&page) = doc.pages().first() else {
-            return super::snap::Targets::none();
-        };
-        let extents = session.typesetter.extents(doc);
-        super::snap::Targets::collect(
-            doc,
-            page,
-            exclude,
-            &session.view_options,
-            session.navigation.view(),
-            &extents,
-        )
+        self.session.snap_targets(exclude)
+    }
+
+    /// The guide a press at the canvas point `position` with `pointer_type`
+    /// takes (SPEC-EDT-011 FR-27): the nearest within reach, while guides
+    /// are shown and not locked and the session can change the document.
+    #[must_use]
+    pub fn guide_at(&self, position: Point, pointer_type: PointerType) -> Option<GuideId> {
+        self.session.guide_at(position, pointer_type)
+    }
+
+    /// Hands the gesture in progress to the session's guide drag of `id`
+    /// (SPEC-EDT-011 FR-27): the tool receives no more of it. `false` when
+    /// the guide cannot be taken.
+    pub fn begin_guide_drag(&mut self, id: GuideId) -> bool {
+        self.session.begin_guide_drag(id)
     }
 
     /// Shows the smart guides of `snap` above the tool's overlay until the
     /// gesture ends or another snap replaces it (SPEC-EDT-011 FR-39).
     pub fn show_snap(&mut self, snap: super::snap::Snap) {
         self.session.tools.snap = snap;
-    }
-
-    /// What snap targets depend on besides the excluded nodes: the viewport,
-    /// the view options and the remote transactions applied (FR-41).
-    fn snap_key(&self) -> SnapKey {
-        SnapKey {
-            viewport: *self.session.navigation.view(),
-            options: self.session.view_options,
-            remote: self.session.tools.remote,
-        }
     }
 
     /// Changes the selection as `Select` does (SPEC-EDT-002 FR-2); unknown IDs
@@ -426,9 +416,18 @@ pub struct SnapCache {
 impl SnapCache {
     /// The targets of a gesture that moves, resizes or creates `exclude`.
     pub fn get(&mut self, ctx: &ToolContext<'_>, exclude: &[NodeId]) -> &super::snap::Targets {
-        let key = ctx.snap_key();
+        self.get_in(ctx.session, exclude)
+    }
+
+    /// [`SnapCache::get`] for the session's own gestures.
+    pub(super) fn get_in(
+        &mut self,
+        session: &Session,
+        exclude: &[NodeId],
+    ) -> &super::snap::Targets {
+        let key = session.snap_key();
         if self.key != Some(key) || self.exclude != exclude {
-            self.targets = ctx.snap_targets(exclude);
+            self.targets = session.snap_targets(exclude);
             self.key = Some(key);
             self.exclude = exclude.to_vec();
         }
@@ -464,12 +463,19 @@ pub(crate) struct Tools {
     pub(super) locked: bool,
     /// The smart guides of the gesture in progress (SPEC-EDT-011 FR-39).
     snap: super::snap::Snap,
+    /// The press being recognized began on a ruler (SPEC-EDT-011 FR-26).
+    ruler: Option<chromavel_core::GuideAxis>,
     /// Counts remote transactions, so that snap targets are collected again
     /// after one (SPEC-EDT-011 FR-41).
     remote: u64,
 }
 
 impl Tools {
+    /// Shows the smart guides of `snap` until the gesture ends.
+    pub(super) fn set_snap(&mut self, snap: super::snap::Snap) {
+        self.snap = snap;
+    }
+
     /// A remote transaction applied: snap targets are stale (SPEC-EDT-011 FR-41).
     pub(super) fn remote_changed(&mut self) {
         self.remote = self.remote.wrapping_add(1);
@@ -566,6 +572,10 @@ impl Session {
         if let Some(cursor) = self.text_cursor() {
             state.cursor = cursor;
         }
+        if let Some((cursor, readout)) = self.guide_tool_state() {
+            state.cursor = cursor;
+            state.readout = readout;
+        }
         state.text_input = self.text_input_state().map(Box::new);
         state
     }
@@ -581,6 +591,9 @@ impl Session {
     /// changed. Kept as it is while the tool is lent to its own call.
     pub(super) fn refresh_overlay(&mut self) {
         let mut overlay = OverlayList::default();
+        // Back to front: the grids and the guides, which do not depend on
+        // the tool, then the tool's overlay (SPEC-EDT-011 section 5).
+        self.aids_overlay(&mut overlay);
         if self.text_edit.is_some() {
             // The editor's overlay replaces the tool's (SPEC-TYP-002 FR-24, FR-25).
             self.text_overlay(&mut overlay);
@@ -592,13 +605,45 @@ impl Session {
                 return;
             };
             tool.overlay(&self.tool_view(), &mut overlay);
-            // Smart guides above the tool's overlay (SPEC-EDT-011 section 5).
-            super::snap::overlay(&self.tools.snap, self.navigation.view(), &mut overlay);
         }
+        // Smart guides above the tool's overlay (SPEC-EDT-011 section 5).
+        super::snap::overlay(&self.tools.snap, self.navigation.view(), &mut overlay);
         if overlay != self.tools.overlay {
             self.tools.overlay = overlay;
             self.overlay_changed();
         }
+    }
+
+    /// What snap targets depend on besides the excluded nodes: the viewport,
+    /// the view options and the remote transactions applied (SPEC-EDT-011
+    /// FR-41).
+    fn snap_key(&self) -> SnapKey {
+        SnapKey {
+            viewport: *self.navigation.view(),
+            options: self.view_options,
+            remote: self.tools.remote,
+        }
+    }
+
+    /// The snap targets of a gesture that moves, resizes or creates
+    /// `exclude` (SPEC-EDT-011 FR-31, FR-32), from the shown page, the view
+    /// options and the viewport now; none while `snapping` is off.
+    pub(super) fn snap_targets(&self, exclude: &[NodeId]) -> super::snap::Targets {
+        let Some(doc) = self.document.as_ref() else {
+            return super::snap::Targets::none();
+        };
+        let Some(page) = super::guides::shown_page(doc) else {
+            return super::snap::Targets::none();
+        };
+        let extents = self.typesetter.extents(doc);
+        super::snap::Targets::collect(
+            doc,
+            page,
+            exclude,
+            &self.view_options,
+            self.navigation.view(),
+            &extents,
+        )
     }
 
     /// What a tool may read.
@@ -644,6 +689,7 @@ impl Session {
         self.tools.gestures.abandon();
         self.tools.selection_at_press = None;
         self.tools.snap = super::snap::Snap::default();
+        self.guide_drag = None;
         if let Some(index) = self.tools.gesture_tool.take()
             && let Some(Some(tool)) = self.tools.entries.get_mut(index)
         {
@@ -656,6 +702,7 @@ impl Session {
     fn cancel_gesture(&mut self) {
         self.tools.gestures.abandon();
         self.tools.snap = super::snap::Snap::default();
+        self.guide_drag = None;
         self.text_gesture_cancelled();
         self.cancel_tool_interaction();
         if let Some(selection) = self.tools.selection_at_press.take() {
@@ -684,8 +731,11 @@ impl Session {
                 modifiers,
                 pointer_type,
                 pressure,
+                ruler,
                 ..
             } => {
+                // Only a primary press on a ruler drags a guide (SPEC-EDT-011 FR-26).
+                self.tools.ruler = ruler.filter(|_| button == PointerButton::Primary);
                 let position = finite_point(position, "position")?;
                 let pressure = pressure
                     .filter(|pressure| pressure.is_finite())
@@ -807,6 +857,25 @@ impl Session {
                 Gesture::Cancelled => self.cancel_gesture(),
                 Gesture::Tool(input) => {
                     let ends = matches!(input, ToolInput::DragEnd { .. } | ToolInput::Click { .. });
+                    if let ToolInput::Press { .. } = &input
+                        && let Some(axis) = self.tools.ruler.take()
+                    {
+                        // A press on a ruler ends a text edit as one on the
+                        // empty canvas does, and drags a guide with any tool.
+                        self.end_text_edit();
+                        self.start_ruler_drag(axis);
+                        self.tools.selection_at_press = Some(self.selection.clone());
+                    }
+                    if self.guide_drag.is_some() {
+                        self.guide_input(&input);
+                        if ends {
+                            self.guide_drag = None;
+                            self.tools.gesture_tool = None;
+                            self.tools.selection_at_press = None;
+                            self.tools.snap = super::snap::Snap::default();
+                        }
+                        continue;
+                    }
                     if self.text_edit.is_some() && self.text_pointer(&input) {
                         // The editor took it; a gesture that a tool began, such
                         // as the press of a double-click that started editing,

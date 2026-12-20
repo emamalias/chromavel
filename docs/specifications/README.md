@@ -68,6 +68,7 @@ File names are lowercase, hyphenated and descriptive (`selection-and-transform.m
 | SPEC-EDT-008 | [Clipboard, shortcuts and context menus](editor/clipboard-shortcuts-and-context-menus.md) | M3.10 | Implemented |
 | SPEC-EDT-009 | [Project lifecycle and local storage](editor/project-lifecycle.md) | M3.11 | Implemented |
 | SPEC-EDT-010 | [Application shell and design system](editor/application-shell.md) | M1.5 | Implemented |
+| SPEC-EDT-011 | [Rulers, grid, guides, snapping and command palette](editor/rulers-guides-snapping.md) | M3.13 | Approved |
 | SPEC-EXP-001 | [Raster export](export/raster-export.md) | M3.12 | Implemented |
 | SPEC-IMG-001 | [Adjustment pipeline](image-processing/adjustment-pipeline.md) | M4.1, M4.2 | Implemented |
 | SPEC-COL-001 | [Collaboration readiness](collaboration/collaboration-readiness.md) | Constraint on M2.x; input to M9.1 | Approved (M2.1 and M2.2 scope); Draft (later steps) |

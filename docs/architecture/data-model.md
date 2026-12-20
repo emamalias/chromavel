@@ -56,6 +56,7 @@ classDiagram
 
 - A **document** has ordered **pages**. Each page is an unbounded coordinate space.
 - A page contains **nodes**. Top-level nodes are usually **artboards**; loose nodes on the pasteboard are allowed.
+- From M3.13 a page also holds an ordered list of **guides**: each an ID, an axis and a position, changed by ops of their own ([ADR-028](technical-decisions.md#adr-028-guides-are-page-data-with-their-own-ops), [SPEC-EDT-011](../specifications/editor/rulers-guides-snapping.md)). Whether guides are shown or locked is editor state, not document data.
 - **Artboards** and **groups** contain child nodes. Other kinds are leaves.
 - Child order is back to front: the first child is drawn first.
 - Every node has a stable `NodeId` (128-bit random, serialized as a string). IDs never change and are never reused; copies get new IDs.

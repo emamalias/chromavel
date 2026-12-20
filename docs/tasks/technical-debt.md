@@ -77,7 +77,7 @@ JSON was chosen for inspectability and recoverability ([ADR-008](../architecture
 
 ### TD-05 — No spatial index
 
-A linear scan over a few hundred nodes costs microseconds and has no invalidation bugs. The engine's query functions (`nodes_in_rect`, `hit_test`) are written against an interface so that an index (a bounding-volume hierarchy or a grid per page) can be added behind them without touching callers. M2.9 adds the benchmark that defines the trigger.
+A linear scan over a few hundred nodes costs microseconds and has no invalidation bugs. The engine's query functions (`nodes_in_rect`, `hit_test`) are written against an interface so that an index (a bounding-volume hierarchy or a grid per page) can be added behind them without touching callers. M2.9 adds the benchmark that defines the trigger. M3.13 measured snapping (SPEC-EDT-011 T-17, `tests/input_perf.rs`): collecting the targets among 1,000 visible nodes takes about 0.2 ms of its 2 ms budget, so snapping does not trigger it.
 
 ### TD-06 — Per-node text textures
 

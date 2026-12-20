@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::asset::{AssetHash, AssetRef};
 use crate::extension::{ExtensionMap, UnknownMembers};
-use crate::id::{DocumentId, IdGenerator, NodeId, PageId};
+use crate::guide::Guide;
+use crate::id::{DocumentId, GuideId, IdGenerator, NodeId, PageId};
 use crate::node::{Node, ParentRef};
 
 /// Hasher for 128-bit IDs: folds the value to 64 bits and mixes it with one
@@ -65,6 +66,8 @@ pub struct Page {
     pub(crate) name: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) children: Vec<NodeId>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) guides: Vec<Guide>,
     #[serde(default, skip_serializing_if = "ExtensionMap::is_empty")]
     pub(crate) extensions: ExtensionMap,
     #[serde(default, skip_serializing_if = "UnknownMembers::is_empty")]
@@ -79,9 +82,17 @@ impl Page {
             id,
             name: name.into(),
             children: Vec::new(),
+            guides: Vec::new(),
             extensions: ExtensionMap::new(),
             unknown: UnknownMembers::new(),
         }
+    }
+
+    /// The same page with these guides, in this order (SPEC-EDT-011 FR-16).
+    #[must_use]
+    pub fn with_guides(mut self, guides: Vec<Guide>) -> Self {
+        self.guides = guides;
+        self
     }
 
     /// The same page with these extensions.
@@ -114,6 +125,12 @@ impl Page {
     #[must_use]
     pub fn children(&self) -> &[NodeId] {
         &self.children
+    }
+
+    /// The page's guides, in their order (SPEC-EDT-011 FR-16).
+    #[must_use]
+    pub fn guides(&self) -> &[Guide] {
+        &self.guides
     }
 
     /// Plugin and future data by namespace.
@@ -246,6 +263,12 @@ impl Document {
     #[must_use]
     pub fn page(&self, id: PageId) -> Option<&Page> {
         self.page_data.get(&id)
+    }
+
+    /// The guide `id` of page `page`.
+    #[must_use]
+    pub fn guide(&self, page: PageId, id: GuideId) -> Option<&Guide> {
+        self.page(page)?.guides.iter().find(|guide| guide.id == id)
     }
 
     /// The node with this ID.

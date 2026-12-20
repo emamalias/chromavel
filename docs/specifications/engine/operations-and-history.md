@@ -78,6 +78,10 @@ pub enum Op {
     SetDocumentProps { patch: DocumentPatch },
     AddAsset      { asset: AssetRef },
     RemoveAsset   { hash: AssetHash },
+    // From M3.13 (SPEC-EDT-011 section 6, ADR-028); errors are about the page.
+    InsertGuide   { page: PageId, guide: Guide, index: usize },
+    RemoveGuide   { page: PageId, id: GuideId },
+    SetGuideProps { page: PageId, id: GuideId, patch: GuidePatch }, // GuidePatch: position
 }
 
 /// Only fields that are Some are changed.
@@ -115,7 +119,8 @@ pub struct Change { pub node: Option<NodeId>, pub page: Option<PageId>, pub kind
 pub enum ChangeKind {
     Inserted, Removed, Moved,
     Props(PropMask),              // bit set: TRANSFORM, GEOMETRY, PAINT, TEXT, OPACITY,
-                                  // VISIBILITY, LOCK, NAME, ADJUSTMENTS, ORDER, EXTENSIONS
+                                  // VISIBILITY, LOCK, NAME, ADJUSTMENTS, ORDER, EXTENSIONS,
+                                  // GUIDES (a page's guides, from M3.13)
     Document, Assets,
 }
 
@@ -287,3 +292,4 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-16 | Step 1 (T-0118): clarified how `ChangeSet` merges structural records and which mask bit each property sets (blend mode with opacity, an artboard's clipping with geometry, an image's asset with paint) |
 | 2026-12-16 | Section 7 (T-0142): `Undone` carries the transaction as applied, and `Interaction::commit` returns the last preview, so that the session reports both to its transaction observers (SPEC-ENG-003 section 5) |
 | 2026-12-20 | `ImagePatch.adjustments`, a whole-stack replacement reported as `Props(ADJUSTMENTS)`, with the optional `adjustments` member of an image patch in op format version 1 and in its snapshot (SPEC-IMG-001, T-0245) |
+| 2026-12-20 | The guide ops `InsertGuide`, `RemoveGuide` and `SetGuideProps` of [SPEC-EDT-011](../editor/rulers-guides-snapping.md) (ADR-028), reported as a page change with `Props(GUIDES)`; in tolerant mode an insert index past the end is clamped and the other failures are skipped; in op format version 1 and its snapshot; the property-test generators make guides and guide ops (T-0256) |

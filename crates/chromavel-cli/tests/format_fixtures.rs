@@ -31,6 +31,10 @@ use serde_json::{Value, json};
 
 /// The version 1 fixture.
 const V1: &str = "v1/all-kinds.chromavel";
+/// The version 1 fixture with guides (SPEC-EDT-011 T-5): [`V1`]'s document with
+/// guides on both pages, made by `write_format_v1_guides_fixture`. Its golden
+/// image is `all-kinds.png`'s, since guides are never drawn.
+const V1_GUIDES: &str = "v1/guides.chromavel";
 /// SHA-256 of the archive that saving the version 1 fixture writes with this
 /// build, natively and in WebAssembly: the fixture itself, until the writer's
 /// output changes (a new generator version, another compression); then this
@@ -161,6 +165,73 @@ fn write_format_v1_fixture() {
     write_project(&document, &manifest, &mut source, None, file).unwrap();
 }
 
+/// [`v1_document`] with guides of both axes on both pages.
+fn v1_guides_document(image_hash: &str, image_length: usize) -> Value {
+    let mut value = v1_document(image_hash, image_length);
+    value["name"] = json!("Guides");
+    value["pages"][0]["guides"] = json!([
+        { "id": id(100), "axis": "vertical", "position": 160.0 },
+        { "id": id(101), "axis": "horizontal", "position": 120.0 },
+        { "id": id(102), "axis": "vertical", "position": -24.5 }
+    ]);
+    value["pages"][1]["guides"] = json!([
+        { "id": id(103), "axis": "horizontal", "position": 0.0 }
+    ]);
+    value
+}
+
+#[test]
+#[ignore = "made the committed version 1 guides fixture; run with CHROMAVEL_FIXTURE_WRITE=1"]
+fn write_format_v1_guides_fixture() {
+    if std::env::var_os("CHROMAVEL_FIXTURE_WRITE").is_none() {
+        return;
+    }
+    let path = fixtures().join(V1_GUIDES);
+    assert!(
+        !path.exists(),
+        "{} exists; fixtures are never rewritten",
+        path.display()
+    );
+    let png = gradient_png();
+    let hash = imaging::hash(&png);
+    let value = v1_guides_document(&hash.to_string(), png.len());
+    let document = chromavel_engine::core::document_from_value(
+        value,
+        &chromavel_engine::core::Limits::default(),
+    )
+    .unwrap()
+    .document;
+    let manifest = Manifest::new(&document, "2026-12-20T09:00:00Z", "2026-12-20T09:30:00Z");
+    let mut source = |asked| Ok((asked == hash).then(|| png.clone()));
+    let file = std::fs::File::create(&path).unwrap();
+    write_project(&document, &manifest, &mut source, None, file).unwrap();
+}
+
+// SPEC-EDT-011 T-5: the version 1 fixture has no guides, and the guides
+// fixture opens with its guides, in their order.
+#[test]
+fn t5_guides_fixture_holds_its_guides() {
+    let opened = project::open(&fixtures().join(V1)).unwrap();
+    let document = opened.session.document().unwrap();
+    for &page in document.pages() {
+        assert!(document.page(page).unwrap().guides().is_empty());
+    }
+    let opened = project::open(&fixtures().join(V1_GUIDES)).unwrap();
+    let document = opened.session.document().unwrap();
+    let positions: Vec<Vec<f64>> = document
+        .pages()
+        .iter()
+        .map(|&page| {
+            let guides = document.page(page).unwrap().guides();
+            guides
+                .iter()
+                .map(chromavel_engine::core::Guide::position)
+                .collect()
+        })
+        .collect();
+    assert_eq!(positions, [vec![160.0, 120.0, -24.5], vec![0.0]]);
+}
+
 /// The kinds of the nodes under `ids` and their descendants.
 fn collect_kinds(document: &Document, ids: &[NodeId], kinds: &mut Vec<&'static str>) {
     for &id in ids {
@@ -195,6 +266,7 @@ fn kinds(document: &Document) -> Vec<&'static str> {
 fn t5_every_fixture_opens_with_a_clean_report() {
     let files = fixture_files();
     assert!(files.contains(&fixtures().join(V1)), "{files:?}");
+    assert!(files.contains(&fixtures().join(V1_GUIDES)), "{files:?}");
     for path in files {
         let opened = project::open(&path).unwrap();
         assert!(

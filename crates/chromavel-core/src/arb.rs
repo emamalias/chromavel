@@ -16,7 +16,8 @@ use crate::asset::{AssetHash, AssetRef};
 use crate::document::{Document, Page};
 use crate::extension::UnknownMembers;
 use crate::geometry::{Affine, Size};
-use crate::id::{IdGenerator, NodeId, PageId, SequentialIds};
+use crate::guide::{Guide, GuideAxis, GuidePatch};
+use crate::id::{GuideId, IdGenerator, NodeId, PageId, SequentialIds};
 use crate::node::{
     ArtboardData, BlendMode, GroupData, ImageData, Node, NodeKind, ParentRef, ShapeData,
     ShapeGeometry, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind,
@@ -47,6 +48,9 @@ pub(crate) struct NodeSpec {
 pub(crate) struct DocPlan {
     pages: usize,
     nodes: Vec<NodeSpec>,
+    /// Guides to place, after the nodes: the page pick, vertical or not, the
+    /// position, and whether it keeps an unknown member (SPEC-EDT-011 T-2).
+    guides: Vec<(usize, bool, f64, bool)>,
 }
 
 impl DocPlan {
@@ -96,6 +100,22 @@ impl DocPlan {
                     .with_visible(spec.visible)
                     .with_locked(spec.locked),
             );
+        }
+        let page_ids = doc.pages().to_vec();
+        for &(pick, vertical, position, unknown) in &self.guides {
+            let page = page_ids[pick % page_ids.len()];
+            let axis = if vertical {
+                GuideAxis::Vertical
+            } else {
+                GuideAxis::Horizontal
+            };
+            let mut guide = Guide::new(GuideId::generate(ids), axis, position);
+            if unknown {
+                guide = guide.with_unknown_members([("color".to_owned(), json!("#00ff00"))].into());
+            }
+            if let Some(data) = doc.page_data.get_mut(&page) {
+                data.guides.push(guide);
+            }
         }
         doc
     }
@@ -270,8 +290,23 @@ pub(crate) fn doc_plan(max_nodes: usize) -> impl Strategy<Value = DocPlan> {
     (
         1usize..=3,
         prop::collection::vec(node_spec(), 0..=max_nodes),
+        prop::collection::vec(guide_spec(), 0..=4),
     )
-        .prop_map(|(pages, nodes)| DocPlan { pages, nodes })
+        .prop_map(|(pages, nodes, guides)| DocPlan {
+            pages,
+            nodes,
+            guides,
+        })
+}
+
+/// A guide's page pick, axis, position and unknown member.
+fn guide_spec() -> impl Strategy<Value = (usize, bool, f64, bool)> {
+    (
+        any::<usize>(),
+        any::<bool>(),
+        -1e9f64..=1e9,
+        prop::bool::weighted(0.2),
+    )
 }
 
 /// Random valid documents with up to 60 nodes, built with sequential IDs.
@@ -544,6 +579,11 @@ fn leaf_kind() -> impl Strategy<Value = NodeKind> {
     ]
 }
 
+/// A valid guide position derived from `pick`, sometimes fractional.
+fn guide_position(pick: usize) -> f64 {
+    f64::from(u32::try_from(pick % 100_000).unwrap_or(0)) / 4.0 - 10_000.0
+}
+
 /// The item at `at`, wrapping around; `None` for an empty list.
 fn pick<T: Copy>(list: &[T], at: usize) -> Option<T> {
     list.get(at % list.len().max(1)).copied()
@@ -552,7 +592,7 @@ fn pick<T: Copy>(list: &[T], at: usize) -> Option<T> {
 /// Plans for valid ops of every kind.
 pub(crate) fn op_plan() -> impl Strategy<Value = OpPlan> {
     (
-        0u8..12,
+        0u8..15,
         any::<[usize; 3]>(),
         patch_plan(),
         prop::collection::vec(leaf_kind(), 0..4),
@@ -650,9 +690,43 @@ impl OpPlan {
                     .get(a % unused.len().max(1))
                     .map(|&hash| Op::RemoveAsset { hash })
             }
+            12 => pick(doc.pages(), a).and_then(|page| {
+                let len = doc.page(page)?.guides().len();
+                (len < crate::guide::MAX_GUIDES_PER_PAGE).then(|| Op::InsertGuide {
+                    page,
+                    guide: Guide::new(
+                        GuideId::generate(ids),
+                        if b.is_multiple_of(2) {
+                            GuideAxis::Horizontal
+                        } else {
+                            GuideAxis::Vertical
+                        },
+                        guide_position(c),
+                    ),
+                    index: b % (len + 1),
+                })
+            }),
+            13 => self
+                .guide(doc, a, b)
+                .map(|(page, id)| Op::RemoveGuide { page, id }),
+            14 => self.guide(doc, a, b).map(|(page, id)| Op::SetGuideProps {
+                page,
+                id,
+                patch: GuidePatch {
+                    position: (!c.is_multiple_of(3)).then(|| guide_position(c)),
+                },
+            }),
             _ => None,
         };
         built.unwrap_or_else(|| self.insert_op(doc, ids, a, b, c))
+    }
+
+    /// A guide of a page of `doc`, picked by `a` and `b`.
+    fn guide(&self, doc: &Document, a: usize, b: usize) -> Option<(PageId, GuideId)> {
+        let page = pick(doc.pages(), a)?;
+        let guides = doc.page(page)?.guides();
+        let guide = guides.get(b % guides.len().max(1))?;
+        Some((page, guide.id()))
     }
 
     /// A detached subtree under `parent`: a group with the plan's leaves, a
@@ -851,13 +925,28 @@ impl InvalidPlan {
             ) => {
                 *id = PageId::from_raw(u128::MAX - 2);
             }
+            (Breakage::MissingId, Op::RemoveGuide { id, .. } | Op::SetGuideProps { id, .. }) => {
+                *id = GuideId::from_raw(u128::MAX - 3);
+            }
+            (Breakage::MissingId, Op::InsertGuide { page, .. }) => {
+                *page = PageId::from_raw(u128::MAX - 2);
+            }
             (
                 Breakage::Index,
                 Op::InsertSubtree { index, .. }
                 | Op::MoveNode { index, .. }
                 | Op::InsertPage { index, .. }
-                | Op::MovePage { index, .. },
+                | Op::MovePage { index, .. }
+                | Op::InsertGuide { index, .. },
             ) => *index = index.saturating_add(1000),
+            (Breakage::Value, Op::InsertGuide { guide, .. }) => guide.position = f64::NAN,
+            (Breakage::Value, Op::SetGuideProps { patch, .. }) => {
+                patch.position = Some(if self.pick.is_multiple_of(2) {
+                    f64::INFINITY
+                } else {
+                    2e9
+                });
+            }
             (Breakage::Value, Op::SetProps { patch, .. }) => match self.pick % 3 {
                 0 => patch.common.opacity = Some(f32::NAN),
                 1 => patch.common.opacity = Some(1.5),

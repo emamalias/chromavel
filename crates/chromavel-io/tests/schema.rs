@@ -11,8 +11,8 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use chromavel_core::{
-    ArtboardData, AssetRef, BlendMode, DocumentId, GroupData, ImageData, NodeId, PageId, ShapeData,
-    TextData,
+    ArtboardData, AssetRef, BlendMode, DocumentId, GroupData, GuideAxis, GuideId, ImageData,
+    NodeId, PageId, ShapeData, TextData,
 };
 use chromavel_io::document_to_json;
 use schemars::generate::SchemaSettings;
@@ -45,6 +45,8 @@ fn generate() -> Value {
         generator.subschema_for::<NodeId>(),
         generator.subschema_for::<BlendMode>(),
         generator.subschema_for::<AssetRef>(),
+        generator.subschema_for::<GuideId>(),
+        generator.subschema_for::<GuideAxis>(),
     ] {
         assert!(
             schema.get("$ref").is_some(),
@@ -125,14 +127,32 @@ fn generate() -> Value {
                 "id": reference("PageId"),
                 "name": { "type": "string" },
                 "children": nodes,
+                "guides": {
+                    "type": "array",
+                    "items": reference("Guide"),
+                    "maxItems": chromavel_core::MAX_GUIDES_PER_PAGE
+                },
                 "extensions": reference("Extensions")
+            }
+        }),
+    );
+    defs.insert(
+        "Guide".into(),
+        json!({
+            "description": "A guide of a page (SPEC-EDT-011): a horizontal guide is the line y = position, a vertical one x = position, in page units. IDs are unique on the page. Unknown members are preserved.",
+            "type": "object",
+            "required": ["id", "axis", "position"],
+            "properties": {
+                "id": reference("GuideId"),
+                "axis": reference("GuideAxis"),
+                "position": { "type": "number", "minimum": -1e9, "maximum": 1e9 }
             }
         }),
     );
     let mut schema = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Chromavel document.json, format version 1",
-        "description": "Generated from the Rust types by crates/chromavel-io/tests/schema.rs (SPEC-ENG-004); do not edit. Members this version does not know are preserved on the document, pages and nodes; nested values are closed.",
+        "description": "Generated from the Rust types by crates/chromavel-io/tests/schema.rs (SPEC-ENG-004); do not edit. Members this version does not know are preserved on the document, pages, nodes and guides; nested values are closed.",
         "type": "object",
         "required": ["id", "name", "color_space", "pages"],
         "properties": {

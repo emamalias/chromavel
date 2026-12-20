@@ -33,6 +33,7 @@ use crate::id::{NodeId, PageId};
 /// | `ADJUSTMENTS` | Adjustment stacks (from M4.1) |
 /// | `ORDER` | The child list of a node or page |
 /// | `EXTENSIONS` | Extension data |
+/// | `GUIDES` | A page's guides (from M3.13) |
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct PropMask(u16);
 
@@ -61,9 +62,11 @@ impl PropMask {
     pub const ORDER: Self = Self(1 << 9);
     /// Extension data.
     pub const EXTENSIONS: Self = Self(1 << 10);
+    /// A page's guides (SPEC-EDT-011 FR-18).
+    pub const GUIDES: Self = Self(1 << 11);
 
     /// Every bit with its name, for formatting.
-    const NAMES: [(Self, &'static str); 11] = [
+    const NAMES: [(Self, &'static str); 12] = [
         (Self::TRANSFORM, "TRANSFORM"),
         (Self::GEOMETRY, "GEOMETRY"),
         (Self::PAINT, "PAINT"),
@@ -75,6 +78,7 @@ impl PropMask {
         (Self::ADJUSTMENTS, "ADJUSTMENTS"),
         (Self::ORDER, "ORDER"),
         (Self::EXTENSIONS, "EXTENSIONS"),
+        (Self::GUIDES, "GUIDES"),
     ];
 
     /// The raw bits.
@@ -414,7 +418,7 @@ mod tests {
             assert!(!all.intersects(bit), "bits are distinct");
             all |= bit;
         }
-        assert_eq!(all.bits(), (1 << 11) - 1);
+        assert_eq!(all.bits(), (1 << 12) - 1);
     }
 
     #[test]

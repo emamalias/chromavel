@@ -158,6 +158,11 @@ define_id!(
     /// Identifies an AI task whose result a transaction applies.
     TaskId
 );
+define_id!(
+    /// Identifies a guide. Unique within a document and never reused
+    /// (SPEC-EDT-011 FR-16).
+    GuideId
+);
 
 #[cfg(test)]
 mod tests {

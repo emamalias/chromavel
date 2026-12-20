@@ -1,15 +1,18 @@
 //! Page, document and asset ops (SPEC-ENG-002 section 6): `SetPageProps`,
 //! `InsertPage`, `RemovePage`, `MovePage`, `SetDocumentProps`, `AddAsset` and
-//! `RemoveAsset`.
+//! `RemoveAsset`; and the guide ops of SPEC-EDT-011 (ADR-028): `InsertGuide`,
+//! `RemoveGuide` and `SetGuideProps`.
 //!
-//! A missing page or asset is reported with `op.node_not_found`, the code for a
-//! target that does not exist.
+//! A missing page, asset or guide is reported with `op.node_not_found`, the
+//! code for a target that does not exist. Guide errors are about their page.
 
 use super::{Op, OpError, OpErrorCode};
 use crate::asset::{AssetHash, AssetRef};
+use crate::change::PropMask;
 use crate::change::{Change, ChangeKind, ChangeSet};
 use crate::document::{Document, Page};
-use crate::id::{NodeId, PageId};
+use crate::guide::{Guide, GuidePatch, MAX_GUIDES_PER_PAGE, valid_position};
+use crate::id::{GuideId, NodeId, PageId};
 use crate::node::{Node, NodeKind, ParentRef};
 use crate::patch::{DocumentPatch, PagePatch};
 use crate::validate::{Limits, MAX_COORDINATE, Subject, in_range};
@@ -25,7 +28,95 @@ fn asset_error(code: OpErrorCode, hash: AssetHash) -> OpError {
     OpError::new(code, Subject::Asset(hash))
 }
 
+/// Invariant I-13 for one page's guides: distinct IDs, at most
+/// [`MAX_GUIDES_PER_PAGE`], valid positions.
+pub(crate) fn guides_valid(guides: &[Guide]) -> bool {
+    guides.len() <= MAX_GUIDES_PER_PAGE
+        && guides.iter().all(|guide| valid_position(guide.position))
+        && guides
+            .iter()
+            .enumerate()
+            .all(|(i, guide)| guides[..i].iter().all(|other| other.id != guide.id))
+}
+
+/// The change record of a guide op: a page change with `GUIDES`.
+fn guides_changed(page: PageId) -> ChangeSet {
+    let mut changes = ChangeSet::new();
+    changes.push(Change::page(page, ChangeKind::Props(PropMask::GUIDES)));
+    changes
+}
+
 impl Document {
+    pub(super) fn insert_guide(&mut self, page: PageId, guide: Guide, index: usize) -> Applied {
+        let data = self
+            .page_data
+            .get_mut(&page)
+            .ok_or_else(|| page_error(OpErrorCode::NodeNotFound, page))?;
+        if data.guides.iter().any(|other| other.id == guide.id) {
+            return Err(page_error(OpErrorCode::DuplicateId, page));
+        }
+        if index > data.guides.len() {
+            return Err(page_error(OpErrorCode::IndexOutOfRange, page));
+        }
+        if !valid_position(guide.position) {
+            return Err(page_error(OpErrorCode::InvalidValue, page));
+        }
+        if data.guides.len() >= MAX_GUIDES_PER_PAGE {
+            return Err(page_error(OpErrorCode::LimitExceeded, page));
+        }
+        let id = guide.id;
+        data.guides.insert(index, guide);
+        Ok((Op::RemoveGuide { page, id }, guides_changed(page)))
+    }
+
+    pub(super) fn remove_guide(&mut self, page: PageId, id: GuideId) -> Applied {
+        let data = self
+            .page_data
+            .get_mut(&page)
+            .ok_or_else(|| page_error(OpErrorCode::NodeNotFound, page))?;
+        let index = data
+            .guides
+            .iter()
+            .position(|guide| guide.id == id)
+            .ok_or_else(|| page_error(OpErrorCode::NodeNotFound, page))?;
+        let guide = data.guides.remove(index);
+        Ok((Op::InsertGuide { page, guide, index }, guides_changed(page)))
+    }
+
+    pub(super) fn set_guide_props(
+        &mut self,
+        page: PageId,
+        id: GuideId,
+        patch: GuidePatch,
+    ) -> Applied {
+        let data = self
+            .page_data
+            .get_mut(&page)
+            .ok_or_else(|| page_error(OpErrorCode::NodeNotFound, page))?;
+        let guide = data
+            .guides
+            .iter_mut()
+            .find(|guide| guide.id == id)
+            .ok_or_else(|| page_error(OpErrorCode::NodeNotFound, page))?;
+        if patch.position.is_some_and(|p| !valid_position(p)) {
+            return Err(page_error(OpErrorCode::InvalidValue, page));
+        }
+        let (previous, changed) = patch.apply_to(guide);
+        let changes = if changed {
+            guides_changed(page)
+        } else {
+            ChangeSet::new()
+        };
+        Ok((
+            Op::SetGuideProps {
+                page,
+                id,
+                patch: previous,
+            },
+            changes,
+        ))
+    }
+
     pub(super) fn set_page_props(&mut self, id: PageId, patch: PagePatch) -> Applied {
         let page = self
             .page_data
@@ -47,6 +138,9 @@ impl Document {
         let id = page.id;
         if self.page_data.contains_key(&id) || self.pages.contains(&id) {
             return Err(page_error(OpErrorCode::DuplicateId, id));
+        }
+        if !guides_valid(&page.guides) {
+            return Err(page_error(OpErrorCode::InvalidValue, id));
         }
         if index > self.pages.len() {
             return Err(page_error(OpErrorCode::IndexOutOfRange, id));
@@ -175,6 +269,7 @@ mod tests {
     use super::*;
     use crate::change::PropMask;
     use crate::geometry::Size;
+    use crate::guide::GuideAxis;
     use crate::id::SequentialIds;
     use crate::node::{ArtboardData, GroupData, ImageData};
 
@@ -367,7 +462,6 @@ mod tests {
     // T-4 (page, document and asset ops): each error code from a minimal case.
     #[test]
     fn t4_page_document_and_asset_ops_reject_invalid_input() {
-        use OpErrorCode as E;
         let Fixture {
             mut doc,
             first,
@@ -474,5 +568,195 @@ mod tests {
         doc.apply(Op::RemovePage { id: second }).expect("valid");
         assert_rejected(doc, &Op::RemovePage { id: first }, E::InvalidValue);
         assert_eq!(doc.validate(), Ok(()));
+    }
+
+    use OpErrorCode as E;
+
+    fn guide(raw: u128, axis: GuideAxis, position: f64) -> Guide {
+        Guide::new(GuideId::from_raw(raw), axis, position)
+    }
+
+    fn insert(page: PageId, guide: Guide, index: usize) -> Op {
+        Op::InsertGuide { page, guide, index }
+    }
+
+    // SPEC-EDT-011 T-1: each guide op applies, its inverse restores the
+    // document, and each reports a page change with `GUIDES`.
+    #[test]
+    fn t1_guide_ops_apply_invert_and_report_guides() {
+        let Fixture { mut doc, first, .. } = fixture();
+        let only_guides = |changes: &ChangeSet| {
+            assert_eq!(
+                changes.iter().collect::<Vec<_>>(),
+                [Change::page(first, ChangeKind::Props(PropMask::GUIDES))]
+            );
+        };
+        let a = guide(100, GuideAxis::Horizontal, 120.0);
+        let b = guide(101, GuideAxis::Vertical, -40.5);
+        only_guides(&round_trip(&mut doc, &insert(first, a.clone(), 0)));
+        only_guides(&round_trip(&mut doc, &insert(first, b.clone(), 0)));
+        let page = doc.page(first).expect("page");
+        assert_eq!(page.guides(), [b.clone(), a.clone()]);
+        assert_eq!(doc.guide(first, a.id()), Some(&a));
+
+        let set = Op::SetGuideProps {
+            page: first,
+            id: a.id(),
+            patch: GuidePatch {
+                position: Some(300.0),
+            },
+        };
+        only_guides(&round_trip(&mut doc, &set));
+        doc.apply(Op::SetGuideProps {
+            page: first,
+            id: a.id(),
+            patch: GuidePatch {
+                position: Some(120.0),
+            },
+        })
+        .expect("valid");
+        let (inverse, _) = doc.apply(set.clone()).expect("valid");
+        assert_eq!(
+            inverse,
+            Op::SetGuideProps {
+                page: first,
+                id: a.id(),
+                patch: GuidePatch {
+                    position: Some(120.0)
+                },
+            }
+        );
+        // Setting the value a guide has changes nothing.
+        let (_, changes) = doc.apply(set).expect("valid");
+        assert!(changes.is_empty());
+
+        // Removing restores the guide at its index.
+        let remove = Op::RemoveGuide {
+            page: first,
+            id: b.id(),
+        };
+        let before = doc.clone();
+        let (inverse, changes) = doc.apply(remove).expect("valid");
+        only_guides(&changes);
+        assert_eq!(inverse, insert(first, b, 0));
+        assert_eq!(doc.validate(), Ok(()));
+        doc.apply(inverse).expect("valid");
+        assert_eq!(doc, before);
+    }
+
+    // SPEC-EDT-011 T-1: errors for a repeated ID, a missing page or guide, an
+    // index past the end, the limit and positions that are not valid.
+    #[test]
+    fn t1_guide_ops_reject_invalid_ops() {
+        let Fixture { mut doc, first, .. } = fixture();
+        let doc = &mut doc;
+        let a = guide(100, GuideAxis::Horizontal, 1.0);
+        doc.apply(insert(first, a.clone(), 0)).expect("valid");
+        let missing_page = PageId::from_raw(999);
+        let missing = GuideId::from_raw(998);
+        assert_rejected(doc, &insert(first, a.clone(), 0), E::DuplicateId);
+        assert_rejected(
+            doc,
+            &insert(missing_page, guide(5, GuideAxis::Vertical, 0.0), 0),
+            E::NodeNotFound,
+        );
+        assert_rejected(
+            doc,
+            &insert(first, guide(5, GuideAxis::Vertical, 0.0), 2),
+            E::IndexOutOfRange,
+        );
+        for bad in [f64::NAN, f64::INFINITY, 1e9 + 1.0, -2e9] {
+            assert_rejected(
+                doc,
+                &insert(first, guide(5, GuideAxis::Vertical, bad), 0),
+                E::InvalidValue,
+            );
+            assert_rejected(
+                doc,
+                &Op::SetGuideProps {
+                    page: first,
+                    id: a.id(),
+                    patch: GuidePatch {
+                        position: Some(bad),
+                    },
+                },
+                E::InvalidValue,
+            );
+        }
+        assert_rejected(
+            doc,
+            &Op::RemoveGuide {
+                page: first,
+                id: missing,
+            },
+            E::NodeNotFound,
+        );
+        assert_rejected(
+            doc,
+            &Op::RemoveGuide {
+                page: missing_page,
+                id: a.id(),
+            },
+            E::NodeNotFound,
+        );
+        assert_rejected(
+            doc,
+            &Op::SetGuideProps {
+                page: first,
+                id: missing,
+                patch: GuidePatch::default(),
+            },
+            E::NodeNotFound,
+        );
+        // The limit of FR-17.
+        for raw in 1..MAX_GUIDES_PER_PAGE {
+            let raw = 10_000 + u128::try_from(raw).expect("small");
+            doc.apply(insert(first, guide(raw, GuideAxis::Vertical, 0.0), 0))
+                .expect("within the limit");
+        }
+        assert_eq!(
+            doc.page(first).expect("page").guides().len(),
+            MAX_GUIDES_PER_PAGE
+        );
+        assert_rejected(
+            doc,
+            &insert(first, guide(5, GuideAxis::Vertical, 0.0), 0),
+            E::LimitExceeded,
+        );
+        assert_eq!(doc.validate(), Ok(()));
+    }
+
+    // SPEC-EDT-011 T-1: pages removed and inserted carry their guides, and an
+    // inserted page whose guides break I-13 is rejected.
+    #[test]
+    fn t1_pages_carry_their_guides() {
+        let Fixture {
+            mut doc,
+            first,
+            second,
+            ..
+        } = fixture();
+        doc.apply(insert(second, guide(100, GuideAxis::Vertical, 8.0), 0))
+            .expect("valid");
+        let before = doc.clone();
+        let (inverse, _) = doc.apply(Op::RemovePage { id: second }).expect("valid");
+        assert!(matches!(&inverse, Op::InsertPage { page, .. } if page.guides().len() == 1));
+        doc.apply(inverse).expect("valid");
+        assert_eq!(doc, before);
+
+        let twice = Page::new(PageId::from_raw(700), "Twice").with_guides(vec![
+            guide(1, GuideAxis::Vertical, 0.0),
+            guide(1, GuideAxis::Horizontal, 0.0),
+        ]);
+        assert_rejected(
+            &mut doc,
+            &Op::InsertPage {
+                page: twice,
+                nodes: Vec::new(),
+                index: 0,
+            },
+            E::InvalidValue,
+        );
+        let _ = first;
     }
 }

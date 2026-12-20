@@ -90,6 +90,7 @@ pub struct Page {
     id: PageId,
     name: String,
     children: Vec<NodeId>,        // back to front
+    guides: Vec<Guide>,           // from M3.13 (SPEC-EDT-011 section 6); empty by default
     extensions: ExtensionMap,
     unknown: UnknownMembers,
 }
@@ -248,6 +249,7 @@ Visual bounds of a rotated or skewed node are the box around its transformed loc
 | I-10 | Tree depth does not exceed `max_depth` (a top-level node has depth 1); the node count does not exceed `max_nodes`. |
 | I-11 | `pages` lists every key of `page_data` exactly once, and nothing else. |
 | I-12 | Every image's adjustment stack has the structure of [SPEC-IMG-001](../image-processing/adjustment-pipeline.md) FR-15: at most 64 instances, at most 64 parameters per instance, parameter names of 1 to 64 bytes (IDs are valid by construction). From M4.1. |
+| I-13 | On every page, guide IDs are distinct, there are at most 1,000 guides, and every position is finite and at most 1e9 in magnitude ([SPEC-EDT-011](../editor/rulers-guides-snapping.md) FR-17). From M3.13. |
 
 **File-format impact:** defines version 1 ([SPEC-ENG-004](project-file-format.md)).
 
@@ -369,3 +371,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | 2026-12-16 | API: `with_children` on the container kinds, so a subtree can be built outside `chromavel-core` (T-0130, M2.3) |
 | 2026-12-16 | `AssetRef` gains the optional `name` and `image` (`ImageMeta`) members of SPEC-AST-001, additive within version 1 (T-0151, M2.5) |
 | 2026-12-20 | `ImageData.adjustments` and invariant I-12 for the adjustment stack of [SPEC-IMG-001](../image-processing/adjustment-pipeline.md), additive within version 1 (T-0245, M4.1) |
+| 2026-12-20 | `Page.guides` (`Guide`, `GuideId`, `GuideAxis`), `Page::guides`, `Document::guide` and invariant I-13 for the guides of [SPEC-EDT-011](../editor/rulers-guides-snapping.md) (ADR-028), additive within version 1 (T-0256, M3.13) |

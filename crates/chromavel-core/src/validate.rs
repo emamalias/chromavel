@@ -55,7 +55,7 @@ pub enum Subject {
 /// One broken invariant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Violation {
-    /// Invariant number, `1..=12` (I-1 to I-12).
+    /// Invariant number, `1..=13` (I-1 to I-13).
     pub invariant: u8,
     /// What the violation is about.
     pub subject: Subject,
@@ -260,6 +260,12 @@ impl Validator<'_> {
     fn page_checks(&mut self, page: PageId) {
         for &child in self.doc.children(ParentRef::Page(page)) {
             self.child_link(ParentRef::Page(page), child);
+        }
+        // I-13 (SPEC-EDT-011): distinct guide IDs, the limit, valid positions.
+        if let Some(data) = self.doc.page(page)
+            && !crate::op::guides_valid(data.guides())
+        {
+            self.report(13, Subject::Page(page), "guides");
         }
     }
 
@@ -824,6 +830,32 @@ mod tests {
         f.doc
             .push_node(Node::new(id, p, "Image", NodeKind::Image(image)));
         f.assert_only(&[(12, 1)]);
+    }
+
+    // SPEC-EDT-011 T-1: a repeated guide ID, too many guides and a position
+    // out of range are I-13, once per page.
+    #[test]
+    fn t1_i13_guides() {
+        use crate::guide::{Guide, GuideAxis, MAX_GUIDES_PER_PAGE};
+        use crate::id::GuideId;
+        let one = |raw, position| Guide::new(GuideId::from_raw(raw), GuideAxis::Vertical, position);
+        let cases = [
+            vec![one(1, 0.0), one(1, 5.0)],
+            vec![one(1, f64::NAN)],
+            vec![one(1, 2e9)],
+            (0..=MAX_GUIDES_PER_PAGE)
+                .map(|i| one(u128::try_from(i).expect("small") + 1, 0.0))
+                .collect(),
+        ];
+        for guides in cases {
+            let mut f = Fixture::new();
+            f.doc.page_data.get_mut(&f.page).expect("page").guides = guides;
+            f.assert_only(&[(13, 1)]);
+        }
+        let mut f = Fixture::new();
+        f.doc.page_data.get_mut(&f.page).expect("page").guides =
+            vec![one(1, 0.0), one(2, 0.0), one(3, -1e9)];
+        f.assert_only(&[]);
     }
 
     #[test]

@@ -7,6 +7,8 @@
 mod structure;
 mod toplevel;
 
+pub(crate) use toplevel::guides_valid;
+
 use std::fmt;
 use std::ops::Range;
 
@@ -14,7 +16,8 @@ use crate::adjust;
 use crate::asset::{AssetHash, AssetRef};
 use crate::change::{Change, ChangeKind, ChangeSet};
 use crate::document::{Document, Page};
-use crate::id::{NodeId, PageId};
+use crate::guide::{Guide, GuidePatch};
+use crate::id::{GuideId, NodeId, PageId};
 use crate::node::{Node, ParentRef};
 use crate::patch::{DocumentPatch, KindPatch, PagePatch, PropPatch};
 use crate::validate::{
@@ -119,6 +122,34 @@ pub enum Op {
     RemoveAsset {
         /// Hash of the asset.
         hash: AssetHash,
+    },
+    /// Inserts a guide at `index` in page `page`'s guide list (SPEC-EDT-011
+    /// FR-18). Inverse: `RemoveGuide`.
+    InsertGuide {
+        /// The page.
+        page: PageId,
+        /// The guide; its ID must not be on the page.
+        guide: Guide,
+        /// Position in the guide list, `0..=len`.
+        index: usize,
+    },
+    /// Removes guide `id` of page `page`. Inverse: `InsertGuide` with the
+    /// removed guide at its index.
+    RemoveGuide {
+        /// The page.
+        page: PageId,
+        /// The guide.
+        id: GuideId,
+    },
+    /// Sets the fields named by `patch` on guide `id` of page `page`. Inverse:
+    /// `SetGuideProps` with the previous values.
+    SetGuideProps {
+        /// The page.
+        page: PageId,
+        /// The guide.
+        id: GuideId,
+        /// The fields to set.
+        patch: GuidePatch,
     },
 }
 
@@ -276,6 +307,9 @@ impl Document {
             Op::SetDocumentProps { patch } => self.set_document_props(patch),
             Op::AddAsset { asset } => self.add_asset(asset),
             Op::RemoveAsset { hash } => self.remove_asset(hash),
+            Op::InsertGuide { page, guide, index } => self.insert_guide(page, guide, index),
+            Op::RemoveGuide { page, id } => self.remove_guide(page, id),
+            Op::SetGuideProps { page, id, patch } => self.set_guide_props(page, id, patch),
         }
     }
 

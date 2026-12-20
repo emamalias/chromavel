@@ -22,6 +22,7 @@ pub mod document;
 pub mod extension;
 pub mod format;
 pub mod geometry;
+pub mod guide;
 pub mod heap;
 pub mod history;
 pub mod hit;
@@ -50,12 +51,13 @@ pub use format::{
     DecodeError, DecodeReport, Decoded, SchemaError, document_from_value, document_to_value,
 };
 pub use geometry::{Affine, BezPath, PathEl, Point, Rect, Size, Vec2};
+pub use guide::{Guide, GuideAxis, GuidePatch, MAX_GUIDES_PER_PAGE};
 pub use heap::HeapSize;
 pub use history::{History, HistoryError, HistoryState, Selections, Undone};
 pub use hit::{HitOptions, HitScope, RectMode, tolerance_from_screen};
 pub use id::{
-    ActorId, DocumentId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds, SessionId,
-    TaskId, TransactionId,
+    ActorId, DocumentId, GuideId, IdGenerator, NodeId, PageId, ParseIdError, SequentialIds,
+    SessionId, TaskId, TransactionId,
 };
 pub use interaction::Interaction;
 pub use node::{

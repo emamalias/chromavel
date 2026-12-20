@@ -157,6 +157,9 @@ The shortcut map of FR-36. "—" means no shortcut. Where a row gives two shortc
 | `view.fitAll`, `view.fitSelection`, `view.fitArtboard` | ⇧1, ⇧2, ⇧3 | Shift+1, 2, 3 | code | Existing |
 | `view.nextRegion`, `view.previousRegion` | F6, ⇧F6 | F6, Shift+F6 | key | Existing |
 | `view.showOriginal` (held: runs on key down, ends on key up) | \\ | \\ | key | New ([SPEC-IMG-001](../image-processing/adjustment-pipeline.md) section 8) |
+| `view.toggleRulers` | ⇧R | Shift+R | code | New ([SPEC-EDT-011](rulers-guides-snapping.md) section 3); suspended in text fields |
+| `view.toggleGrid`, `view.togglePixelGrid` | ⌘', ⇧⌘' | Ctrl+', Ctrl+Shift+' | code | New (SPEC-EDT-011) |
+| `view.toggleGuides`, `view.toggleGuidesLocked`, `view.toggleSnapping` | ⌘;, ⌥⌘;, ⇧⌘; | Ctrl+;, Ctrl+Alt+;, Ctrl+Shift+; | code | New (SPEC-EDT-011) |
 | `tool.select`, `tool.hand`, `tool.rectangle`, `tool.ellipse`, `tool.line`, `tool.polygon`, `tool.star`, `tool.text` | V, H, R, O, L, Y, ⇧Y, T | V, H, R, O, L, Y, Shift+Y, T | key | Existing |
 | `help.shortcuts` | ⌘/; ⇧/ (the `?` key) | Ctrl+/; Shift+/ | code | New |
 | `help.about` | — | — | | |
@@ -184,6 +187,8 @@ The canvas keys of FR-39, each with a catalog message; they are defined by the s
 | | `Escape` | Cancel the gesture; leave the group; deselect | SPEC-EDT-002 FR-5, SPEC-EDT-003 |
 | | `Shift` + click; `Mod` + click; double-click | Add to the selection; select inside groups; enter a group or edit a text | SPEC-EDT-002 |
 | | `Shift`, `Alt` while dragging | Constrain; from the center or duplicate | SPEC-EDT-002, SPEC-EDT-004 |
+| | `Mod` while dragging | Move without snapping | SPEC-EDT-011 FR-30 |
+| | Drag from a ruler | Add a guide | SPEC-EDT-011 FR-26 |
 | | `Shift` + `F10`; the context-menu key | Open the context menu | FR-45 |
 | While editing text | `Escape` | Finish editing | SPEC-TYP-002 FR-9 |
 | | `Mod` + `A` | Select all the text | SPEC-TYP-002 section 8 |
@@ -656,6 +661,7 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | The shortcut map gains the six view-aid toggles of SPEC-EDT-011 (T-0261), and the canvas keys gain "`Mod` while dragging: move without snapping" and "Drag from a ruler: add a guide" (SPEC-EDT-011 FR-55) |
 | 2026-12-20 | The shortcut map gains `view.showOriginal` on `\` of SPEC-IMG-001 (T-0253), a held command in no menu, suspended in text fields but not on a focused slider; the shortcuts dialog lists it in the View group |
 | 2026-12-20 | The shortcut map gains `file.export` (`Mod`+`Shift`+`E`) of SPEC-EXP-001 (T-0243) |
 | 2026-12-19 | Implemented (T-0229): steps 12 – 13; `clipboard.spec.ts` (T-21, T-22), `shortcuts.spec.ts` (T-23) and `context-menu.spec.ts` (T-24) pass in Chromium and Firefox, and the pseudo-locale test covers the canvas's menu and the dialog. Fixed while testing, under the maintainer's standing instruction of 2026-12-16: Firefox sends no `contextmenu` event for `Shift`+`F10`, so the canvas and the layers panel handle `Shift`+`F10` and the context-menu key themselves and ignore the keyboard `contextmenu` event Chromium sends right after (within 500 ms); the layers panel opens its menu once its `Select` has landed, so that the first item focused is the selection's; in forced colors the focused menu item's shortcut takes the item's `HighlightText`. The browser runner of the shared script (`script.spec.ts`) gained the script's `keep`, which T-0225 added for the fragment's bytes. Eleven acceptance criteria verified; WebKit waits for CI (T-0215) |

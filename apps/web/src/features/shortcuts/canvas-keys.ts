@@ -72,6 +72,9 @@ export const canvasKeys: CanvasKey[] = [
     keys: [one({ key: "Drag", shift: true }), one({ key: "Drag", alt: true })],
     titleKey: "shortcuts.canvas.drag",
   },
+  // SPEC-EDT-011 FR-55.
+  { group: "canvas", keys: [one({ key: "Drag", mod: true })], titleKey: "shortcuts.canvas.noSnap" },
+  { group: "canvas", keys: [one({ key: "RulerDrag" })], titleKey: "shortcuts.canvas.rulerDrag" },
   {
     group: "canvas",
     keys: [one({ key: "F10", shift: true }), one({ key: "ContextMenu" })],

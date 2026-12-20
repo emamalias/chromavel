@@ -4,7 +4,8 @@
 // placements run (SPEC-EDT-004 FR-25) and project files are built (SPEC-EDT-009), and the layers panel's expanded rows and the row
 // being renamed (SPEC-EDT-005 FR-4, FR-17), and whether the design's title is being renamed
 // (SPEC-EDT-009 FR-25), and the export dialog with the state of an export (SPEC-EXP-001
-// FR-27 – FR-31), and whether the compare control is held (SPEC-IMG-001 FR-22). Not persisted.
+// FR-27 – FR-31), and whether the compare control is held (SPEC-IMG-001 FR-22), and the
+// guides and grid settings dialogs (SPEC-EDT-011 FR-15, FR-53). Not persisted.
 
 import type { DocumentId, NodeId, TaskStage } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -63,7 +64,13 @@ export type HistoryActionKind = "undid" | "redid";
  * ending (SPEC-IMG-001 section 8). */
 export type AdjustActionKind = "adjustReset" | "adjustResetAll" | "compareOn" | "compareOff";
 
+/** A guide command done, or a view option turned on or off, named by `name`
+ * (SPEC-EDT-011 FR-54). */
+export type ViewActionKind =
+  "guideAdded" | "guideMoved" | "guideRemoved" | "guidesCleared" | "optionOn" | "optionOff";
+
 export type ActionKind =
+  | ViewActionKind
   | TransformKind
   | LayerActionKind
   | FieldActionKind
@@ -146,6 +153,12 @@ export interface UiState {
    * compare control or its key is held (SPEC-IMG-001 FR-22). */
   comparing: boolean;
   setComparing: (comparing: boolean) => void;
+  /** Whether the dialog "Guides" is open (SPEC-EDT-011 FR-53). */
+  guidesOpen: boolean;
+  setGuidesOpen: (open: boolean) => void;
+  /** Whether the dialog "Grid settings" is open (SPEC-EDT-011 FR-15). */
+  gridSettingsOpen: boolean;
+  setGridSettingsOpen: (open: boolean) => void;
 }
 
 export function createUiStore(): StoreApi<UiState> {
@@ -219,6 +232,14 @@ export function createUiStore(): StoreApi<UiState> {
     comparing: false,
     setComparing: (comparing) => {
       set({ comparing });
+    },
+    guidesOpen: false,
+    setGuidesOpen: (guidesOpen) => {
+      set({ guidesOpen });
+    },
+    gridSettingsOpen: false,
+    setGridSettingsOpen: (gridSettingsOpen) => {
+      set({ gridSettingsOpen });
     },
   }));
 }

@@ -14,6 +14,7 @@ A design editor whose chrome is a quiet frame around the canvas, in the arrangem
 | Tool rail | 72 px, white surface, items with a 20 px icon above an 11 px caption. A pressed item puts its icon on the accent's tint (`--color-selected`) in the accent's color. Tools (M3.2) join the rail as the same kind of item. |
 | Left panel | A flyout flush with the rail, 256–320 px depending on the width of the middle row. |
 | Canvas host | `--color-surface-sunken`: the ground the engine's pasteboard takes its color from. The artboard sits on it. |
+| Rulers (M3.13) | Two 24 px strips inside the canvas host, along its top and left edges, on `--color-surface` with a `--color-border` hairline toward the canvas; tick labels in `--font-size-xs` and `--color-text-muted`, the vertical ruler's reading upward; the selection's extent as a band of `--color-selected`. The 24 × 24 px corner is a quiet button with the unit's abbreviation. The canvas shrinks to make room and keeps its center. |
 | Right panel | A card on the ground: inset 12 px, `--radius-l`, a 1 px border and `--shadow-raised`, 240–280 px. |
 | Floating controls | Selection controls (from M3.3) float above the canvas as a toolbar card with `--shadow-floating`, never in the header. |
 | Bottom bar (status bar) | 40 px, white, the engine status at the start, the zoom control at the end as a pill. |
@@ -34,6 +35,16 @@ Restrained: tinted neutrals plus one accent with real jobs.
 | `--color-selected` | `#f8e1f3` | `#43203d` | Tint behind pressed and selected items |
 | `--color-mark-1` … `4` | `#e0369f` `#ffb020` `#1fb89a` `#4c6ef5` | same | The mark only |
 
+Colors drawn by the engine on the design (SPEC-EDT-011), the same in both themes, since they lie on the work and not on the chrome:
+
+| Aid | Color |
+| --- | --- |
+| Guide | `#00a3e0` |
+| Hovered or dragged guide | the light theme's accent, `#b5179e` |
+| Smart guides and spacing markers | `#ff5c00` |
+| Layout grid | `#4c6ef5` at 20 % alpha, major lines at 45 % |
+| Pixel grid | `#808080` at 25 % alpha |
+
 The accent is never decorative. On the header a pressed toggle takes the quiet pressed fill, so that the magenta stays with the rail and primary actions. Contrast pairs are checked by `tokens.test.ts` (text 4.5:1, boundaries and focus 3:1) and by axe in the browser tests, in both themes, with increased contrast and under forced colors.
 
 ## Type
@@ -46,7 +57,7 @@ Radii: 4 px small, 8 px controls (`--radius-m`), 12 px cards (`--radius-l`), ful
 
 ## Components
 
-The base components of `packages/ui` on React Aria Components. The rail item is `ToggleButton` with `icon` and `caption`; its caption starts its accessible name. Regions that are drawn dark in either theme pass `scheme="dark"` to `Region`. Empty states are a muted sentence under the panel heading, not boxes.
+The base components of `packages/ui` on React Aria Components. The rail item is `ToggleButton` with `icon` and `caption`; its caption starts its accessible name. Regions that are drawn dark in either theme pass `scheme="dark"` to `Region`. Empty states are a muted sentence under the panel heading, not boxes. Dialogs that edit a list (the guides dialog) put one row per item, a label, a `NumberField` with the unit as its suffix and an `IconButton` to remove it, with the add and remove-all buttons below the list and the closing button in `DialogActions`.
 
 ## Mark, wordmark and the artboard
 

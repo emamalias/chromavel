@@ -1,11 +1,12 @@
 // The editor's preferences on this device (SPEC-EDT-006 FR-26, FR-36 – FR-39): which editor
 // panels are open and their widths, and the recent colors, kept in `localStorage` under
 // "chromavel.preferences" across sessions; and the last export's settings (SPEC-EXP-001
-// FR-32), absent until the first export. Stored data that cannot be read is ignored and
+// FR-32), absent until the first export; and the view options of SPEC-EDT-011 (FR-3), absent
+// until they first change. Stored data that cannot be read is ignored and
 // the defaults are used; export settings the exporters' schemas refuse are replaced by
 // their defaults where they are used (`features/export/settings.ts`). Not document state.
 
-import type { ParamValue } from "@chromavel/engine-client";
+import type { ParamValue, Unit, ViewOptions } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 export const PREFERENCES_STORAGE_KEY = "chromavel.preferences";
@@ -43,6 +44,9 @@ export interface Preferences {
   recentColors: string[];
   /** Absent until the first export. */
   export?: ExportPreference;
+  /** The view options as the engine last reported them (SPEC-EDT-011 FR-3); the engine
+   * checks their ranges when they are sent back. */
+  viewOptions?: ViewOptions;
 }
 
 export interface PreferencesState extends Preferences {
@@ -55,6 +59,8 @@ export interface PreferencesState extends Preferences {
   addRecentColor: (color: string) => void;
   /** Remembers the settings of an export (SPEC-EXP-001 FR-32). */
   setExport: (settings: ExportPreference) => void;
+  /** Remembers the view options (SPEC-EDT-011 FR-3). */
+  setViewOptions: (options: ViewOptions) => void;
 }
 
 const COLOR = /^#[0-9a-f]{8}$/;
@@ -115,6 +121,37 @@ function parseExport(value: unknown): ExportPreference | undefined {
   return { format: value.format, scale: value.scale, options };
 }
 
+const UNITS: readonly Unit[] = ["px", "mm", "cm", "in", "pt"];
+const FLAGS = [
+  "rulers",
+  "grid",
+  "pixelGrid",
+  "guides",
+  "guidesLocked",
+  "snapping",
+  "snapGuides",
+  "snapGrid",
+  "snapObjects",
+] as const satisfies readonly (keyof ViewOptions)[];
+
+/** The stored view options, or nothing when any member is missing or of the wrong type;
+ * the engine refuses values out of range (FR-3). */
+export function parseViewOptions(value: unknown): ViewOptions | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const stored = value as Record<string, unknown>;
+  const { unit, gridSpacing, gridMajor } = stored;
+  if (typeof unit !== "string" || !UNITS.includes(unit as Unit)) return undefined;
+  if (typeof gridSpacing !== "number" || !Number.isFinite(gridSpacing)) return undefined;
+  if (typeof gridMajor !== "number" || !Number.isInteger(gridMajor)) return undefined;
+  const options: Partial<ViewOptions> = { unit: unit as Unit, gridSpacing, gridMajor };
+  for (const flag of FLAGS) {
+    const flagValue = stored[flag];
+    if (typeof flagValue !== "boolean") return undefined;
+    options[flag] = flagValue;
+  }
+  return options as ViewOptions;
+}
+
 /** The preferences in `text`, or the defaults for what cannot be read. */
 export function parsePreferences(text: string | null): Preferences {
   if (text === null) return DEFAULT_PREFERENCES;
@@ -140,6 +177,7 @@ export function parsePreferences(text: string | null): Preferences {
   const stored = (side: PanelSide): unknown =>
     panels !== null && side in panels ? (panels as Record<string, unknown>)[side] : null;
   const exported = "export" in value ? parseExport(value.export) : undefined;
+  const viewOptions = "viewOptions" in value ? parseViewOptions(value.viewOptions) : undefined;
   return {
     version: 1,
     panels: {
@@ -148,6 +186,7 @@ export function parsePreferences(text: string | null): Preferences {
     },
     recentColors,
     ...(exported !== undefined && { export: exported }),
+    ...(viewOptions !== undefined && { viewOptions }),
   };
 }
 
@@ -190,12 +229,16 @@ export function createPreferencesStore(storage: Storage | null): StoreApi<Prefer
     setExport: (settings) => {
       set({ export: settings });
     },
+    setViewOptions: (viewOptions) => {
+      set({ viewOptions });
+    },
   }));
-  store.subscribe(({ version, panels, recentColors, export: exported }, previous) => {
+  store.subscribe(({ version, panels, recentColors, export: exported, viewOptions }, previous) => {
     if (
       panels === previous.panels &&
       recentColors === previous.recentColors &&
-      exported === previous.export
+      exported === previous.export &&
+      viewOptions === previous.viewOptions
     ) {
       return;
     }
@@ -205,6 +248,7 @@ export function createPreferencesStore(storage: Storage | null): StoreApi<Prefer
         panels,
         recentColors,
         ...(exported !== undefined && { export: exported }),
+        ...(viewOptions !== undefined && { viewOptions }),
       };
       storage?.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(value));
     } catch {

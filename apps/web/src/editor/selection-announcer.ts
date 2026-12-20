@@ -64,6 +64,14 @@ export function actionMessage(
       return t("editor.action.invalidValue", { name: name ?? "" });
     case "unavailable":
       return name ?? null;
+    case "optionOn":
+    case "optionOff":
+      return t(`editor.action.${kind}`, { name: name ?? "" });
+    case "guideAdded":
+    case "guideMoved":
+    case "guideRemoved":
+    case "guidesCleared":
+      return t(`editor.action.${kind}`);
     case "adjustReset":
       return t("announce.adjust.reset", { name: name ?? "" });
     case "adjustResetAll":

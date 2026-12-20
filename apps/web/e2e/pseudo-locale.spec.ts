@@ -104,8 +104,9 @@ test("t17 editor, menus and About", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
+  // Help: About is its last item, after the command palette and the shortcuts.
   await menuBar.getByRole("button").last().click();
-  await page.getByRole("menuitem").first().click();
+  await page.getByRole("menuitem").last().click();
   await expect(page.getByRole("dialog").filter({ has: page.locator("h2") })).toBeVisible();
   await expectTranslated(page, "About dialog");
 });
@@ -397,4 +398,76 @@ test("t17 the Adjust section, the layer badge and the shortcuts dialog's row (SP
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("row").filter({ hasText: "\\" })).toHaveCount(1);
   await expectTranslated(page, "the shortcuts dialog with the compare key");
+});
+
+test("t17 the rulers, the View menu's view aids, the guides and grid dialogs and the palette (SPEC-EDT-011 T-27)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await newDesign(page, PSEUDO);
+  await page.waitForFunction(() => {
+    const viewport = window.chromavelTestHooks?.viewport();
+    return viewport !== undefined && viewport.canvasSize[0] > 0 && viewport.zoom !== 1;
+  });
+  const canvas = page.locator("[role=application]");
+  // An announcement of a toggle ("Rulers on"), with the rulers and their corner shown.
+  await canvas.focus();
+  await page.keyboard.press("Shift+R");
+  await expect(page.getByTestId("ruler-top")).toBeVisible();
+  await expect(page.getByRole("main").locator("[aria-live=polite]").first()).not.toBeEmpty();
+  await expectTranslated(page, "the rulers and an announcement");
+  // The corner's units menu.
+  await page.locator("[class*=corner] button").click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expectTranslated(page, "the ruler units menu");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // The View menu's submenus: Units and Snap to, the two before "Grid settings…".
+  const menuBar = page.getByRole("banner").getByRole("toolbar");
+  for (const index of [0, 1]) {
+    await menuBar.getByRole("button").nth(3).click();
+    const submenus = page.getByRole("menuitem").filter({ has: page.locator("svg") });
+    // After the Theme submenu.
+    await submenus.nth((await submenus.count()) - 2 + index).hover();
+    await expect(page.getByRole("menu")).toHaveCount(2);
+    await expectTranslated(page, `the View menu's submenu ${String(index)}`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+
+  // The guides dialog with guides, and the grid dialog.
+  await page.evaluate(async () => {
+    const hooks = window.chromavelTestHooks;
+    await hooks?.dispatch({ type: "AddGuide", axis: "horizontal", position: 200 });
+    await hooks?.dispatch({ type: "AddGuide", axis: "vertical", position: 300 });
+    await hooks?.dispatch({ type: "SetViewOptions", options: { guides: false } });
+  });
+  // Not the menus' popovers, which are dialogs too while they fade out.
+  const dialog = page.getByRole("dialog").filter({ has: page.locator("h2") });
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(dialog).toBeVisible();
+  // The palette, listing, with a disabled row's reason announced, and without results.
+  await expectTranslated(page, "the command palette");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("zzzz");
+  await expect(dialog.getByRole("status")).not.toBeEmpty();
+  await expectTranslated(page, "the command palette without results");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  for (const [id, label] of [
+    ["view.gridSettings", "the grid settings dialog"],
+    ["view.guides", "the guides dialog"],
+  ] as const) {
+    await menuBar.getByRole("button").nth(3).click();
+    await page.locator(`[role=menuitem][data-key="${id}"]`).click();
+    await expect(dialog).toBeVisible();
+    await expectTranslated(page, label);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
 });

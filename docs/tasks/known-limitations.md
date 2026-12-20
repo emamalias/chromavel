@@ -60,6 +60,9 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-46 | An exported image is limited to 64 megapixels, as well as 16,384 px per side | v0.1 | With the export framework (M7.1) at the earliest |
 | KL-47 | An export interrupted by a reset of the graphics device fails and must be started again | v0.1 | Not scheduled |
 | KL-48 | The file size shown before an export is a rough estimate | v0.1 | M7.1 |
+| KL-50 | The grid settings, the rulers' unit and the view toggles belong to the browser, not to the design | v0.2 | Not scheduled |
+| KL-51 | Guides are locked all together, not one by one | v0.2 | Not scheduled |
+| KL-52 | The properties panel shows positions and sizes in pixels whatever unit the rulers use | v0.2 | Not scheduled |
 
 ## Details
 
@@ -134,7 +137,7 @@ Private windows were not measured in any browser; see [KL-45](#kl-45--no-designs
 
 **What you experience.** Some familiar shortcuts cannot be used in a browser tab because the browser handles them first, for example `Ctrl/Cmd+N`, `Ctrl/Cmd+T`, `Ctrl/Cmd+W`, and in some browsers `Ctrl/Cmd+Shift+N`. `Ctrl/Cmd+S` and `Ctrl/Cmd+O` are intercepted by Chromavel where the browser permits it. Some browser or operating-system gestures (pinch, swipe back) may compete with canvas gestures.
 
-**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts. The alignment shortcuts use `Alt` with a letter (`Alt`+`A`, `D`, `W`, `S`, `H`, `V`, and `Alt`+`Shift`+`H`, `V`), which some browsers also use for their own menus or address bar; while the editor has focus Chromavel takes them first, as Chromium and Firefox are tested to allow. Where a browser or the operating system takes one anyway, the Arrange menu and the alignment bar run the same commands. Every shortcut of the default map (Help › Keyboard shortcuts) is taken by Chromavel with the canvas focused in Chromium and Firefox on Linux, as their tests verify; `Ctrl/Cmd+V` is left to the browser, which hands the clipboard to Chromavel as a paste. macOS and Windows are not yet verified.
+**What the product does.** Uses alternative default shortcuts where needed, shows the actual shortcut in menus, and lets you change shortcuts. The alignment shortcuts use `Alt` with a letter (`Alt`+`A`, `D`, `W`, `S`, `H`, `V`, and `Alt`+`Shift`+`H`, `V`), which some browsers also use for their own menus or address bar; while the editor has focus Chromavel takes them first, as Chromium and Firefox are tested to allow. Where a browser or the operating system takes one anyway, the Arrange menu and the alignment bar run the same commands. Every shortcut of the default map (Help › Keyboard shortcuts) is taken by Chromavel with the canvas focused in Chromium and Firefox on Linux, as their tests verify; `Ctrl/Cmd+V` is left to the browser, which hands the clipboard to Chromavel as a paste. So are the view shortcuts of v0.2 (`Shift`+`R`, `Ctrl/Cmd+'`, `Ctrl/Cmd+Shift+'`, `Ctrl/Cmd+;`, `Ctrl/Cmd+Alt+;`, `Ctrl/Cmd+Shift+;`) and `Ctrl/Cmd+K` for the command palette, which Chromium and Firefox use for their search or address bar ([SPEC-EDT-011](../specifications/editor/rulers-guides-snapping.md) T-28); the View and Help menus and the palette run the same commands. macOS and Windows are not yet verified.
 
 **Planned.** The desktop application (Phase 12) does not have this restriction. Installing the web app as a standalone window reduces it in some browsers.
 
@@ -485,6 +488,36 @@ Where the browser has no Web Locks, the second tab opens the project, and the fi
 **What to do.** Export and look at the file; JPEG with a lower quality, or PNG with "Smallest file", gives smaller files.
 
 **Planned.** An estimate from the design's content with the export framework (M7.1).
+
+### KL-50 — View settings belong to the browser, not to the design
+
+**What you experience.** The rulers, the layout grid and its spacing, the pixel grid, whether guides are shown or locked, the rulers' unit and the snapping options are remembered by this browser on this device for every design. They do not travel with a design: a file opened elsewhere, or by someone else, shows that browser's own settings. The guides themselves are part of the design and travel with it.
+
+**Why.** They describe how you like to work rather than the design ([SPEC-EDT-011](../specifications/editor/rulers-guides-snapping.md) FR-1 – FR-3).
+
+**What to do.** Set the grid again where you open the design; "Grid settings…" in the View menu or the command palette.
+
+**Planned.** Not scheduled; saving a grid with a design may come with layout grids with columns.
+
+### KL-51 — Guides are locked all together
+
+**What you experience.** "Lock guides" locks every guide of the page at once; one guide cannot be locked while another stays movable.
+
+**Why.** The lock is a view option, for the pointer only (SPEC-EDT-011 FR-27); guides carry no lock of their own.
+
+**What to do.** Lock the guides while you work near them, or place a guide exactly in "Edit guides…", which works whether they are locked or not.
+
+**Planned.** Not scheduled.
+
+### KL-52 — The properties panel does not use the rulers' unit
+
+**What you experience.** With the rulers in millimeters, inches, centimeters or points, the rulers, the guides dialog, the grid settings and a guide's readout use that unit, but the properties panel still shows positions and sizes in pixels.
+
+**Why.** The unit is a view option of the rulers in v0.2 (SPEC-EDT-011 FR-9); the panel's fields are specified in pixels ([SPEC-EDT-006](../specifications/editor/properties-panel.md)).
+
+**What to do.** Read the position on the rulers, or convert: 1 inch is 96 pixels, 1 point 4/3 of a pixel.
+
+**Planned.** Not scheduled.
 
 ## Limitations for self-hosters and integrators
 

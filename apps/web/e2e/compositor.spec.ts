@@ -7,7 +7,8 @@
 // where the browser offers it (Chromium with CHROMAVEL_E2E_GPU=1 on a machine with a GPU),
 // WebGL2 otherwise (SwiftShader in CI's Chromium). TD-42: after a lost WebGL2 context the
 // canvas draws a scene that still matches its reference. SPEC-IMG-001 T-10: the `image-invert`
-// scenes and the `adjust-*` scenes of the six basic adjustments.
+// scenes and the `adjust-*` scenes of the six basic adjustments. SPEC-EDT-011 T-15: the
+// overlay scenes of the grids, the guides and a snapped move, with their `input` steps.
 import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -27,6 +28,13 @@ interface Case {
   name: string;
   scene: string;
   capture: (view: View) => CaptureRequest;
+  /** The scene's selection and interaction stay, and the frame shows the overlay. */
+  overlay?: boolean;
+  /**
+   * How many pixels may differ beyond the cross-backend tolerance, on the unaliased edge of
+   * a turned artboard's background (TD-54): backends cover those pixels differently.
+   */
+  unaliasedEdgePixels?: number;
 }
 
 /** The canvas `size` CSS pixels square at `ratio`, at the scene's view. */
@@ -83,6 +91,17 @@ const CASES: Case[] = [
       ["adjust-order", 472],
     ] as const
   ).map(([name, size]) => ({ name, scene: name, capture: screen(size) })),
+  // SPEC-EDT-011 T-15: the view aids and smart guides in the overlay, as `golden.rs`
+  // draws them (`check_overlay_scene`).
+  ...["overlay-grid", "overlay-pixel-grid", "overlay-guides", "overlay-snap"].map((name) => ({
+    name,
+    scene: name,
+    capture: screen(256),
+    overlay: true,
+    // `overlay-grid`'s second artboard is turned by 30 degrees, and Chromium's WebGL2 covers
+    // 4 pixels of its background's edge differently from Lavapipe (TD-54).
+    ...(name === "overlay-grid" ? { unaliasedEdgePixels: 8 } : {}),
+  })),
   {
     name: "export-transparent",
     scene: "export",
@@ -97,7 +116,12 @@ async function openEditor(page: Page): Promise<void> {
 }
 
 /** Compares `image` with the reference `name`; the failure, or `null`. */
-async function compare(testInfo: TestInfo, name: string, image: Image): Promise<string | null> {
+async function compare(
+  testInfo: TestInfo,
+  name: string,
+  image: Image,
+  unaliasedEdgePixels = 0,
+): Promise<string | null> {
   const actual = testInfo.outputPath(`${name}-actual.png`);
   await writeFile(actual, encodePng(image.width, image.height, image.rgba));
   const result = spawnSync(
@@ -116,7 +140,11 @@ async function compare(testInfo: TestInfo, name: string, image: Image): Promise<
   expect(result.error, `run ${CLI}: build it with cargo build -p chromavel-cli`).toBeUndefined();
   // Printed for the tolerance calibration in testing-strategy.md.
   console.log(`${testInfo.project.name} ${name}: ${result.stdout}${result.stderr}`);
-  return result.status === 0 ? null : `${name}: ${result.stderr || result.stdout}`;
+  if (result.status === 0) return null;
+  const report = result.stderr || result.stdout;
+  const differing = /(\d+) of \d+ pixels differ/.exec(report)?.[1];
+  if (differing !== undefined && Number(differing) <= unaliasedEdgePixels) return null;
+  return `${name}: ${report}`;
 }
 
 /**
@@ -143,11 +171,12 @@ test("t13 the golden scenes drawn through the session match the references", asy
   test.setTimeout(120_000);
   await openEditor(page);
   const failures: string[] = [];
-  for (const [index, { name, scene, capture: request }] of CASES.entries()) {
-    const view = await replay(page, scene);
+  for (const [index, entry] of CASES.entries()) {
+    const { name, scene, capture: request, overlay, unaliasedEdgePixels } = entry;
+    const view = await replay(page, scene, overlay);
     const image =
       index === 0 ? await firstCapture(page, request(view)) : await capture(page, request(view));
-    const failure = await compare(testInfo, name, image);
+    const failure = await compare(testInfo, name, image, unaliasedEdgePixels);
     if (failure !== null) failures.push(failure);
   }
   expect(failures).toEqual([]);

@@ -11,7 +11,10 @@
 // `gallery.spec.ts` (FR-35), `a11y.spec.ts` (T-11), `viewport.spec.ts` (SPEC-EDT-001 T-8),
 // `snapshots.spec.ts` (T-15) and `pseudo-locale.spec.ts` (T-17); SPEC-EDT-008's
 // `clipboard.spec.ts` (T-21, T-22), `shortcuts.spec.ts` (T-23) and `context-menu.spec.ts` (T-24);
-// SPEC-EDT-009's `project-storage.spec.ts` (T-24, T-25) and `project-files.spec.ts` (T-26, T-27). Build both first:
+// SPEC-EDT-009's `project-storage.spec.ts` (T-24, T-25) and `project-files.spec.ts` (T-26, T-27);
+// SPEC-EDT-011's `rulers-guides.spec.ts` (T-23), `snapping.spec.ts` (T-24),
+// `command-palette.spec.ts` (T-25, T-26), `rulers-guides-a11y.spec.ts` (T-26) and
+// `snapping-performance.spec.ts` (T-29). Build both first:
 // `just test-e2e` does.
 // The shell suites import `test` from `e2e/fixtures.ts`, which stands in for graphics
 // where a browser has none (TD-29).
@@ -92,6 +95,11 @@ export default defineConfig({
         "project-files.spec.ts",
         "projects.spec.ts",
         "autosave.spec.ts",
+        "rulers-guides.spec.ts",
+        "snapping.spec.ts",
+        "command-palette.spec.ts",
+        "rulers-guides-a11y.spec.ts",
+        "snapping-performance.spec.ts",
       ],
       use: { ...use, baseURL: testHooks },
     },

@@ -4,7 +4,9 @@
 // Chromium and Firefox; `Alt`+`L` and `Alt`+`P` toggle the panels; `Mod`+`/` and `?` open the
 // reference dialog; with an emulated Apple platform Cmd runs the commands, Ctrl does not, and
 // menus show symbols; every shortcut a menu shows is in the reference dialog with the same
-// text.
+// text. SPEC-EDT-011 T-28: the six view shortcuts and `Mod`+`K`, with focus on the canvas,
+// have their effect and the browser does nothing; the View and Help menus show them; the two
+// new canvas keys are in the reference.
 import { expect, type Page, test } from "./fixtures";
 import { newDesign } from "./shell";
 
@@ -82,20 +84,38 @@ async function snapshot(page: Page, ids: string[]): Promise<string> {
   }, ids);
 }
 
-/** Records, for every key pressed from now on, whether its default was prevented. */
+/**
+ * Records, for every key pressed from now on, whether its default was prevented, once the
+ * event has been dispatched: from the capture phase, since a handler may stop it (React Aria's
+ * search field does, and dispatches an untrusted copy to its list, which is ignored).
+ */
 async function watchDefaults(page: Page): Promise<void> {
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as { prevented?: string[] }).prevented = seen;
-    window.addEventListener("keydown", (event) => {
-      if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
-      seen.push(event.defaultPrevented ? "prevented" : `not prevented: ${event.key}`);
-    });
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (!event.isTrusted || ["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+        const index = seen.push("dispatching") - 1;
+        setTimeout(() => {
+          seen[index] = event.defaultPrevented ? "prevented" : `not prevented: ${event.key}`;
+        }, 0);
+      },
+      true,
+    );
   });
 }
 
 async function lastDefault(page: Page): Promise<string | undefined> {
-  return page.evaluate(() => (window as { prevented?: string[] }).prevented?.at(-1));
+  return page.evaluate(
+    () =>
+      new Promise<string | undefined>((resolve) => {
+        setTimeout(() => {
+          resolve((window as { prevented?: string[] }).prevented?.at(-1));
+        }, 0);
+      }),
+  );
 }
 
 const canvas = (page: Page) => page.getByRole("application", { name: "Canvas" });
@@ -352,5 +372,80 @@ test("t23 every shortcut a menu shows is in the reference dialog with the same t
     const row = listed.find((entry) => entry.title === title);
     expect(row, `${title} in the dialog`).toBeDefined();
     expect(row?.keys, title).toContain(keys);
+  }
+});
+
+/** SPEC-EDT-011's six view shortcuts and the option each toggles (FR-51). */
+const VIEW_SHORTCUTS: [keys: string, option: string, title: string, shown: string][] = [
+  ["Shift+R", "rulers", "Rulers", "Shift+R"],
+  ["Control+Quote", "grid", "Layout grid", "Ctrl+'"],
+  ["Control+Shift+Quote", "pixelGrid", "Pixel grid", "Ctrl+Shift+'"],
+  ["Control+Semicolon", "guides", "Guides", "Ctrl+;"],
+  ["Control+Alt+Semicolon", "guidesLocked", "Lock guides", "Ctrl+Alt+;"],
+  ["Control+Shift+Semicolon", "snapping", "Snapping", "Ctrl+Shift+;"],
+];
+
+test("t28 the view shortcuts and Mod+K have their effect on the canvas and the browser does nothing", async ({
+  page,
+}) => {
+  await open(page);
+  await watchDefaults(page);
+  const options = () =>
+    page.evaluate(
+      () => window.chromavelTestHooks?.stores().ViewOptions.options as Record<string, unknown>,
+    );
+  for (const [keys, option] of VIEW_SHORTCUTS) {
+    await canvas(page).focus();
+    const before = (await options())[option];
+    await page.keyboard.press(keys);
+    await expect.poll(async () => (await options())[option], { message: keys }).toBe(!before);
+    expect(await lastDefault(page), keys).toBe("prevented");
+    await expect(canvas(page), keys).toBeFocused();
+    // Back as it was, for the next.
+    await page.keyboard.press(keys);
+    await expect.poll(async () => (await options())[option], { message: keys }).toBe(before);
+  }
+  // Mod+K opens the palette instead of the browser's search, and closes it again.
+  await canvas(page).focus();
+  await page.keyboard.press("Control+K");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette).toBeVisible();
+  expect(await lastDefault(page)).toBe("prevented");
+  await page.keyboard.press("Control+K");
+  await expect(palette).toHaveCount(0);
+  expect(await lastDefault(page)).toBe("prevented");
+  await expect(canvas(page)).toBeFocused();
+});
+
+test("t28 the View and Help menus show the new shortcuts, and the reference lists the canvas keys", async ({
+  page,
+}) => {
+  await open(page);
+  const menus = page.getByRole("toolbar", { name: "Menus" });
+  await menus.getByRole("button", { name: "View" }).click();
+  for (const [, , title, shown] of VIEW_SHORTCUTS) {
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: title, exact: true }),
+      title,
+    ).toContainText(shown);
+  }
+  await page.keyboard.press("Escape");
+  await menus.getByRole("button", { name: "Help" }).click();
+  await expect(page.getByRole("menuitem", { name: "Command palette…", exact: true })).toContainText(
+    "Ctrl+K",
+  );
+  await page.keyboard.press("Escape");
+
+  await canvas(page).focus();
+  await page.keyboard.press("Control+Slash");
+  const reference = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(reference).toBeVisible();
+  for (const row of [
+    "While dragging: move without snapping",
+    "Add a guide",
+    "Command palette…",
+    ...VIEW_SHORTCUTS.map(([, , title]) => title),
+  ]) {
+    await expect(reference.getByRole("row").filter({ hasText: row }).first(), row).toBeVisible();
   }
 });

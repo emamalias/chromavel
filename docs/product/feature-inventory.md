@@ -18,8 +18,8 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ED-01 | Canvas with custom dimensions on an infinite pasteboard | P0 | v0.1 | M2.4, M3.11 | MVP: one artboard per document |
 | ED-02 | Multiple artboards | P1 | v0.2 | M3.14 | Data model supports it from M2.1 |
 | ED-03 | Zoom and pan | P0 | v0.1 | M3.1 | Wheel, pinch, keyboard, fit and 100% |
-| ED-04 | Grid and rulers | P1 | v0.2 | M3.13 | |
-| ED-05 | Guides and snapping | P1 | v0.2 | M3.13 | Object, artboard and guide snapping |
+| ED-04 | Grid and rulers | P1 | v0.2 | M3.13 | Shipped in M3.13: rulers in pixels, millimeters, centimeters, inches or points with the selection marked, a layout grid with its spacing and major lines, and a pixel grid from 800 %, each toggled from the View menu and by shortcut |
+| ED-05 | Guides and snapping | P1 | v0.2 | M3.13 | Object, artboard and guide snapping. Shipped in M3.13: guides dragged from the rulers, moved, removed, locked, hidden, cleared and edited in "Edit guides…", saved in the design; moves, resizes and drawing snap to guides, the grid, artboards and other layers with smart guides and equal spacing, `Mod` held or the Snapping toggle turning it off |
 | ED-06 | Selection tools | P0 | v0.1 | M3.3 | Click, marquee, deep select. Shipped in M3.3: the select tool with click, Shift, `Mod` deep select, double-click into groups, `Alt`-click select-behind, the marquee and keyboard selection; Select all and Deselect all; hover and selection outlines; announcements |
 | ED-07 | Multi-selection | P0 | v0.1 | M3.3 | Shipped in M3.3: Shift toggles, the additive marquee, the bounding box of a multi-selection; transforming it in M3.4 |
 | ED-08 | Move, resize, rotate | P0 | v0.1 | M3.4 | Includes flip and nudge. Shipped in M3.4: moving by drag with constraint and `Alt`-duplicate, eight resize handles with proportional and from-center modifiers, rotation in free or 15° steps, nudges, the transform commands and the readout |
@@ -32,7 +32,7 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | ED-15 | Grouping and ungrouping | P0 | v0.1 | M3.7 || Shipped in M3.7: Group and Ungroup in the panel, the menus and their shortcuts |
 | ED-16 | Locking and hiding elements | P0 | v0.1 | M3.7 || Shipped in M3.7: the lock and visibility buttons, Show/Hide and Lock/Unlock commands with shortcuts |
 | ED-17 | Pages (multi-page documents) *(added)* | P1 | v0.2 | M3.14 | Required for presentations |
-| ED-18 | Command palette *(added)* | P1 | v0.2 | M3.13 | Keyboard-first access to every action |
+| ED-18 | Command palette *(added)* | P1 | v0.2 | M3.13 | Keyboard-first access to every action. Shipped in M3.13: `Mod`+`K` on every screen, fuzzy search over every command the screen offers with its group, shortcut and state, unavailable commands with their reason |
 
 ## B. Layers and objects (`LY`)
 

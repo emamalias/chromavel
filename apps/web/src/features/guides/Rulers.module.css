@@ -29,10 +29,11 @@
     font-size: var(--font-size-xs);
   }
 
+  /* A canvas is a replaced element: its offsets alone do not stretch it. */
   .top {
     top: 0;
-    right: 0;
     left: 24px;
+    inline-size: calc(100% - 24px);
     block-size: 24px;
     cursor: ns-resize;
     touch-action: none;
@@ -40,9 +41,9 @@
 
   .left {
     top: 24px;
-    bottom: 0;
     left: 0;
     inline-size: 24px;
+    block-size: calc(100% - 24px);
     cursor: ew-resize;
     touch-action: none;
   }

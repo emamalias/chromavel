@@ -14,6 +14,7 @@ import {
   type GuidesState,
   type HistoryState,
   type HostReply,
+  type InputEvent,
   type JobHost,
   type LayerRow,
   type ProjectRecord,
@@ -55,6 +56,9 @@ export interface SnapshotTiming {
 export interface TestHooks {
   query(query: Query): Promise<QueryResult>;
   dispatch(command: Command): Promise<CommandOutcome>;
+  /** Sends input as the canvas host does, in order with `dispatch` (SPEC-EDT-011 T-15:
+   * the overlay scenes' `input` steps); `time` in milliseconds. */
+  input(event: InputEvent, time: number): void;
   stores(): StoreStates;
   /** The `ViewModel` patches received since the last call. */
   takePatches(): ViewModelPatch[];
@@ -221,6 +225,9 @@ export function installTestHooks(
       window.chromavelTestHooks = {
         query: (query) => client.query(query),
         dispatch: (command) => client.dispatch(command),
+        input: (event, time) => {
+          client.sendInput(event, time);
+        },
         stores: () => ({
           LayerTree: stores.layerTree.getState().rows,
           Selection: stores.selection.getState().state,

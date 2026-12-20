@@ -218,6 +218,8 @@ The ranges cover three runs. Firefox rounds times to whole milliseconds.
 
 **M4.1 scope (2026-12-20, maintainer's standing instruction of 2026-12-16):** every adjustment of M4.1 and M4.2 is per-pixel, and a chain of them is fused into one pass that computes in `f32` and writes its 8-bit result once ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) TR-3), so no intermediate target exists yet and nothing loses precision between adjustments on any backend. M4.1 confirms that; the `Rgba16Float` intermediates of this record are built and confirmed with the first chain that needs more than one pass (M4.5). The fused pass does not dither in M4.1; whether it must is SPEC-IMG-001's open question 4, decided in M4.2.
 
+**M4.2 decision (2026-12-20, maintainer's standing instruction of 2026-12-16):** the fused pass stays without dithering ([SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) open question 4). Its sources are 8-bit, it computes in `f32` and quantizes once, so the steps that a strong chain shows on a gradient are the source's own, which a dither of the output cannot restore; and a dither would end the byte-exact golden images and the equality of screen and export. The dithered final pass of this record is decided again with float intermediates (M4.5) or with sources decoded at more than 8 bits per channel.
+
 **Decision:**
 
 - Documents are sRGB, 8 bits per channel for stored raster assets. The document records its color space so others can be added.

@@ -5,11 +5,11 @@
 
 use chromavel_core::{
     ActorId, AdjustmentId, AdjustmentInstance, Affine, ArtboardData, ArtboardPatch, AssetHash,
-    AssetRef, Color, CommonPatch, DocumentPatch, GroupData, ImageData, ImagePatch, KindPatch,
-    Label, LineCap, Node, NodeId, NodeKind, OP_FORMAT_VERSION, Op, Origin, OriginKind, Page,
-    PageId, PagePatch, Paint, ParentRef, PropPatch, Revision, SessionId, ShapeData, ShapeGeometry,
-    ShapePatch, Size, Stroke, TaskId, TextAlign, TextBoxMode, TextData, TextStyle, Transaction,
-    TransactionId, UnknownKind, Value,
+    AssetRef, Color, CommonPatch, DocumentPatch, GroupData, Guide, GuideAxis, GuideId, GuidePatch,
+    ImageData, ImagePatch, KindPatch, Label, LineCap, Node, NodeId, NodeKind, OP_FORMAT_VERSION,
+    Op, Origin, OriginKind, Page, PageId, PagePatch, Paint, ParentRef, PropPatch, Revision,
+    SessionId, ShapeData, ShapeGeometry, ShapePatch, Size, Stroke, TaskId, TextAlign, TextBoxMode,
+    TextData, TextStyle, Transaction, TransactionId, UnknownKind, Value,
 };
 
 const SNAPSHOT: &str = include_str!("op-format-v1.json");
@@ -188,6 +188,22 @@ fn every_op() -> Vec<Op> {
             asset: AssetRef::new(hash, "image/jpeg", 2_481_930),
         },
         Op::RemoveAsset { hash },
+        Op::InsertGuide {
+            page: page(1),
+            guide: Guide::new(GuideId::from_raw(0x20), GuideAxis::Horizontal, 120.0),
+            index: 0,
+        },
+        Op::SetGuideProps {
+            page: page(1),
+            id: GuideId::from_raw(0x20),
+            patch: GuidePatch {
+                position: Some(640.5),
+            },
+        },
+        Op::RemoveGuide {
+            page: page(1),
+            id: GuideId::from_raw(0x20),
+        },
     ]
 }
 
@@ -213,7 +229,7 @@ fn transaction() -> Transaction {
 fn t2_every_op_kind_matches_the_version_1_snapshot() {
     let ops = every_op();
     let kinds: std::collections::HashSet<_> = ops.iter().map(std::mem::discriminant).collect();
-    assert_eq!(kinds.len(), 12, "one op of every kind");
+    assert_eq!(kinds.len(), 15, "one op of every kind");
 
     let written = serde_json::to_string_pretty(&transaction()).expect("serializable") + "\n";
     assert!(

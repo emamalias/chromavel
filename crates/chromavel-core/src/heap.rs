@@ -12,6 +12,7 @@ use crate::adjust::AdjustmentInstance;
 use crate::asset::{AssetHash, AssetRef};
 use crate::document::Page;
 use crate::extension::Value;
+use crate::guide::Guide;
 use crate::id::{NodeId, PageId};
 use crate::node::{Node, NodeKind, ParentRef, TextStyle};
 use crate::op::Op;
@@ -157,8 +158,15 @@ impl HeapSize for Page {
     fn heap_size(&self) -> usize {
         self.name.heap_size()
             + self.children.heap_size()
+            + self.guides.heap_size()
             + self.extensions.heap_size()
             + self.unknown.heap_size()
+    }
+}
+
+impl HeapSize for Guide {
+    fn heap_size(&self) -> usize {
+        self.unknown.heap_size()
     }
 }
 
@@ -211,7 +219,10 @@ impl HeapSize for Op {
             | Self::MoveNode { .. }
             | Self::RemovePage { .. }
             | Self::MovePage { .. }
-            | Self::RemoveAsset { .. } => 0,
+            | Self::RemoveAsset { .. }
+            | Self::RemoveGuide { .. }
+            | Self::SetGuideProps { .. } => 0,
+            Self::InsertGuide { guide, .. } => guide.heap_size(),
             Self::EditText { insert, .. } => insert.heap_size(),
             Self::SetPageProps { patch, .. } => patch.heap_size(),
             Self::InsertPage { page, nodes, .. } => page.heap_size() + nodes.heap_size(),

@@ -17,7 +17,8 @@ pub fn hash(raw: u128) -> String {
 
 /// The reference document of non-functional-requirements.md as `document.json`:
 /// one 3840 × 2160 artboard with 100 nodes, 10 photos of 12 MP, 40 text nodes
-/// and 50 shapes.
+/// and 50 shapes; and two guides on its page (SPEC-EDT-011 T-5), so that the
+/// loader fuzz test mutates them too.
 pub fn reference_value() -> Value {
     let mut next = 10;
     let mut fresh = || {
@@ -72,7 +73,12 @@ pub fn reference_value() -> Value {
     json!({
         "id": id(1), "name": "Reference", "color_space": "srgb",
         "assets": assets,
-        "pages": [{ "id": id(2), "name": "Page 1", "children": [{
+        "pages": [{ "id": id(2), "name": "Page 1",
+          "guides": [
+            { "id": id(4), "axis": "horizontal", "position": 1080.0 },
+            { "id": id(5), "axis": "vertical", "position": 1920.5 }
+          ],
+          "children": [{
             "id": id(3), "kind": "artboard", "name": "4K", "size": [3840.0, 2160.0], "clip_content": true,
             "background": { "type": "solid", "color": [1.0, 1.0, 1.0, 1.0] },
             "children": children

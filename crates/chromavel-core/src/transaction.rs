@@ -349,6 +349,10 @@ impl Document {
                 clamp_to(index, len.saturating_sub(usize::from(within)))
             }
             Op::InsertPage { index, .. } => clamp_to(index, self.pages().len()),
+            Op::InsertGuide { page, index, .. } => match self.page(*page) {
+                Some(data) => clamp_to(index, data.guides().len()),
+                None => false,
+            },
             Op::MovePage { index, .. } => clamp_to(index, self.pages().len().saturating_sub(1)),
             Op::EditText { id, range, .. } => {
                 let Some(NodeKind::Text(text)) = self.node(*id).map(crate::node::Node::kind) else {
@@ -374,7 +378,9 @@ impl Document {
             | Op::RemovePage { .. }
             | Op::SetDocumentProps { .. }
             | Op::AddAsset { .. }
-            | Op::RemoveAsset { .. } => false,
+            | Op::RemoveAsset { .. }
+            | Op::RemoveGuide { .. }
+            | Op::SetGuideProps { .. } => false,
         };
         (op, clamped)
     }
@@ -663,6 +669,118 @@ mod tests {
         assert_eq!(doc.children(page), [group, text, shape]);
         assert!(
             matches!(doc.node(text).map(Node::kind), Some(NodeKind::Text(t)) if t.content() == "a!")
+        );
+        assert_eq!(doc.validate(), Ok(()));
+    }
+
+    // SPEC-EDT-011 T-4: in tolerant mode, guide ops on a missing page or guide,
+    // a repeated ID and an insert past the limit are skipped and reported; an
+    // index past the end is clamped; undoing a removal after a remote change
+    // restores the guide.
+    #[test]
+    fn t4_tolerant_guide_ops() {
+        use crate::guide::{Guide, GuideAxis, GuidePatch, MAX_GUIDES_PER_PAGE};
+        use crate::id::{GuideId, PageId};
+        let Fixture { mut doc, .. } = fixture();
+        let page = doc.pages()[0];
+        let mut ids = FreshIds::default();
+        let guide = |raw| Guide::new(GuideId::from_raw(raw), GuideAxis::Horizontal, 10.0);
+        let missing_page = PageId::from_raw(u128::MAX - 7);
+        let ops = vec![
+            Op::InsertGuide {
+                page,
+                guide: guide(1),
+                index: 9,
+            },
+            Op::InsertGuide {
+                page,
+                guide: guide(1),
+                index: 0,
+            },
+            Op::InsertGuide {
+                page: missing_page,
+                guide: guide(2),
+                index: 0,
+            },
+            Op::RemoveGuide {
+                page,
+                id: GuideId::from_raw(3),
+            },
+            Op::SetGuideProps {
+                page,
+                id: GuideId::from_raw(3),
+                patch: GuidePatch::default(),
+            },
+        ];
+        let applied = doc
+            .apply_transaction(&tx(ops), ApplyMode::Tolerant, &mut ids)
+            .expect("tolerant");
+        let adjusted = |op_index, kind| Adjustment { op_index, kind };
+        assert_eq!(
+            applied.outcome,
+            ApplyOutcome::AppliedWithAdjustments(vec![
+                adjusted(0, AdjustmentKind::Clamped),
+                adjusted(1, AdjustmentKind::Skipped(OpErrorCode::DuplicateId)),
+                adjusted(2, AdjustmentKind::Skipped(OpErrorCode::NodeNotFound)),
+                adjusted(3, AdjustmentKind::Skipped(OpErrorCode::NodeNotFound)),
+                adjusted(4, AdjustmentKind::Skipped(OpErrorCode::NodeNotFound)),
+            ])
+        );
+        assert_eq!(doc.page(page).map(|p| p.guides().len()), Some(1));
+
+        // A local removal, a remote insert before it, then undo.
+        let removal = doc
+            .apply_transaction(
+                &tx(vec![Op::RemoveGuide {
+                    page,
+                    id: GuideId::from_raw(1),
+                }]),
+                ApplyMode::Strict,
+                &mut ids,
+            )
+            .expect("valid");
+        let mut remote = tx(vec![Op::InsertGuide {
+            page,
+            guide: guide(5),
+            index: 0,
+        }]);
+        remote.origin.kind = OriginKind::Remote;
+        doc.apply_transaction(&remote, ApplyMode::Tolerant, &mut ids)
+            .expect("remote");
+        doc.apply_transaction(&removal.inverse, ApplyMode::Tolerant, &mut ids)
+            .expect("undo");
+        let order: Vec<u128> = doc
+            .page(page)
+            .expect("page")
+            .guides()
+            .iter()
+            .map(|g| g.id().raw())
+            .collect();
+        assert_eq!(order, [1, 5]);
+
+        // The limit: an insert past it is skipped.
+        let fill: Vec<Op> = (doc.page(page).expect("page").guides().len()..MAX_GUIDES_PER_PAGE)
+            .map(|i| Op::InsertGuide {
+                page,
+                guide: guide(1000 + u128::try_from(i).expect("small")),
+                index: 0,
+            })
+            .chain([Op::InsertGuide {
+                page,
+                guide: guide(9),
+                index: 0,
+            }])
+            .collect();
+        let count = fill.len();
+        let applied = doc
+            .apply_transaction(&tx(fill), ApplyMode::Tolerant, &mut ids)
+            .expect("tolerant");
+        assert_eq!(
+            applied.outcome,
+            ApplyOutcome::AppliedWithAdjustments(vec![adjusted(
+                count - 1,
+                AdjustmentKind::Skipped(OpErrorCode::LimitExceeded)
+            )])
         );
         assert_eq!(doc.validate(), Ok(()));
     }

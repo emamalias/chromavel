@@ -8,6 +8,7 @@ use crate::adjust::{AdjustmentId, AdjustmentInstance, MAX_ADJUSTMENTS};
 use crate::arb::{cases, document};
 use crate::asset::ImageMeta;
 use crate::geometry::{Affine, Size};
+use crate::guide::GuideAxis;
 use crate::id::SequentialIds;
 use crate::node::TextBoxMode;
 use crate::node::{
@@ -669,4 +670,81 @@ fn t15_adjustment_stacks_round_trip() {
     let decoded = read(with_image(&group)).expect("reads");
     assert_eq!(decoded.report.unknown_members.len(), 1);
     assert_eq!(write(&decoded.document)["pages"][0]["children"][0], group);
+}
+
+fn with_guides(guides: &Value) -> Value {
+    json!({
+        "id": id(1), "name": "D",
+        "pages": [{ "id": id(2), "name": "P", "guides": guides.clone() }]
+    })
+}
+
+// SPEC-EDT-011 T-5: guides are read and written in their order with members
+// this build does not know; a page without guides writes no `guides`; each
+// malformed form and too many guides are schema errors.
+#[test]
+fn t5_guides_round_trip() {
+    let guides = json!([
+        { "id": id(10), "axis": "horizontal", "position": 120.0 },
+        { "id": id(11), "axis": "vertical", "position": -640.5, "color": "#00ff00" },
+        { "id": id(12), "axis": "horizontal", "position": 120.0 }
+    ]);
+    let decoded = read(with_guides(&guides)).expect("reads");
+    let page = decoded.document.page(PageId::from_raw(2)).expect("page");
+    assert_eq!(page.guides().len(), 3);
+    assert_eq!(page.guides()[1].axis(), GuideAxis::Vertical);
+    assert_eq!(page.guides()[1].position(), -640.5);
+    assert_eq!(
+        page.guides()[1].unknown_members().get("color"),
+        Some(&json!("#00ff00"))
+    );
+    assert_eq!(write(&decoded.document)["pages"][0]["guides"], guides);
+
+    let empty = read(with_guides(&json!([]))).expect("reads");
+    assert!(write(&empty.document)["pages"][0].get("guides").is_none());
+    let plain = Document::new(&mut SequentialIds::new(), "D", "P");
+    assert!(write(&plain)["pages"][0].get("guides").is_none());
+
+    let g =
+        |axis: Value, position: Value| json!({ "id": id(10), "axis": axis, "position": position });
+    for (guides, expected) in [
+        (json!({}), "pages[0].guides|expected an array"),
+        (json!([1]), "pages[0].guides[0]|a guide must be an object"),
+        (
+            json!([g(json!("diagonal"), json!(1))]),
+            "pages[0].guides[0].axis|unknown variant",
+        ),
+        (
+            json!([g(json!("vertical"), json!("1"))]),
+            "pages[0].guides[0].position|invalid type",
+        ),
+        (
+            json!([g(json!("vertical"), json!(2e9))]),
+            "pages[0].guides[0].position|position out of range",
+        ),
+        (
+            json!([{ "axis": "vertical", "position": 1 }]),
+            "pages[0].guides[0]|missing member `id`",
+        ),
+        (
+            json!([
+                g(json!("vertical"), json!(1)),
+                g(json!("horizontal"), json!(2))
+            ]),
+            "pages[0].guides[1].id|guide ID listed twice",
+        ),
+    ] {
+        let path = schema_path(with_guides(&guides));
+        assert!(
+            path.starts_with(expected),
+            "{path} does not start with {expected}"
+        );
+    }
+    let many: Vec<Value> = (0..=crate::guide::MAX_GUIDES_PER_PAGE as u128)
+        .map(|i| json!({ "id": id(100 + i), "axis": "vertical", "position": 0 }))
+        .collect();
+    assert_eq!(
+        schema_path(with_guides(&Value::Array(many))),
+        "pages[0].guides|more than 1000 guides"
+    );
 }

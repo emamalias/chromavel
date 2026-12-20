@@ -13,7 +13,7 @@ use crate::transaction::{Applied, Transaction};
 use crate::wire::OP_FORMAT_VERSION;
 
 /// The op kinds of op format version 1, as written in `type`.
-pub const OP_TYPES: [&str; 12] = [
+pub const OP_TYPES: [&str; 15] = [
     "set_props",
     "insert_subtree",
     "remove_node",
@@ -26,6 +26,9 @@ pub const OP_TYPES: [&str; 12] = [
     "set_document_props",
     "add_asset",
     "remove_asset",
+    "insert_guide",
+    "remove_guide",
+    "set_guide_props",
 ];
 
 /// Why an encoded transaction was rejected as a whole.

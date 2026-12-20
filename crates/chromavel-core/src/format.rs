@@ -23,7 +23,8 @@ use serde_json::{Map, Value};
 use crate::asset::{AssetHash, AssetRef};
 use crate::document::{ColorSpace, Document, FixedState, Page, Revision};
 use crate::extension::{ExtensionMap, UnknownMembers};
-use crate::id::{DocumentId, NodeId, PageId};
+use crate::guide::{Guide, GuideAxis, MAX_GUIDES_PER_PAGE};
+use crate::id::{DocumentId, GuideId, NodeId, PageId};
 use crate::node::{Node, NodeKind, ParentRef, ShapeGeometry};
 use crate::paint::{Color, Paint, Stroke};
 use crate::validate::{Limits, Subject, ValidationError};
@@ -224,9 +225,27 @@ fn page_to_value(doc: &Document, page: &Page) -> Result<Value, serde_json::Error
     if !page.children.is_empty() {
         map.insert("children".into(), children_to_value(doc, &page.children)?);
     }
+    if !page.guides.is_empty() {
+        let guides = page
+            .guides
+            .iter()
+            .map(guide_to_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        map.insert("guides".into(), Value::Array(guides));
+    }
     if !page.extensions.is_empty() {
         map.insert("extensions".into(), serde_json::to_value(&page.extensions)?);
     }
+    Ok(Value::Object(map))
+}
+
+/// A guide object: its members, and the members this build does not know
+/// (SPEC-EDT-011 FR-19).
+fn guide_to_value(guide: &Guide) -> Result<Value, serde_json::Error> {
+    let mut map = members(&guide.unknown);
+    map.insert("id".into(), serde_json::to_value(guide.id)?);
+    map.insert("axis".into(), serde_json::to_value(guide.axis)?);
+    map.insert("position".into(), serde_json::to_value(guide.position)?);
     Ok(Value::Object(map))
 }
 
@@ -364,11 +383,16 @@ impl Reader<'_> {
                 .children(value, ParentRef::Page(id), 1)
                 .map_err(|e| e.at("children"))?,
         };
+        let guides = match map.remove("guides") {
+            None => Vec::new(),
+            Some(value) => guides(value).map_err(|e| e.at("guides"))?,
+        };
         self.note_unknown(Subject::Page(id), &map);
         Ok(Page {
             id,
             name,
             children,
+            guides,
             extensions,
             unknown: map.into_iter().collect(),
         })
@@ -605,6 +629,40 @@ fn assets(value: Value) -> Result<BTreeMap<AssetHash, AssetRef>, SchemaError> {
         out.insert(hash, asset);
     }
     Ok(out)
+}
+
+/// Reads a page's `guides` array (SPEC-EDT-011 FR-17, FR-19, TR-7). A guide
+/// keeps members this build does not know; a repeated ID, a position that is
+/// not finite or beyond 1e9, an unknown axis and more than
+/// [`MAX_GUIDES_PER_PAGE`] guides are schema errors.
+fn guides(value: Value) -> Result<Vec<Guide>, SchemaError> {
+    let Value::Array(list) = value else {
+        return Err(SchemaError::new("expected an array"));
+    };
+    if list.len() > MAX_GUIDES_PER_PAGE {
+        return Err(SchemaError::new(format!(
+            "more than {MAX_GUIDES_PER_PAGE} guides"
+        )));
+    }
+    let mut guides: Vec<Guide> = Vec::with_capacity(list.len());
+    for (index, value) in list.into_iter().enumerate() {
+        let guide = (|| {
+            let mut map = object(value, "a guide must be an object")?;
+            let id: GuideId = required(&mut map, "id")?;
+            let axis: GuideAxis = required(&mut map, "axis")?;
+            let position: f64 = required(&mut map, "position")?;
+            if !crate::guide::valid_position(position) {
+                return Err(SchemaError::new("position out of range").at("position"));
+            }
+            if guides.iter().any(|other| other.id == id) {
+                return Err(SchemaError::new("guide ID listed twice").at("id"));
+            }
+            Ok(Guide::new(id, axis, position).with_unknown_members(map.into_iter().collect()))
+        })()
+        .map_err(|e: SchemaError| e.at_index(index))?;
+        guides.push(guide);
+    }
+    Ok(guides)
 }
 
 fn object(value: Value, message: &str) -> Result<Map<String, Value>, SchemaError> {

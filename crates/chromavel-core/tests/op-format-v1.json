@@ -310,6 +310,29 @@
     {
       "type": "remove_asset",
       "hash": "abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "type": "insert_guide",
+      "page": "00000000000000000000000000000001",
+      "guide": {
+        "id": "00000000000000000000000000000020",
+        "axis": "horizontal",
+        "position": 120.0
+      },
+      "index": 0
+    },
+    {
+      "type": "set_guide_props",
+      "page": "00000000000000000000000000000001",
+      "id": "00000000000000000000000000000020",
+      "patch": {
+        "position": 640.5
+      }
+    },
+    {
+      "type": "remove_guide",
+      "page": "00000000000000000000000000000001",
+      "id": "00000000000000000000000000000020"
     }
   ]
 }

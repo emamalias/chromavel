@@ -31,7 +31,11 @@ fn small() -> Document {
         "id": common::id(1), "name": "Small", "color_space": "srgb",
         "assets": { hash.clone(): { "media_type": "image/png", "byte_length": ASSET.len() } },
         "pages": [{ "id": common::id(2), "name": "Page 1", "children": [
-            { "id": common::id(3), "kind": "image", "name": "Image", "asset": hash, "size": [4.0, 3.0] }
+            { "id": common::id(3), "kind": "image", "name": "Image", "asset": hash, "size": [4.0, 3.0],
+              "adjustments": [
+                { "id": "chromavel.test.invert", "params": { "amount": 0.5 } },
+                { "id": "org.example.future", "enabled": false, "params": { "x": [1, null] } }
+              ] }
         ] }]
     });
     document_from_value(value, &DocumentLimits::default())

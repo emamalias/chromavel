@@ -90,6 +90,7 @@ pub struct PropPatch {
 pub enum KindPatch {
     Artboard(ArtboardPatch), Shape(ShapePatch), Image(ImagePatch), Text(TextPatch),
 }   // TextPatch: style, box_mode, align; content changes only through EditText
+    // ImagePatch: asset, size, adjustments (the whole stack, from M4.1: SPEC-IMG-001 section 5)
 
 pub struct Transaction {          // as SPEC-COL-001 section 6, plus `undoable`
     pub id: TransactionId,        // 128-bit, from the IdGenerator
@@ -285,3 +286,4 @@ Property tests run at least 10,000 cases in CI and use the document generators f
 | 2026-12-16 | Step 5 (T-0122): `op.node_not_found` and `op.duplicate_id` named as covering pages and assets as well as nodes |
 | 2026-12-16 | Step 1 (T-0118): clarified how `ChangeSet` merges structural records and which mask bit each property sets (blend mode with opacity, an artboard's clipping with geometry, an image's asset with paint) |
 | 2026-12-16 | Section 7 (T-0142): `Undone` carries the transaction as applied, and `Interaction::commit` returns the last preview, so that the session reports both to its transaction observers (SPEC-ENG-003 section 5) |
+| 2026-12-20 | `ImagePatch.adjustments`, a whole-stack replacement reported as `Props(ADJUSTMENTS)`, with the optional `adjustments` member of an image patch in op format version 1 and in its snapshot (SPEC-IMG-001, T-0245) |

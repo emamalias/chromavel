@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::mem::size_of;
 
+use crate::adjust::AdjustmentInstance;
 use crate::asset::{AssetHash, AssetRef};
 use crate::document::Page;
 use crate::extension::Value;
@@ -116,6 +117,12 @@ impl HeapSize for Value {
     }
 }
 
+impl HeapSize for AdjustmentInstance {
+    fn heap_size(&self) -> usize {
+        self.id.as_str().len() + self.params.heap_size()
+    }
+}
+
 impl HeapSize for TextStyle {
     fn heap_size(&self) -> usize {
         self.family.heap_size()
@@ -127,7 +134,8 @@ impl HeapSize for NodeKind {
         match self {
             Self::Artboard(data) => data.children.heap_size(),
             Self::Group(data) => data.children.heap_size(),
-            Self::Shape(_) | Self::Image(_) => 0,
+            Self::Shape(_) => 0,
+            Self::Image(data) => data.adjustments.heap_size(),
             Self::Text(data) => data.content.heap_size() + data.style.heap_size(),
             Self::Unknown(data) => {
                 data.kind.heap_size() + data.data.heap_size() + data.children.heap_size()
@@ -170,7 +178,8 @@ impl HeapSize for KindPatch {
     fn heap_size(&self) -> usize {
         match self {
             Self::Text(patch) => patch.style.heap_size(),
-            Self::Artboard(_) | Self::Shape(_) | Self::Image(_) => 0,
+            Self::Image(patch) => patch.adjustments.heap_size(),
+            Self::Artboard(_) | Self::Shape(_) => 0,
         }
     }
 }

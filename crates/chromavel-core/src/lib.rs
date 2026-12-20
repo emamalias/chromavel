@@ -14,6 +14,7 @@ mod arb;
 // crate the way they do.
 #[cfg(test)]
 extern crate self as chromavel_core;
+pub mod adjust;
 pub mod asset;
 pub mod bounds;
 pub mod change;
@@ -39,6 +40,7 @@ pub mod tree;
 pub mod validate;
 pub mod wire;
 
+pub use adjust::{AdjustmentId, AdjustmentInstance, AdjustmentParams, InvalidAdjustmentId};
 pub use asset::{AssetHash, AssetRef, ImageMeta, InvalidHash};
 pub use bounds::{NoTextExtents, TextExtents};
 pub use change::{Change, ChangeKind, ChangeSet, PropMask};

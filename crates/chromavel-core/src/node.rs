@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::adjust::AdjustmentInstance;
 use crate::asset::AssetHash;
 use crate::extension::{ExtensionMap, UnknownMembers, Value};
 use crate::geometry::{Affine, Size};
@@ -573,13 +574,38 @@ pub struct ImageData {
     #[cfg_attr(feature = "schema", schemars(with = "[f64; 2]"))]
     #[cfg_attr(feature = "typescript", ts(as = "[f64; 2]"))]
     pub(crate) size: Size,
+    /// The adjustment stack (SPEC-IMG-001 FR-1); not written when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(
+        feature = "typescript",
+        ts(as = "Option<Vec<AdjustmentInstance>>", optional)
+    )]
+    pub(crate) adjustments: Vec<AdjustmentInstance>,
 }
 
 impl ImageData {
-    /// The asset with this hash, displayed at this size in local units.
+    /// The asset with this hash, displayed at this size in local units, without
+    /// adjustments.
     #[must_use]
     pub fn new(asset: AssetHash, size: Size) -> Self {
-        Self { asset, size }
+        Self {
+            asset,
+            size,
+            adjustments: Vec::new(),
+        }
+    }
+
+    /// With this adjustment stack.
+    #[must_use]
+    pub fn with_adjustments(mut self, adjustments: Vec<AdjustmentInstance>) -> Self {
+        self.adjustments = adjustments;
+        self
+    }
+
+    /// The adjustment stack, in order.
+    #[must_use]
+    pub fn adjustments(&self) -> &[AdjustmentInstance] {
+        &self.adjustments
     }
 
     /// Hash of the image asset.

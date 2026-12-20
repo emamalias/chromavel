@@ -4,14 +4,20 @@
 //! format: it needs a version bump or an additive, defaulted member.
 
 use chromavel_core::{
-    ActorId, Affine, ArtboardData, ArtboardPatch, AssetHash, AssetRef, Color, CommonPatch,
-    DocumentPatch, GroupData, ImageData, KindPatch, Label, LineCap, Node, NodeId, NodeKind,
-    OP_FORMAT_VERSION, Op, Origin, OriginKind, Page, PageId, PagePatch, Paint, ParentRef,
-    PropPatch, Revision, SessionId, ShapeData, ShapeGeometry, ShapePatch, Size, Stroke, TaskId,
-    TextAlign, TextBoxMode, TextData, TextStyle, Transaction, TransactionId, UnknownKind, Value,
+    ActorId, AdjustmentId, AdjustmentInstance, Affine, ArtboardData, ArtboardPatch, AssetHash,
+    AssetRef, Color, CommonPatch, DocumentPatch, GroupData, ImageData, ImagePatch, KindPatch,
+    Label, LineCap, Node, NodeId, NodeKind, OP_FORMAT_VERSION, Op, Origin, OriginKind, Page,
+    PageId, PagePatch, Paint, ParentRef, PropPatch, Revision, SessionId, ShapeData, ShapeGeometry,
+    ShapePatch, Size, Stroke, TaskId, TextAlign, TextBoxMode, TextData, TextStyle, Transaction,
+    TransactionId, UnknownKind, Value,
 };
 
 const SNAPSHOT: &str = include_str!("op-format-v1.json");
+
+#[allow(clippy::expect_used, reason = "the IDs are fixed and valid")]
+fn id(text: &str) -> AdjustmentId {
+    AdjustmentId::new(text).expect("valid ID")
+}
 
 fn node(raw: u128) -> NodeId {
     NodeId::from_raw(raw)
@@ -88,6 +94,20 @@ fn every_op() -> Vec<Op> {
                     ("com.example.a".into(), Some(Value::Null)),
                     ("com.example.b".into(), None),
                 ],
+            },
+        },
+        Op::SetProps {
+            id: node(0x12),
+            patch: PropPatch {
+                kind: Some(KindPatch::Image(ImagePatch {
+                    adjustments: Some(vec![
+                        AdjustmentInstance::new(id("chromavel.test.invert"))
+                            .with_params([("amount".to_owned(), Value::from(0.5))].into()),
+                        AdjustmentInstance::new(id("org.example.future")).with_enabled(false),
+                    ]),
+                    ..ImagePatch::default()
+                })),
+                ..PropPatch::default()
             },
         },
         Op::SetProps {
@@ -225,6 +245,9 @@ fn malformed_ops_are_errors() {
         r#"{ "type": "remove_node", "id": "00000000000000000000000000000001", "extra": 1 }"#,
         r#"{ "type": "set_props", "id": "00000000000000000000000000000001", "patch": { "fill": null } }"#,
         r#"{ "type": "set_props", "id": "00000000000000000000000000000001", "patch": { "kind": "text", "size": [1, 1] } }"#,
+        r#"{ "type": "set_props", "id": "00000000000000000000000000000001", "patch": { "kind": "shape", "adjustments": [] } }"#,
+        r#"{ "type": "set_props", "id": "00000000000000000000000000000001", "patch": { "adjustments": [] } }"#,
+        r#"{ "type": "set_props", "id": "00000000000000000000000000000001", "patch": { "kind": "image", "adjustments": [{ "id": "nodot" }] } }"#,
         r#"{ "type": "edit_text", "id": "00000000000000000000000000000001", "range": [0], "insert": "" }"#,
         r#"{ "type": "remove_asset", "hash": "AB" }"#,
     ];

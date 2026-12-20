@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "AdjustmentId": {
+      "description": "A namespaced adjustment ID such as `chromavel.adjust.exposure`: 1 to 128\ncharacters, at least two segments of ASCII letters, digits, `_` and `-`\nseparated by single `.` (FR-15).",
+      "type": "string"
+    },
+    "AdjustmentInstance": {
+      "additionalProperties": false,
+      "description": "One entry of an image's adjustment stack (FR-1).",
+      "properties": {
+        "enabled": {
+          "description": "Whether it applies; written only when false.",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/AdjustmentId",
+          "description": "The adjustment's ID."
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Parameters by name; written only when not empty.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
     "ArtboardData": {
       "description": "Data of an artboard.",
       "properties": {
@@ -122,6 +149,13 @@
     "ImageData": {
       "description": "Data of an image node.",
       "properties": {
+        "adjustments": {
+          "description": "The adjustment stack (SPEC-IMG-001 FR-1); not written when empty.",
+          "items": {
+            "$ref": "#/$defs/AdjustmentInstance"
+          },
+          "type": "array"
+        },
         "asset": {
           "$ref": "#/$defs/AssetHash"
         },

@@ -48,7 +48,7 @@ fn kind_members(kind: &str) -> Option<&'static [&'static str]> {
         "artboard" => Some(&["size", "background", "clip_content", "children"]),
         "group" => Some(&["children"]),
         "shape" => Some(&["geometry", "size", "fill", "stroke"]),
-        "image" => Some(&["asset", "size"]),
+        "image" => Some(&["asset", "size", "adjustments"]),
         "text" => Some(&["content", "style", "box", "align"]),
         _ => None,
     }
@@ -453,6 +453,11 @@ impl Reader<'_> {
             own.insert("data".into(), Value::Object(std::mem::take(&mut map)));
         }
         let mut node: Node = serde_json::from_value(Value::Object(own))?;
+        if let NodeKind::Image(image) = &node.kind
+            && let Some(problem) = crate::adjust::stack_problem(image.adjustments())
+        {
+            return Err(SchemaError::new(problem).at("adjustments"));
+        }
         if known.is_some() {
             self.note_unknown(Subject::Node(id), &map);
             node.unknown = map.into_iter().collect();

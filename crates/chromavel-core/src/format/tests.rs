@@ -4,6 +4,7 @@ use proptest::prelude::*;
 use serde_json::json;
 
 use super::*;
+use crate::adjust::{AdjustmentId, AdjustmentInstance, MAX_ADJUSTMENTS};
 use crate::arb::{cases, document};
 use crate::asset::ImageMeta;
 use crate::geometry::{Affine, Size};
@@ -84,7 +85,14 @@ fn every_kind() -> Document {
         NodeId::generate(&mut ids),
         ParentRef::Node(group),
         "beach",
-        NodeKind::Image(ImageData::new(hash, Size::new(1080.0, 810.0))),
+        NodeKind::Image(
+            ImageData::new(hash, Size::new(1080.0, 810.0)).with_adjustments(vec![
+                AdjustmentInstance::new(AdjustmentId::new("chromavel.test.invert").unwrap())
+                    .with_params([("amount".to_owned(), json!(0.5))].into()),
+                AdjustmentInstance::new(AdjustmentId::new("org.example.later").unwrap())
+                    .with_enabled(false),
+            ]),
+        ),
     ));
     for geometry in [
         ShapeGeometry::Rectangle {
@@ -596,4 +604,69 @@ fn depth_and_node_count_limits_stop_reading() {
         }
         other => panic!("expected a schema error, got {other:?}"),
     }
+}
+
+fn with_image(image: &Value) -> Value {
+    json!({
+        "id": id(1), "name": "D",
+        "assets": { HASH: { "media_type": "image/png", "byte_length": 1 } },
+        "pages": [{ "id": id(2), "name": "P", "children": [image] }]
+    })
+}
+
+// SPEC-IMG-001 T-8 (core) and T-15: stacks are read and written as they are,
+// unknown adjustments and nested parameters included; an empty stack is not
+// written; a malformed stack is a schema error.
+#[test]
+fn t15_adjustment_stacks_round_trip() {
+    let stack = json!([
+        { "id": "chromavel.test.invert", "params": { "amount": 0.25 } },
+        { "id": "org.example.future", "enabled": false,
+          "params": { "curve": [[0, 0], [0.5, 0.6]], "mode": "soft", "deep": { "a": null } } },
+        { "id": "chromavel.test.invert" }
+    ]);
+    let image = json!({ "id": id(3), "kind": "image", "name": "I", "asset": HASH,
+                        "size": [10.0, 5.0], "adjustments": stack });
+    let decoded = read(with_image(&image)).expect("reads");
+    assert!(decoded.report.is_clean(), "{:?}", decoded.report);
+    let node = decoded.document.node(NodeId::from_raw(3)).expect("node");
+    let NodeKind::Image(data) = node.kind() else {
+        panic!("image")
+    };
+    assert_eq!(data.adjustments().len(), 3);
+    assert!(!data.adjustments()[1].enabled);
+    assert_eq!(write(&decoded.document)["pages"][0]["children"][0], image);
+
+    let bare =
+        json!({ "id": id(3), "kind": "image", "name": "I", "asset": HASH, "size": [1.0, 1.0] });
+    let decoded = read(with_image(&bare)).expect("reads");
+    let NodeKind::Image(data) = decoded.document.node(NodeId::from_raw(3)).unwrap().kind() else {
+        panic!("image")
+    };
+    assert!(data.adjustments().is_empty());
+    assert_eq!(write(&decoded.document)["pages"][0]["children"][0], bare);
+
+    let bad = |adjustments: Value| {
+        let mut image = bare.clone();
+        image["adjustments"] = adjustments;
+        schema_path(with_image(&image))
+    };
+    let path = bad(json!([{ "id": "a.b", "x": 1 }]));
+    assert!(
+        path.starts_with("pages[0].children[0]|unknown field `x`"),
+        "{path}"
+    );
+    let path = bad(json!([{ "id": "nodot" }]));
+    assert!(path.contains("invalid adjustment ID"), "{path}");
+    let path = bad(json!(vec![json!({ "id": "a.b" }); MAX_ADJUSTMENTS + 1]));
+    assert_eq!(
+        path,
+        "pages[0].children[0].adjustments|too many adjustments"
+    );
+    assert!(read(with_image(&bare)).is_ok());
+    // On another kind, `adjustments` stays an unknown member.
+    let group = json!({ "id": id(3), "kind": "group", "name": "G", "adjustments": [1] });
+    let decoded = read(with_image(&group)).expect("reads");
+    assert_eq!(decoded.report.unknown_members.len(), 1);
+    assert_eq!(write(&decoded.document)["pages"][0]["children"][0], group);
 }

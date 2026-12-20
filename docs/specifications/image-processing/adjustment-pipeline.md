@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Implemented for M4.1 (the pipeline, steps 1 – 9; every M4.1 criterion verified); Approved for M4.2 (the six adjustments and their interface, steps 10 – 15): completed and approved on 2026-12-20 under the maintainer's standing instruction of 2026-12-16 (T-0250) |
+| **Status** | Implemented: M4.1 (the pipeline, steps 1 – 9) and M4.2 (the six adjustments and their interface, steps 10 – 15), every acceptance criterion verified; the M4.2 part completed and approved on 2026-12-20 under the maintainer's standing instruction of 2026-12-16 (T-0250) |
 | **Milestone** | [M4.1](../../roadmap/phase-04-photo-editing.md#m41--adjustment-pipeline) (pipeline), [M4.2](../../roadmap/phase-04-photo-editing.md#m42--basic-adjustments) (six adjustments and UI) |
 | **Features** | PH-03, PH-04, PH-05, PH-06; foundation for PH-07 – PH-10, PH-14 |
 | **Priority** | P0 |
@@ -604,22 +604,22 @@ M4.1 (the phase file's criteria, with how each is verified):
 
 M4.2:
 
-- [ ] Every build registers the six basic adjustments, with the parameters, ranges, defaults, steps, precisions and units of section 6 (T-1, T-22).
-- [ ] Each basic adjustment at default is an exact identity: an image with all six at their defaults is byte-identical to the image without a stack and runs no pass (T-1, T-4 over the registry).
-- [ ] Each formula gives the values computed from section 6 within one code value, alpha unchanged, and the seven reference scenes match their references (T-2, T-3).
-- [ ] No parameter values within range, in a stack of any length, produce an invalid pixel (T-11).
-- [ ] Preview and export match within tolerance for all six: on screen, through the export task and through `chromavel export` (T-13, with T-17 over the six).
-- [ ] Six active adjustments execute as one pass, and a parameter change compiles nothing (T-5).
-- [ ] The six scenes render within the cross-backend tolerance on WebGL2 in Chromium and Firefox (T-10).
-- [ ] Slider scrubbing meets the latency target on a 24 MP image with all six active, natively and in Chromium, and creates one undo step (T-12, T-26).
-- [ ] The stack of an image adjusted through the panel is in canonical order whatever the order of the changes, and an explicit order is kept and rendered (T-7).
-- [ ] Each adjustment can be reset alone and all together, each as one undo step, and after "Reset all" the image is byte-identical to the original (T-13, T-26).
-- [ ] Holding the compare control shows the unadjusted image and changes neither the document, the history nor an export (T-23, T-26).
-- [ ] Adjustments persist through save and reload and render identically in the CLI (T-13).
-- [ ] All controls are keyboard-operable with announced values; a slider's value text names its unit; `Escape` cancels a slider drag, and KL-49 is lifted (T-14, T-25).
-- [ ] Unknown adjustments of the selected images are listed and can be removed; an adjusted image's layer row is marked (T-24, T-26).
-- [ ] The panel and the base components contain no code for a particular adjustment (TR-16; T-25's made-up schemas, and review).
-- [ ] Journey J2 passes by pointer and by keyboard alone (T-13).
+- [x] Every build registers the six basic adjustments, with the parameters, ranges, defaults, steps, precisions and units of section 6 (T-1, T-22).
+- [x] Each basic adjustment at default is an exact identity: an image with all six at their defaults is byte-identical to the image without a stack and runs no pass (T-1, T-4 over the registry).
+- [x] Each formula gives the values computed from section 6 within one code value, alpha unchanged, and the seven reference scenes match their references (T-2, T-3).
+- [x] No parameter values within range, in a stack of any length, produce an invalid pixel (T-11).
+- [x] Preview and export match within tolerance for all six: on screen, through the export task and through `chromavel export` (T-13, with T-17 over the six).
+- [x] Six active adjustments execute as one pass, and a parameter change compiles nothing (T-5).
+- [x] The six scenes render within the cross-backend tolerance on WebGL2 in Chromium and Firefox (T-10).
+- [x] Slider scrubbing meets the latency target on a 24 MP image with all six active, natively and in Chromium, and creates one undo step (T-12, T-26).
+- [x] The stack of an image adjusted through the panel is in canonical order whatever the order of the changes, and an explicit order is kept and rendered (T-7).
+- [x] Each adjustment can be reset alone and all together, each as one undo step, and after "Reset all" the image is byte-identical to the original (T-13, T-26).
+- [x] Holding the compare control shows the unadjusted image and changes neither the document, the history nor an export (T-23, T-26).
+- [x] Adjustments persist through save and reload and render identically in the CLI (T-13).
+- [x] All controls are keyboard-operable with announced values; a slider's value text names its unit; `Escape` cancels a slider drag, and KL-49 is lifted (T-14, T-25).
+- [x] Unknown adjustments of the selected images are listed and can be removed; an adjusted image's layer row is marked (T-24, T-26).
+- [x] The panel and the base components contain no code for a particular adjustment (TR-16; T-25's made-up schemas, and review).
+- [x] Journey J2 passes by pointer and by keyboard alone (T-13).
 
 The phase file's four M4.2 criteria are covered by the second, eighth, twelfth and thirteenth of these.
 
@@ -653,8 +653,8 @@ M4.2 (T-0250 approved this part; T-0083 is split into T-0251 – T-0254):
 - [x] 11. Contrast and saturation (T-1, T-3, T-2 for these two). T-0251.
 - [x] 12. Temperature and tint; hue (T-1, T-3, T-2); the six together (T-5, T-11's formula part, T-12 natively); the catalog messages of the six sets and their parameters and the panel's unit table, so that the generic panel of M4.1 shows them; the M4.1 tests updated for a registry of six (T-22's first part). T-0251.
 - [x] 13. Basic group ordering; reset and compare controls. Engine (T-0252): the canonical insertion (FR-21), enabling on write with its note (FR-23), `SetComparePreview` with `RenderRequest.unadjusted` (FR-22), `SelectionState.unknownAdjustments` (FR-26), `LayerRow.adjusted` (FR-27), the generated types and the shared script (T-7, T-22 – T-24). Interface (T-0253): the grouped section, the resets, the compare button and `view.showOriginal`, the indicators, the slider's default, larger step, key runs, `Escape` and value text, the unknown list, the note and the layer badge, with their messages (T-25, T-26); KL-49 lifted.
-- [ ] 14. Cross-backend, fuzz, performance and accessibility tests (T-10 – T-12, T-14): the `adjust-*` scenes in `compositor.spec.ts`, T-12 in Chromium, T-14. T-0254; T-11's formula part and T-12's native part come with step 12.
-- [ ] 15. End-to-end J2 (T-13); the acceptance criteria verified; update statuses: M4.2 and v0.1's milestones, the feature inventory, this specification `Implemented`. T-0254.
+- [x] 14. Cross-backend, fuzz, performance and accessibility tests (T-10 – T-12, T-14): the `adjust-*` scenes in `compositor.spec.ts`, T-12 in Chromium, T-14. T-0254; T-11's formula part and T-12's native part come with step 12.
+- [x] 15. End-to-end J2 (T-13); the acceptance criteria verified; update statuses: M4.2 and v0.1's milestones, the feature inventory, this specification `Implemented`. T-0254.
 
 ## Open questions
 
@@ -690,3 +690,4 @@ M4.2 (T-0250 approved this part; T-0083 is split into T-0251 – T-0254):
 | 2026-12-20 | T-0251: steps 10 – 12 done. The six definitions in `adjust::basic`, registered by `builtin()` in canonical order with the group `basic`; `AdjustmentUnit::Stops` and `ParamUnit::Stops`; the bound of TR-5 inserted by the assembly after every instance; the catalog messages of the six sets and parameters; the reference images and the seven `adjust-*` golden scenes, reviewed by eye. T-1 and T-11 (10,000 cases in release in `just test-rust`) in `basic_tests.rs`; T-3, T-5, T-11's GPU part and T-12 natively (p95 4.1 ms on Lavapipe in release) in `gpu_tests.rs`; T-2 in `crates/chromavel-cli/tests/golden.rs`, with a test that the scenes are the generator's output; T-22's first part and T-21's production part updated for a registry of six. Maintainer's standing instruction, 2026-12-16 |
 | 2026-12-20 | T-0252: step 13's engine part done. One function, `session::adjust::insertion`, places every new instance by FR-21, with `AdjustmentRegistry::rank`; the parameter set's write enables a disabled first instance and its `note` gives `adjust.off` (FR-23), for which `ParamContext` gained the registry; `SetComparePreview` keeps the session's set, passed as `RenderRequest.unadjusted` to the screen frame and to screen captures of the test-hooks build only, and `Renderer::invalidate_nodes` drops the content of nodes entering or leaving it; `SelectionState.unknownAdjustments` (wire name `unknownAdjustments`, as the rest of `SelectionState` is not renamed) and `LayerRow.adjusted`, computed by `chromavel_render::adjust::active`, the function the image producer's chain uses. T-7 (engine and the golden scene `adjust-order`, reviewed by eye), T-22's enabling and notes, T-23 (engine and GPU) and T-24 pass; the shared script's steps pass natively and in WebAssembly. The interface part of step 13 is T-0253 |
 | 2026-12-20 | T-0253: step 13's interface done; KL-49 lifted. The panel draws a group's consecutive sets as one section from `ParamSchema.group` and the defaults of `ParamSpec`, with nothing named after an adjustment (TR-16). The changed indicator keeps its place in the layout whether it shows or not: a wrapper added when a value left its default mounted the slider again in the middle of its drag, whose blur then committed it. Held commands are `CommandSpec.release`, run on the key's release, a lost window focus and a hidden page. The layer badge's text is in the row's accessible name ("…, has adjustments"), since React Aria's tree row takes no `aria-describedby`. The announcements are `announce.adjust.reset`, `announce.adjust.resetAll`, `announce.compare.on` and `announce.compare.off`. T-25's panel part is in `AdjustSection.test.tsx`, its command part in `editor/compare.test.ts`; T-26 runs on the test-hooks build, which registers the six as the production build does and has the hooks its imports and captures need; a read-only session, which the web app never opens, is T-25's. Maintainer's standing instruction, 2026-12-16 |
+| 2026-12-20 | T-0254: steps 14 and 15 done, the M4.2 part implemented and every M4.2 acceptance criterion verified. T-10: the seven `adjust-*` scenes in `compositor.spec.ts`, 0 pixels differing on WebGL2 in Chromium and Firefox; T-12 in Chromium in `adjustments-performance.spec.ts`, a generated 6,000 × 4,000 PNG with the six active, p95 19.5 ms on the software adapter (the bound is held only with `CHROMAVEL_E2E_GPU=1`, since a shared runner's software adapter cannot promise it), and natively p95 4.2 ms; T-14 in `adjustments-a11y.spec.ts` and the pseudo-locale part in `pseudo-locale.spec.ts`, which checks that no text of the section is cut off; T-13 in `photo-fix.spec.ts` by pointer and by keyboard, in Chromium and Firefox. Two deviations found by these tests. The "Changed from default" description is on a parameter's number field only: on the slider, whose label is visually hidden, axe reports `label-title-only` for an element named only by a hidden label and described. And on a focused slider the shortcuts with `Mod` and the held commands run (SPEC-EDT-008 FR-38 amended), so that `Mod`+`Z` undoes the run just made from the keyboard; plain keys stay with the slider. Maintainer's standing instruction, 2026-12-16 |

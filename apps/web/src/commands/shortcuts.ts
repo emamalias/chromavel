@@ -107,15 +107,17 @@ export function handleShortcut(
 ): boolean {
   if (isOwnEvent(event) || event.defaultPrevented || shortcutsSuspended(document)) return false;
   const typing = isTextField(document.activeElement);
-  // A slider takes no typed text; a held command's key works on one (SPEC-IMG-001 section 8).
+  // A slider takes no typed text: a held command's key and the `Mod` shortcuts, such as
+  // undo, work on one (SPEC-IMG-001 section 8); plain keys stay with the slider.
   const onSlider =
     document.activeElement instanceof HTMLInputElement && document.activeElement.type === "range";
   for (const spec of registry.getCommands(ctx.scope)) {
-    if (spec.suspendInTextFields === true && typing && !(spec.release !== undefined && onSlider)) {
-      continue;
-    }
+    const suspended = spec.suspendInTextFields === true && typing;
     const matches = shortcutsFor(spec, apple).some(
-      (shortcut) => shortcut.native !== true && matchesShortcut(event, shortcut, apple),
+      (shortcut) =>
+        shortcut.native !== true &&
+        matchesShortcut(event, shortcut, apple) &&
+        (!suspended || (onSlider && (spec.release !== undefined || shortcut.mod === true))),
     );
     if (!matches) continue;
     if (!registry.runCommand(spec.id, ctx)) return false;

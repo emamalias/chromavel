@@ -59,10 +59,10 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | --- | --- | --- | --- | --- | --- |
 | PH-01 | Crop and resize | P1 | v0.2 | M4.3 | Non-destructive crop |
 | PH-02 | Rotate and flip | P0 | v0.1 | M3.4 | Through node transforms; straighten in M4.3. Shipped in M3.4: the Arrange menu's flips and quarter turns, and free rotation on the canvas |
-| PH-03 | Brightness and contrast | P0 | v0.1 | M4.2 | The adjustment pipeline that PH-03 – PH-06 run on shipped in M4.1, with no user-facing adjustment yet |
-| PH-04 | Saturation and exposure | P0 | v0.1 | M4.2 | |
-| PH-05 | Hue adjustments | P0 | v0.1 | M4.2 | |
-| PH-06 | Color temperature | P0 | v0.1 | M4.2 | Temperature and tint |
+| PH-03 | Brightness and contrast | P0 | v0.1 | M4.2 | Shipped in M4.2: the Adjust section of the properties panel, with resets, hold to compare and the layer badge, on the pipeline of M4.1 |
+| PH-04 | Saturation and exposure | P0 | v0.1 | M4.2 | Shipped in M4.2; exposure in stops, in linear light |
+| PH-05 | Hue adjustments | P0 | v0.1 | M4.2 | Shipped in M4.2: a rotation of −180° … 180° |
+| PH-06 | Color temperature | P0 | v0.1 | M4.2 | Temperature and tint. Shipped in M4.2 |
 | PH-07 | Blur and sharpen | P1 | v0.2 | M4.5 | |
 | PH-08 | Noise reduction | P2 | v0.2 | M4.5 | Basic bilateral filter; advanced denoise is AI territory |
 | PH-09 | Vignette | P1 | v0.2 | M4.5 | |

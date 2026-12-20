@@ -6,7 +6,8 @@
 // with `chromavel compare --tolerance cross-backend`. The session picks its backend: WebGPU
 // where the browser offers it (Chromium with CHROMAVEL_E2E_GPU=1 on a machine with a GPU),
 // WebGL2 otherwise (SwiftShader in CI's Chromium). TD-42: after a lost WebGL2 context the
-// canvas draws a scene that still matches its reference.
+// canvas draws a scene that still matches its reference. SPEC-IMG-001 T-10: the `image-invert`
+// scenes and the `adjust-*` scenes of the six basic adjustments.
 import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -66,6 +67,20 @@ const CASES: Case[] = [
       ["text-missing", 256],
       ["text-zoom-25", 256],
       ["text-zoom-800", 256],
+    ] as const
+  ).map(([name, size]) => ({ name, scene: name, capture: screen(size) })),
+  // SPEC-IMG-001 T-10's M4.2 part: the six basic adjustments, registered in every build, at
+  // the sizes `golden.rs` draws.
+  ...(
+    [
+      ["adjust-exposure", 608],
+      ["adjust-temperature", 608],
+      ["adjust-tint", 608],
+      ["adjust-contrast", 608],
+      ["adjust-brightness", 608],
+      ["adjust-saturation", 608],
+      ["adjust-hue", 608],
+      ["adjust-order", 472],
     ] as const
   ).map(([name, size]) => ({ name, scene: name, capture: screen(size) })),
   {

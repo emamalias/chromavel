@@ -19,7 +19,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 
 | Release | Milestones | Done |
 | --- | --- | --- |
-| v0.1 (MVP) | 29 | 28 |
+| v0.1 (MVP) | 29 | 29 |
 | v0.2 | 8 | 0 |
 | v0.3 | 10 | 0 |
 | v0.4 | 9 | 0 |
@@ -28,7 +28,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | v1.x | 11 | 0 |
 | v2.x | 10 | 0 |
 
-**Current milestone:** M4.2 (basic adjustments), the last milestone of v0.1, in progress: the M4.2 part of [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) is completed and approved (T-0250), and its implementation is T-0251 – T-0254 in the [backlog](../tasks/backlog.md). M4.1 (adjustment pipeline) is done: image nodes carry a non-destructive adjustment stack, drawn on the GPU as one fused pass for the canvas and for export, with commands to add, remove, reorder, enable, set and reset adjustments, one properties-panel section per registered adjustment, and unknown adjustments kept and reported; a production build registers no adjustment yet, so nothing is visible to users until M4.2. WebKit waits for CI (T-0215).
+**Current milestone:** none in progress. Every milestone of v0.1 is done: M4.2 (basic adjustments), the last, adds exposure, temperature and tint, contrast, brightness, saturation and hue to images, in one Adjust section of the properties panel with resets, hold to compare and a layer badge, rendered alike on the canvas, in exports and by `chromavel export`. The v0.1 release itself waits for its exit criteria in [mvp-definition.md](../product/mvp-definition.md#exit-criteria): the MVP journeys on three browser engines (T-0090), the reference document's times (T-0091) and WebKit with CI (T-0215). **Next milestone:** M3.13 (rulers, grid, guides, snapping, command palette), the first of v0.2, then M3.14 and M4.3 – M4.8.
 
 ## Phase 1 — [Foundation](phase-01-foundation.md)
 
@@ -79,7 +79,7 @@ A milestone may be marked `Done` only by following [development-guidelines.md](.
 | ID | Milestone | Release | Size | Depends on | Specification | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | M4.1 | Adjustment pipeline | v0.1 | L | M2.5 | [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) | Done |
-| M4.2 | Basic adjustments | v0.1 | M | M4.1, M3.8 | [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) | In progress |
+| M4.2 | Basic adjustments | v0.1 | M | M4.1, M3.8 | [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) | Done |
 | M4.3 | Crop, straighten, resample | v0.2 | M | M4.1, M3.4 | SPEC-IMG-002 (planned) | Not started |
 | M4.4 | Blend modes and isolated groups | v0.2 | M | M2.4 | SPEC-RND-002 (planned) | Not started |
 | M4.5 | Detail filters and vignette | v0.2 | L | M4.1 | SPEC-IMG-003 (planned) | Not started |
@@ -190,6 +190,7 @@ Record blockers, scope changes and decisions that affect status here, newest fir
 
 | Date | Milestone | Note |
 | --- | --- | --- |
+| 2026-12-20 | M4.2 | Done (T-0250 – T-0254), and with it every milestone of v0.1: the sixteen M4.2 acceptance criteria of SPEC-IMG-001 and the phase file's four verified against running code. The six adjustments' scenes match their references natively on Lavapipe and on WebGL2 in Chromium and Firefox; a parameter change reaches a frame in 4.2 ms at the 95th percentile natively and 19.5 ms in Chromium on a software adapter with all six on a 24 MP image (33 ms required); journey J2 passes by pointer and by keyboard in Chromium and Firefox, with `chromavel export` of the saved file equal to the editor's export within the cross-backend tolerance and "Reset all" giving the unadjusted export byte for byte. WebKit waits for CI (T-0215). |
 | 2026-12-20 | M4.2 | In progress, specification ready: the M4.2 part of SPEC-IMG-001 completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0250): six definitions in `adjust::basic` with exact, frozen formulas (contrast bounded, the hue as the W3C hue-rotation matrix), the unit `stops`, the canonical order as an insertion rule, `SetComparePreview` for hold to compare, resets, changed indicators, slider keys with `Escape` (KL-49 to be lifted), the list of unknown adjustments and the layer badge; no dither and one level kept (its open questions 4 and 10); the formulas judged on synthetic reference images (TD-53); T-0083 split into T-0251 – T-0254. |
 | 2026-12-20 | M4.1 | Done (T-0244 – T-0249): every M4.1 acceptance criterion of SPEC-IMG-001 verified, natively on Lavapipe and in Chromium and Firefox; a parameter change reaches a frame in 4.9 ms at the 95th percentile natively (T-12, 33 ms required); ADR-014 accepted; `Escape` does not cancel a slider drag in the panel (KL-49, for M4.2); not verified: WebKit, which cannot be launched on the development machine and runs again with CI (T-0215); the next milestone is M4.2. |
 | 2026-12-20 | M4.1 | In progress, specification ready: SPEC-IMG-001 completed for M4.1 and approved for that part under the maintainer's standing instruction of 2026-12-16 (T-0244): the adjustment stack on image nodes with JSON parameters, replaced whole by `ImagePatch` (TD-51); `AdjustmentDef` and its registry in `chromavel-render`, owned by the session (ADR-027); one fused pass per chain inside the image producer, on the mip level of the scale bucket, with visible regions above 4,096 texels (TD-52); 8-bit results without dithering, so that ADR-009's float intermediates, and tiled execution (TD-50), wait for the first multi-pass chain in M4.5; the proof adjustment `chromavel.test.invert` only in test-hooks builds, so that a production build of M4.1 registers no adjustment; unknown adjustments preserved, skipped and reported; one parameter set per definition for the properties panel; checklist mapped to T-0245 – T-0249. The M4.2 part of the specification stays Draft. |

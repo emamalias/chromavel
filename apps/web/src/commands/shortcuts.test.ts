@@ -138,3 +138,45 @@ test("commands that suspend in text fields leave typing alone", () => {
   expect(press()).toBe(true);
   expect(run).toHaveBeenCalledTimes(1);
 });
+
+test("on a focused slider, Mod shortcuts run and plain keys stay with the slider", () => {
+  const registry = createCommandRegistry();
+  const undo = vi.fn();
+  const tool = vi.fn();
+  registry.registerCommand({
+    id: "test.undo",
+    titleKey: "command.edit.undo",
+    scope: "app",
+    defaultShortcut: [{ key: "z", mod: true }],
+    suspendInTextFields: true,
+    isEnabled: () => true,
+    run: undo,
+  });
+  registry.registerCommand({
+    id: "test.tool",
+    titleKey: "command.tool.select",
+    scope: "app",
+    defaultShortcut: [{ key: "v" }],
+    suspendInTextFields: true,
+    isEnabled: () => true,
+    run: tool,
+  });
+  const ctx = testContext("app", testServices(registry));
+  const slider = document.createElement("input");
+  slider.type = "range";
+  document.body.append(slider);
+  slider.focus();
+  expect(handleShortcut(key({ key: "z", ctrlKey: true }), registry, ctx, false, document)).toBe(
+    true,
+  );
+  expect(handleShortcut(key({ key: "v" }), registry, ctx, false, document)).toBe(false);
+  expect(undo).toHaveBeenCalledOnce();
+  expect(tool).not.toHaveBeenCalled();
+  // In a text field, neither.
+  const text = document.createElement("input");
+  document.body.append(text);
+  text.focus();
+  expect(handleShortcut(key({ key: "z", ctrlKey: true }), registry, ctx, false, document)).toBe(
+    false,
+  );
+});

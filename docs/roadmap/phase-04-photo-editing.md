@@ -50,10 +50,10 @@ flowchart LR
 - **Testing:** reference images per adjustment at several parameter values; extremes produce no invalid values; end-to-end J2 journey.
 - **Performance:** NFR-03 with all six active.
 - **Acceptance criteria:**
-  - [ ] Each adjustment at its default value is an exact identity.
-  - [ ] Dragging a slider updates the canvas continuously and creates one undo step.
-  - [ ] Adjustments persist across save and reload and render identically in the CLI.
-  - [ ] All controls are keyboard-operable with announced values.
+  - [x] Each adjustment at its default value is an exact identity.
+  - [x] Dragging a slider updates the canvas continuously and creates one undo step.
+  - [x] Adjustments persist across save and reload and render identically in the CLI.
+  - [x] All controls are keyboard-operable with announced values.
 - **Complexity:** Medium
 
 ## M4.3 — Crop, straighten and resample

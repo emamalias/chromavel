@@ -516,6 +516,17 @@ impl Renderer {
         self.dirty |= dirty;
     }
 
+    /// Drops the cached content of `nodes` and marks the next frame to be drawn, as a
+    /// change of their adjustments does: for the compare preview, which changes what
+    /// they show without changing the document (SPEC-IMG-001 FR-22).
+    pub fn invalidate_nodes(&mut self, nodes: &[chromavel_core::NodeId]) {
+        if nodes.is_empty() {
+            return;
+        }
+        self.cache.remove_nodes(&mut self.textures, nodes);
+        self.dirty = true;
+    }
+
     /// Renders `request` to the surface and presents it; a headless renderer draws into
     /// its own texture. When nothing changed since the same page and viewport were last
     /// drawn completely, it does no GPU work and returns [`FrameOutcome::Skipped`]
@@ -812,6 +823,7 @@ impl Renderer {
                     request.page,
                     request.text,
                     request.adjustments,
+                    request.unadjusted,
                     &FrameSpec {
                         page_to_pixels: viewport.page_to_pixels(device_pixel_ratio),
                         size: [width_px, height_px],
@@ -881,6 +893,7 @@ impl Renderer {
                     request.page,
                     request.text,
                     request.adjustments,
+                    request.unadjusted,
                     &FrameSpec {
                         page_to_pixels,
                         size,

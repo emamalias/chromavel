@@ -204,6 +204,7 @@ fn frame_at(renderer: &mut Renderer, builder: &Builder, origin: Point, zoom: f64
             page: builder.page,
             text: &builder.text,
             adjustments: &builder.adjustments,
+            unadjusted: crate::NO_NODES,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(origin, zoom),
             },

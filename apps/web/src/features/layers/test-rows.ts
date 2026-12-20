@@ -19,6 +19,7 @@ export function layerRow(
     visible: true,
     locked: false,
     hasChildren: false,
+    adjusted: false,
     ...extra,
   };
 }

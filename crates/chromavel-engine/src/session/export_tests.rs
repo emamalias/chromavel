@@ -128,6 +128,7 @@ fn untiled(session: &mut Session, artboard: NodeId, scale: f64) -> Vec<u8> {
             },
             text: &session.typesetter,
             adjustments: &session.adjustments,
+            unadjusted: chromavel_render::NO_NODES,
         })
         .unwrap()
         .wait()

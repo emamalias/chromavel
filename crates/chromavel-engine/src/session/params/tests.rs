@@ -394,7 +394,7 @@ fn t1_the_wire_format() {
     let empty = serde_json::to_value(SelectionState::default()).unwrap();
     assert_eq!(
         empty,
-        serde_json::json!({"ids":[],"bounds":null,"schemas":[],"common":{},"mixed":[],"choices":{},"notes":{},"arrange":{}})
+        serde_json::json!({"ids":[],"bounds":null,"schemas":[],"common":{},"mixed":[],"choices":{},"notes":{},"arrange":{},"unknownAdjustments":[]})
     );
 }
 
@@ -1114,6 +1114,7 @@ fn t8_values_of_a_thousand_selected_shapes() {
         document: doc,
         text: &extents,
         fonts: None,
+        adjustments: &f.session.adjustments,
     };
     let runs = 50;
     let start = std::time::Instant::now();

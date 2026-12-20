@@ -430,6 +430,7 @@ fn t1_view_model_queries_and_events_round_trip() {
         visible: true,
         locked: false,
         has_children: false,
+        adjusted: false,
     };
     round_trip(
         &EngineEvent::ViewModel {
@@ -456,6 +457,7 @@ fn t1_view_model_queries_and_events_round_trip() {
                     "visible": true,
                     "locked": false,
                     "hasChildren": false,
+                    "adjusted": false,
                 }],
             },
         }),

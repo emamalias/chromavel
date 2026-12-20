@@ -246,6 +246,7 @@ fn t5_every_fixture_renders_to_its_golden_image() {
                 },
                 text: opened.session.typesetter(),
                 adjustments: opened.session.adjustments(),
+                unadjusted: chromavel_engine::render::NO_NODES,
             })
             .unwrap()
             .wait()

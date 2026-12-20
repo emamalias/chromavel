@@ -328,6 +328,7 @@ impl Session {
             },
             text: &self.typesetter,
             adjustments: &self.adjustments,
+            unadjusted: chromavel_render::NO_NODES,
         });
         let wanted = renderer.take_wanted_assets();
         match result {

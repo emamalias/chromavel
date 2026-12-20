@@ -165,6 +165,7 @@ pub(crate) fn render(renderer: &mut Renderer, builder: &Builder) -> crate::Image
             page: builder.page,
             text: &builder.text,
             adjustments: &builder.adjustments,
+            unadjusted: crate::NO_NODES,
             mode: RenderMode::Screen {
                 viewport: Viewport::new(Point::ORIGIN, 1.0),
             },
@@ -292,6 +293,7 @@ fn hidden_and_culled_nodes_are_not_produced() {
         page: builder.page,
         text: &builder.text,
         adjustments: &builder.adjustments,
+        unadjusted: crate::NO_NODES,
         mode: RenderMode::Screen {
             viewport: Viewport::new(Point::ORIGIN, 1.0),
         },
@@ -360,6 +362,7 @@ pub(crate) fn screen(builder: &Builder, origin: Point) -> RenderRequest<'_> {
         page: builder.page,
         text: &builder.text,
         adjustments: &builder.adjustments,
+        unadjusted: crate::NO_NODES,
         mode: RenderMode::Screen {
             viewport: Viewport::new(origin, 1.0),
         },
@@ -749,6 +752,7 @@ fn overlay_lands_on_device_pixels_and_is_never_exported() {
                 page: builder.page,
                 text: &builder.text,
                 adjustments: &builder.adjustments,
+                unadjusted: crate::NO_NODES,
                 mode: RenderMode::Export {
                     area: ExportArea::Artboard(artboard),
                     scale: 1.0,

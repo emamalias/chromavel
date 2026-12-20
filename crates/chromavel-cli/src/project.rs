@@ -306,6 +306,7 @@ pub fn thumbnail(
             },
             text: session.typesetter(),
             adjustments: session.adjustments(),
+            unadjusted: chromavel_engine::render::NO_NODES,
         })?
         .wait()?;
     let mut bytes = Cursor::new(Vec::new());

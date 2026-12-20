@@ -251,6 +251,7 @@ fn pixel_at(session: &mut Session, x: u32, y: u32) -> [u8; 4] {
             },
             text: &session.typesetter,
             adjustments: &session.adjustments,
+            unadjusted: chromavel_render::NO_NODES,
         })
         .unwrap()
         .wait()
@@ -403,6 +404,7 @@ fn pasteboard_pixel(session: &mut Session) -> ([u8; 4], (u32, u32)) {
             },
             text: &chromavel_render::chromavel_text::Typesetter::default(),
             adjustments: &chromavel_render::adjust::AdjustmentRegistry::new(),
+            unadjusted: chromavel_render::NO_NODES,
         })
         .unwrap()
         .wait()
@@ -874,4 +876,131 @@ fn spec_img_001_t18_a_failing_chain_is_drawn_unadjusted_with_one_notice() {
         })
         .collect();
     assert_eq!(notices.len(), 1, "once per session");
+}
+
+/// Reads the screen through the capture hook of the test-hooks build.
+#[cfg(feature = "test-hooks")]
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn spec_img_001_t23_the_compare_preview_draws_the_originals_on_screen_only() {
+    use crate::protocol::ParamValue;
+    use crate::session::Capture;
+
+    let (mut session, image) = with_red_image();
+    let artboard = {
+        let document = session.document().unwrap();
+        document.children(ParentRef::Page(document.pages()[0]))[0]
+    };
+    // A shape beside the image is drawn the same either way.
+    session
+        .dispatch(Command::InsertNode {
+            node: rectangle(),
+            parent: ParentRef::Node(artboard),
+            index: None,
+        })
+        .unwrap();
+    deselect(&mut session);
+    let screen = |session: &mut Session| {
+        session
+            .debug_capture(Capture::Screen {
+                size: [64.0, 64.0],
+                device_pixel_ratio: 1.0,
+                origin: [0.0, 0.0],
+                zoom: 1.0,
+            })
+            .unwrap()
+            .expect("nothing is pending")
+            .wait()
+            .unwrap()
+            .rgba
+    };
+    let export = |session: &mut Session| {
+        session
+            .debug_capture(Capture::Export { scale: 1.0 })
+            .unwrap()
+            .expect("nothing is pending")
+            .wait()
+            .unwrap()
+            .rgba
+    };
+    let original = screen(&mut session);
+    session
+        .dispatch(Command::SetParam {
+            ids: Some(vec![image]),
+            param: "chromavel.adjust.exposure.stops".to_owned(),
+            value: ParamValue::Number(1.0),
+            interaction: None,
+        })
+        .unwrap();
+    deselect(&mut session);
+    let adjusted = screen(&mut session);
+    assert_ne!(adjusted, original);
+    let adjusted_export = export(&mut session);
+    let thumbnail = session.render_thumbnail(64).unwrap().wait().unwrap().rgba;
+    let compiled = session
+        .renderer
+        .renderer
+        .as_ref()
+        .unwrap()
+        .stats()
+        .adjustment_pipelines;
+
+    session
+        .dispatch(Command::SetComparePreview {
+            ids: Some(vec![image]),
+            show_original: true,
+        })
+        .unwrap();
+    assert_eq!(
+        screen(&mut session),
+        original,
+        "the original, byte for byte"
+    );
+    assert_eq!(
+        session
+            .renderer
+            .renderer
+            .as_ref()
+            .unwrap()
+            .stats()
+            .adjustment_passes,
+        0,
+        "no adjustment pass"
+    );
+    // Export mode, the thumbnail and the selection's picture are adjusted.
+    assert_eq!(export(&mut session), adjusted_export);
+    assert_eq!(
+        session.render_thumbnail(64).unwrap().wait().unwrap().rgba,
+        thumbnail
+    );
+    session
+        .dispatch(Command::Select {
+            ids: vec![image],
+            mode: crate::protocol::SelectMode::Replace,
+        })
+        .unwrap();
+    let picture = session.render_selection(64).unwrap().wait().unwrap().rgba;
+    session
+        .dispatch(Command::SetComparePreview {
+            ids: None,
+            show_original: false,
+        })
+        .unwrap();
+    assert_eq!(
+        session.render_selection(64).unwrap().wait().unwrap().rgba,
+        picture
+    );
+    deselect(&mut session);
+    assert_eq!(screen(&mut session), adjusted, "the adjusted frame again");
+    assert_eq!(
+        session
+            .renderer
+            .renderer
+            .as_ref()
+            .unwrap()
+            .stats()
+            .adjustment_pipelines,
+        compiled,
+        "no pipeline compiled"
+    );
 }

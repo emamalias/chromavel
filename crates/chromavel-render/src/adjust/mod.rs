@@ -24,7 +24,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use chromavel_core::Value;
-use chromavel_core::adjust::{AdjustmentParams, MAX_ADJUSTMENT_PARAMS, MAX_PARAM_NAME_LEN};
+use chromavel_core::adjust::{
+    AdjustmentInstance, AdjustmentParams, MAX_ADJUSTMENT_PARAMS, MAX_PARAM_NAME_LEN,
+};
 
 pub use assemble::assemble;
 #[cfg(test)]
@@ -226,6 +228,13 @@ impl AdjustmentRegistry {
         self.by_id.get(id).map(|&index| &self.defs[index])
     }
 
+    /// The position of the definition `id` in registration order: its rank
+    /// in the canonical order of its group (SPEC-IMG-001 FR-21).
+    #[must_use]
+    pub fn rank(&self, id: &str) -> Option<usize> {
+        self.by_id.get(id).copied()
+    }
+
     /// The definitions in registration order.
     pub fn iter(&self) -> impl Iterator<Item = &Arc<dyn AdjustmentDef>> {
         self.defs.iter()
@@ -283,6 +292,25 @@ pub fn effective(def: &dyn AdjustmentDef, params: &AdjustmentParams) -> Vec<f64>
                 // `+ 0.0` turns −0 into 0, so a stored −0 at a default of 0 is an identity.
                 .map_or(param.default, |v| v.clamp(param.min, param.max) + 0.0),
             _ => param.default,
+        })
+        .collect()
+}
+
+/// The instances of `stack` that run (FR-2): enabled, of a registered
+/// definition and not an identity at their effective values, each with its
+/// definition and those values, in stack order.
+#[must_use]
+pub fn active<'r>(
+    registry: &'r AdjustmentRegistry,
+    stack: &[AdjustmentInstance],
+) -> Vec<(&'r dyn AdjustmentDef, Vec<f64>)> {
+    stack
+        .iter()
+        .filter(|instance| instance.enabled)
+        .filter_map(|instance| {
+            let def = registry.get(instance.id.as_str())?.as_ref();
+            let values = effective(def, &instance.params);
+            (!def.is_identity(&values)).then_some((def, values))
         })
         .collect()
 }

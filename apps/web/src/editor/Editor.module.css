@@ -300,6 +300,12 @@
     user-select: none;
   }
 
+  /* Room for the rulers (SPEC-EDT-011 FR-4): 24 CSS px at the top and the left. */
+  .withRulers {
+    top: 24px;
+    left: 24px;
+  }
+
   /* The focus ring, inside the canvas host and over the canvas, which covers the
      container (SPEC-EDT-001 section 8). */
   .canvasLayer:focus-visible {

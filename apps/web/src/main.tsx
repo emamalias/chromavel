@@ -23,6 +23,7 @@ import { createCommandRegistry } from "./commands/registry";
 import { isApplePlatform } from "./commands/shortcuts";
 import { createInspector } from "./dev/inspector";
 import { lastExport } from "./features/export/deliver";
+import { connectViewOptions } from "./features/guides/view-options";
 import { applyLocale } from "./i18n/locale";
 import { locales } from "./i18n/messages";
 import { createEngineStore } from "./stores/engine";
@@ -96,6 +97,9 @@ function startApplication(): Services {
 
   const commands = createCommandRegistry();
   registerAppCommands(commands);
+  const preferences = createPreferencesStore(browserStorage());
+  // SPEC-EDT-011 FR-3: before the editor opens a document.
+  connectViewOptions(client, preferences);
   return {
     engine: createEngineStore(client),
     client,
@@ -103,7 +107,7 @@ function startApplication(): Services {
     jobs,
     inspector: inspector?.store ?? null,
     theme,
-    preferences: createPreferencesStore(browserStorage()),
+    preferences,
     ui: createUiStore(),
     commands,
     applePlatform: isApplePlatform(navigator.platform),

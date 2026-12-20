@@ -1,0 +1,49 @@
+/* The rulers and their corner (SPEC-EDT-011 section 8): 24 CSS px strips on the panel
+   surface along the canvas's top and left edges. Physical edges: canvas coordinates are
+   physical, whatever the text direction. */
+
+@layer components {
+  .corner,
+  .top,
+  .left {
+    position: absolute;
+    background: var(--color-surface);
+  }
+
+  .corner {
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: stretch;
+    inline-size: 24px;
+    block-size: 24px;
+    border-inline-end: 1px solid var(--color-border);
+    border-block-end: 1px solid var(--color-border);
+    font-size: var(--font-size-xs);
+  }
+
+  .corner > button {
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    font-size: var(--font-size-xs);
+  }
+
+  .top {
+    top: 0;
+    right: 0;
+    left: 24px;
+    block-size: 24px;
+    cursor: ns-resize;
+    touch-action: none;
+  }
+
+  .left {
+    top: 24px;
+    bottom: 0;
+    left: 0;
+    inline-size: 24px;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+}

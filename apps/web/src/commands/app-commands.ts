@@ -5,7 +5,8 @@
 // (FR-31), the alignment and distribution commands of SPEC-EDT-007 (FR-21, FR-23), and the
 // clipboard commands and the Edit menu of SPEC-EDT-008 (FR-32 – FR-34), and the project
 // commands and the File menu of SPEC-EDT-009 (section 3), and "Export…" of SPEC-EXP-001
-// (FR-27), and "Show original" of SPEC-IMG-001 (section 8), held.
+// (FR-27), and "Show original" of SPEC-IMG-001 (section 8), held, and the view aids of
+// SPEC-EDT-011 (FR-52), whose commands are in `view-commands.ts`.
 
 import type { Command, EngineClient, Label } from "@chromavel/engine-client";
 
@@ -23,6 +24,7 @@ import type { CommandContext } from "./context";
 import { layerCommands } from "./layer-commands";
 import { moveToRegion } from "./regions";
 import type { CommandRegistry, CommandSpec, MenuSpec, Shortcut } from "./registry";
+import { viewAidItems, viewCommands } from "./view-commands";
 
 const always = () => true;
 
@@ -524,6 +526,7 @@ export function registerAppCommands(registry: CommandRegistry) {
     ...alignCommands,
     ...layerCommands,
     ...zoomCommands,
+    ...viewCommands,
     ...Object.values(toolCommands),
   ]) {
     registry.registerCommand(spec);
@@ -612,6 +615,8 @@ export const appMenus: MenuSpec[] = [
       },
       "separator",
       ...zoomMenu.items,
+      "separator",
+      ...viewAidItems,
       "separator",
       "view.nextRegion",
       "view.previousRegion",

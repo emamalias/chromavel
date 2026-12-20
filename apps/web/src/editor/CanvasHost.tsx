@@ -9,8 +9,8 @@
 // tests) it draws nothing. The forwarded ref is the focusable element. The canvas's context
 // menu shows the "Selection" or "Canvas" menu of the registry (SPEC-EDT-008 FR-45 – FR-49).
 
-import type { EngineClient, Readout } from "@chromavel/engine-client";
-import { Button, ContextMenu, type ContextMenuAnchor, Region } from "@chromavel/ui";
+import type { EngineClient, Readout, Unit } from "@chromavel/engine-client";
+import { Button, ContextMenu, type ContextMenuAnchor, cx, Region } from "@chromavel/ui";
 import {
   type Ref,
   type RefObject,
@@ -28,6 +28,8 @@ import { useServices } from "../app/services";
 import type { CommandContext } from "../commands/context";
 import { canvasMenu, canvasSelectionMenu } from "../commands/context-menus";
 import { connectClipboard } from "../features/clipboard/clipboard";
+import { Rulers } from "../features/guides/Rulers";
+import { RULER_SIZE } from "../features/guides/rulers";
 import { t } from "../i18n/messages";
 import { connectCanvas } from "./canvas-host";
 import { connectCursor, connectInput } from "./canvas-input";
@@ -41,8 +43,12 @@ import { connectTextProxy } from "./text-proxy";
 /** The readout's offset from the pointer, CSS px, so that the pointer does not cover it. */
 const READOUT_OFFSET = 16;
 
-/** The text of a gesture readout (SPEC-EDT-002 FR-31, SPEC-EDT-004 FR-12). */
-export function readoutText(readout: Readout): string {
+/** The text of a gesture readout (SPEC-EDT-002 FR-31, SPEC-EDT-004 FR-12); a guide's
+ * position is in the ruler's unit, `unitSize` page units each (SPEC-EDT-011 FR-29). */
+export function readoutText(
+  readout: Readout,
+  ruler: { unit: Unit; unitSize: number } = { unit: "px", unitSize: 1 },
+): string {
   const [a, b] = readout.value;
   switch (readout.kind) {
     case "move":
@@ -54,24 +60,30 @@ export function readoutText(readout: Readout): string {
     case "length":
       return t("editor.readout.length", { length: a, angle: b });
     case "guide":
-      // In page units; the rulers' unit comes with the rulers (T-0262).
-      return t("editor.readout.guide", { position: a });
+      return t("editor.readout.guide", {
+        position: a / ruler.unitSize,
+        unit: t(`unit.${ruler.unit}`),
+      });
   }
 }
 
 /** The engine's readout of a gesture in progress, next to the pointer; the live region
  * announces keyboard transforms instead, so this is hidden from assistive technology. */
-function GestureReadout({ client }: { client: EngineClient }) {
+function GestureReadout({ client, inset }: { client: EngineClient; inset: number }) {
   const readout = useStore(client.viewModels.tool, (model) => model.state.readout);
+  const view = useStore(client.viewModels.viewOptions, (model) => model.state);
   if (readout === undefined) return null;
   return (
     <div
       aria-hidden
       className={styles.readout}
       // Canvas coordinates are physical, whatever the text direction.
-      style={{ left: readout.at[0] + READOUT_OFFSET, top: readout.at[1] + READOUT_OFFSET }}
+      style={{
+        left: inset + readout.at[0] + READOUT_OFFSET,
+        top: inset + readout.at[1] + READOUT_OFFSET,
+      }}
     >
-      {readoutText(readout)}
+      {readoutText(readout, { unit: view.options.unit, unitSize: view.unitSize })}
     </div>
   );
 }
@@ -156,6 +168,17 @@ export function CanvasHost({
   const description = useId();
   // The canvas cannot draw (SPEC-EDT-009 FR-72).
   const [failed, setFailed] = useState(false);
+  // SPEC-EDT-011 FR-4: the rulers take their room from the canvas.
+  const [rulers, setRulers] = useState(false);
+  useEffect(() => {
+    if (client === null) return;
+    const store = client.viewModels.viewOptions;
+    const read = () => {
+      setRulers(store.getState().state.options.rulers);
+    };
+    read();
+    return store.subscribe(read);
+  }, [client]);
   useEffect(() => {
     if (client === null) return;
     return connectNotices(client, {
@@ -219,12 +242,15 @@ export function CanvasHost({
           // The canvas is one control that takes keys itself (SPEC-EDT-001 section 8).
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
-          className={styles.canvasLayer}
+          className={cx(styles.canvasLayer, rulers && styles.withRulers)}
         />
+        {client !== null && ctx !== undefined && rulers && (
+          <Rulers client={client} layer={layer} ctx={ctx} />
+        )}
         <p id={description} hidden>
           {t("editor.canvas.description")}
         </p>
-        {client !== null && <GestureReadout client={client} />}
+        {client !== null && <GestureReadout client={client} inset={rulers ? RULER_SIZE : 0} />}
         {client !== null && ctx !== undefined && (
           <CanvasContextMenu layer={layer} client={client} ctx={ctx} />
         )}

@@ -43,6 +43,8 @@ import { AlignmentBar } from "../features/arrange/AlignmentBar";
 import { abandonExport } from "../features/export/deliver";
 import { ExportDialog } from "../features/export/ExportDialog";
 import { ExportButton, ExportStatus } from "../features/export/ExportStatus";
+import { GridSettingsDialog } from "../features/guides/GridSettingsDialog";
+import { GuidesDialog } from "../features/guides/GuidesDialog";
 import { LayersPanel } from "../features/layers/LayersPanel";
 import { PropertiesPanel } from "../features/properties/PropertiesPanel";
 import { t } from "../i18n/messages";
@@ -252,6 +254,8 @@ function EditorShell({ session, loading }: { session: ProjectSession | null; loa
         {session !== null && !loading && <StorageNotices session={session} name={title} />}
         {session !== null && <LostLockDialog session={session} name={title} ctx={ctx} />}
         <ExportDialog />
+        <GuidesDialog />
+        <GridSettingsDialog />
         <div ref={row} className={styles.row}>
           <Region role="region" label={t("editor.region.tools")} className={styles.toolRail}>
             <RegionBoundary>

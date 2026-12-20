@@ -1,0 +1,49 @@
+/* The guides and grid settings dialogs (SPEC-EDT-011 section 8): a column of fields, the
+   guides in a scrolling list of rows, the buttons under it. Logical properties throughout. */
+
+@layer components {
+  .dialogBody {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: min(26rem, 80vw);
+  }
+
+  .list {
+    display: grid;
+    gap: var(--space-2);
+    max-block-size: 18rem;
+    overflow-y: auto;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  .axis {
+    padding-block-end: var(--space-2);
+    color: var(--color-text-muted);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .visuallyHidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

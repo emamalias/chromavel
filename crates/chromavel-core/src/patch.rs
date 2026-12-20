@@ -12,6 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::adjust::AdjustmentInstance;
 use crate::asset::AssetHash;
 use crate::change::PropMask;
 use crate::document::{Document, Page};
@@ -100,6 +101,9 @@ pub struct ImagePatch {
     pub asset: Option<AssetHash>,
     /// Displayed size; non-negative.
     pub size: Option<Size>,
+    /// The whole adjustment stack (SPEC-IMG-001 section 5, "Model"); it must
+    /// satisfy FR-15.
+    pub adjustments: Option<Vec<AdjustmentInstance>>,
 }
 
 /// Changes to a text node, except its content.
@@ -284,6 +288,12 @@ fn apply_kind(kind: &mut NodeKind, patch: KindPatch, m: &mut PropMask) -> Option
         (NodeKind::Image(data), KindPatch::Image(p)) => KindPatch::Image(ImagePatch {
             asset: set(&mut data.asset, p.asset, PropMask::PAINT, m),
             size: set(&mut data.size, p.size, PropMask::GEOMETRY, m),
+            adjustments: set(
+                &mut data.adjustments,
+                p.adjustments,
+                PropMask::ADJUSTMENTS,
+                m,
+            ),
         }),
         (NodeKind::Text(data), KindPatch::Text(p)) => KindPatch::Text(TextPatch {
             style: set(&mut data.style, p.style, PropMask::TEXT, m),
@@ -475,6 +485,7 @@ mod tests {
         let asset = kind_patch(KindPatch::Image(ImagePatch {
             asset: Some(AssetHash::from_bytes([2; 32])),
             size: None,
+            adjustments: None,
         }));
         assert_eq!(round_trip(&image, asset), PropMask::PAINT);
 
@@ -640,6 +651,9 @@ struct PropPatchRepr {
     asset: Option<AssetHash>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    adjustments: Option<Vec<AdjustmentInstance>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional))]
     style: Option<TextStyle>,
     #[serde(rename = "box", default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
@@ -712,6 +726,7 @@ impl From<PropPatch> for PropPatchRepr {
                 repr.kind = Some(PatchKind::Image);
                 repr.asset = p.asset;
                 repr.size = p.size;
+                repr.adjustments = p.adjustments;
             }
             Some(KindPatch::Text(p)) => {
                 repr.kind = Some(PatchKind::Text);
@@ -742,6 +757,7 @@ impl TryFrom<PropPatchRepr> for PropPatch {
             ("fill", repr.fill.is_some()),
             ("stroke", repr.stroke.is_some()),
             ("asset", repr.asset.is_some()),
+            ("adjustments", repr.adjustments.is_some()),
             ("style", repr.style.is_some()),
             ("box", repr.box_mode.is_some()),
             ("align", repr.align.is_some()),
@@ -750,7 +766,7 @@ impl TryFrom<PropPatchRepr> for PropPatch {
             None => &[],
             Some(PatchKind::Artboard) => &["size", "background", "clip_content"],
             Some(PatchKind::Shape) => &["geometry", "size", "fill", "stroke"],
-            Some(PatchKind::Image) => &["asset", "size"],
+            Some(PatchKind::Image) => &["asset", "size", "adjustments"],
             Some(PatchKind::Text) => &["style", "box", "align"],
         };
         if let Some(member) = present(&members).into_iter().find(|m| !allowed.contains(m)) {
@@ -771,6 +787,7 @@ impl TryFrom<PropPatchRepr> for PropPatch {
             PatchKind::Image => KindPatch::Image(ImagePatch {
                 asset: repr.asset,
                 size: repr.size,
+                adjustments: repr.adjustments,
             }),
             PatchKind::Text => KindPatch::Text(TextPatch {
                 style: repr.style,

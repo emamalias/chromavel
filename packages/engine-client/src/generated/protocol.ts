@@ -2514,9 +2514,41 @@ export type ShapeGeometry =
     };
 
 /**
+ * A namespaced adjustment ID such as `chromavel.adjust.exposure`: 1 to 128
+ * characters, at least two segments of ASCII letters, digits, `_` and `-`
+ * separated by single `.` (FR-15).
+ */
+export type AdjustmentId = string;
+
+/**
+ * One entry of an image's adjustment stack (FR-1).
+ */
+export type AdjustmentInstance = {
+  /**
+   * The adjustment's ID.
+   */
+  id: AdjustmentId;
+  /**
+   * Whether it applies; written only when false.
+   */
+  enabled?: boolean;
+  /**
+   * Parameters by name; written only when not empty.
+   */
+  params?: { [key in string]: JsonValue };
+};
+
+/**
  * Data of an image node.
  */
-export type ImageData = { asset: AssetHash; size: [number, number] };
+export type ImageData = {
+  asset: AssetHash;
+  size: [number, number];
+  /**
+   * The adjustment stack (SPEC-IMG-001 FR-1); not written when empty.
+   */
+  adjustments?: Array<AdjustmentInstance>;
+};
 
 /**
  * Data of a text node. Its laid-out size is not stored: bounds queries get it
@@ -2589,6 +2621,7 @@ export type PropPatch = {
   fill?: Paint | null;
   stroke?: Stroke | null;
   asset?: AssetHash;
+  adjustments?: Array<AdjustmentInstance>;
   style?: TextStyle;
   box?: TextBoxMode;
   align?: TextAlign;

@@ -11,6 +11,7 @@ use std::f64::consts::PI;
 use proptest::prelude::*;
 use serde_json::json;
 
+use crate::adjust::{AdjustmentId, AdjustmentInstance};
 use crate::asset::{AssetHash, AssetRef};
 use crate::document::{Document, Page};
 use crate::extension::UnknownMembers;
@@ -185,10 +186,11 @@ fn kind() -> impl Strategy<Value = NodeKind> {
                     .with_fill(fill)
                     .with_stroke(stroke)
             )),
-        (0u8..4, size(0.0)).prop_map(|(asset, size)| NodeKind::Image(ImageData::new(
-            AssetHash::from_bytes([asset; 32]),
-            size
-        ))),
+        (0u8..4, size(0.0), adjustment_stack()).prop_map(|(asset, size, stack)| {
+            NodeKind::Image(
+                ImageData::new(AssetHash::from_bytes([asset; 32]), size).with_adjustments(stack),
+            )
+        }),
         (
             ".{0,40}",
             "[A-Za-z ]{1,20}",
@@ -318,6 +320,7 @@ struct KindChoices {
     shape: ShapePatch,
     image_size: Option<Size>,
     image_asset: Option<usize>,
+    image_adjustments: Option<Vec<AdjustmentInstance>>,
     text: TextPatch,
 }
 
@@ -337,6 +340,7 @@ impl PatchPlan {
                 Some(KindPatch::Image(ImagePatch {
                     asset,
                     size: k.image_size,
+                    adjustments: k.image_adjustments.clone(),
                 }))
             }
             NodeKind::Text(_) => Some(KindPatch::Text(k.text.clone())),
@@ -426,14 +430,49 @@ fn kind_choices() -> impl Strategy<Value = KindChoices> {
             box_mode,
             align,
         });
-    (artboard, shape, of(size(0.0)), of(any::<usize>()), text).prop_map(
-        |(artboard, shape, image_size, image_asset, text)| KindChoices {
-            artboard,
-            shape,
-            image_size,
-            image_asset,
-            text,
-        },
+    (
+        artboard,
+        shape,
+        of(size(0.0)),
+        of(any::<usize>()),
+        of(adjustment_stack()),
+        text,
+    )
+        .prop_map(
+            |(artboard, shape, image_size, image_asset, image_adjustments, text)| KindChoices {
+                artboard,
+                shape,
+                image_size,
+                image_asset,
+                image_adjustments,
+                text,
+            },
+        )
+}
+
+/// Valid adjustment stacks (SPEC-IMG-001 FR-15): known-looking and other IDs,
+/// with parameters of any JSON kind.
+pub(crate) fn adjustment_stack() -> impl Strategy<Value = Vec<AdjustmentInstance>> {
+    let id = prop_oneof![
+        Just("chromavel.test.invert"),
+        Just("chromavel.adjust.exposure"),
+        Just("org.example.future-thing"),
+    ]
+    .prop_map(|id| AdjustmentId::new(id).expect("valid ID"));
+    let value = prop_oneof![
+        (-10.0f64..10.0).prop_map(|v| json!(v)),
+        any::<bool>().prop_map(|v| json!(v)),
+        "[a-z]{0,4}".prop_map(|v| json!(v)),
+        Just(json!({ "nested": [1, null] })),
+    ];
+    let params = prop::collection::btree_map("[a-z]{1,6}", value, 0..4);
+    prop::collection::vec(
+        (id, any::<bool>(), params).prop_map(|(id, enabled, params)| {
+            AdjustmentInstance::new(id)
+                .with_enabled(enabled)
+                .with_params(params)
+        }),
+        0..4,
     )
 }
 

@@ -55,7 +55,7 @@ pub enum Subject {
 /// One broken invariant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Violation {
-    /// Invariant number, `1..=11` (I-1 to I-11).
+    /// Invariant number, `1..=12` (I-1 to I-12).
     pub invariant: u8,
     /// What the violation is about.
     pub subject: Subject,
@@ -311,6 +311,11 @@ impl Validator<'_> {
             && self.doc.asset(image.asset()).is_none()
         {
             self.report(8, subject, "asset missing");
+        }
+        if let NodeKind::Image(image) = node.kind()
+            && let Some(detail) = crate::adjust::stack_problem(image.adjustments())
+        {
+            self.report(12, subject, detail);
         }
         if depth == Some(self.limits.max_depth + 1) {
             self.report(10, subject, "depth");
@@ -800,6 +805,25 @@ mod tests {
         f.doc
             .push_node(Node::new(id, p, "Image", NodeKind::Image(image)));
         f.assert_only(&[(8, 1)]);
+    }
+
+    // SPEC-IMG-001 T-15: a stack that breaks FR-15 is I-12.
+    #[test]
+    fn t15_i12_adjustment_stack_structure() {
+        use crate::adjust::{AdjustmentId, AdjustmentInstance, MAX_ADJUSTMENTS};
+        let mut f = Fixture::new();
+        let hash = AssetHash::from_bytes([3; 32]);
+        f.doc
+            .push_asset(crate::asset::AssetRef::new(hash, "image/png", 1));
+        let id = f.id();
+        let p = f.on_page();
+        let one = AdjustmentInstance::new(AdjustmentId::new("a.b").unwrap());
+        let image =
+            ImageData::new(hash, Size::new(1.0, 1.0))
+                .with_adjustments(vec![one; MAX_ADJUSTMENTS + 1]);
+        f.doc
+            .push_node(Node::new(id, p, "Image", NodeKind::Image(image)));
+        f.assert_only(&[(12, 1)]);
     }
 
     #[test]

@@ -146,6 +146,7 @@ pub enum ShapeGeometry {
 pub struct ImageData {
     asset: AssetHash,
     size: Size,                   // displayed size in local units, >= 0
+    adjustments: Vec<AdjustmentInstance>, // from M4.1 (SPEC-IMG-001 section 6); empty by default
 }
 
 pub struct TextData {
@@ -246,6 +247,7 @@ Visual bounds of a rotated or skewed node are the box around its transformed loc
 | I-9 | The document has at least one page. |
 | I-10 | Tree depth does not exceed `max_depth` (a top-level node has depth 1); the node count does not exceed `max_nodes`. |
 | I-11 | `pages` lists every key of `page_data` exactly once, and nothing else. |
+| I-12 | Every image's adjustment stack has the structure of [SPEC-IMG-001](../image-processing/adjustment-pipeline.md) FR-15: at most 64 instances, at most 64 parameters per instance, parameter names of 1 to 64 bytes (IDs are valid by construction). From M4.1. |
 
 **File-format impact:** defines version 1 ([SPEC-ENG-004](project-file-format.md)).
 
@@ -366,3 +368,4 @@ Not applicable. The model has no UI; it is surfaced through view models defined 
 | 2026-12-16 | Defaults for new nodes: base names come from the client and resolvers add the number (SPEC-ENG-003 FR-13, T-0044); no change to the model |
 | 2026-12-16 | API: `with_children` on the container kinds, so a subtree can be built outside `chromavel-core` (T-0130, M2.3) |
 | 2026-12-16 | `AssetRef` gains the optional `name` and `image` (`ImageMeta`) members of SPEC-AST-001, additive within version 1 (T-0151, M2.5) |
+| 2026-12-20 | `ImageData.adjustments` and invariant I-12 for the adjustment stack of [SPEC-IMG-001](../image-processing/adjustment-pipeline.md), additive within version 1 (T-0245, M4.1) |

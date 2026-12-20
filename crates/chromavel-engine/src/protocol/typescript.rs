@@ -11,9 +11,10 @@ use std::fmt::Write as _;
 use ts_rs::{Config, TS};
 
 use chromavel_core::{
-    ArtboardData, AssetHash, BlendMode, Color, DocumentId, GroupData, ImageData, ImageMeta, Label,
-    LineCap, LineJoin, Node, NodeId, NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData,
-    ShapeGeometry, Stroke, TextAlign, TextBoxMode, TextData, TextStyle, UnknownKind, Value,
+    AdjustmentId, AdjustmentInstance, ArtboardData, AssetHash, BlendMode, Color, DocumentId,
+    GroupData, ImageData, ImageMeta, Label, LineCap, LineJoin, Node, NodeId, NodeKind, PageId,
+    Paint, ParentRef, PropPatch, ShapeData, ShapeGeometry, Stroke, TextAlign, TextBoxMode,
+    TextData, TextStyle, UnknownKind, Value,
 };
 
 use super::view_model::{
@@ -166,6 +167,8 @@ fn generate() -> String {
     declare::<GroupData>(&mut out, &cfg);
     declare::<ShapeData>(&mut out, &cfg);
     declare::<ShapeGeometry>(&mut out, &cfg);
+    declare::<AdjustmentId>(&mut out, &cfg);
+    declare::<AdjustmentInstance>(&mut out, &cfg);
     declare::<ImageData>(&mut out, &cfg);
     declare::<TextData>(&mut out, &cfg);
     declare::<TextStyle>(&mut out, &cfg);

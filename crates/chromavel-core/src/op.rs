@@ -10,6 +10,7 @@ mod toplevel;
 use std::fmt;
 use std::ops::Range;
 
+use crate::adjust;
 use crate::asset::{AssetHash, AssetRef};
 use crate::change::{Change, ChangeKind, ChangeSet};
 use crate::document::{Document, Page};
@@ -327,7 +328,12 @@ impl Document {
                         .as_ref()
                         .is_none_or(|stroke| stroke.as_ref().is_none_or(valid_stroke))
             }
-            KindPatch::Image(p) => p.size.is_none_or(size),
+            KindPatch::Image(p) => {
+                p.size.is_none_or(size)
+                    && p.adjustments
+                        .as_deref()
+                        .is_none_or(|stack| adjust::stack_problem(stack).is_none())
+            }
             KindPatch::Text(p) => {
                 p.style.as_ref().is_none_or(valid_text_style)
                     && p.box_mode.is_none_or(valid_box_mode)
@@ -613,6 +619,52 @@ mod apply_tests {
             OpErrorCode::AssetMissing,
         );
         assert_eq!(doc.validate(), Ok(()));
+    }
+
+    // SPEC-IMG-001 T-15: a stack patch applies, reports `ADJUSTMENTS`, inverts to
+    // the previous stack, and a stack that breaks FR-15 is `InvalidValue`.
+    #[test]
+    fn t15_adjustment_stacks_apply_and_invert() {
+        use crate::adjust::{AdjustmentId, AdjustmentInstance, MAX_ADJUSTMENTS};
+        let Fixture { mut doc, image, .. } = fixture();
+        let instance = AdjustmentInstance::new(AdjustmentId::new("chromavel.test.invert").unwrap())
+            .with_params([("amount".to_owned(), serde_json::json!(1))].into());
+        let stack = |adjustments: Vec<AdjustmentInstance>| {
+            kind(KindPatch::Image(ImagePatch {
+                adjustments: Some(adjustments),
+                ..ImagePatch::default()
+            }))
+        };
+        let before = doc.clone();
+        let (inverse, changes) = doc
+            .apply(set(image, stack(vec![instance.clone(); 2])))
+            .expect("valid op");
+        assert_eq!(
+            changes.iter().collect::<Vec<_>>(),
+            vec![Change::node(
+                image,
+                ChangeKind::Props(PropMask::ADJUSTMENTS)
+            )]
+        );
+        assert_eq!(inverse, set(image, stack(Vec::new())));
+        let Some(NodeKind::Image(data)) = doc.node(image).map(Node::kind) else {
+            panic!("image")
+        };
+        assert_eq!(data.adjustments().len(), 2);
+        assert_eq!(doc.validate(), Ok(()));
+        doc.apply(inverse).expect("inverse applies");
+        assert_eq!(doc, before);
+        assert_rejected(
+            &mut doc,
+            &set(image, stack(vec![instance.clone(); MAX_ADJUSTMENTS + 1])),
+            OpErrorCode::InvalidValue,
+        );
+        let unnamed = instance.with_params([(String::new(), serde_json::json!(1))].into());
+        assert_rejected(
+            &mut doc,
+            &set(image, stack(vec![unnamed])),
+            OpErrorCode::InvalidValue,
+        );
     }
 
     /// Applies `patch` to `id` and returns the records.

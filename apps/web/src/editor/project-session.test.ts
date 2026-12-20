@@ -37,6 +37,7 @@ const CLEAN: LoadReport = {
   sourceVersion: 1,
   migrations: [],
   unknownKinds: [],
+  unknownAdjustments: [],
   unknownMembers: 0,
   clamped: 0,
   missingFonts: [],

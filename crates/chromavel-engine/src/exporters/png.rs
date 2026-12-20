@@ -45,6 +45,7 @@ impl Exporter for PngExporter {
                     id: TRANSPARENT.to_owned(),
                     kind: ParamKind::Toggle,
                     wide: true,
+                    default: None,
                 },
                 ParamSpec {
                     id: COMPRESSION.to_owned(),
@@ -54,9 +55,11 @@ impl Exporter for PngExporter {
                             .to_vec(),
                     },
                     wide: true,
+                    default: None,
                 },
             ],
             switch: None,
+            group: None,
         }
     }
 

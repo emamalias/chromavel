@@ -5,6 +5,7 @@
 //! reach it through the [`crate::protocol::Bridge`], which creates it on
 //! `init`, or call it directly in-process (TR-5).
 
+mod adjust;
 pub mod arrange;
 #[cfg(feature = "test-hooks")]
 mod capture;
@@ -115,6 +116,9 @@ pub struct Session {
     copies: std::cell::Cell<u64>,
     /// What `DocumentDirty` compares against (SPEC-EDT-009 FR-12).
     dirty: Dirty,
+    /// Whether `adjust.shader_failed` was sent (SPEC-IMG-001 FR-18): once per
+    /// session.
+    shader_failed_sent: bool,
 }
 
 /// The document's revision at the last `DocumentDirty` or document open,
@@ -154,6 +158,11 @@ impl Session {
         resolvers::register_builtin(&mut registry);
         let mut params = ParamRegistry::default();
         params::register_builtin(&mut params);
+        let adjustments = builtin_adjustments();
+        for def in adjustments.iter() {
+            // Adjustment IDs never collide with the built-in sets' namespace.
+            let _ = params.register(Box::new(adjust::AdjustmentSet::new(def.clone())));
+        }
         let mut tools = tools::Tools::default();
         tools::register_builtin(&mut tools);
         Self {
@@ -181,11 +190,12 @@ impl Session {
             styles: creation::Styles::default(),
             imports: imports::Imports::default(),
             typesetter: Typesetter::default(),
-            adjustments: builtin_adjustments(),
+            adjustments,
             format_version: chromavel_io::FORMAT_VERSION,
             pasted: None,
             copies: std::cell::Cell::new(0),
             dirty: Dirty::default(),
+            shader_failed_sent: false,
         }
     }
 
@@ -212,13 +222,21 @@ impl Session {
         &mut self,
         def: std::sync::Arc<dyn chromavel_render::adjust::AdjustmentDef>,
     ) -> Result<(), EngineError> {
-        self.adjustments.register(def).map_err(|error| {
+        let duplicate = |debug: String| {
             EngineError::new(
                 crate::protocol::codes::ADJUST_DUPLICATE,
                 crate::protocol::Severity::Error,
             )
-            .with_debug(error.to_string())
-        })?;
+            .with_debug(debug)
+        };
+        self.adjustments
+            .register(def.clone())
+            .map_err(|error| duplicate(error.to_string()))?;
+        // Its parameter set (FR-17); the registry has refused duplicate IDs.
+        self.params
+            .register(Box::new(adjust::AdjustmentSet::new(def)))
+            .map_err(|error| duplicate(error.debug.unwrap_or_default()))?;
+        self.publish(false);
         // Content keys follow the registry, as they follow the fonts.
         self.fonts_changed();
         Ok(())
@@ -337,6 +355,10 @@ impl Session {
                     interaction: Some(_),
                     ..
                 }
+                | Command::SetAdjustmentParams {
+                    interaction: Some(_),
+                    ..
+                }
                 | Command::Unregistered
         ) {
             // A gesture in progress ends with its interaction (SPEC-EDT-003 FR-18).
@@ -381,6 +403,7 @@ impl Session {
             viewport: self.navigation.view().state(),
             tool: self.tool_state(),
             params: &self.params,
+            adjustments: &self.adjustments,
         };
         let events = self.view_models.update(&sources, reset);
         self.events.extend(events);
@@ -446,6 +469,12 @@ impl Session {
                 value,
                 interaction: Some(interaction),
             } => self.preview_param(interaction, ids.as_deref(), &param, &value),
+            Command::SetAdjustmentParams {
+                ids,
+                at,
+                params,
+                interaction: Some(interaction),
+            } => self.preview_adjustment(interaction, ids.as_deref(), &at, &params),
             Command::RegisterFont { bytes } => self.register_font(bytes),
             Command::LoadDocument {
                 bytes,
@@ -509,6 +538,7 @@ impl Session {
                 ids: &mut self.ids,
                 text: &text,
                 params: &self.params,
+                adjustments: &self.adjustments,
             },
             ids,
             param,
@@ -545,6 +575,7 @@ impl Session {
                 ids: &mut self.ids,
                 text: &text,
                 params: &self.params,
+                adjustments: &self.adjustments,
             },
             command,
         )
@@ -728,6 +759,9 @@ impl Session {
             Query::SerializeSelection => self.serialize_selection(),
             Query::GetContextTarget { canvas } => self.context_target(*canvas),
             Query::ListExporters => Ok(self.exporters.list()),
+            Query::ListAdjustments => Ok(QueryResult::Adjustments {
+                adjustments: adjust::list(&self.adjustments),
+            }),
             Query::EstimateExport { request } => {
                 let document = self.document.as_ref().ok_or_else(no_document)?;
                 Ok(self
@@ -857,6 +891,9 @@ mod tests;
 
 #[cfg(test)]
 mod command_tests;
+
+#[cfg(test)]
+mod adjust_tests;
 
 #[cfg(test)]
 mod structure_tests;

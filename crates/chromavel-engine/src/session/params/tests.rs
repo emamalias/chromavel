@@ -230,7 +230,12 @@ fn t1_the_built_in_sets_are_registered_in_order() {
     else {
         panic!("not schemas");
     };
-    let ids: Vec<&str> = schemas.iter().map(|schema| schema.id.as_str()).collect();
+    // The built-in sets; adjustment sets follow them (SPEC-IMG-001 FR-17).
+    let ids: Vec<&str> = schemas
+        .iter()
+        .map(|schema| schema.id.as_str())
+        .filter(|id| id.starts_with(P))
+        .collect();
     assert_eq!(
         ids,
         [
@@ -247,6 +252,7 @@ fn t1_the_built_in_sets_are_registered_in_order() {
     );
     let params: Vec<String> = schemas
         .iter()
+        .filter(|schema| schema.id.starts_with(P))
         .flat_map(|schema| schema.params.iter().map(|param| param.id.clone()))
         .collect();
     assert_eq!(params.len(), 23);
@@ -283,8 +289,10 @@ impl ParamSet for Probe {
                 id: format!("{}.value", self.0),
                 kind: ParamKind::Toggle,
                 wide: false,
+                default: None,
             }],
             switch: None,
+            group: None,
         }
     }
 
@@ -373,8 +381,10 @@ fn t1_the_wire_format() {
                 slider: false,
             },
             wide: false,
+            default: None,
         }],
         switch: None,
+        group: None,
     })
     .unwrap();
     assert_eq!(

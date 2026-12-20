@@ -50,6 +50,18 @@ pub enum CommandKind {
     Distribute,
     /// `SetDocumentName` (SPEC-EDT-009).
     SetDocumentName,
+    /// `AddAdjustment` (SPEC-IMG-001).
+    AddAdjustment,
+    /// `RemoveAdjustment` (SPEC-IMG-001).
+    RemoveAdjustment,
+    /// `ReorderAdjustment` (SPEC-IMG-001).
+    ReorderAdjustment,
+    /// `SetAdjustmentParams` without `interaction` (SPEC-IMG-001).
+    SetAdjustmentParams,
+    /// `SetAdjustmentEnabled` (SPEC-IMG-001).
+    SetAdjustmentEnabled,
+    /// `ResetAdjustments` (SPEC-IMG-001).
+    ResetAdjustments,
 }
 
 impl CommandKind {
@@ -75,6 +87,12 @@ impl CommandKind {
             Command::Align { .. } => Some(Self::Align),
             Command::Distribute { .. } => Some(Self::Distribute),
             Command::SetDocumentName { .. } => Some(Self::SetDocumentName),
+            Command::AddAdjustment { .. } => Some(Self::AddAdjustment),
+            Command::RemoveAdjustment { .. } => Some(Self::RemoveAdjustment),
+            Command::ReorderAdjustment { .. } => Some(Self::ReorderAdjustment),
+            Command::SetAdjustmentParams { .. } => Some(Self::SetAdjustmentParams),
+            Command::SetAdjustmentEnabled { .. } => Some(Self::SetAdjustmentEnabled),
+            Command::ResetAdjustments { .. } => Some(Self::ResetAdjustments),
             _ => None,
         }
     }
@@ -92,6 +110,8 @@ pub struct ResolveContext<'a> {
     pub text: &'a dyn TextExtents,
     /// The parameter sets (SPEC-EDT-006).
     pub params: &'a super::params::ParamRegistry,
+    /// The adjustment definitions (SPEC-IMG-001).
+    pub adjustments: &'a chromavel_render::adjust::AdjustmentRegistry,
 }
 
 /// What a command does: the ops of its transaction and what follows from it.

@@ -20,8 +20,9 @@
 //! the script never holds one.
 //! A pattern matches a value when every member it names matches (members it
 //! leaves out are not checked, and `null` also matches a missing member),
-//! arrays have the same length and match element by element, and other values
-//! are equal.
+//! arrays have the same length and match element by element (an array whose
+//! last element is the string `"..."` matches any array that starts with the
+//! elements before it), and other values are equal.
 //!
 //! The runner is shared by the native test (`tests/script.rs`) and the
 //! WebAssembly one (`chromavel-wasm/tests/script.rs`), which include this file.
@@ -227,11 +228,22 @@ fn check(pattern: &Value, actual: &Value, path: &str) {
             }
         }
         (Value::Array(expected), Value::Array(items)) => {
-            assert_eq!(
-                expected.len(),
-                items.len(),
-                "{path}: length; expected {pattern}, got {actual}"
-            );
+            let (expected, prefix) = match expected.split_last() {
+                Some((Value::String(last), rest)) if last == "..." => (rest, true),
+                _ => (expected.as_slice(), false),
+            };
+            if prefix {
+                assert!(
+                    items.len() >= expected.len(),
+                    "{path}: length; expected at least {pattern}, got {actual}"
+                );
+            } else {
+                assert_eq!(
+                    expected.len(),
+                    items.len(),
+                    "{path}: length; expected {pattern}, got {actual}"
+                );
+            }
             for (index, (item, value)) in expected.iter().zip(items).enumerate() {
                 check(item, value, &format!("{path}[{index}]"));
             }

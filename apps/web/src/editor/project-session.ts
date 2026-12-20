@@ -90,6 +90,7 @@ export function cleanReport(report: LoadReport): boolean {
   return (
     report.migrations.length === 0 &&
     report.unknownKinds.length === 0 &&
+    report.unknownAdjustments.length === 0 &&
     report.unknownMembers === 0 &&
     report.clamped === 0 &&
     report.missingFonts.length === 0

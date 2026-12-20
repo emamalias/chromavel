@@ -24,20 +24,25 @@ impl Session {
         format_version: Option<u32>,
     ) -> Result<CommandOutcome, EngineError> {
         let version = format_version.unwrap_or(FORMAT_VERSION);
-        let (document, loaded) =
+        let (mut document, loaded) =
             document_from_json(bytes, version, &Limits::default()).map_err(|e| format_error(&e))?;
         let unknown_kinds: BTreeSet<String> = loaded
             .unknown_kinds
             .iter()
             .map(|(_, kind)| kind.clone())
             .collect();
+        // Known adjustments are stored with their effective values (SPEC-IMG-001
+        // section 5, "Loading").
+        let rewritten =
+            super::adjust::apply_effective(&mut document, &self.adjustments, &mut self.ids);
         let report = LoadReport {
             source_version: loaded.source_version,
             migrations: loaded.migrations,
             unknown_kinds: unknown_kinds.into_iter().collect(),
             unknown_members: count(loaded.unknown_members.len()),
-            clamped: count(loaded.clamped.len()),
+            clamped: count(loaded.clamped.len()).saturating_add(rewritten),
             missing_fonts: missing_fonts(&document, &self.typesetter.registry()),
+            unknown_adjustments: super::adjust::unknown(&document, &self.adjustments),
         };
         self.document = Some(document);
         self.format_version = report.source_version;
@@ -56,7 +61,11 @@ impl Session {
                     "unknownKinds",
                     ErrorParam::Number(f64::from(count(report.unknown_kinds.len()))),
                 )
-                .with_param("clamped", ErrorParam::Number(f64::from(report.clamped)));
+                .with_param("clamped", ErrorParam::Number(f64::from(report.clamped)))
+                .with_param(
+                    "unknownAdjustments",
+                    ErrorParam::Number(f64::from(count(report.unknown_adjustments.len()))),
+                );
             self.events.push(EngineEvent::Notice { notice });
         }
         Ok(CommandOutcome {

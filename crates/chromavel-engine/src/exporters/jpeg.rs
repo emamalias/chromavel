@@ -79,14 +79,17 @@ impl Exporter for JpegExporter {
                         slider: true,
                     },
                     wide: true,
+                    default: None,
                 },
                 ParamSpec {
                     id: BACKGROUND.to_owned(),
                     kind: ParamKind::Color { alpha: false },
                     wide: true,
+                    default: None,
                 },
             ],
             switch: None,
+            group: None,
         }
     }
 

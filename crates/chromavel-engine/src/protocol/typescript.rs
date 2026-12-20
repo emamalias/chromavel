@@ -21,6 +21,7 @@ use super::view_model::{
     ArrangeState, ArtboardInfo, DocumentInfo, HistoryView, LayerRow, NodeKindTag, PageInfo,
     SelectionState, ViewModelKind, ViewModelPatch, ViewRect,
 };
+use super::{AdjustmentInfo, AdjustmentRef};
 use super::{
     Alignment, BoxAnchor, Capabilities, Command, CommandOutcome, DecodedPixels, DistributeAxis,
     EngineError, EngineEvent, EngineInfo, ErrorParam, FlipAxis, FontFace, FontFamily, FromEngine,
@@ -101,6 +102,9 @@ fn generate() -> String {
     declare::<DistributeAxis>(&mut out, &cfg);
     declare::<PasteContent>(&mut out, &cfg);
     declare::<PastePlacement>(&mut out, &cfg);
+    // Adjustments (SPEC-IMG-001).
+    declare::<AdjustmentRef>(&mut out, &cfg);
+    declare::<AdjustmentInfo>(&mut out, &cfg);
     // Export (SPEC-EXP-001).
     declare::<ExportTarget>(&mut out, &cfg);
     declare::<ExportRequest>(&mut out, &cfg);

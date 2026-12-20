@@ -93,6 +93,7 @@ fn resolve(session: &mut Session, command: &Command) -> Result<Resolution, Engin
             ids: &mut session.ids,
             text: &text,
             params: &session.params,
+            adjustments: &session.adjustments,
         },
         command,
     )
@@ -591,7 +592,13 @@ fn t14_labels_are_the_documented_codes() {
             "command.align",
             "command.distribute",
             "command.paste",
-            "command.set_document_name"
+            "command.set_document_name",
+            "command.add_adjustment",
+            "command.remove_adjustment",
+            "command.reorder_adjustment",
+            "command.set_adjustment",
+            "command.toggle_adjustment",
+            "command.reset_adjustments"
         ]
     );
 }

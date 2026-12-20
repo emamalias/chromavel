@@ -12,6 +12,7 @@
 //! Document data (paints, IDs and, later, nodes and patches) is carried in its
 //! op format encoding from `chromavel-core` (SPEC-ENG-003 section 5).
 
+mod adjust;
 mod bridge;
 mod export;
 mod host;
@@ -28,6 +29,7 @@ use chromavel_core::{
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+pub use adjust::{AdjustmentInfo, AdjustmentRef};
 pub use bridge::Bridge;
 pub use export::{ExportRequest, ExportTarget, Exported, ExporterInfo, TaskStage};
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
@@ -298,6 +300,90 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         interaction: Option<u32>,
+    },
+    /// Inserts a new instance of the registered `adjustment` into each
+    /// target image's stack (SPEC-IMG-001 section 7). Undoable.
+    AddAdjustment {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The adjustment's ID.
+        adjustment: String,
+        /// The position, clamped to the stack's length; absent: the end.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        index: Option<u32>,
+        /// Parameter values by name; absent parameters take their defaults.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        #[cfg_attr(test, ts(as = "Option<BTreeMap<String, ParamValue>>", optional))]
+        params: BTreeMap<String, ParamValue>,
+        /// Whether it applies; absent: true.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        enabled: Option<bool>,
+    },
+    /// Removes the addressed instance from each target image's stack. Undoable.
+    RemoveAdjustment {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The instance.
+        at: AdjustmentRef,
+    },
+    /// Moves the instance at `from` to `to` (clamped) in each target image's
+    /// stack. Undoable.
+    ReorderAdjustment {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The instance's position.
+        from: u32,
+        /// Its new position.
+        to: u32,
+    },
+    /// Sets parameters of the addressed instance and keeps its others; by
+    /// ID, an image without such an instance gets one appended. With
+    /// `interaction`, replaces that client interaction's preview instead of
+    /// recording a step (SPEC-IMG-001 FR-13).
+    SetAdjustmentParams {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The instance.
+        at: AdjustmentRef,
+        /// Parameter values by name.
+        params: BTreeMap<String, ParamValue>,
+        /// The active client interaction whose preview this replaces.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        interaction: Option<u32>,
+    },
+    /// Turns the addressed instance on or off. Undoable.
+    SetAdjustmentEnabled {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The instance.
+        at: AdjustmentRef,
+        /// Whether it applies.
+        enabled: bool,
+    },
+    /// Removes every instance of `adjustment`, or with it absent every
+    /// instance of a registered ID, from each target image. Undoable.
+    ResetAdjustments {
+        /// The nodes; absent: the selection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        ids: Option<Vec<NodeId>>,
+        /// The adjustment's ID; absent: every registered one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        adjustment: Option<String>,
     },
     /// Changes the selection; not a document change and not undoable.
     Select {
@@ -827,6 +913,9 @@ pub struct LoadReport {
     pub clamped: u32,
     /// Font families the document uses that are neither registered nor bundled.
     pub missing_fonts: Vec<String>,
+    /// Adjustment IDs this build does not know, each once, in ID order; kept
+    /// and not drawn (SPEC-IMG-001 FR-11).
+    pub unknown_adjustments: Vec<String>,
 }
 
 impl LoadReport {
@@ -838,6 +927,7 @@ impl LoadReport {
             && self.unknown_members == 0
             && self.clamped == 0
             && self.missing_fonts.is_empty()
+            && self.unknown_adjustments.is_empty()
     }
 }
 
@@ -912,6 +1002,10 @@ pub enum Query {
     /// FR-17); answered with [`QueryResult::Exporters`]. Allowed without a
     /// document.
     ListExporters,
+    /// Every registered adjustment in registration order (SPEC-IMG-001
+    /// section 7); answered with [`QueryResult::Adjustments`]. Allowed
+    /// without a document.
+    ListAdjustments,
     /// The output size, validity, largest scale and a rough file size of an
     /// export request, without rendering (SPEC-EXP-001 FR-18); answered with
     /// [`QueryResult::ExportEstimate`]. An invalid request is not an error:
@@ -1128,6 +1222,11 @@ pub enum QueryResult {
     Exporters {
         /// The exporters, in registration order.
         exporters: Vec<ExporterInfo>,
+    },
+    /// Answer to [`Query::ListAdjustments`] (SPEC-IMG-001 section 7).
+    Adjustments {
+        /// The adjustments, in registration order.
+        adjustments: Vec<AdjustmentInfo>,
     },
     /// Answer to [`Query::EstimateExport`] (SPEC-EXP-001 FR-18).
     ExportEstimate {
@@ -1436,6 +1535,21 @@ pub mod codes {
     /// A definition of an adjustment ID already registered, or one the registry
     /// refuses (SPEC-IMG-001 section 7); never sent over the bridge.
     pub const ADJUST_DUPLICATE: &str = "adjust.duplicate";
+    /// An adjustment ID that is not registered, added or given parameters
+    /// (SPEC-IMG-001 section 7).
+    pub const ADJUST_UNKNOWN: &str = "adjust.unknown";
+    /// A parameter the definition does not declare, or a value that is not a
+    /// finite number within its range; param `param`.
+    pub const ADJUST_INVALID_PARAMS: &str = "adjust.invalid_params";
+    /// No target of an adjustment command is an image.
+    pub const ADJUST_NOT_APPLICABLE: &str = "adjust.not_applicable";
+    /// `at` or `from` addresses no instance.
+    pub const ADJUST_NOT_FOUND: &str = "adjust.not_found";
+    /// A target would hold more than 64 instances.
+    pub const ADJUST_STACK_FULL: &str = "adjust.stack_full";
+    /// A chain that could not be compiled is drawn unadjusted (FR-18); a
+    /// notice, once per session.
+    pub const ADJUST_SHADER_FAILED: &str = "adjust.shader_failed";
     /// `Group` of nodes on different pages.
     pub const MIXED_PAGES: &str = "command.mixed_pages";
     /// `Ungroup` of a node that is not a group.

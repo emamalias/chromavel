@@ -151,8 +151,10 @@ impl Exporter for RawExporter {
                 id: "test.export.raw.header".to_owned(),
                 kind: ParamKind::Toggle,
                 wide: false,
+                default: None,
             }],
             switch: None,
+            group: None,
         }
     }
     fn defaults(&self) -> Params {

@@ -231,11 +231,11 @@ flowchart LR
 - **Testing:** golden tests comparing exports with on-screen rendering at 1× and 2×; transparency test; tiled export seam test; cancellation test; decode exported files with an independent decoder.
 - **Performance:** [NFR-20](../product/non-functional-requirements.md#export), NFR-21.
 - **Acceptance criteria:**
-  - [ ] Exported PNG at 1× matches the canvas at 100% zoom within tolerance.
-  - [ ] Transparent PNG has correct alpha with no fringe artifacts.
-  - [ ] Exports larger than the maximum texture size have no visible seams.
-  - [ ] Export can be cancelled and does not block editing.
-  - [ ] CLI and browser exports of the same file match within tolerance.
+  - [x] Exported PNG at 1× matches the canvas at 100% zoom within tolerance.
+  - [x] Transparent PNG has correct alpha with no fringe artifacts.
+  - [x] Exports larger than the maximum texture size have no visible seams.
+  - [x] Export can be cancelled and does not block editing.
+  - [x] CLI and browser exports of the same file match within tolerance.
 - **Complexity:** Medium
 
 ## M3.13 — Rulers, grid, guides, snapping and command palette

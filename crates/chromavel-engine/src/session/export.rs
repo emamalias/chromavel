@@ -177,7 +177,8 @@ impl Session {
             .ok()
             .filter(|&bytes| self.export_reserve_limit.is_none_or(|limit| bytes <= limit));
         let mut buffer = Vec::new();
-        // TR-5: reserved fallibly before the first tile.
+        // TR-5: reserved fallibly before the first tile. TODO(TD-49): the whole output is
+        // held and encoded at once; passing rows to the encoder lifts the 64 Mpx limit.
         bytes
             .and_then(|bytes| buffer.try_reserve_exact(bytes).ok().map(|()| bytes))
             .map(|bytes| buffer.resize(bytes, 0))
@@ -185,6 +186,7 @@ impl Session {
         let plan = checked.exporter.raster_plan(&checked.options);
         self.export = Some(Box::new(ExportTask {
             ticket,
+            // TODO(TD-07): a clone of the whole document, until raster layers make it large.
             snapshot: document.clone(),
             page,
             artboard: checked.artboard,

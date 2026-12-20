@@ -159,8 +159,8 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 
 | ID | Feature | Priority | Release | Milestone | Notes |
 | --- | --- | --- | --- | --- | --- |
-| IO-01 | PNG export | P0 | v0.1 | M3.12 | |
-| IO-02 | JPEG export | P0 | v0.1 | M3.12 | |
+| IO-01 | PNG export | P0 | v0.1 | M3.12 | Shipped in M3.12: the export dialog (`Mod`+`Shift`+`E`, File > Export…, the header's button) exports the design's artboard as an sRGB PNG with three compression levels, delivered through the save picker or a download; `chromavel export` gives the same file from the command line |
+| IO-02 | JPEG export | P0 | v0.1 | M3.12 | Shipped in M3.12: quality 1 – 100 and a background color for transparent areas, in the dialog and in `chromavel export` |
 | IO-03 | WebP export | P1 | v0.5 | M7.1 | Lossy encoding has a constraint, see [KL-07](../tasks/known-limitations.md) |
 | IO-04 | SVG export and import | P1 | v0.5 | M7.2, M7.3 | |
 | IO-05 | PDF export | P1 | v0.5 | M7.4 | |
@@ -169,8 +169,8 @@ When a feature is added, removed or re-prioritized, change it here first, then a
 | IO-08 | Import existing designs | P2 | v0.5 | M7.2, M7.6, M7.7 | Through SVG, PSD and extended raster formats |
 | IO-09 | Export individual layers | P1 | v0.5 | M7.1 | |
 | IO-10 | Export selected artboards | P1 | v0.5 | M7.1 | |
-| IO-11 | Export at different resolutions | P0 | v0.1 | M3.12 | Scale factor in the MVP; presets and batches in M7.1 |
-| IO-12 | Transparent backgrounds | P0 | v0.1 | M3.12 | PNG |
+| IO-11 | Export at different resolutions | P0 | v0.1 | M3.12 | Scale factor in the MVP; presets and batches in M7.1. Shipped in M3.12: presets 0.5× – 4× and a custom scale from 0.5× to 4×, up to 16,384 px per side and 64 Mpx ([KL-46](../tasks/known-limitations.md#kl-46--exports-are-limited-to-64-megapixels)), with the pixel size and an estimated file size shown before export |
+| IO-12 | Transparent backgrounds | P0 | v0.1 | M3.12 | PNG. Shipped in M3.12: "Transparent background" leaves out the artboard's fill, with straight alpha in the file |
 | IO-13 | Native project file save and open *(added)* | P0 | v0.1 | M2.8, M3.11 | `.chromavel`: the format, `LoadDocument` and `SerializeDocument`, and `chromavel validate`, `convert` and `render` since M2.8. Shipped in M3.11: "Save to file…" (`Mod`+`S`, the save dialog and the kept file in Chromium, a download elsewhere) and "Open file…" (`Mod`+`O`, and files dropped on the home screen), with files that round-trip with the CLI |
 
 ## J. AI features (`AI`)

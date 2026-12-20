@@ -163,7 +163,7 @@ test("SPEC-EXP-001 t20 the picker opens before Export; the bytes are written aft
   expect(ui.getState().exporting).toEqual({ phase: "settings" });
   expect(ui.getState().exportOpen).toBe(false);
   expect(toasts()).toEqual(["Exported chosen.png"]);
-  expect(lastExport()).toEqual({ name: "chosen.png", bytes: BYTES, mediaType: "image/png" });
+  expect(lastExport()).toMatchObject({ name: "chosen.png", bytes: BYTES, mediaType: "image/png" });
 });
 
 test("SPEC-EXP-001 t20 a dismissed picker sends nothing and stores nothing", async () => {

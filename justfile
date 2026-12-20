@@ -176,6 +176,7 @@ test-golden:
     cargo test -p chromavel-cli --test format_fixtures -- --ignored --test-threads 1 t5_
     cargo test -p chromavel-engine --lib --features test-hooks -- --ignored --test-threads 1 rendering_tests export_tests
     cargo test -p chromavel-engine --release --test export_memory -- --ignored --test-threads 1
+    cargo test -p chromavel-engine --release --test export_time -- --ignored --test-threads 1 --nocapture
 
 # Rewrite the named golden references (comma-separated) on this machine's software adapter; say why in the pull request.
 golden-update names:

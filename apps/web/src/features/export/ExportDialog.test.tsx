@@ -185,6 +185,47 @@ test("SPEC-EXP-001 t19 formats, option controls and labels come from the schemas
   expect(screen.getByLabelText("flag")).toBeDefined();
 });
 
+test("SPEC-EXP-001 t19 focus starts on the format once the exporters are known", async () => {
+  setup();
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Format/ }));
+  });
+});
+
+test("SPEC-EXP-001 t19 Enter in a field exports with the value it commits", async () => {
+  const user = userEvent.setup();
+  const { runs } = setup();
+  await waitFor(() => {
+    expect(exportButton().hasAttribute("disabled")).toBe(false);
+  });
+  await user.clear(customScale());
+  await user.type(customScale(), "3{Enter}");
+  await waitFor(() => {
+    expect(runs).toHaveLength(1);
+  });
+  expect(runs[0]?.request.scale).toBe(3);
+});
+
+test("SPEC-EXP-001 t19 focus moves to Cancel export when the export starts, and back after it", async () => {
+  const user = userEvent.setup();
+  const { runs } = setup();
+  await waitFor(() => {
+    expect(exportButton().hasAttribute("disabled")).toBe(false);
+  });
+  await user.click(exportButton());
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel export" }));
+  });
+  // Cancelled: the settings again, with focus on the format.
+  await user.click(screen.getByRole("button", { name: "Cancel export" }));
+  act(() => {
+    runs[0]?.reject({ code: "export.cancelled", severity: "info" });
+  });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Format/ }));
+  });
+});
+
 test("SPEC-EXP-001 t19 switching format keeps each format's values", async () => {
   const user = userEvent.setup();
   const { estimates } = setup();
@@ -196,7 +237,7 @@ test("SPEC-EXP-001 t19 switching format keeps each format's values", async () =>
   await chooseFormat(user, "JPEG");
   const quality = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Quality" });
   await user.clear(quality);
-  await user.type(quality, "70{Enter}");
+  await user.type(quality, "70{Tab}");
   await waitFor(() => {
     expect(estimates.at(-1)?.options).toEqual({
       "chromavel.export.jpeg.quality": 70,
@@ -225,7 +266,7 @@ test("SPEC-EXP-001 t19 the presets and the custom field stay in step; each chang
     expect(summary()).toBe("3,840 × 2,160 px · about 4.2 MB");
   });
   await user.clear(customScale());
-  await user.type(customScale(), "1.5{Enter}");
+  await user.type(customScale(), "1.5{Tab}");
   // A value that is not a preset leaves no button pressed.
   expect(pressed()).toEqual([]);
   await waitFor(() => {
@@ -233,7 +274,7 @@ test("SPEC-EXP-001 t19 the presets and the custom field stay in step; each chang
   });
   expect(estimates.map((request) => request.scale)).toEqual([1, 2, 1.5]);
   await user.clear(customScale());
-  await user.type(customScale(), "0.5{Enter}");
+  await user.type(customScale(), "0.5{Tab}");
   expect(pressed()).toEqual(["0.5×"]);
 });
 
@@ -306,7 +347,7 @@ test("SPEC-EXP-001 t19 Export sends the request; running, closing, reopening, su
   });
   // Running: the progress bar with its stage; the fields disabled; announced.
   const bar = screen.getByRole("progressbar", { name: "Export progress" });
-  expect(bar.getAttribute("aria-valuetext")).toBeNull();
+  expect(bar.getAttribute("aria-valuetext")).toBe("Preparing… 0%");
   expect(bar.textContent).toContain("Preparing… 0%");
   expect(screen.getByRole("radio", { name: "1×" }).hasAttribute("disabled")).toBe(true);
   expect(screen.getByText("Export started")).toBeDefined();

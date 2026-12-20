@@ -53,6 +53,8 @@ export interface Delivery {
   name: string;
   bytes: Uint8Array;
   mediaType: string;
+  /** Counts the deliveries of this page, so that a test tells one from the next. */
+  serial: number;
 }
 
 let lastDelivery: Delivery | null = null;
@@ -217,7 +219,12 @@ export async function runExport(deps: ExportDeps, job: ExportJob): Promise<void>
         message: errorMessage({ code: "file.write_failed", severity: "error" }),
         download: () => {
           download(bytes, name, file.mediaType);
-          lastDelivery = { name, bytes, mediaType: file.mediaType };
+          lastDelivery = {
+            name,
+            bytes,
+            mediaType: file.mediaType,
+            serial: (lastDelivery?.serial ?? 0) + 1,
+          };
           ui.getState().setExporting({ phase: "settings" });
           ui.getState().setExportOpen(false);
           announceDone(name, file.warnings);
@@ -227,7 +234,12 @@ export async function runExport(deps: ExportDeps, job: ExportJob): Promise<void>
       return;
     }
   }
-  lastDelivery = { name: delivered, bytes: file.bytes, mediaType: file.mediaType };
+  lastDelivery = {
+    name: delivered,
+    bytes: file.bytes,
+    mediaType: file.mediaType,
+    serial: (lastDelivery?.serial ?? 0) + 1,
+  };
   ui.getState().setExporting({ phase: "settings" });
   ui.getState().setExportOpen(false);
   announceDone(delivered, file.warnings);

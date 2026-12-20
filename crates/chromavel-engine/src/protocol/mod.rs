@@ -13,6 +13,7 @@
 //! op format encoding from `chromavel-core` (SPEC-ENG-003 section 5).
 
 mod adjust;
+mod aids;
 mod bridge;
 mod export;
 mod host;
@@ -30,6 +31,10 @@ use chromavel_core::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub use adjust::{AdjustmentInfo, AdjustmentRef};
+pub use aids::{
+    GuideInfo, GuidesState, RulerScale, RulersState, Unit, ViewOptions, ViewOptionsPatch,
+    ViewOptionsState,
+};
 pub use bridge::Bridge;
 pub use export::{ExportRequest, ExportTarget, Exported, ExporterInfo, TaskStage};
 pub use host::{DecodedPixels, HostReply, HostRequest, HostRequestId, ImportedAsset, Job};
@@ -619,6 +624,42 @@ pub enum Command {
         /// The request ID of the `Export`.
         task: u32,
     },
+    /// Sets the view options its patch names (SPEC-EDT-011 FR-1, FR-2):
+    /// editor state, not undoable, allowed in read-only sessions and without a
+    /// document; does not commit an active interaction. Fails with
+    /// `view.invalid_option` for a value out of range, changing nothing.
+    SetViewOptions {
+        /// The options to change.
+        options: ViewOptionsPatch,
+    },
+    /// Adds a guide to the shown page, after the others, and turns the option
+    /// `guides` on (SPEC-EDT-011 FR-21). Undoable. Fails with `guide.limit` and
+    /// `guide.invalid`.
+    AddGuide {
+        /// Which line.
+        axis: chromavel_core::GuideAxis,
+        /// Page units; absent: the center of the visible page rectangle along
+        /// the guide's axis of movement, rounded to a whole unit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        position: Option<f64>,
+    },
+    /// Moves a guide of the shown page (FR-22). Undoable. Fails with
+    /// `guide.not_found` and `guide.invalid`.
+    SetGuide {
+        /// The guide.
+        id: chromavel_core::GuideId,
+        /// Its new position in page units.
+        position: f64,
+    },
+    /// Removes guides of the shown page (FR-22). Undoable. Fails with
+    /// `guide.not_found`.
+    RemoveGuides {
+        /// The guides.
+        ids: Vec<chromavel_core::GuideId>,
+    },
+    /// Removes every guide of the shown page (FR-22). Undoable.
+    ClearGuides,
     /// A command this build does not know. Rejected with [`codes::UNKNOWN_COMMAND`].
     #[serde(other)]
     #[cfg_attr(test, ts(skip))]
@@ -1619,6 +1660,14 @@ pub mod codes {
     /// `Paste`: image nodes were left out because the store lacks their
     /// files; an error when nothing remained, else a notice with `count`.
     pub const CLIPBOARD_ASSETS_MISSING: &str = "clipboard.assets_missing";
+    /// `SetViewOptions` with a value out of range or not finite (SPEC-EDT-011).
+    pub const VIEW_INVALID_OPTION: &str = "view.invalid_option";
+    /// A guide command names an ID that is not a guide of the shown page.
+    pub const GUIDE_NOT_FOUND: &str = "guide.not_found";
+    /// The shown page holds 1,000 guides.
+    pub const GUIDE_LIMIT: &str = "guide.limit";
+    /// A guide position that is not finite or beyond 1e9 in magnitude.
+    pub const GUIDE_INVALID: &str = "guide.invalid";
 }
 
 #[cfg(test)]

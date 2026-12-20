@@ -1,17 +1,18 @@
 //! Random command sequences through the session (SPEC-ENG-003 T-10): no
 //! panic, and after every command the document validates and the selection
-//! names only existing nodes, in document order. Pasted content and
+//! names only existing nodes, in document order; guide commands and view
+//! options (SPEC-EDT-011 T-19) among them. Pasted content and
 //! context-menu points (SPEC-EDT-008 T-9): no panic, and a failed paste
 //! changes nothing and answers with one of its codes.
 
 use chromavel_core::{
-    Affine, BlendMode, Document, ExtensionMap, GroupData, NodeId, NodeKind, ParentRef, PropPatch,
-    ShapeData, ShapeGeometry, Size,
+    Affine, BlendMode, Document, ExtensionMap, GroupData, GuideAxis, GuideId, NodeId, NodeKind,
+    ParentRef, PropPatch, ShapeData, ShapeGeometry, Size,
 };
 
 use chromavel_engine::protocol::{
     Command, CommandOutcome, EngineError, HostReply, HostRequest, Job, NewNode, PasteContent,
-    PastePlacement, Query, QueryResult, ReorderTarget, SelectMode, codes,
+    PastePlacement, Query, QueryResult, ReorderTarget, SelectMode, Unit, ViewOptionsPatch, codes,
 };
 use chromavel_engine::session::{SequentialHost, Session};
 use proptest::prelude::*;
@@ -45,6 +46,11 @@ enum Step {
     Update(u32, Option<Vec<Target>>, Patch),
     Commit(u32),
     Cancel(u32),
+    AddGuide(bool, Option<f64>),
+    SetGuide(Target, f64),
+    RemoveGuides(Vec<Target>),
+    ClearGuides,
+    ViewOptions(ViewOptionsPatch),
 }
 
 #[derive(Clone, Debug)]
@@ -136,7 +142,54 @@ fn step() -> impl Strategy<Value = Step> {
         2 => (interaction.clone(), targets(), patch()).prop_map(|(i, t, p)| Step::Update(i, t, p)),
         1 => interaction.clone().prop_map(Step::Commit),
         1 => interaction.prop_map(Step::Cancel),
+        2 => (any::<bool>(), prop::option::of(guide_position()))
+            .prop_map(|(vertical, position)| Step::AddGuide(vertical, position)),
+        1 => (target(), guide_position()).prop_map(|(t, p)| Step::SetGuide(t, p)),
+        1 => prop::collection::vec(target(), 0..3).prop_map(Step::RemoveGuides),
+        1 => Just(Step::ClearGuides),
+        2 => view_options().prop_map(Step::ViewOptions),
     ]
+}
+
+/// Guide positions, valid or not.
+fn guide_position() -> impl Strategy<Value = f64> {
+    prop_oneof![
+        6 => -2_000.0..2_000.0_f64,
+        1 => Just(f64::NAN),
+        1 => Just(f64::INFINITY),
+        1 => Just(2e9),
+    ]
+}
+
+/// View options, valid or not.
+fn view_options() -> impl Strategy<Value = ViewOptionsPatch> {
+    let unit = prop_oneof![
+        Just(Unit::Px),
+        Just(Unit::Mm),
+        Just(Unit::Cm),
+        Just(Unit::In),
+        Just(Unit::Pt)
+    ];
+    let spacing = prop_oneof![0.01..1_000.0_f64, Just(0.0), Just(f64::NAN), Just(1e6)];
+    (
+        prop::option::of(any::<bool>()),
+        prop::option::of(unit),
+        prop::option::of(any::<bool>()),
+        prop::option::of(spacing),
+        prop::option::of(0..120_u32),
+        prop::option::of(any::<bool>()),
+    )
+        .prop_map(
+            |(rulers, unit, grid, grid_spacing, grid_major, guides)| ViewOptionsPatch {
+                rulers,
+                unit,
+                grid,
+                grid_spacing,
+                grid_major,
+                guides,
+                ..ViewOptionsPatch::default()
+            },
+        )
 }
 
 /// Every node of the document, pages in order, each subtree in pre-order.
@@ -163,6 +216,7 @@ fn new_document() -> Command {
 
 struct Script {
     nodes: Vec<NodeId>,
+    guides: Vec<GuideId>,
 }
 
 impl Script {
@@ -170,6 +224,15 @@ impl Script {
         match target {
             Target::Node(index) if !self.nodes.is_empty() => self.nodes[index % self.nodes.len()],
             Target::Node(_) | Target::Missing => NodeId::from_raw(u128::MAX),
+        }
+    }
+
+    fn guide(&self, target: &Target) -> GuideId {
+        match target {
+            Target::Node(index) if !self.guides.is_empty() => {
+                self.guides[index % self.guides.len()]
+            }
+            Target::Node(_) | Target::Missing => GuideId::from_raw(u128::MAX),
         }
     }
 
@@ -262,6 +325,23 @@ impl Script {
             },
             Step::Commit(i) => Command::CommitInteraction { interaction: *i },
             Step::Cancel(i) => Command::CancelInteraction { interaction: *i },
+            Step::AddGuide(vertical, position) => Command::AddGuide {
+                axis: if *vertical {
+                    GuideAxis::Vertical
+                } else {
+                    GuideAxis::Horizontal
+                },
+                position: *position,
+            },
+            Step::SetGuide(t, position) => Command::SetGuide {
+                id: self.guide(t),
+                position: *position,
+            },
+            Step::RemoveGuides(t) => Command::RemoveGuides {
+                ids: t.iter().map(|target| self.guide(target)).collect(),
+            },
+            Step::ClearGuides => Command::ClearGuides,
+            Step::ViewOptions(patch) => Command::SetViewOptions { options: *patch },
         }
     }
 }
@@ -283,7 +363,9 @@ proptest! {
         let mut session = Session::new(Default::default(), Box::new(SequentialHost::new()));
         session.dispatch(new_document()).unwrap();
         for step in &steps {
-            let script = Script { nodes: nodes(session.document().unwrap()) };
+            let doc = session.document().unwrap();
+            let guides = doc.page(doc.pages()[0]).unwrap().guides().iter().map(chromavel_core::Guide::id).collect();
+            let script = Script { nodes: nodes(doc), guides };
             let command = script.command(step);
             let _ = session.dispatch(command);
             let doc = session.document().unwrap();

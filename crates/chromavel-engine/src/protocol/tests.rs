@@ -872,7 +872,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             ))[0];
     // The view-model patches of `NewDocument` come first, then the result (FR-4).
     let (result, events) = replies.split_last().unwrap();
-    assert_eq!(events.len(), 6);
+    assert_eq!(events.len(), 9);
     assert!(events.iter().all(|reply| matches!(
         reply,
         FromEngine::Event {
@@ -1256,4 +1256,147 @@ fn spec_exp_001_export_messages_on_the_wire() {
         &HostReply::Encoded { bytes: vec![5] },
         json!({ "type": "Encoded", "bytes": [5] }),
     );
+}
+
+/// SPEC-EDT-011 T-19: the layout aids' messages on the wire.
+#[test]
+fn spec_edt_011_layout_aid_messages_on_the_wire() {
+    use chromavel_core::{GuideAxis, GuideId};
+    let a = GuideId::from_raw(0xa);
+    round_trip(
+        &Command::SetViewOptions {
+            options: ViewOptionsPatch {
+                rulers: Some(true),
+                unit: Some(Unit::Mm),
+                grid_spacing: Some(8.0),
+                guides_locked: Some(false),
+                ..ViewOptionsPatch::default()
+            },
+        },
+        json!({
+            "type": "SetViewOptions",
+            "options": { "rulers": true, "unit": "mm", "gridSpacing": 8.0, "guidesLocked": false }
+        }),
+    );
+    // An unknown option is malformed, not ignored.
+    assert!(
+        serde_json::from_value::<Command>(
+            json!({ "type": "SetViewOptions", "options": { "ruler": true } })
+        )
+        .is_err()
+    );
+    round_trip(
+        &Command::AddGuide {
+            axis: GuideAxis::Vertical,
+            position: None,
+        },
+        json!({ "type": "AddGuide", "axis": "vertical" }),
+    );
+    round_trip(
+        &Command::AddGuide {
+            axis: GuideAxis::Horizontal,
+            position: Some(-2.5),
+        },
+        json!({ "type": "AddGuide", "axis": "horizontal", "position": -2.5 }),
+    );
+    round_trip(
+        &Command::SetGuide {
+            id: a,
+            position: 3.0,
+        },
+        json!({ "type": "SetGuide", "id": a.to_string(), "position": 3.0 }),
+    );
+    round_trip(
+        &Command::RemoveGuides { ids: vec![a] },
+        json!({ "type": "RemoveGuides", "ids": [a.to_string()] }),
+    );
+    round_trip(&Command::ClearGuides, json!({ "type": "ClearGuides" }));
+    for model in ["Guides", "ViewOptions", "Rulers"] {
+        let kind: ViewModelKind = decode(json!(model));
+        assert_eq!(encode(&kind), json!(model));
+    }
+    round_trip(
+        &ViewModelPatch::Guides {
+            revision: 2,
+            state: GuidesState {
+                guides: vec![GuideInfo {
+                    id: a,
+                    axis: GuideAxis::Horizontal,
+                    position: 1.5,
+                }],
+            },
+        },
+        json!({
+            "model": "Guides",
+            "revision": 2,
+            "state": { "guides": [{ "id": a.to_string(), "axis": "horizontal", "position": 1.5 }] }
+        }),
+    );
+    round_trip(
+        &ViewModelPatch::ViewOptions {
+            revision: 1,
+            state: ViewOptionsState::default(),
+        },
+        json!({
+            "model": "ViewOptions",
+            "revision": 1,
+            "state": {
+                "options": {
+                    "rulers": false, "unit": "px", "grid": false, "gridSpacing": 10.0,
+                    "gridMajor": 10, "pixelGrid": true, "guides": true, "guidesLocked": false,
+                    "snapping": true, "snapGuides": true, "snapGrid": true, "snapObjects": true
+                },
+                "unitSize": 1.0
+            }
+        }),
+    );
+    let scale = RulerScale {
+        first: -26.0,
+        spacing: 100.0,
+        first_value: -50.0,
+        step: 50.0,
+        divisions: 5,
+        selection: Some([94.0, 294.0]),
+    };
+    round_trip(
+        &ViewModelPatch::Rulers {
+            revision: 3,
+            state: Some(RulersState {
+                unit: Unit::Px,
+                decimals: 0,
+                horizontal: scale,
+                vertical: RulerScale {
+                    selection: None,
+                    ..scale
+                },
+            }),
+        },
+        json!({
+            "model": "Rulers",
+            "revision": 3,
+            "state": {
+                "unit": "px",
+                "decimals": 0,
+                "horizontal": {
+                    "first": -26.0, "spacing": 100.0, "firstValue": -50.0, "step": 50.0,
+                    "divisions": 5, "selection": [94.0, 294.0]
+                },
+                "vertical": {
+                    "first": -26.0, "spacing": 100.0, "firstValue": -50.0, "step": 50.0,
+                    "divisions": 5
+                }
+            }
+        }),
+    );
+    round_trip(
+        &ViewModelPatch::Rulers {
+            revision: 4,
+            state: None,
+        },
+        json!({ "model": "Rulers", "revision": 4, "state": null }),
+    );
+    for unit in ["px", "mm", "cm", "in", "pt"] {
+        let decoded: Unit = decode(json!(unit));
+        assert_eq!(encode(&decoded), json!(unit));
+    }
 }

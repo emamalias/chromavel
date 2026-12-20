@@ -30,6 +30,10 @@ export const HISTORY_LABELS = [
   "command.set_adjustment",
   "command.toggle_adjustment",
   "command.reset_adjustments",
+  "command.add_guide",
+  "command.move_guide",
+  "command.remove_guide",
+  "command.clear_guides",
 ] as const;
 
 /**
@@ -656,7 +660,45 @@ export type Command =
        * The request ID of the `Export`.
        */
       task: number;
-    };
+    }
+  | {
+      type: "SetViewOptions";
+      /**
+       * The options to change.
+       */
+      options: ViewOptionsPatch;
+    }
+  | {
+      type: "AddGuide";
+      /**
+       * Which line.
+       */
+      axis: GuideAxis;
+      /**
+       * Page units; absent: the center of the visible page rectangle along
+       * the guide's axis of movement, rounded to a whole unit.
+       */
+      position?: number;
+    }
+  | {
+      type: "SetGuide";
+      /**
+       * The guide.
+       */
+      id: GuideId;
+      /**
+       * Its new position in page units.
+       */
+      position: number;
+    }
+  | {
+      type: "RemoveGuides";
+      /**
+       * The guides.
+       */
+      ids: Array<GuideId>;
+    }
+  | { type: "ClearGuides" };
 
 /**
  * Queries.
@@ -1711,7 +1753,15 @@ export type ImageMeta = {
  * The view models a client can ask a snapshot of.
  */
 export type ViewModelKind =
-  "LayerTree" | "Selection" | "History" | "DocumentInfo" | "Viewport" | "Tool";
+  | "LayerTree"
+  | "Selection"
+  | "History"
+  | "DocumentInfo"
+  | "Viewport"
+  | "Tool"
+  | "Guides"
+  | "ViewOptions"
+  | "Rulers";
 
 /**
  * A change to one view model, or a full snapshot of it.
@@ -1794,6 +1844,39 @@ export type ViewModelPatch =
        * The full state.
        */
       state: ToolState;
+    }
+  | {
+      model: "Guides";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: GuidesState;
+    }
+  | {
+      model: "ViewOptions";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: ViewOptionsState;
+    }
+  | {
+      model: "Rulers";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: RulersState | null;
     };
 
 /**
@@ -2529,6 +2612,179 @@ export type Readout = {
 export type ReadoutKind = "move" | "size" | "angle" | "length";
 
 /**
+ * A unit of the rulers and of the guide and grid dialogs (FR-6).
+ */
+export type Unit = "px" | "mm" | "cm" | "in" | "pt";
+
+/**
+ * The view options of FR-1: editor state, not saved in the document.
+ */
+export type ViewOptions = {
+  /**
+   * The rulers are shown.
+   */
+  rulers: boolean;
+  /**
+   * The unit of the rulers and dialogs.
+   */
+  unit: Unit;
+  /**
+   * The layout grid is shown.
+   */
+  grid: boolean;
+  /**
+   * Distance between grid lines, 0.01 – 100,000 page units.
+   */
+  gridSpacing: number;
+  /**
+   * Every `grid_major`-th line is a major line, 1 – 100; 1: none is.
+   */
+  gridMajor: number;
+  /**
+   * The pixel grid is shown at high zoom.
+   */
+  pixelGrid: boolean;
+  /**
+   * Guides are shown, hit and snapped to.
+   */
+  guides: boolean;
+  /**
+   * Guides cannot be moved or removed with the pointer.
+   */
+  guidesLocked: boolean;
+  /**
+   * Gestures snap.
+   */
+  snapping: boolean;
+  /**
+   * Snapping uses guides.
+   */
+  snapGuides: boolean;
+  /**
+   * Snapping uses the drawn grids.
+   */
+  snapGrid: boolean;
+  /**
+   * Snapping uses artboards, other nodes and equal spacing.
+   */
+  snapObjects: boolean;
+};
+
+/**
+ * `SetViewOptions`: the members to change, named as in [`ViewOptions`].
+ */
+export type ViewOptionsPatch = {
+  rulers?: boolean;
+  unit?: Unit;
+  grid?: boolean;
+  gridSpacing?: number;
+  gridMajor?: number;
+  pixelGrid?: boolean;
+  guides?: boolean;
+  guidesLocked?: boolean;
+  snapping?: boolean;
+  snapGuides?: boolean;
+  snapGrid?: boolean;
+  snapObjects?: boolean;
+};
+
+/**
+ * The `ViewOptions` view model (FR-3).
+ */
+export type ViewOptionsState = {
+  /**
+   * The options.
+   */
+  options: ViewOptions;
+  /**
+   * Page units in one `options.unit` (FR-6).
+   */
+  unitSize: number;
+};
+
+/**
+ * One guide of the shown page.
+ */
+export type GuideInfo = {
+  /**
+   * The guide.
+   */
+  id: GuideId;
+  /**
+   * Which line it is.
+   */
+  axis: GuideAxis;
+  /**
+   * Its coordinate in page units.
+   */
+  position: number;
+};
+
+/**
+ * The `Guides` view model: the shown page's guides, in their order (FR-24).
+ */
+export type GuidesState = {
+  /**
+   * The guides.
+   */
+  guides: Array<GuideInfo>;
+};
+
+/**
+ * The scale of one ruler (FR-7, FR-8). Major tick `k` (0, 1, …) is at
+ * `first + k × spacing` canvas CSS px and is labeled `first_value + k ×
+ * step`; `first` ≤ 0, so the ticks cover the ruler from its start.
+ */
+export type RulerScale = {
+  /**
+   * Canvas CSS px of the first major tick.
+   */
+  first: number;
+  /**
+   * CSS px between major ticks.
+   */
+  spacing: number;
+  /**
+   * The label of the first major tick, in the unit.
+   */
+  firstValue: number;
+  /**
+   * The value between major ticks, in the unit.
+   */
+  step: number;
+  /**
+   * Equal parts of a major interval that minor ticks mark; 1: none.
+   */
+  divisions: number;
+  /**
+   * The selection's bounds along the axis, in canvas CSS px; absent without one.
+   */
+  selection?: [number, number];
+};
+
+/**
+ * The `Rulers` view model (FR-8).
+ */
+export type RulersState = {
+  /**
+   * The unit of the labels.
+   */
+  unit: Unit;
+  /**
+   * Decimals of the labels.
+   */
+  decimals: number;
+  /**
+   * The top ruler: along x.
+   */
+  horizontal: RulerScale;
+  /**
+   * The left ruler: along y.
+   */
+  vertical: RulerScale;
+};
+
+/**
  * What the text-input proxy mirrors while a text node is edited
  * (SPEC-TYP-002 FR-26). Offsets are UTF-16 code units, as the DOM counts.
  */
@@ -2621,6 +2877,17 @@ export type NodeId = string;
  * Identifies a page. Unique within a document and never reused.
  */
 export type PageId = string;
+
+/**
+ * Identifies a guide. Unique within a document and never reused
+ * (SPEC-EDT-011 FR-16).
+ */
+export type GuideId = string;
+
+/**
+ * Which line a guide is.
+ */
+export type GuideAxis = "horizontal" | "vertical";
 
 /**
  * SHA-256 of an asset's bytes, which identifies it.

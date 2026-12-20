@@ -62,6 +62,14 @@ pub enum CommandKind {
     SetAdjustmentEnabled,
     /// `ResetAdjustments` (SPEC-IMG-001).
     ResetAdjustments,
+    /// `AddGuide` (SPEC-EDT-011).
+    AddGuide,
+    /// `SetGuide` (SPEC-EDT-011).
+    SetGuide,
+    /// `RemoveGuides` (SPEC-EDT-011).
+    RemoveGuides,
+    /// `ClearGuides` (SPEC-EDT-011).
+    ClearGuides,
 }
 
 impl CommandKind {
@@ -93,6 +101,10 @@ impl CommandKind {
             Command::SetAdjustmentParams { .. } => Some(Self::SetAdjustmentParams),
             Command::SetAdjustmentEnabled { .. } => Some(Self::SetAdjustmentEnabled),
             Command::ResetAdjustments { .. } => Some(Self::ResetAdjustments),
+            Command::AddGuide { .. } => Some(Self::AddGuide),
+            Command::SetGuide { .. } => Some(Self::SetGuide),
+            Command::RemoveGuides { .. } => Some(Self::RemoveGuides),
+            Command::ClearGuides => Some(Self::ClearGuides),
             _ => None,
         }
     }

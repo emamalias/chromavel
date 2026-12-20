@@ -18,7 +18,7 @@ use crate::protocol::{Command, CommandOutcome, EngineError, NewNode, ReorderTarg
 /// History label codes of the commands, message codes in the UI's catalog
 /// (SPEC-ENG-003 section 7). Exported to TypeScript so that a test can check
 /// that the catalog has each.
-pub const LABELS: [&str; 23] = [
+pub const LABELS: [&str; 27] = [
     "command.insert_node",
     "command.delete_nodes",
     "command.set_props",
@@ -42,6 +42,10 @@ pub const LABELS: [&str; 23] = [
     "command.set_adjustment",
     "command.toggle_adjustment",
     "command.reset_adjustments",
+    "command.add_guide",
+    "command.move_guide",
+    "command.remove_guide",
+    "command.clear_guides",
 ];
 
 /// Registers the resolvers of the initial commands.
@@ -57,6 +61,7 @@ pub(crate) fn register_builtin(registry: &mut Registry) {
     super::transform_commands::register(registry);
     super::arrange::register(registry);
     super::adjust::register(registry);
+    super::guides::register(registry);
 }
 
 /// A label with a `count` parameter.

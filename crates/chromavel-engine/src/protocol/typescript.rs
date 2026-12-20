@@ -12,9 +12,9 @@ use ts_rs::{Config, TS};
 
 use chromavel_core::{
     AdjustmentId, AdjustmentInstance, ArtboardData, AssetHash, BlendMode, Color, DocumentId,
-    GroupData, ImageData, ImageMeta, Label, LineCap, LineJoin, Node, NodeId, NodeKind, PageId,
-    Paint, ParentRef, PropPatch, ShapeData, ShapeGeometry, Stroke, TextAlign, TextBoxMode,
-    TextData, TextStyle, UnknownKind, Value,
+    GroupData, GuideAxis, GuideId, ImageData, ImageMeta, Label, LineCap, LineJoin, Node, NodeId,
+    NodeKind, PageId, Paint, ParentRef, PropPatch, ShapeData, ShapeGeometry, Stroke, TextAlign,
+    TextBoxMode, TextData, TextStyle, UnknownKind, Value,
 };
 
 use super::view_model::{
@@ -35,6 +35,10 @@ use super::{
 };
 use super::{DocumentSummary, NewDocumentParams, RewriteParams};
 use super::{ExportRequest, ExportTarget, Exported, ExporterInfo, TaskStage};
+use super::{
+    GuideInfo, GuidesState, RulerScale, RulersState, Unit, ViewOptions, ViewOptionsPatch,
+    ViewOptionsState,
+};
 use super::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 
 #[cfg(feature = "test-hooks")]
@@ -155,6 +159,15 @@ fn generate() -> String {
     declare::<ToolState>(&mut out, &cfg);
     declare::<Readout>(&mut out, &cfg);
     declare::<ReadoutKind>(&mut out, &cfg);
+    // Layout aids (SPEC-EDT-011).
+    declare::<Unit>(&mut out, &cfg);
+    declare::<ViewOptions>(&mut out, &cfg);
+    declare::<ViewOptionsPatch>(&mut out, &cfg);
+    declare::<ViewOptionsState>(&mut out, &cfg);
+    declare::<GuideInfo>(&mut out, &cfg);
+    declare::<GuidesState>(&mut out, &cfg);
+    declare::<RulerScale>(&mut out, &cfg);
+    declare::<RulersState>(&mut out, &cfg);
     // Text editing (SPEC-TYP-002).
     declare::<TextInputState>(&mut out, &cfg);
     declare::<TextUnit>(&mut out, &cfg);
@@ -164,6 +177,8 @@ fn generate() -> String {
     declare::<DocumentId>(&mut out, &cfg);
     declare::<NodeId>(&mut out, &cfg);
     declare::<PageId>(&mut out, &cfg);
+    declare::<GuideId>(&mut out, &cfg);
+    declare::<GuideAxis>(&mut out, &cfg);
     declare::<AssetHash>(&mut out, &cfg);
     declare::<ParentRef>(&mut out, &cfg);
     declare::<NodeKind>(&mut out, &cfg);

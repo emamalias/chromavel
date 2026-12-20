@@ -72,6 +72,12 @@ pub enum ViewModelKind {
     Viewport,
     /// The tools and the cursor (SPEC-EDT-003).
     Tool,
+    /// The shown page's guides (SPEC-EDT-011 FR-24).
+    Guides,
+    /// The view options (SPEC-EDT-011 FR-3).
+    ViewOptions,
+    /// The rulers' scale (SPEC-EDT-011 FR-8).
+    Rulers,
 }
 
 /// A change to one view model, or a full snapshot of it.
@@ -136,6 +142,28 @@ pub enum ViewModelPatch {
         revision: u32,
         /// The full state.
         state: super::ToolState,
+    },
+    /// The shown page's guides (SPEC-EDT-011 FR-24).
+    Guides {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: super::GuidesState,
+    },
+    /// The view options and the unit's size (SPEC-EDT-011 FR-3).
+    ViewOptions {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: super::ViewOptionsState,
+    },
+    /// The rulers' scale; `null` while `rulers` is off or no document is
+    /// open (SPEC-EDT-011 FR-8).
+    Rulers {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: Option<super::RulersState>,
     },
 }
 

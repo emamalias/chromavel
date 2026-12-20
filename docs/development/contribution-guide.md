@@ -4,16 +4,16 @@ How to contribute to Chromavel. This is the detailed guide; the root [`CONTRIBUT
 
 ## Current state of the project
 
-Chromavel is at the start of implementation: the repository contains the documentation, the workspace scaffold and CI ([M1.1](../roadmap/phase-01-foundation.md#m11--repository-and-workspace-scaffold), [M1.2](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)), but no feature code yet. The most useful contributions right now are:
+Every milestone of the first release, v0.1, is done: the browser editor with stored designs and files, shapes, text, images, the layers and properties panels, clipboard, the six photo adjustments and PNG and JPEG export, and the `chromavel` command-line tool ([milestones.md](../roadmap/milestones.md)). The release waits for its [exit criteria](../product/mvp-definition.md#exit-criteria), and work continues with the milestones of v0.2. The most useful contributions right now are:
 
-- Reviewing the [architecture](../architecture/system-overview.md) and the [technical decisions](../architecture/technical-decisions.md), especially those marked `Proposed`.
-- Evidence or experience that helps resolve an [open question](../architecture/open-questions.md).
-- Reviewing [specifications](../specifications/README.md) in `Draft` status for gaps and ambiguities.
-- Writing one of the planned specifications listed in the specification index.
+- Tasks in the [backlog](../tasks/backlog.md), and the specifications of the next milestones: the planned ones are listed in the [specification index](../specifications/README.md).
+- Bug reports from using the editor, with the browser and GPU, and a file when one reproduces it.
+- Evidence or experience that helps resolve an [open question](../architecture/open-questions.md), and reviews of decisions marked `Proposed` in [technical-decisions.md](../architecture/technical-decisions.md).
+- Reviews of pull requests and of specifications in `Draft` status.
 
 The project is licensed under MIT ([ADR-019](../architecture/technical-decisions.md#adr-019-mit-license-for-the-whole-project)), and contributions are accepted under the same license with a Developer Certificate of Origin sign-off ([ADR-021](../architecture/technical-decisions.md#adr-021-developer-certificate-of-origin-for-contributions)): add a `Signed-off-by:` line to each commit with `git commit -s`. By signing off you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): that you wrote the change or otherwise have the right to submit it under the project license. There is no contributor license agreement and you keep your copyright.
 
-The CI gates ([M1.2](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)) run on every pull request, including a check that every commit is signed off. Code contributions are welcome for tasks whose specification is approved.
+The CI gates ([M1.2](../roadmap/phase-01-foundation.md#m12--continuous-integration-and-quality-gates)) run on every pull request, including a check that every commit is signed off; while CI is paused (until T-0215), run `just check` locally and say so in the pull request. Code contributions are welcome for tasks whose specification is approved.
 
 ## Ways to contribute
 

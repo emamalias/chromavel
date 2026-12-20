@@ -101,7 +101,7 @@ export interface TestHooks {
     /** The encode worker's replies are held until turned off. */
     pauseEncode(on: boolean): void;
     /** The last delivered file, `null` before the first. */
-    last(): { name: string; mediaType: string; bytes: number[] } | null;
+    last(): { name: string; mediaType: string; bytes: number[]; serial: number } | null;
   };
 }
 
@@ -187,7 +187,12 @@ function projectHooks(projects: ProjectsClient | null): TestHooks["projects"] {
 }
 
 /** The last delivered export, as `features/export/deliver.ts` records it. */
-export type LastExport = () => { name: string; mediaType: string; bytes: Uint8Array } | null;
+export type LastExport = () => {
+  name: string;
+  mediaType: string;
+  bytes: Uint8Array;
+  serial: number;
+} | null;
 
 export function installTestHooks(
   client: EngineClient,

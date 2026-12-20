@@ -18,13 +18,13 @@ test("a determinate bar exposes its value and value text", async () => {
   await expectNoAxeViolations(container);
 });
 
-test("an indeterminate bar has no value and shows its text", async () => {
+test("an indeterminate bar has no value, and its value text is read and shown", async () => {
   const { container } = render(
     <ProgressBar label="Export progress" valueText="Encoding…" isIndeterminate />,
   );
   const bar = screen.getByRole("progressbar", { name: "Export progress" });
   expect(bar.hasAttribute("aria-valuenow")).toBe(false);
-  // React Aria gives an indeterminate bar no value text; the label row shows it.
+  expect(bar.getAttribute("aria-valuetext")).toBe("Encoding…");
   expect(screen.getByText("Encoding…")).toBeTruthy();
   await expectNoAxeViolations(container);
 });

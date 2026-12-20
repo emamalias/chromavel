@@ -28,7 +28,15 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@chromavel/ui";
-import { type SyntheticEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type SyntheticEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useStore } from "zustand";
 
 import { useServices } from "../../app/services";
@@ -219,6 +227,26 @@ function ExportDialogBody({
     );
   };
 
+  // `Enter` in a field exports (section 8). The fields commit their text on `Enter` and keep
+  // the key, so the form is submitted after the render that holds the committed value.
+  const form = useRef<HTMLFormElement>(null);
+  const [submitTick, setSubmitTick] = useState(0);
+  useEffect(() => {
+    if (submitTick > 0) form.current?.requestSubmit();
+  }, [submitTick]);
+  const submitOnEnter = (event: KeyboardEvent<HTMLFormElement>) => {
+    const target = event.target;
+    if (
+      event.key === "Enter" &&
+      target instanceof HTMLInputElement &&
+      target.type !== "checkbox" &&
+      // Not from a popover of a field, which React bubbles to the form through its portal.
+      event.currentTarget.contains(target)
+    ) {
+      setSubmitTick((tick) => tick + 1);
+    }
+  };
+
   const update = (change: (current: ExportSettings) => ExportSettings) => {
     setSettings((current) => (current === null ? current : change(current)));
   };
@@ -247,11 +275,21 @@ function ExportDialogBody({
       }}
     >
       <Dialog title={t("export.title")}>
-        <form onSubmit={submit} className={styles.form} data-testid="export-dialog">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- `Enter` from its fields */}
+        <form
+          ref={form}
+          onSubmit={submit}
+          onKeyDown={submitOnEnter}
+          className={styles.form}
+          data-testid="export-dialog"
+        >
           <Select
             label={t("export.format")}
             placeholder={NO_PLACEHOLDER}
-            // The user asked to export: focus starts on the format (section 8).
+            // The user asked to export: focus starts on the format (section 8). The select is
+            // disabled until the exporters are known and while running, so it mounts again
+            // when the settings can be changed, to take focus back from "Cancel export".
+            key={exporters === null || running ? "disabled" : "enabled"}
             // eslint-disable-next-line jsx-a11y/no-autofocus
             autoFocus
             value={settings?.format ?? null}
@@ -333,13 +371,28 @@ function ExportDialogBody({
           <DialogActions>
             {running ? (
               <>
-                <Button onPress={exporting.cancel}>{t("export.cancelExport")}</Button>
-                <Button onPress={close}>{t("export.close")}</Button>
+                <Button
+                  // Keys keep React from reusing the settings' buttons, so this one mounts and
+                  // takes focus: the fields are disabled while running, and focus stays in the
+                  // dialog, where `Escape` closes it (section 8).
+                  key="cancelExport"
+                  onPress={exporting.cancel}
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  autoFocus
+                >
+                  {t("export.cancelExport")}
+                </Button>
+                <Button key="close" onPress={close}>
+                  {t("export.close")}
+                </Button>
               </>
             ) : (
               <>
-                <Button onPress={close}>{t("home.cancel")}</Button>
+                <Button key="cancel" onPress={close}>
+                  {t("home.cancel")}
+                </Button>
                 <Button
+                  key="export"
                   variant="primary"
                   type="submit"
                   isDisabled={disabled}

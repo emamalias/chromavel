@@ -1,7 +1,10 @@
 // ProgressBar (SPEC-EXP-001 section 7, TR-12): React Aria Components' progress bar in the
 // design system, labeled, with a value text that says what is happening; determinate with
-// a value from 0 to 100, or indeterminate while the amount of work is unknown.
+// a value from 0 to 100, or indeterminate while the amount of work is unknown. React Aria
+// drops the value text of an indeterminate bar; it is set again here, so that the stage
+// ("Encoding…") is read in every state (SPEC-EXP-001 T-21).
 
+import { useLayoutEffect, useRef } from "react";
 import { Label, ProgressBar as AriaProgressBar } from "react-aria-components";
 
 import { cx } from "./cx";
@@ -18,8 +21,13 @@ export interface ProgressBarProps {
 }
 
 export function ProgressBar({ label, valueText, value = 0, isIndeterminate }: ProgressBarProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (isIndeterminate === true) ref.current?.setAttribute("aria-valuetext", valueText);
+  }, [isIndeterminate, valueText]);
   return (
     <AriaProgressBar
+      ref={ref}
       value={value}
       valueLabel={valueText}
       {...(isIndeterminate === true && { isIndeterminate: true })}

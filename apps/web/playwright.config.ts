@@ -63,6 +63,7 @@ export default defineConfig({
         "bridge-performance.spec.ts",
         "dev-engine.spec.ts",
         "compositor.spec.ts",
+        "export.spec.ts",
         "assets.spec.ts",
         "gallery.spec.ts",
         "a11y.spec.ts",

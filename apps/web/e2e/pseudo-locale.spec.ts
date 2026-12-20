@@ -286,3 +286,61 @@ test("t17 the home screen, its menu, the new-design dialog and the storage banne
   await expect(page.getByRole("dialog")).toBeVisible();
   await expectTranslated(page, "new-design dialog");
 });
+
+test("t17 the export dialog in each state and the status bar's export (SPEC-EXP-001 T-21)", async ({
+  page,
+}) => {
+  // A download, as without the File System Access API: the real save picker would wait.
+  await page.addInitScript(() => {
+    for (const name of ["showSaveFilePicker", "showOpenFilePicker"]) {
+      Object.defineProperty(window, name, { value: undefined, configurable: true });
+    }
+  });
+  await openEditor(page, PSEUDO);
+  await page.waitForFunction(() => window.chromavelTestHooks !== undefined);
+  const dialog = page.getByRole("dialog");
+  await page.keyboard.press("ControlOrMeta+Shift+E");
+  await expect(page.getByTestId("export-summary")).toBeVisible();
+  // Sizes and scales are numbers formatted for the locale, not taken from the catalog.
+  await page.getByTestId("export-summary").evaluate((summary) => {
+    summary.setAttribute("translate", "no");
+  });
+  await expectTranslated(page, "export settings");
+
+  // Invalid: the largest scale of an artboard of 8,000 px.
+  await page.keyboard.press("Escape");
+  await page.evaluate(async () => {
+    const hooks = window.chromavelTestHooks;
+    const artboard = hooks?.stores().DocumentInfo?.artboards[0];
+    if (hooks === undefined || artboard === undefined) throw new Error("no artboard");
+    await hooks.dispatch({
+      type: "SetProps",
+      ids: [artboard.id],
+      patch: { kind: "artboard", size: [8000, 8000] },
+    });
+  });
+  await page.keyboard.press("ControlOrMeta+Shift+E");
+  await dialog.getByRole("radio").last().click();
+  await expect(page.getByTestId("export-invalid")).toBeVisible();
+  await expectTranslated(page, "export invalid");
+  await dialog.getByRole("radio").first().click();
+  await expect(page.getByTestId("export-invalid")).toHaveCount(0);
+
+  // Running, held at encoding, in the dialog and in the status bar.
+  await page.evaluate(() => {
+    window.chromavelTestHooks?.exports.pauseEncode(true);
+  });
+  // "Export", once the estimate of the settings is back.
+  const submit = dialog.getByRole("button").last();
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(dialog.getByRole("progressbar")).toBeVisible();
+  await expectTranslated(page, "export running");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("contentinfo").getByRole("button").last()).toBeVisible();
+  await expectTranslated(page, "status bar export");
+  await page.evaluate(() => {
+    window.chromavelTestHooks?.exports.pauseEncode(false);
+  });
+});

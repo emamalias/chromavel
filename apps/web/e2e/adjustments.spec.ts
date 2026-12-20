@@ -16,10 +16,21 @@
 // adjustments of an opened design. A read-only session has no way in from the web app
 // (`main.tsx` always starts an editable one), so T-25's panel test covers it.
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 
-import { allSaved, hooksReady, solidPng, writeZip, zipEntries } from "./designs";
+import { allSaved, hooksReady, solidPng } from "./designs";
 import { expect, type Locator, type Page, test } from "./fixtures";
+import {
+  field,
+  FIXTURE,
+  FIXTURE_IMAGE,
+  fixtureWith,
+  layerRow,
+  openFile,
+  panel,
+  rangeOf,
+  trackOf,
+  withoutPickers,
+} from "./photos";
 import { decodePng } from "./png";
 import { expectNoAxeViolations, newDesign } from "./shell";
 
@@ -30,7 +41,6 @@ const INVERT = "chromavel.test.invert";
 const RED: [number, number, number] = [220, 40, 40];
 const CYAN: [number, number, number] = [35, 215, 215];
 
-const panel = (page: Page) => page.getByRole("complementary", { name: "Properties" });
 const amountField = (page: Page) =>
   panel(page).getByRole("spinbutton", { name: "Amount", exact: true });
 const amountSlider = (page: Page) => panel(page).getByRole("slider", { name: "Amount" });
@@ -256,55 +266,6 @@ test.describe("test-hooks build", () => {
   });
 });
 
-/** The version 1 fixture the CLI's tests write (SPEC-ENG-004 T-5). */
-const FIXTURE = fileURLToPath(
-  new URL("../../../tests/fixtures/format/v1/all-kinds.chromavel", import.meta.url),
-);
-/** The fixture's image node. */
-const FIXTURE_IMAGE = "00000000000000000000000000000014";
-
-/** The fixture with `invert` at 1 on its image. */
-async function inverted(): Promise<Buffer> {
-  const entries = zipEntries(await readFile(FIXTURE));
-  const document = JSON.parse(entries.get("document.json")?.toString("utf8") ?? "{}") as unknown;
-  let found = false as boolean;
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      value.forEach(visit);
-    } else if (value !== null && typeof value === "object") {
-      const node = value as Json;
-      if (node.id === FIXTURE_IMAGE && node.kind === "image") {
-        node.adjustments = [{ id: INVERT, params: { amount: 1 } }];
-        found = true;
-      }
-      Object.values(node).forEach(visit);
-    }
-  };
-  visit(document);
-  if (!found) throw new Error("no image in the fixture");
-  entries.set("document.json", Buffer.from(JSON.stringify(document)));
-  return writeZip(entries);
-}
-
-/** The file input in place of the open picker, as `project-files.spec.ts` does. */
-function withoutPickers() {
-  for (const name of ["showSaveFilePicker", "showOpenFilePicker"]) {
-    Object.defineProperty(window, name, { value: undefined, configurable: true });
-  }
-}
-
-/** Opens `file` from the home screen's "Open file…" and waits for the editor. */
-async function openFile(page: Page, file: { name: string; buffer: Buffer }): Promise<void> {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("main").getByRole("button", { name: "Open file…" }).click();
-  await (
-    await chooser
-  ).setFiles({ name: file.name, mimeType: "application/octet-stream", buffer: file.buffer });
-  await expect(page).toHaveURL(/\/edit\/[0-9a-f-]{36}$/);
-  await expect(page.getByTestId("save-status")).not.toBeEmpty();
-}
-
 /** The canvas as shown once it has settled, after closing the notifications over it. */
 async function settledCanvas(page: Page): Promise<string> {
   const close = page.getByRole("region", { name: "Notifications" }).getByRole("button", {
@@ -332,7 +293,10 @@ test.describe("production build", () => {
     await openFile(page, { name: "all-kinds.chromavel", buffer: await readFile(FIXTURE) });
     const plain = await settledCanvas(page);
 
-    await openFile(page, { name: "inverted.chromavel", buffer: await inverted() });
+    await openFile(page, {
+      name: "inverted.chromavel",
+      buffer: await fixtureWith([{ id: INVERT, params: { amount: 1 } }]),
+    });
     await expect(
       page.getByText(
         "It contains content from a newer version of Chromavel, which is kept but not shown.",
@@ -356,6 +320,7 @@ test.describe("production build", () => {
 
 const EXPOSURE = "chromavel.adjust.exposure";
 const HUE = "chromavel.adjust.hue";
+const GLOW = "vendor.filter.glow";
 
 interface Instance {
   id: string;
@@ -438,18 +403,6 @@ async function shown(page: Page, id: string): Promise<[number, number, number]> 
     ];
   }, local);
 }
-
-const field = (page: Page, name: string) =>
-  panel(page).getByRole("spinbutton", { name, exact: true });
-const rangeOf = (page: Page, name: string) =>
-  panel(page).getByRole("slider", { name, exact: true });
-/** The visible track of the slider named `name`. */
-const trackOf = (page: Page, name: string) =>
-  panel(page)
-    .locator("[class*=track]")
-    .filter({ has: page.getByRole("slider", { name, exact: true }) });
-const layerRow = (page: Page, name: RegExp) =>
-  page.getByRole("treegrid", { name: "Layers" }).getByRole("row", { name });
 
 test.describe("test-hooks build, the M4.2 panel", () => {
   test("t26 canonical order, one reset, Reset all and the layer badge", async ({ page }) => {
@@ -572,8 +525,8 @@ test.describe("test-hooks build, the M4.2 panel", () => {
     await expect.poll(() => param(page, a, EXPOSURE, "stops")).toBe(1);
     await select(page, [a, b]);
     await expect(field(page, "Exposure")).toHaveAttribute("placeholder", "Mixed");
-    await expect(rangeOf(page, "Exposure")).toHaveAccessibleDescription(/Changed from default/);
-    await expect(rangeOf(page, "Hue")).not.toHaveAccessibleDescription(/Changed from default/);
+    await expect(field(page, "Exposure")).toHaveAccessibleDescription(/Changed from default/);
+    await expect(field(page, "Hue")).not.toHaveAccessibleDescription(/Changed from default/);
     await rangeOf(page, "Exposure").focus();
     await page.keyboard.press("End");
     await expect.poll(() => param(page, a, EXPOSURE, "stops")).toBe(5);
@@ -585,7 +538,14 @@ test.describe("test-hooks build, the M4.2 panel", () => {
     only(true);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(withoutPickers);
-    await openFile(page, { name: "glow.chromavel", buffer: await withGlow() });
+    await openFile(page, {
+      name: "glow.chromavel",
+      buffer: await fixtureWith([
+        { id: EXPOSURE, params: { stops: 1 } },
+        { id: GLOW, params: { radius: 3 } },
+        { id: HUE, params: { degrees: 30 } },
+      ]),
+    });
     await hooksReady(page);
     await expect(
       page.getByText(
@@ -611,29 +571,3 @@ test.describe("test-hooks build, the M4.2 panel", () => {
     await expect(list.getByText(GLOW)).toBeVisible();
   });
 });
-
-const GLOW = "vendor.filter.glow";
-
-/** The fixture with `vendor.filter.glow` between two basic adjustments on its image. */
-async function withGlow(): Promise<Buffer> {
-  const entries = zipEntries(await readFile(FIXTURE));
-  const document = JSON.parse(entries.get("document.json")?.toString("utf8") ?? "{}") as unknown;
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      value.forEach(visit);
-    } else if (value !== null && typeof value === "object") {
-      const node = value as Json;
-      if (node.id === FIXTURE_IMAGE && node.kind === "image") {
-        node.adjustments = [
-          { id: EXPOSURE, params: { stops: 1 } },
-          { id: GLOW, params: { radius: 3 } },
-          { id: HUE, params: { degrees: 30 } },
-        ];
-      }
-      Object.values(node).forEach(visit);
-    }
-  };
-  visit(document);
-  entries.set("document.json", Buffer.from(JSON.stringify(document)));
-  return writeZip(entries);
-}

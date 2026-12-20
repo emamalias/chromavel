@@ -4,7 +4,8 @@
 // `translate="no"` (version, build) and shortcut keys (`kbd`, whose modifier names are
 // messages). Strings React Aria supplies itself are accepted by open question 6. Test-hooks
 // build.
-import { expect, type Page, test } from "./fixtures";
+import { solidPng } from "./designs";
+import { expect, type Locator, type Page, test } from "./fixtures";
 import { newDesign, openEditor, panic, withoutOffscreenCanvas } from "./shell";
 
 const PSEUDO = "?locale=en-XA";
@@ -343,4 +344,57 @@ test("t17 the export dialog in each state and the status bar's export (SPEC-EXP-
   await page.evaluate(() => {
     window.chromavelTestHooks?.exports.pauseEncode(false);
   });
+});
+
+/** Elements of `root` whose text is cut off: wider than their box, which clips it. */
+async function clipped(root: Locator): Promise<string[]> {
+  return root.evaluate((element) => {
+    const found: string[] = [];
+    for (const node of element.querySelectorAll<HTMLElement>("*")) {
+      if (node.childElementCount > 0 || node.textContent.trim() === "") continue;
+      // Visually hidden labels are 1 px boxes on purpose.
+      if (node.clientWidth <= 1 || node.clientHeight <= 1) continue;
+      const style = getComputedStyle(node);
+      const clips = style.overflowX !== "visible" || style.textOverflow === "ellipsis";
+      if (clips && node.scrollWidth > node.clientWidth + 1) found.push(node.textContent);
+    }
+    return found;
+  });
+}
+
+test("t17 the Adjust section, the layer badge and the shortcuts dialog's row (SPEC-IMG-001 T-14)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await newDesign(page, PSEUDO);
+  await page.waitForFunction(() => (window.chromavelTestHooks?.stores().LayerTree.length ?? 0) > 0);
+  const png = Array.from(solidPng(80, 60, [200, 120, 60]));
+  await page.evaluate(async (bytes) => {
+    const hooks = window.chromavelTestHooks;
+    if (hooks === undefined) throw new Error("no test hooks");
+    const outcome = await hooks.dispatch({
+      type: "ImportImage",
+      bytes: new Uint8Array(bytes),
+      name: "photo.png",
+    });
+    await hooks.dispatch({ type: "Select", ids: outcome.created, mode: "Replace" });
+    await hooks.dispatch({ type: "SetParam", param: "chromavel.adjust.exposure.stops", value: 1 });
+  }, png);
+  const panel = page.getByRole("complementary").filter({ has: page.getByRole("slider") });
+  // Opacity, the seven parameters of the six, and the test build's invert.
+  await expect(panel.getByRole("slider")).toHaveCount(9);
+  // The layer row's badge.
+  await expect(page.locator("[data-adjusted]")).toHaveCount(1);
+  await expectTranslated(page, "the Adjust section and the layer badge");
+  // The section of the six: the one with the compare button.
+  const section = panel.getByRole("region").filter({ has: page.locator("[aria-pressed]") });
+  await expect(section).toHaveCount(1);
+  expect(await clipped(section), "clipped text in the Adjust section").toEqual([]);
+
+  await page.locator("[role=application]").focus();
+  await page.keyboard.press("ControlOrMeta+Slash");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("row").filter({ hasText: "\\" })).toHaveCount(1);
+  await expectTranslated(page, "the shortcuts dialog with the compare key");
 });

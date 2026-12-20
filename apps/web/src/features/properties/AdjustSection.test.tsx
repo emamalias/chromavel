@@ -101,6 +101,7 @@ afterEach(() => {
 });
 
 const range = (name: string) => screen.getByRole<HTMLInputElement>("slider", { name });
+const spin = (name: string) => screen.getByRole<HTMLInputElement>("spinbutton", { name });
 
 /** Whether the control's `aria-describedby` names an element with this text. */
 function describedAs(element: Element, text: string): boolean {
@@ -125,12 +126,14 @@ test("t25 a group's sets share one section; a subheading only for a set of sever
   expect(range("test.one.amount").getAttribute("aria-valuetext")).toBe("0 stops");
 });
 
+// The description is on the field, which comes before the slider in the focus order (on the
+// slider, whose label is hidden, axe would take it for its only label).
 test("t25 the changed indicator, described as changed, only away from the default or mixed", async () => {
   const { stores } = await setup({ state: selection({ ...DEFAULTS, "test.one.amount": 12 }) });
-  expect(describedAs(range("test.one.amount"), "Changed from default")).toBe(true);
+  expect(describedAs(spin("test.one.amount"), "Changed from default")).toBe(true);
   expect(range("test.one.amount").getAttribute("aria-valuetext")).toBe("plus 12 stops");
-  expect(describedAs(range("test.two.a"), "Changed from default")).toBe(false);
-  expect(describedAs(range("test.two.b"), "Changed from default")).toBe(false);
+  expect(describedAs(spin("test.two.a"), "Changed from default")).toBe(false);
+  expect(describedAs(spin("test.two.b"), "Changed from default")).toBe(false);
   const values = { ...DEFAULTS };
   delete values["test.two.b"];
   act(() => {
@@ -140,8 +143,8 @@ test("t25 the changed indicator, described as changed, only away from the defaul
     });
   });
   await new Promise((resolve) => setTimeout(resolve, 150));
-  expect(describedAs(range("test.two.b"), "Changed from default")).toBe(true);
-  expect(describedAs(range("test.one.amount"), "Changed from default")).toBe(false);
+  expect(describedAs(spin("test.two.b"), "Changed from default")).toBe(true);
+  expect(describedAs(spin("test.one.amount"), "Changed from default")).toBe(false);
 });
 
 test("t25 resets: per set and all, unavailable at the defaults but focusable", async () => {
@@ -366,7 +369,7 @@ test("t25 the slider is not mounted again when its value leaves the default", as
     });
   });
   await new Promise((resolve) => setTimeout(resolve, 150));
-  expect(describedAs(range("test.one.amount"), "Changed from default")).toBe(true);
+  expect(describedAs(spin("test.one.amount"), "Changed from default")).toBe(true);
   expect(range("test.one.amount")).toBe(before);
   expect(document.activeElement).toBe(before);
 });

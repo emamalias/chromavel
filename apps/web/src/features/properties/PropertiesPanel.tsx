@@ -624,7 +624,9 @@ export function valueText(kind: NumberKind, value: number | null, mixed: boolean
   });
 }
 
-/** A number field, and the slider beside it when the schema asks for one (FR-16). A drag on
+/** A number field, and the slider beside it when the schema asks for one (FR-16). The
+ * "Changed from default" description is on the field, which comes first in the focus order:
+ * on the slider, whose label is hidden, axe takes it for its only label (label-title-only). A drag on
  * the slider is one interaction; a run of key steps is one too, committed when the steps
  * pause or focus leaves; `Escape` cancels either; `Home` and a double-click on the thumb
  * set the default (SPEC-IMG-001 section 8). */
@@ -708,7 +710,6 @@ function NumberControl({
           step={kind.step}
           isDisabled={disabled}
           valueText={valueText(kind, sliding ?? value, mixed && sliding === null)}
-          {...(describedBy === undefined ? {} : { describedBy })}
           {...(reset === undefined
             ? {}
             : {

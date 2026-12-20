@@ -125,3 +125,25 @@ fn spec_edt_011_t12_t13_recorded_snapping_replays_identically() {
         "a notice was sent: {first:?}"
     );
 }
+
+/// SPEC-EDT-011 T-14: the guide recording replays identically, natively.
+#[test]
+fn spec_edt_011_t14_recorded_guides_replay_identically() {
+    let replay_guides = || {
+        let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+        replay::replay_recording(replay::GUIDES, &mut |message: Value| {
+            let message: ToEngine = serde_json::from_value(message).unwrap();
+            bridge
+                .handle(message)
+                .into_iter()
+                .map(|reply| serde_json::to_value(reply).unwrap())
+                .collect()
+        })
+    };
+    let first = replay_guides();
+    assert_eq!(first, replay_guides());
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}

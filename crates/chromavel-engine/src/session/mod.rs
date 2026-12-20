@@ -16,6 +16,7 @@ mod export;
 mod files;
 mod fonts;
 mod gestures;
+mod grid;
 mod guides;
 mod host;
 mod imports;
@@ -129,6 +130,8 @@ pub struct Session {
     /// The view options (SPEC-EDT-011 FR-1): editor state, kept across
     /// documents.
     view_options: crate::protocol::ViewOptions,
+    /// The guide drag in progress (SPEC-EDT-011 FR-26 – FR-29).
+    guide_drag: Option<guides::GuideDrag>,
 }
 
 /// The document's revision at the last `DocumentDirty` or document open,
@@ -208,6 +211,7 @@ impl Session {
             shader_failed_sent: false,
             compare: BTreeSet::new(),
             view_options: crate::protocol::ViewOptions::default(),
+            guide_drag: None,
         }
     }
 

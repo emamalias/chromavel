@@ -113,6 +113,7 @@ fn t1_to_engine_variants_round_trip() {
                 },
                 pointer_type: PointerType::Pen,
                 pressure: Some(0.25),
+                ruler: None,
             },
             time: Some(5.0),
         },
@@ -133,6 +134,31 @@ fn t1_to_engine_variants_round_trip() {
             modifiers: Modifiers::default(),
             repeat: false,
         }
+    );
+    // SPEC-EDT-011 T-19: a press on a ruler, and the guide readout.
+    round_trip(
+        &InputEvent::PointerDown {
+            pointer_id: 1,
+            position: [40.0, -8.0],
+            button: PointerButton::Primary,
+            buttons: 1,
+            modifiers: Modifiers::default(),
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            ruler: Some(chromavel_core::GuideAxis::Horizontal),
+        },
+        json!({
+            "type": "PointerDown", "pointerId": 1, "position": [40.0, -8.0], "button": "Primary",
+            "buttons": 1, "modifiers": {}, "pointerType": "Mouse", "ruler": "horizontal"
+        }),
+    );
+    round_trip(
+        &Readout {
+            kind: ReadoutKind::Guide,
+            value: [120.5, 0.0],
+            at: [10.0, 20.0],
+        },
+        json!({ "kind": "guide", "value": [120.5, 0.0], "at": [10.0, 20.0] }),
     );
     round_trip(&InputEvent::Blur, json!({ "type": "Blur" }));
     round_trip(&Command::SelectAll, json!({ "type": "SelectAll" }));

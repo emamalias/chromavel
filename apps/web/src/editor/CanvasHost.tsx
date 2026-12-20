@@ -53,6 +53,9 @@ export function readoutText(readout: Readout): string {
       return t("editor.readout.angle", { angle: a });
     case "length":
       return t("editor.readout.length", { length: a, angle: b });
+    case "guide":
+      // In page units; the rulers' unit comes with the rulers (T-0262).
+      return t("editor.readout.guide", { position: a });
   }
 }
 

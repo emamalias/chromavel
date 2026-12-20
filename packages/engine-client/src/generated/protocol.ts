@@ -2352,6 +2352,11 @@ export type InputEvent =
        * 0 – 1; absent: 0.5.
        */
       pressure?: number;
+      /**
+       * The press began on the ruler that creates guides of this axis
+       * (SPEC-EDT-011 FR-26); absent for presses on the canvas.
+       */
+      ruler?: GuideAxis;
     }
   | {
       type: "PointerMove";
@@ -2597,7 +2602,8 @@ export type Readout = {
   /**
    * `move`: the page-space delta; `size`: the selection box's width and
    * height; `angle`: its rotation in degrees, clockwise, and 0; `length`:
-   * a drawn line's length and its angle in degrees, clockwise.
+   * a drawn line's length and its angle in degrees, clockwise; `guide`: a
+   * dragged guide's position in page units, and 0.
    */
   value: [number, number];
   /**
@@ -2609,7 +2615,7 @@ export type Readout = {
 /**
  * What a [`Readout`] shows.
  */
-export type ReadoutKind = "move" | "size" | "angle" | "length";
+export type ReadoutKind = "move" | "size" | "angle" | "length" | "guide";
 
 /**
  * A unit of the rulers and of the guide and grid dialogs (FR-6).

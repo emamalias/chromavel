@@ -206,6 +206,8 @@ pub struct SelectTool {
     before_clicks: Vec<NodeId>,
     /// The gesture's snap targets (SPEC-EDT-011).
     snap: SnapCache,
+    /// The guide under the hover position (SPEC-EDT-011 FR-27).
+    hover_guide: Option<chromavel_core::GuideId>,
 }
 
 impl SelectTool {
@@ -333,6 +335,18 @@ impl SelectTool {
         self.cursor = self.hover_at.map_or(Cursor::Default, |position| {
             Self::cursor_at(ctx, position, modifiers)
         });
+        // SPEC-EDT-011 FR-27: a guide under the pointer, where no handle is,
+        // takes the press.
+        self.hover_guide = self.hover_at.and_then(|position| {
+            if grab(&ctx.view(), position, HANDLE_HIT.0).is_some() {
+                return None;
+            }
+            ctx.guide_at(position, PointerType::Mouse)
+        });
+        if let Some(axis) = self.hover_guide.and_then(|id| guide_axis(&ctx.view(), id)) {
+            self.hover = None;
+            self.cursor = guide_cursor(axis);
+        }
     }
 
     /// The cursor over the canvas point `position` with no gesture in
@@ -760,6 +774,13 @@ impl Tool for SelectTool {
                     });
                     return;
                 }
+                // SPEC-EDT-011 FR-27: the session moves the guide.
+                self.hover_guide = None;
+                if let Some(id) = ctx.guide_at(*position, *pointer_type)
+                    && ctx.begin_guide_drag(id)
+                {
+                    return;
+                }
                 let target = Self::target(ctx, *position, modifiers.command);
                 let action = Self::press(
                     ctx,
@@ -868,6 +889,7 @@ impl Tool for SelectTool {
             ToolInput::Leave => {
                 self.hover_at = None;
                 self.hover = None;
+                self.hover_guide = None;
                 if self.gesture.is_none() {
                     self.cursor = Cursor::Default;
                 }
@@ -934,6 +956,20 @@ impl Tool for SelectTool {
                 stroke: Some(accent()),
             });
         }
+        // SPEC-EDT-011 section 8: the hovered guide in the accent.
+        if let Some(guide) = self.hover_guide.and_then(|id| {
+            super::super::guides::guides(doc)
+                .iter()
+                .find(|guide| guide.id() == id)
+        }) && let Some((from, to)) =
+            super::super::guides::line(guide.axis(), guide.position(), view.viewport)
+        {
+            out.push(OverlayItem::Line {
+                from,
+                to,
+                color: accent(),
+            });
+        }
     }
 
     fn cursor(&self) -> Cursor {
@@ -951,7 +987,27 @@ impl Tool for SelectTool {
         self.readout = None;
         self.nudge = None;
         self.snap.clear();
+        self.hover_guide = None;
         self.cursor = Cursor::Default;
+    }
+}
+
+/// The axis of the shown page's guide `id`.
+fn guide_axis(
+    view: &ToolView<'_>,
+    id: chromavel_core::GuideId,
+) -> Option<chromavel_core::GuideAxis> {
+    super::super::guides::guides(view.document?)
+        .iter()
+        .find(|guide| guide.id() == id)
+        .map(chromavel_core::Guide::axis)
+}
+
+/// The cursor over a guide of `axis` (SPEC-EDT-011 section 8).
+fn guide_cursor(axis: chromavel_core::GuideAxis) -> Cursor {
+    match axis {
+        chromavel_core::GuideAxis::Horizontal => Cursor::NsResize,
+        chromavel_core::GuideAxis::Vertical => Cursor::EwResize,
     }
 }
 

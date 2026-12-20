@@ -176,7 +176,46 @@ impl Fixture {
             modifiers,
             pointer_type: PointerType::Mouse,
             pressure: None,
+            ruler: None,
         });
+    }
+
+    /// A primary press on the ruler of `axis` at the canvas point `at`.
+    fn ruler(&mut self, axis: GuideAxis, at: [f64; 2]) {
+        self.time += 1000.0;
+        self.input(InputEvent::PointerDown {
+            pointer_id: 1,
+            position: at,
+            button: PointerButton::Primary,
+            buttons: 1,
+            modifiers: NONE,
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            ruler: Some(axis),
+        });
+    }
+
+    fn hover(&mut self, at: [f64; 2]) {
+        self.input(InputEvent::PointerMove {
+            pointer_id: 1,
+            position: at,
+            buttons: 0,
+            modifiers: NONE,
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            coalesced: Vec::new(),
+        });
+    }
+
+    fn guides(&self) -> Vec<(GuideAxis, f64)> {
+        crate::session::guides::guides(self.doc())
+            .iter()
+            .map(|guide| (guide.axis(), guide.position()))
+            .collect()
+    }
+
+    fn undo_label(&self) -> Option<Label> {
+        self.session.history().state().undo_label
     }
 
     fn move_to(&mut self, at: [f64; 2], modifiers: Modifiers) {
@@ -307,7 +346,8 @@ fn t12_a_move_snaps_to_an_edge_and_to_a_guide() {
     // Proposed at (404, 104): along x the right edge 504 is 4 from the
     // artboard's center and the left edge 4 from the other node's, and the
     // artboard wins the tie; along y the middle 154 is 2 from the guide.
-    f.drag([150.0, 150.0], [454.0, 154.0], NONE);
+    // Pressed away from the guide, which would take the press (FR-27).
+    f.drag([130.0, 130.0], [434.0, 134.0], NONE);
     assert_at(f.origin(a), 400.0, 102.0);
 }
 
@@ -560,4 +600,301 @@ fn t18_a_viewport_change_during_a_move_changes_the_candidates() {
     assert_at(f.origin(a), 100.0, 700.0);
     f.up([150.0, 747.0], NONE);
     assert_at(f.origin(a), 100.0, 700.0);
+}
+
+// T-14: guides by the pointer (FR-26 – FR-29).
+
+use crate::protocol::{Cursor, ReadoutKind};
+use crate::session::guides::guide_color;
+use crate::session::tools::accent;
+
+fn accent_lines(f: &Fixture) -> usize {
+    f.session
+        .overlay()
+        .items
+        .iter()
+        .filter(|item| matches!(item, OverlayItem::Line { color, .. } if *color == accent()))
+        .count()
+}
+
+fn guide_lines(f: &Fixture) -> usize {
+    f.session
+        .overlay()
+        .items
+        .iter()
+        .filter(|item| matches!(item, OverlayItem::Line { color, .. } if *color == guide_color()))
+        .count()
+}
+
+#[test]
+fn t14_a_drag_from_each_ruler_adds_a_guide_as_one_step_and_shows_guides() {
+    let mut f = fixture();
+    f.options(ViewOptionsPatch {
+        guides: Some(false),
+        ..ViewOptionsPatch::default()
+    });
+    let steps = f.undo_steps();
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    f.move_to([300.0, 200.4], NONE);
+    // The preview follows the pointer, rounded to a whole unit (FR-28).
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 200.0)]);
+    let tool = f.session.tool_state();
+    assert_eq!(tool.cursor, Cursor::NsResize);
+    let readout = tool.readout.unwrap();
+    assert_eq!(readout.kind, ReadoutKind::Guide);
+    assert_eq!(readout.value, [200.0, 0.0]);
+    assert_eq!(accent_lines(&f), 1, "the dragged guide in the accent");
+    f.up([300.0, 200.4], NONE);
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 200.0)]);
+    assert_eq!(f.undo_steps(), steps + 1);
+    assert_eq!(f.undo_label(), Some(Label::new("command.add_guide")));
+    assert!(f.session.view_options().guides, "guides are turned on");
+    assert!(f.session.tool_state().readout.is_none());
+    assert_eq!(guide_lines(&f), 1);
+
+    f.ruler(GuideAxis::Vertical, [-10.0, 300.0]);
+    f.move_to([100.0, 300.0], NONE);
+    f.move_to([350.2, 300.0], NONE);
+    assert_eq!(f.session.tool_state().cursor, Cursor::EwResize);
+    f.up([350.2, 300.0], NONE);
+    assert_eq!(
+        f.guides(),
+        [(GuideAxis::Horizontal, 200.0), (GuideAxis::Vertical, 350.0)]
+    );
+    assert_eq!(f.undo_steps(), steps + 2);
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 200.0)]);
+}
+
+#[test]
+fn t14_released_outside_or_cancelled_or_clicked_adds_nothing() {
+    let mut f = fixture();
+    let steps = f.undo_steps();
+    // Released above the canvas, outside along the axis of movement.
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    assert_eq!(f.guides().len(), 1, "previewed over the canvas");
+    f.move_to([300.0, -5.0], NONE);
+    assert!(f.guides().is_empty(), "not over the canvas");
+    f.up([300.0, -5.0], NONE);
+    // Escape.
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    f.key("Escape", "Escape", NONE, true);
+    assert!(f.guides().is_empty());
+    f.up([300.0, 100.0], NONE);
+    // A press without a drag.
+    f.ruler(GuideAxis::Vertical, [-10.0, 300.0]);
+    f.up([-10.0, 300.0], NONE);
+    assert!(f.guides().is_empty());
+    assert_eq!(f.undo_steps(), steps);
+}
+
+#[test]
+fn t14_any_tool_drags_from_a_ruler_and_a_read_only_session_adds_nothing() {
+    let mut f = fixture();
+    f.tool("chromavel.tool.rectangle");
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    f.move_to([300.0, 250.0], NONE);
+    f.up([300.0, 250.0], NONE);
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 250.0)]);
+    assert_eq!(f.doc().node_count(), 1, "no rectangle was drawn");
+
+    let config = SessionConfig {
+        read_only: true,
+        ..SessionConfig::default()
+    };
+    let mut session = Session::new(config, Box::new(SequentialHost::new()));
+    session
+        .dispatch(Command::SetCanvasSize {
+            size: [800.0, 600.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [800, 600],
+        })
+        .unwrap();
+    let mut f = Fixture {
+        session,
+        artboard: f.artboard,
+        time: 0.0,
+    };
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    f.move_to([300.0, 250.0], NONE);
+    assert!(f.session.tool_state().readout.is_none());
+    f.up([300.0, 250.0], NONE);
+    assert!(f.session.document().is_none());
+}
+
+#[test]
+fn t14_the_select_tool_moves_a_guide_and_removes_it_by_dragging_out() {
+    let mut f = fixture();
+    f.guide(GuideAxis::Horizontal, 300.0);
+    f.guide(GuideAxis::Vertical, 600.0);
+    let steps = f.undo_steps();
+    // The hover: cursor and accent (FR-29).
+    f.hover([100.0, 303.0]);
+    assert_eq!(f.session.tool_state().cursor, Cursor::NsResize);
+    assert_eq!(accent_lines(&f), 1);
+    f.hover([597.0, 100.0]);
+    assert_eq!(f.session.tool_state().cursor, Cursor::EwResize);
+    f.hover([100.0, 100.0]);
+    assert_eq!(f.session.tool_state().cursor, Cursor::Default);
+    assert_eq!(accent_lines(&f), 0);
+    // Taken within reach of 4 px; the position is the pointer's (FR-28).
+    f.drag([100.0, 303.0], [100.0, 407.3], NONE);
+    assert_eq!(
+        f.guides(),
+        [(GuideAxis::Horizontal, 407.0), (GuideAxis::Vertical, 600.0)]
+    );
+    assert_eq!(f.undo_steps(), steps + 1);
+    assert_eq!(f.undo_label(), Some(Label::new("command.move_guide")));
+    assert!(
+        f.session.selection().is_empty(),
+        "no marquee selected anything"
+    );
+    // Removed by dragging out of the canvas, right of it.
+    f.drag([600.0, 100.0], [900.0, 100.0], NONE);
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 407.0)]);
+    assert_eq!(f.undo_steps(), steps + 2);
+    assert_eq!(
+        f.undo_label().map(|label| label.code),
+        Some("command.remove_guide".to_owned())
+    );
+    // Undone exactly, in its place.
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_eq!(
+        f.guides(),
+        [(GuideAxis::Horizontal, 407.0), (GuideAxis::Vertical, 600.0)]
+    );
+}
+
+#[test]
+fn t14_a_guide_wins_over_a_node_but_not_over_a_handle() {
+    let mut f = fixture();
+    let a = f.rect(100.0, 100.0);
+    f.guide(GuideAxis::Horizontal, 150.0);
+    // A click on the guide over the node changes nothing, the selection
+    // included.
+    f.down([150.0, 151.0], NONE);
+    f.up([150.0, 151.0], NONE);
+    assert!(f.session.selection().is_empty());
+    // A drag moves the guide, not the node.
+    f.drag([150.0, 151.0], [150.0, 180.0], NONE);
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 180.0)]);
+    assert_at(f.origin(a), 100.0, 100.0);
+    // A handle comes first: the bottom right one, 2 px from the guide.
+    f.session
+        .dispatch(Command::SetGuide {
+            id: crate::session::guides::guides(f.doc())[0].id(),
+            position: 202.0,
+        })
+        .unwrap();
+    f.select(&[a]);
+    f.hover([200.0, 200.0]);
+    assert_ne!(f.session.tool_state().cursor, Cursor::NsResize);
+    f.drag([200.0, 200.0], [250.0, 260.0], MOD);
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 202.0)]);
+    assert_size(f.size(a), 150.0, 160.0);
+}
+
+#[test]
+fn t14_locked_or_hidden_guides_and_other_tools_are_not_hit() {
+    let mut f = fixture();
+    f.guide(GuideAxis::Horizontal, 300.0);
+    for patch in [
+        ViewOptionsPatch {
+            guides_locked: Some(true),
+            ..ViewOptionsPatch::default()
+        },
+        ViewOptionsPatch {
+            guides: Some(false),
+            guides_locked: Some(false),
+            ..ViewOptionsPatch::default()
+        },
+    ] {
+        f.options(patch);
+        f.hover([100.0, 301.0]);
+        assert_eq!(f.session.tool_state().cursor, Cursor::Default);
+        f.drag([100.0, 301.0], [100.0, 400.0], NONE);
+        assert_eq!(f.guides(), [(GuideAxis::Horizontal, 300.0)]);
+    }
+    f.options(ViewOptionsPatch {
+        guides: Some(true),
+        ..ViewOptionsPatch::default()
+    });
+    f.tool("chromavel.tool.rectangle");
+    f.drag([100.0, 301.0], [200.0, 400.0], MOD);
+    assert_eq!(f.guides(), [(GuideAxis::Horizontal, 300.0)]);
+    assert_eq!(f.doc().node_count(), 2, "the rectangle tool drew");
+}
+
+#[test]
+fn t14_the_position_snaps_to_nodes_not_guides_and_mod_keeps_it_exact() {
+    let mut f = fixture();
+    f.rect(100.0, 100.0);
+    f.guide(GuideAxis::Horizontal, 400.0);
+    // 203 is 3 px from the node's bottom edge.
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    f.move_to([300.0, 203.0], NONE);
+    assert!(f.smart_guides() >= 1, "the matched edge is shown");
+    f.up([300.0, 203.0], NONE);
+    assert_eq!(f.guides()[1], (GuideAxis::Horizontal, 200.0));
+    // 402 is 2 px from the other guide: not snapped, rounded.
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 300.0], NONE);
+    f.move_to([300.0, 402.4], NONE);
+    f.up([300.0, 402.4], NONE);
+    assert_eq!(f.guides()[2], (GuideAxis::Horizontal, 402.0));
+    // Mod: neither snapped nor rounded.
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], MOD);
+    f.move_to([300.0, 203.4], MOD);
+    f.up([300.0, 203.4], MOD);
+    assert_eq!(f.guides()[3], (GuideAxis::Horizontal, 203.4));
+}
+
+#[test]
+fn t14_a_guide_removed_remotely_mid_drag_ends_the_drag_cleanly() {
+    let mut f = fixture();
+    f.guide(GuideAxis::Horizontal, 300.0);
+    let id = crate::session::guides::guides(f.doc())[0].id();
+    let page = f.doc().pages()[0];
+    let steps = f.undo_steps();
+    f.hold([100.0, 301.0], [100.0, 350.0], NONE);
+    f.session
+        .apply_remote(&remote(vec![Op::RemoveGuide { page, id }]));
+    f.move_to([100.0, 380.0], NONE);
+    f.up([100.0, 380.0], NONE);
+    assert!(f.guides().is_empty());
+    assert_eq!(f.undo_steps(), steps, "nothing recorded");
+}
+
+#[test]
+fn t14_at_the_limit_a_ruler_drag_shows_no_guide_and_reports_it_once() {
+    let mut f = fixture();
+    for k in 0..chromavel_core::MAX_GUIDES_PER_PAGE {
+        #[allow(clippy::cast_precision_loss, reason = "small counts")]
+        f.guide(GuideAxis::Vertical, k as f64);
+    }
+    f.session.drain_events();
+    let steps = f.undo_steps();
+    f.ruler(GuideAxis::Horizontal, [300.0, -10.0]);
+    f.move_to([300.0, 100.0], NONE);
+    f.move_to([300.0, 200.0], NONE);
+    f.move_to([300.0, 300.0], NONE);
+    f.up([300.0, 300.0], NONE);
+    assert_eq!(f.guides().len(), chromavel_core::MAX_GUIDES_PER_PAGE);
+    assert_eq!(f.undo_steps(), steps);
+    let notices = f
+        .session
+        .drain_events()
+        .into_iter()
+        .filter(|event| {
+            matches!(event, crate::protocol::EngineEvent::Notice { notice } if notice.code == "guide.limit")
+        })
+        .count();
+    assert_eq!(notices, 1);
 }

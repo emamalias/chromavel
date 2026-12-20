@@ -288,3 +288,76 @@ fn t18_compare_reads_two_jpeg_files() {
         "{different}"
     );
 }
+
+#[test]
+#[ignore = "needs a GPU adapter (hardware or Lavapipe); run with just test-golden"]
+fn spec_edt_011_t16_aids_never_reach_an_export_a_thumbnail_or_the_selection_picture() {
+    use chromavel_engine::core::GuideAxis;
+    use chromavel_engine::protocol::{Command, ViewOptionsPatch};
+
+    // SPEC-EDT-011 T-16, FR-14, FR-20: with every aid on, a guide of each
+    // axis and the pixel grid's zoom, the pictures are byte-identical.
+    let scripted = script::run(&std::fs::read_to_string(scene("selection")).unwrap()).unwrap();
+    let (mut session, mut host) = (scripted.session, scripted.host);
+    session.attach_renderer(
+        Renderer::headless(AdapterPreference::Software, RendererConfig::default()).unwrap(),
+    );
+    let document = session.document().unwrap();
+    let artboard = document.page(document.pages()[0]).unwrap().children()[0];
+    let mut pictures = |session: &mut Session| {
+        let export = host
+            .run_export(
+                session,
+                ExportRequest {
+                    target: ExportTarget::Artboard { id: artboard },
+                    scale: 1.0,
+                    format: "chromavel.export.png".to_owned(),
+                    options: BTreeMap::new(),
+                },
+            )
+            .unwrap()
+            .bytes;
+        let thumbnail = session.render_thumbnail(512).unwrap().wait().unwrap().rgba;
+        let selection = session.render_selection(4096).unwrap().wait().unwrap().rgba;
+        (export, thumbnail, selection)
+    };
+    let off = pictures(&mut session);
+    for command in [
+        Command::SetCanvasSize {
+            size: [256.0, 256.0],
+            device_pixel_ratio: 1.0,
+            pixel_size: [256, 256],
+        },
+        Command::SetViewOptions {
+            options: ViewOptionsPatch {
+                rulers: Some(true),
+                grid: Some(true),
+                pixel_grid: Some(true),
+                guides: Some(true),
+                ..ViewOptionsPatch::default()
+            },
+        },
+        Command::AddGuide {
+            axis: GuideAxis::Horizontal,
+            position: Some(40.0),
+        },
+        Command::AddGuide {
+            axis: GuideAxis::Vertical,
+            position: Some(60.0),
+        },
+        Command::ZoomTo {
+            zoom: 16.0,
+            anchor: None,
+        },
+    ] {
+        session.dispatch(command).unwrap();
+    }
+    assert!(
+        !session.overlay().items.is_empty(),
+        "the aids are in the overlay"
+    );
+    let on = pictures(&mut session);
+    assert!(off.0 == on.0, "the export is identical");
+    assert!(off.1 == on.1, "the thumbnail is identical");
+    assert!(off.2 == on.2, "the selection's picture is identical");
+}

@@ -1,0 +1,96 @@
+{
+  "description": "SPEC-EDT-011 T-15, FR-11, FR-12, FR-14: the layout grid every 10 units with a major line every 4th inside the upright artboard (120 x 200), clipped to it, above its content; none on the page outside it and none on the second artboard, turned by 30 degrees.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [120, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["artboard"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Turned",
+          "kind": "artboard",
+          "size": [60, 60],
+          "clip_content": true,
+          "transform": [0.8660254, 0.5, -0.5, 0.8660254, 170, 40],
+          "background": {
+            "type": "solid",
+            "color": [1, 1, 1, 1]
+          }
+        },
+        "parent": {
+          "page": "@page"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Content",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [60, 60],
+          "fill": {
+            "type": "solid",
+            "color": [0.2, 0.45, 0.85, 1]
+          },
+          "transform": [1, 0, 0, 1, 30, 70]
+        },
+        "parent": {
+          "node": "@artboard"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": [],
+        "mode": "Replace"
+      }
+    },
+    {
+      "command": {
+        "type": "SetCanvasSize",
+        "size": [256, 256],
+        "devicePixelRatio": 1,
+        "pixelSize": [256, 256]
+      }
+    },
+    {
+      "command": {
+        "type": "ZoomTo",
+        "zoom": 1
+      }
+    },
+    {
+      "command": {
+        "type": "SetViewOptions",
+        "options": {
+          "grid": true,
+          "gridSpacing": 10,
+          "gridMajor": 4,
+          "pixelGrid": false
+        }
+      }
+    }
+  ]
+}

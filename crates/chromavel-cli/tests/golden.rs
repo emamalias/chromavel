@@ -778,6 +778,27 @@ fn overlay_of_a_snapped_move_in_progress() {
     check_overlay_scene("overlay-snap");
 }
 
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_the_layout_grid() {
+    // SPEC-EDT-011 T-15, FR-11, FR-12, FR-14: none on a turned artboard.
+    check_overlay_scene("overlay-grid");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_the_pixel_grid_at_1600_percent() {
+    // SPEC-EDT-011 T-15, FR-13, FR-14.
+    check_overlay_scene("overlay-pixel-grid");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn overlay_of_guides_with_one_hovered() {
+    // SPEC-EDT-011 T-15, FR-25, FR-29.
+    check_overlay_scene("overlay-guides");
+}
+
 // SPEC-EDT-005 T-9 and T-11: the layers panel's commands against exported images. The
 // images are compared with each other, not with references.
 

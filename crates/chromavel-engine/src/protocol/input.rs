@@ -165,7 +165,8 @@ pub struct Readout {
     pub kind: ReadoutKind,
     /// `move`: the page-space delta; `size`: the selection box's width and
     /// height; `angle`: its rotation in degrees, clockwise, and 0; `length`:
-    /// a drawn line's length and its angle in degrees, clockwise.
+    /// a drawn line's length and its angle in degrees, clockwise; `guide`: a
+    /// dragged guide's position in page units, and 0.
     pub value: [f64; 2],
     /// The pointer, in canvas CSS pixels.
     pub at: [f64; 2],
@@ -184,4 +185,6 @@ pub enum ReadoutKind {
     Angle,
     /// Drawing a line (SPEC-EDT-004 FR-12).
     Length,
+    /// Dragging a guide (SPEC-EDT-011 FR-29).
+    Guide,
 }

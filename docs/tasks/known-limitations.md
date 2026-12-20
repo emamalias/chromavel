@@ -495,7 +495,7 @@ Where the browser has no Web Locks, the second tab opens the project, and the fi
 
 **What to do.** Release the slider and undo (`Mod`+`Z`), or drag on the field's label instead, where `Escape` cancels.
 
-**Planned.** With the adjustment controls of M4.2 (SPEC-IMG-001 section 8).
+**Planned.** With the adjustment controls of M4.2: [SPEC-IMG-001](../specifications/image-processing/adjustment-pipeline.md) section 8 specifies `Escape` for a slider's drag and for a run of its key steps, and T-0253 builds it and lifts this entry.
 
 ## Limitations for self-hosters and integrators
 

@@ -10,6 +10,7 @@
 import type { DocumentId, NodeId, TaskStage } from "@chromavel/engine-client";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import type { CommandContext } from "../commands/context";
 import type { Scope } from "../commands/registry";
 import { type Expansion, NO_EXPANSION } from "../features/layers/tree";
 
@@ -115,6 +116,10 @@ export interface UiState {
    * (SPEC-EDT-008 FR-39, FR-42); `null`: closed. */
   shortcutsOpen: Scope | null;
   setShortcutsOpen: (scope: Scope | null) => void;
+  /** The context of the screen the command palette was opened on, while it is open
+   * (SPEC-EDT-011 FR-42, FR-48): its commands run with it; `null`: closed. */
+  palette: CommandContext | null;
+  setPalette: (ctx: CommandContext | null) => void;
   /** The canvas point, CSS px, where the canvas's context menu was opened, while it is open
    * (SPEC-EDT-008 FR-47); "Paste here" pastes there. */
   contextPoint: [number, number] | null;
@@ -178,6 +183,10 @@ export function createUiStore(): StoreApi<UiState> {
     shortcutsOpen: null,
     setShortcutsOpen: (shortcutsOpen) => {
       set({ shortcutsOpen });
+    },
+    palette: null,
+    setPalette: (palette) => {
+      set({ palette });
     },
     action: null,
     announce: (kind, details) => {

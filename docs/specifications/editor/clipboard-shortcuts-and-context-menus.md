@@ -161,6 +161,7 @@ The shortcut map of FR-36. "—" means no shortcut. Where a row gives two shortc
 | `view.toggleGrid`, `view.togglePixelGrid` | ⌘', ⇧⌘' | Ctrl+', Ctrl+Shift+' | code | New (SPEC-EDT-011) |
 | `view.toggleGuides`, `view.toggleGuidesLocked`, `view.toggleSnapping` | ⌘;, ⌥⌘;, ⇧⌘; | Ctrl+;, Ctrl+Alt+;, Ctrl+Shift+; | code | New (SPEC-EDT-011) |
 | `tool.select`, `tool.hand`, `tool.rectangle`, `tool.ellipse`, `tool.line`, `tool.polygon`, `tool.star`, `tool.text` | V, H, R, O, L, Y, ⇧Y, T | V, H, R, O, L, Y, Shift+Y, T | key | Existing |
+| `help.commandPalette` | ⌘K | Ctrl+K | key | New ([SPEC-EDT-011](rulers-guides-snapping.md) FR-42); the browser's own use of the key is prevented |
 | `help.shortcuts` | ⌘/; ⇧/ (the `?` key) | Ctrl+/; Shift+/ | code | New |
 | `help.about` | — | — | | |
 
@@ -661,6 +662,7 @@ All are resolved; none blocks implementation.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | The shortcut map gains `help.commandPalette` (`Mod`+`K`) of SPEC-EDT-011 (T-0262) |
 | 2026-12-20 | The shortcut map gains the six view-aid toggles of SPEC-EDT-011 (T-0261), and the canvas keys gain "`Mod` while dragging: move without snapping" and "Drag from a ruler: add a guide" (SPEC-EDT-011 FR-55) |
 | 2026-12-20 | The shortcut map gains `view.showOriginal` on `\` of SPEC-IMG-001 (T-0253), a held command in no menu, suspended in text fields but not on a focused slider; the shortcuts dialog lists it in the View group |
 | 2026-12-20 | The shortcut map gains `file.export` (`Mod`+`Shift`+`E`) of SPEC-EXP-001 (T-0243) |

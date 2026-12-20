@@ -20,7 +20,7 @@ import { canvasKeys } from "./canvas-keys";
 import styles from "./ShortcutsDialog.module.css";
 
 /** The command groups in order, by the first part of a command's ID (FR-40). */
-const GROUPS: [prefix: string, titleKey: MessageId][] = [
+export const GROUPS: [prefix: string, titleKey: MessageId][] = [
   ["tool", "shortcuts.group.tools"],
   ["edit", "shortcuts.group.edit"],
   ["arrange", "shortcuts.group.arrange"],
@@ -28,6 +28,12 @@ const GROUPS: [prefix: string, titleKey: MessageId][] = [
   ["file", "shortcuts.group.file"],
   ["help", "shortcuts.group.help"],
 ];
+
+/** The group of a command, by its ID; Help for an ID no group names (FR-40). */
+export function commandGroup(id: string): string {
+  const prefix = id.slice(0, id.indexOf("."));
+  return GROUPS.some(([known]) => known === prefix) ? prefix : "help";
+}
 
 interface Row {
   title: string;
@@ -48,8 +54,7 @@ export function shortcutGroups(commands: CommandRegistry, scope: Scope, apple: b
   for (const spec of commands.getCommands(scope)) {
     const shortcuts = shortcutsFor(spec, apple);
     if (shortcuts.length === 0) continue;
-    const prefix = spec.id.slice(0, spec.id.indexOf("."));
-    const group = GROUPS.some(([known]) => known === prefix) ? prefix : "help";
+    const group = commandGroup(spec.id);
     rows.set(group, [
       ...(rows.get(group) ?? []),
       { title: t(spec.titleKey), keys: shortcuts.map((shortcut) => [shortcut]) },

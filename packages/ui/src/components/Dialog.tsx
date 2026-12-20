@@ -19,12 +19,19 @@ import styles from "./Overlay.module.css";
 
 export { DialogTrigger };
 
-export type ModalProps = Omit<ModalOverlayProps, "className" | "style">;
+export interface ModalProps extends Omit<ModalOverlayProps, "className" | "style"> {
+  /** Where the frame sits: centered, or in the upper third (the command palette). */
+  placement?: "center" | "top";
+}
 
-/** The modal layer: a backdrop and a centered frame for one Dialog. */
-export function Modal({ isDismissable = true, ...props }: ModalProps) {
+/** The modal layer: a backdrop and a frame for one Dialog, centered by default. */
+export function Modal({ isDismissable = true, placement = "center", ...props }: ModalProps) {
   return (
-    <ModalOverlay {...props} isDismissable={isDismissable} className={cx(styles.backdrop)}>
+    <ModalOverlay
+      {...props}
+      isDismissable={isDismissable}
+      className={cx(styles.backdrop, placement === "top" && styles.top)}
+    >
       <AriaModal className={cx(styles.modal)}>{props.children}</AriaModal>
     </ModalOverlay>
   );

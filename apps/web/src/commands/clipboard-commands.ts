@@ -99,6 +99,8 @@ export const clipboardCommands: CommandSpec[] = [
     id: "edit.pasteHere",
     titleKey: "command.edit.pasteHere",
     scope: "editor",
+    // It needs the point of a context menu (SPEC-EDT-011 FR-43).
+    palette: false,
     isEnabled: (ctx) => {
       const client = writable(ctx);
       return (

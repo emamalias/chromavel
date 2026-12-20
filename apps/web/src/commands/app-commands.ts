@@ -459,6 +459,8 @@ const commands: CommandSpec[] = [
     scope: "editor",
     defaultShortcut: [{ key: "\\" }],
     suspendInTextFields: true,
+    // Held, so it cannot be run from a list (SPEC-EDT-011 FR-43).
+    palette: false,
     isEnabled: (ctx) => imagesSelected(ctx.services.client),
     run: (ctx) => {
       holdCompare(ctx.services);
@@ -488,6 +490,20 @@ const commands: CommandSpec[] = [
     isEnabled: always,
     run: () => {
       moveToRegion("backward");
+    },
+  },
+  {
+    // SPEC-EDT-011 FR-42: on every screen, listing what that screen offers. Inside a modal
+    // dialog no shortcut runs, so it cannot open over one; the palette closes itself on
+    // `Mod`+`K`.
+    id: "help.commandPalette",
+    titleKey: "command.help.commandPalette",
+    scope: "app",
+    defaultShortcut: [{ key: "k", mod: true }],
+    palette: false,
+    isEnabled: always,
+    run: (ctx) => {
+      ctx.services.ui.getState().setPalette(ctx);
     },
   },
   {
@@ -622,5 +638,9 @@ export const appMenus: MenuSpec[] = [
       "view.previousRegion",
     ],
   },
-  { id: "help", titleKey: "menu.help", items: ["help.shortcuts", "help.about"] },
+  {
+    id: "help",
+    titleKey: "menu.help",
+    items: ["help.commandPalette", "separator", "help.shortcuts", "help.about"],
+  },
 ];

@@ -1,0 +1,72 @@
+/* The search list of the command palette (SPEC-EDT-011 section 8). */
+@layer components {
+  .search {
+    display: flex;
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .input {
+    flex: 1;
+    min-block-size: var(--control-height);
+    padding-inline: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-m);
+    color: var(--color-text);
+    background: var(--color-surface);
+    font: inherit;
+  }
+
+  .input:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .input::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  /* Ten rows high at most, scrolling. */
+  .list {
+    max-block-size: calc(10 * (var(--control-height) + var(--space-2)));
+    overflow-y: auto;
+    padding: var(--space-2);
+    outline: none;
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--control-height);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-s);
+    outline: none;
+    cursor: default;
+  }
+
+  .option[data-focused] {
+    background: var(--color-selected);
+  }
+
+  .unavailable {
+    color: var(--color-text-disabled);
+  }
+
+  .empty {
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+  }
+}
+
+@media (forced-colors: active) {
+  .option[data-focused] {
+    color: HighlightText;
+    background: Highlight;
+  }
+
+  .unavailable {
+    color: GrayText;
+  }
+}

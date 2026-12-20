@@ -58,6 +58,7 @@ export {
 export { Popover, type PopoverProps } from "./components/Popover";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
 export { focusRegion, Region, type RegionProps, type RegionRole } from "./components/Region";
+export { SearchList, type SearchListOption, type SearchListProps } from "./components/SearchList";
 export { Select, SelectItem, type SelectItemProps, type SelectProps } from "./components/Select";
 export { Slider, type SliderChangeSource, type SliderProps } from "./components/Slider";
 export { Switch, type SwitchProps } from "./components/Switch";

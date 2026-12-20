@@ -80,6 +80,7 @@ const MAP: Record<string, [string[], string[]]> = {
   "tool.polygon": [["Y"], ["Y"]],
   "tool.star": [["⇧Y"], ["Shift+Y"]],
   "tool.text": [["T"], ["T"]],
+  "help.commandPalette": [["⌘K"], ["Ctrl+K"]],
   "help.shortcuts": [
     ["⌘/", "⇧?"],
     ["Ctrl+/", "Shift+?"],

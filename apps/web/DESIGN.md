@@ -57,7 +57,7 @@ Radii: 4 px small, 8 px controls (`--radius-m`), 12 px cards (`--radius-l`), ful
 
 ## Components
 
-The base components of `packages/ui` on React Aria Components. The rail item is `ToggleButton` with `icon` and `caption`; its caption starts its accessible name. Regions that are drawn dark in either theme pass `scheme="dark"` to `Region`. Empty states are a muted sentence under the panel heading, not boxes. Dialogs that edit a list (the guides dialog) put one row per item, a label, a `NumberField` with the unit as its suffix and an `IconButton` to remove it, with the add and remove-all buttons below the list and the closing button in `DialogActions`.
+The base components of `packages/ui` on React Aria Components. The rail item is `ToggleButton` with `icon` and `caption`; its caption starts its accessible name. Regions that are drawn dark in either theme pass `scheme="dark"` to `Region`. Empty states are a muted sentence under the panel heading, not boxes. Dialogs that edit a list (the guides dialog) put one row per item, a label, a `NumberField` with the unit as its suffix and an `IconButton` to remove it, with the add and remove-all buttons below the list and the closing button in `DialogActions`. The command palette is a `Modal` with `placement="top"`, in the upper third, holding a `SearchList`: the search field over at most ten rows, each the title over its group (or its reason, when disabled) in the muted text color, an "On" mark and the shortcut as `Kbd` at the trailing edge; the highlighted row takes `--color-selected`, an unavailable one `--color-text-disabled`.
 
 ## Mark, wordmark and the artboard
 

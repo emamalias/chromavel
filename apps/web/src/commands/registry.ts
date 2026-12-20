@@ -64,6 +64,8 @@ export interface CommandSpec {
    * no menu, since a menu item cannot be held.
    */
   release?: (ctx: CommandContext) => void;
+  /** `false` keeps the command out of the command palette (SPEC-EDT-011 FR-43); absent: listed. */
+  palette?: boolean;
 }
 
 /** A menu: command IDs, submenus and separators, in order. */

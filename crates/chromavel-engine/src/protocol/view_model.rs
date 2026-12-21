@@ -78,6 +78,8 @@ pub enum ViewModelKind {
     ViewOptions,
     /// The rulers' scale (SPEC-EDT-011 FR-8).
     Rulers,
+    /// The pages and the active one (SPEC-EDT-012 FR-9).
+    Pages,
 }
 
 /// A change to one view model, or a full snapshot of it.
@@ -164,6 +166,14 @@ pub enum ViewModelPatch {
         revision: u32,
         /// The full state.
         state: Option<super::RulersState>,
+    },
+    /// The pages, the active page and the current artboard; `null` without a
+    /// document (SPEC-EDT-012 FR-9).
+    Pages {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: Option<super::PagesState>,
     },
 }
 

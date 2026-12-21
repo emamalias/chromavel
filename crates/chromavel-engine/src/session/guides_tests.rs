@@ -51,7 +51,7 @@ fn add(session: &mut Session, axis: GuideAxis, position: f64) -> GuideId {
 }
 
 fn guides(session: &Session) -> Vec<Guide> {
-    super::guides::guides(session.document().unwrap()).to_vec()
+    super::guides::guides(session.document().unwrap(), session.active_page().unwrap()).to_vec()
 }
 
 fn positions(session: &Session) -> Vec<(GuideAxis, f64)> {
@@ -101,6 +101,7 @@ fn patch_kind(patch: &ViewModelPatch) -> ViewModelKind {
         ViewModelPatch::Guides { .. } => ViewModelKind::Guides,
         ViewModelPatch::ViewOptions { .. } => ViewModelKind::ViewOptions,
         ViewModelPatch::Rulers { .. } => ViewModelKind::Rulers,
+        ViewModelPatch::Pages { .. } => ViewModelKind::Pages,
     }
 }
 

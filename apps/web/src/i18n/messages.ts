@@ -720,6 +720,7 @@ const en = {
   "error.adjust.not_found": "That adjustment is no longer on the image.",
   "error.adjust.stack_full": "This image has the most adjustments an image can have.",
   "error.adjust.duplicate": "An adjustment with that name is already registered.",
+  "error.page.not_found": "That page no longer exists.",
   "error.view.invalid_option": "That value is out of range.",
   "error.guide.not_found": "That guide is no longer on the page.",
   "error.guide.limit": "This page has the most guides a page can have.",

@@ -898,7 +898,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             ))[0];
     // The view-model patches of `NewDocument` come first, then the result (FR-4).
     let (result, events) = replies.split_last().unwrap();
-    assert_eq!(events.len(), 9);
+    assert_eq!(events.len(), 10);
     assert!(events.iter().all(|reply| matches!(
         reply,
         FromEngine::Event {
@@ -1425,4 +1425,48 @@ fn spec_edt_011_layout_aid_messages_on_the_wire() {
         let decoded: Unit = decode(json!(unit));
         assert_eq!(encode(&decoded), json!(unit));
     }
+}
+
+#[test]
+fn the_page_messages_of_spec_edt_012() {
+    use chromavel_core::PageId;
+    let (page, artboard) = (PageId::from_raw(0xa), NodeId::from_raw(0xb));
+    round_trip(
+        &Command::SetActivePage { page },
+        json!({ "type": "SetActivePage", "page": page.to_string() }),
+    );
+    let mut state = PagesState {
+        pages: vec![PageRow {
+            id: page,
+            name: "Cover".to_owned(),
+            artboards: 1,
+        }],
+        active: page,
+        current_artboard: Some(artboard),
+    };
+    let rows = json!([{ "id": page.to_string(), "name": "Cover", "artboards": 1 }]);
+    round_trip(
+        &ViewModelPatch::Pages {
+            revision: 2,
+            state: Some(state.clone()),
+        },
+        json!({
+            "model": "Pages",
+            "revision": 2,
+            "state": {
+                "pages": rows,
+                "active": page.to_string(),
+                "currentArtboard": artboard.to_string(),
+            }
+        }),
+    );
+    state.current_artboard = None;
+    round_trip(&state, json!({ "pages": rows, "active": page.to_string() }));
+    round_trip(
+        &ViewModelPatch::Pages {
+            revision: 3,
+            state: None,
+        },
+        json!({ "model": "Pages", "revision": 3, "state": null }),
+    );
 }

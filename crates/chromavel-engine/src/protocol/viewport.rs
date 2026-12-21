@@ -23,7 +23,7 @@ pub enum ZoomDirection {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum FitTarget {
-    /// An artboard of the first page; absent: the artboard holding the first
+    /// An artboard of the active page; absent: the artboard holding the first
     /// selected node, else the first artboard.
     Artboard {
         /// The artboard.
@@ -33,7 +33,7 @@ pub enum FitTarget {
     },
     /// The selection's bounds, capped at 100% on the first invocation.
     Selection,
-    /// Everything on the first page.
+    /// Everything on the active page.
     All,
 }
 

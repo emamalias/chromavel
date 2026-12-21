@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use chromavel_core::{Document, IdGenerator, Label, NodeId, Op, TextExtents};
+use chromavel_core::{Document, IdGenerator, Label, NodeId, Op, PageId, TextExtents};
 
 use crate::protocol::{Command, EngineError, Severity, codes};
 
@@ -114,6 +114,8 @@ impl CommandKind {
 pub struct ResolveContext<'a> {
     /// The document, as it is before the command.
     pub document: &'a Document,
+    /// The active page (SPEC-EDT-012 FR-1).
+    pub page: PageId,
     /// The selection, in back-to-front document order.
     pub selection: &'a [NodeId],
     /// Source of IDs for nodes the command creates.

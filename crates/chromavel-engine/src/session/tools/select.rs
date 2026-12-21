@@ -958,7 +958,7 @@ impl Tool for SelectTool {
         }
         // SPEC-EDT-011 section 8: the hovered guide in the accent.
         if let Some(guide) = self.hover_guide.and_then(|id| {
-            super::super::guides::guides(doc)
+            super::super::guides::guides(doc, view.page?)
                 .iter()
                 .find(|guide| guide.id() == id)
         }) && let Some((from, to)) =
@@ -997,7 +997,7 @@ fn guide_axis(
     view: &ToolView<'_>,
     id: chromavel_core::GuideId,
 ) -> Option<chromavel_core::GuideAxis> {
-    super::super::guides::guides(view.document?)
+    super::super::guides::guides(view.document?, view.page?)
         .iter()
         .find(|guide| guide.id() == id)
         .map(chromavel_core::Guide::axis)

@@ -6,20 +6,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chromavel_core::{AssetHash, Document, HistoryState, NodeId, NodeKind, ParentRef, Rect};
+use chromavel_core::{
+    AssetHash, Document, HistoryState, NodeId, NodeKind, PageId, ParentRef, Rect,
+};
 
 use chromavel_render::chromavel_text::Typesetter;
 
 use crate::protocol::{
     ArtboardInfo, DocumentInfo, EngineEvent, GuidesState, HistoryView, LayerRow, NodeKindTag,
-    PageInfo, RulersState, SelectionState, ToolState, ViewModelKind, ViewModelPatch, ViewOptions,
-    ViewOptionsState, ViewRect, ViewportState,
+    PageInfo, PagesState, RulersState, SelectionState, ToolState, ViewModelKind, ViewModelPatch,
+    ViewOptions, ViewOptionsState, ViewRect, ViewportState,
 };
 
 /// The view models last sent, with their revisions.
 #[derive(Debug, Default)]
 pub(crate) struct ViewModels {
     layer_revision: u32,
+    /// The page whose rows were sent.
+    layer_page: Option<PageId>,
     rows: BTreeMap<NodeId, LayerRow>,
     order: Vec<NodeId>,
     selection_revision: u32,
@@ -38,11 +42,15 @@ pub(crate) struct ViewModels {
     view_options: ViewOptionsState,
     rulers_revision: u32,
     rulers: Option<RulersState>,
+    pages_revision: u32,
+    pages: Option<PagesState>,
 }
 
 /// What the view models are built from.
 pub(crate) struct Sources<'a> {
     pub(crate) document: Option<&'a Document>,
+    /// The active page (SPEC-EDT-012 FR-1).
+    pub(crate) page: Option<PageId>,
     pub(crate) selection: &'a [NodeId],
     pub(crate) history: HistoryState,
     pub(crate) read_only: bool,
@@ -89,10 +97,12 @@ impl ViewModels {
 
     /// Patches for every model that changed, in the order `DocumentInfo`,
     /// `LayerTree`, `Selection`, `History`, `Viewport`, `Tool`, `Guides`,
-    /// `ViewOptions`, `Rulers`. With `reset`, every model sends
-    /// its full state and the layer tree a `reset`.
+    /// `ViewOptions`, `Rulers`, `Pages`. With `reset`, every model sends
+    /// its full state and the layer tree a `reset`, as it does when another
+    /// page is active (SPEC-EDT-012 FR-2).
     pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
         let mut patches = Vec::new();
+        let shown = sources.document.zip(sources.page);
 
         let info = sources.document.map(|doc| document_info(doc, sources));
         if reset || info != self.info {
@@ -101,12 +111,12 @@ impl ViewModels {
             patches.push(self.snapshot(ViewModelKind::DocumentInfo));
         }
 
-        let rows = sources
-            .document
-            .map(|doc| layer_rows(doc, sources.adjustments))
+        let rows = shown
+            .map(|(doc, page)| layer_rows(doc, page, sources.adjustments))
             .unwrap_or_default();
         let order: Vec<NodeId> = rows.iter().map(|row| row.id).collect();
-        if reset {
+        if reset || self.layer_page != sources.page {
+            self.layer_page = sources.page;
             self.rows = rows.into_iter().map(|row| (row.id, row)).collect();
             self.order = order;
             self.layer_revision += 1;
@@ -141,7 +151,7 @@ impl ViewModels {
             patches.push(self.snapshot(ViewModelKind::Tool));
         }
 
-        let guides = super::guides::state(sources.document);
+        let guides = super::guides::state(shown);
         if reset || guides != self.guides {
             self.guides = guides;
             self.guides_revision += 1;
@@ -171,6 +181,13 @@ impl ViewModels {
             self.rulers = rulers;
             self.rulers_revision += 1;
             patches.push(self.snapshot(ViewModelKind::Rulers));
+        }
+
+        let pages = shown.map(|(doc, page)| super::pages::state(doc, page, sources.selection));
+        if reset || pages != self.pages {
+            self.pages = pages;
+            self.pages_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::Pages));
         }
 
         patches
@@ -263,44 +280,45 @@ impl ViewModels {
                 revision: self.rulers_revision,
                 state: self.rulers,
             },
+            ViewModelKind::Pages => ViewModelPatch::Pages {
+                revision: self.pages_revision,
+                state: self.pages.clone(),
+            },
         }
     }
 }
 
-/// Every layer row in panel order: pages in document order, each a pre-order
-/// walk listing each parent's children front to back.
+/// Every layer row of `page` in panel order: a pre-order walk listing each parent's children front to back.
 fn layer_rows(
     doc: &Document,
+    page: PageId,
     adjustments: &chromavel_render::adjust::AdjustmentRegistry,
 ) -> Vec<LayerRow> {
     let mut rows = Vec::with_capacity(doc.node_count());
-    for &page in doc.pages() {
-        let mut stack: Vec<(ParentRef, usize, u32)> = Vec::new();
-        push_children(doc, ParentRef::Page(page), 0, &mut stack);
-        while let Some((parent, index, depth)) = stack.pop() {
-            let Some(node) = doc.children(parent).get(index).and_then(|&id| doc.node(id)) else {
-                continue;
-            };
-            rows.push(LayerRow {
-                id: node.id(),
-                parent,
-                depth,
-                index: u32::try_from(index).unwrap_or(u32::MAX),
-                name: node.name().to_owned(),
-                kind: kind_tag(node.kind()),
-                visible: node.visible(),
-                locked: node.locked(),
-                has_children: !node.children().is_empty(),
-                adjusted: match node.kind() {
-                    NodeKind::Image(image) => {
-                        !chromavel_render::adjust::active(adjustments, image.adjustments())
-                            .is_empty()
-                    }
-                    _ => false,
-                },
-            });
-            push_children(doc, ParentRef::Node(node.id()), depth + 1, &mut stack);
-        }
+    let mut stack: Vec<(ParentRef, usize, u32)> = Vec::new();
+    push_children(doc, ParentRef::Page(page), 0, &mut stack);
+    while let Some((parent, index, depth)) = stack.pop() {
+        let Some(node) = doc.children(parent).get(index).and_then(|&id| doc.node(id)) else {
+            continue;
+        };
+        rows.push(LayerRow {
+            id: node.id(),
+            parent,
+            depth,
+            index: u32::try_from(index).unwrap_or(u32::MAX),
+            name: node.name().to_owned(),
+            kind: kind_tag(node.kind()),
+            visible: node.visible(),
+            locked: node.locked(),
+            has_children: !node.children().is_empty(),
+            adjusted: match node.kind() {
+                NodeKind::Image(image) => {
+                    !chromavel_render::adjust::active(adjustments, image.adjustments()).is_empty()
+                }
+                _ => false,
+            },
+        });
+        push_children(doc, ParentRef::Node(node.id()), depth + 1, &mut stack);
     }
     rows
 }

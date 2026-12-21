@@ -935,9 +935,9 @@ fn t9_availability_is_reported_in_the_selection_view_model() {
         )
     );
     let elsewhere = f.rect_on_second_page();
+    // The selection never spans pages (SPEC-EDT-012 FR-5).
     f.select(&[outside, elsewhere]);
-    let mixed = codes::SELECTION_MIXED_PAGES;
-    assert_eq!(f.arrange(), state(Some(mixed), Some(mixed)));
+    assert_eq!(f.session.selection(), [outside]);
 
     let read_only = fixture_with(true);
     let only = codes::READ_ONLY;

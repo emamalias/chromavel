@@ -208,7 +208,7 @@ impl Fixture {
     }
 
     fn guides(&self) -> Vec<(GuideAxis, f64)> {
-        crate::session::guides::guides(self.doc())
+        crate::session::guides::guides(self.doc(), self.doc().pages()[0])
             .iter()
             .map(|guide| (guide.axis(), guide.position()))
             .collect()
@@ -787,7 +787,7 @@ fn t14_a_guide_wins_over_a_node_but_not_over_a_handle() {
     // A handle comes first: the bottom right one, 2 px from the guide.
     f.session
         .dispatch(Command::SetGuide {
-            id: crate::session::guides::guides(f.doc())[0].id(),
+            id: crate::session::guides::guides(f.doc(), f.doc().pages()[0])[0].id(),
             position: 202.0,
         })
         .unwrap();
@@ -860,7 +860,7 @@ fn t14_the_position_snaps_to_nodes_not_guides_and_mod_keeps_it_exact() {
 fn t14_a_guide_removed_remotely_mid_drag_ends_the_drag_cleanly() {
     let mut f = fixture();
     f.guide(GuideAxis::Horizontal, 300.0);
-    let id = crate::session::guides::guides(f.doc())[0].id();
+    let id = crate::session::guides::guides(f.doc(), f.doc().pages()[0])[0].id();
     let page = f.doc().pages()[0];
     let steps = f.undo_steps();
     f.hold([100.0, 301.0], [100.0, 350.0], NONE);

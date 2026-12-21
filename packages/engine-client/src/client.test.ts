@@ -505,6 +505,19 @@ describe("t7 view models", () => {
     expect(client.viewModels.rulers.getState()).toEqual({ revision: 2, state: null });
   });
 
+  test("SPEC-EDT-012 the pages model is kept as sent, null without a document", () => {
+    const { client, transport } = readyClient();
+    expect(client.viewModels.pages.getState()).toEqual({ revision: 0, state: null });
+    const id = "00000000000000000000000000000002";
+    const state = {
+      pages: [{ id, name: "Cover", artboards: 1 }],
+      active: id,
+      currentArtboard: "00000000000000000000000000000003",
+    };
+    transport.reply(event({ model: "Pages", revision: 1, state }));
+    expect(client.viewModels.pages.getState()).toEqual({ revision: 1, state });
+  });
+
   test("a failed snapshot lets the next gap ask again", async () => {
     const { client, transport } = readyClient();
     transport.reply(event({ model: "Selection", revision: 2, state: emptySelection() }));

@@ -281,6 +281,8 @@ pub struct Placed {
 pub struct View<'a> {
     /// The canvas's view.
     pub viewport: &'a Viewport,
+    /// The active page (SPEC-EDT-012 FR-1).
+    pub page: PageId,
     /// The selection, for the order of SPEC-EDT-004 FR-3.
     pub selection: &'a [NodeId],
     /// Text layouts of the fragment, for its bounds.
@@ -309,7 +311,13 @@ pub fn place(
         })
         .collect();
     let homes: Vec<Option<ParentRef>> = (0..roots.len())
-        .map(|index| home(doc, fragment, index))
+        // A parent on another page than the active one is no home (SPEC-EDT-012 FR-35).
+        .map(|index| {
+            home(doc, fragment, index).filter(|&parent| match parent {
+                ParentRef::Page(page) => page == view.page,
+                ParentRef::Node(id) => doc.page_of(id) == Some(view.page),
+            })
+        })
         .collect();
     let bounds = fragment_bounds(fragment, view.text);
     let step = |n: u32| Vec2::new(PASTE_OFFSET, PASTE_OFFSET) * f64::from(n);
@@ -332,7 +340,7 @@ pub fn place(
                         .collect();
                 }
             }
-            let center = canvas_center(doc, view.viewport);
+            let center = canvas_center(doc, view.page, view.viewport);
             centered(
                 doc,
                 fragment,
@@ -354,7 +362,7 @@ pub fn place(
                 let parent = home.unwrap_or_else(|| {
                     let center = arrange::bounds(&fragment.document, root, view.text)
                         .map_or(transform.translation().to_point(), |rect| rect.center());
-                    target_parent(doc, fragment, root, center, view.selection)
+                    target_parent(doc, fragment, root, center, view)
                 });
                 Placed { parent, transform }
             })
@@ -382,14 +390,11 @@ fn fragment_bounds(fragment: &Fragment, text: &dyn TextExtents) -> Option<Rect> 
 }
 
 /// FR-15's `C`: the page point at the canvas's center; without a canvas
-/// size, the center of the first page's first artboard; else the origin.
-fn canvas_center(doc: &Document, viewport: &Viewport) -> Point {
+/// size, the center of the first artboard of `page`; else the origin.
+fn canvas_center(doc: &Document, page: PageId, viewport: &Viewport) -> Point {
     if has_canvas(viewport) {
         return viewport.screen_to_page(viewport.center());
     }
-    let Some(&page) = doc.pages().first() else {
-        return Point::ORIGIN;
-    };
     doc.children(ParentRef::Page(page))
         .iter()
         .find_map(|&id| match doc.node(id).map(Node::kind) {
@@ -430,7 +435,7 @@ fn centered(
         .iter()
         .zip(transforms)
         .map(|(&root, &transform)| Placed {
-            parent: target_parent(doc, fragment, root, center, view.selection),
+            parent: target_parent(doc, fragment, root, center, view),
             transform: delta * transform,
         })
         .collect()
@@ -443,18 +448,15 @@ fn target_parent(
     fragment: &Fragment,
     root: NodeId,
     at: Point,
-    selection: &[NodeId],
+    view: &View<'_>,
 ) -> ParentRef {
-    let Some(&page) = doc.pages().first() else {
-        return ParentRef::Page(fragment.source.page);
-    };
     if matches!(
         fragment.document.node(root).map(Node::kind),
         Some(NodeKind::Artboard(_))
     ) {
-        return ParentRef::Page(page);
+        return ParentRef::Page(view.page);
     }
-    creation::target(doc, page, at, selection).0
+    creation::target(doc, view.page, at, view.selection).0
 }
 
 /// SPEC-EDT-004 FR-3: directly above the frontmost selected child of
@@ -701,6 +703,7 @@ impl Session {
             placement,
             &View {
                 viewport: self.navigation.view(),
+                page: self.active_page().ok_or_else(no_document)?,
                 selection: &self.selection,
                 text: &text,
             },
@@ -773,10 +776,12 @@ impl Session {
         placement: Placement,
     ) -> Result<CommandOutcome, EngineError> {
         let doc = self.document.as_ref().ok_or_else(no_document)?;
-        let page = *doc.pages().first().ok_or_else(no_document)?;
+        let page = self.active_page().ok_or_else(no_document)?;
         let center = match placement {
             Placement::At(point) => point,
-            Placement::Auto | Placement::InPlace => canvas_center(doc, self.navigation.view()),
+            Placement::Auto | Placement::InPlace => {
+                canvas_center(doc, page, self.navigation.view())
+            }
         };
         let style = self.styles.text(TextBoxMode::AutoWidth);
         let data = TextData::new(text, style.style().clone())
@@ -877,7 +882,7 @@ impl Session {
             });
         };
         let point = super::viewport::finite_point(canvas, "canvas")?;
-        let target = doc.pages().first().and_then(|&page| {
+        let target = self.active_page().and_then(|page| {
             let scope = selection::hit_scope(doc, &self.selection, false);
             let options = HitOptions::new(
                 tolerance_from_screen(super::tools::HIT_TOLERANCE, view.zoom),

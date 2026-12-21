@@ -24,7 +24,7 @@ pub enum Capture {
         /// CSS pixels per page unit.
         zoom: f64,
     },
-    /// The first artboard of the first page at `scale`, on a transparent
+    /// The first artboard of the active page at `scale`, on a transparent
     /// background.
     Export {
         /// Device pixels per page unit; positive.
@@ -103,7 +103,7 @@ impl Session {
             .document
             .as_ref()
             .ok_or_else(|| invalid("no document"))?;
-        let page = *document.pages().first().ok_or_else(|| invalid("no page"))?;
+        let page = self.active_page().ok_or_else(|| invalid("no page"))?;
         let mode = match capture {
             Capture::Screen { .. } => RenderMode::Screen {
                 viewport: self.navigation.view.render_view(),

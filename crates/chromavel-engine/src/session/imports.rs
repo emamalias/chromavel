@@ -322,7 +322,7 @@ impl Session {
         if self.config.read_only {
             return Err(read_only());
         }
-        let (parent, index) = match (import.target, import.at, doc.pages().first()) {
+        let (parent, index) = match (import.target, import.at, self.active_page()) {
             (Some(target), _, _) => {
                 container(doc, target)?;
                 let parent = ParentRef::Node(target);
@@ -330,11 +330,14 @@ impl Session {
             }
             // SPEC-EDT-004 FR-2, FR-3, FR-23: the target at the point, chosen
             // now that the import has finished.
-            (None, Some([x, y]), Some(&page)) => {
+            (None, Some([x, y]), Some(page)) => {
                 super::creation::target(doc, page, Point::new(x, y), &self.selection)
             }
-            (None, _, _) => {
-                let parent = default_parent(doc).ok_or_else(no_document)?;
+            (None, _, page) => {
+                let page = page.ok_or_else(no_document)?;
+                // SPEC-EDT-012 section 5: the current artboard, else the page.
+                let parent = super::pages::current_artboard(doc, page, &self.selection)
+                    .map_or(ParentRef::Page(page), ParentRef::Node);
                 (parent, doc.children(parent).len())
             }
         };
@@ -429,17 +432,6 @@ fn container(doc: &Document, id: NodeId) -> Result<(), EngineError> {
             id,
         )),
     }
-}
-
-/// The first page's first artboard, else the first page.
-fn default_parent(doc: &Document) -> Option<ParentRef> {
-    let page = *doc.pages().first()?;
-    let artboard = doc
-        .children(ParentRef::Page(page))
-        .iter()
-        .copied()
-        .find(|&id| matches!(doc.node(id).map(Node::kind), Some(NodeKind::Artboard(_))));
-    Some(artboard.map_or(ParentRef::Page(page), ParentRef::Node))
 }
 
 /// Size and local transform of the new node (FR-9): pixel size, scaled down

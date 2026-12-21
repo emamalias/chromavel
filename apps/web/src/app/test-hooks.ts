@@ -17,6 +17,7 @@ import {
   type InputEvent,
   type JobHost,
   type LayerRow,
+  type PagesState,
   type ProjectRecord,
   type ProjectsClient,
   type Query,
@@ -40,6 +41,7 @@ export interface StoreStates {
   Guides: GuidesState;
   ViewOptions: ViewOptionsState;
   Rulers: RulersState | null;
+  Pages: PagesState | null;
 }
 
 export type FrameStats = Extract<EngineEvent, { type: "FrameStats" }>;
@@ -236,6 +238,7 @@ export function installTestHooks(
           Guides: stores.guides.getState().state,
           ViewOptions: stores.viewOptions.getState().state,
           Rulers: stores.rulers.getState().state,
+          Pages: stores.pages.getState().state,
         }),
         viewport: () => stores.viewport.getState().state,
         canvasBackingSize,

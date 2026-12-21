@@ -5,10 +5,11 @@
 //! Screen coordinates are CSS pixels from the canvas's top-left corner;
 //! `screen = (page − origin) × zoom` (FR-1).
 
-use chromavel_core::{Document, NodeId, NodeKind, ParentRef, Point, Rect, Size, Vec2};
+use chromavel_core::{NodeKind, ParentRef, Point, Rect, Size, Vec2};
 
 use super::Session;
 use super::errors::node_error;
+use super::pages::{PageView, current_artboard, first_artboard};
 use crate::protocol::{
     CommandOutcome, EngineError, FitTarget, InputEvent, Severity, ViewRect, ViewportState,
     WheelUnit, ZoomDirection, codes,
@@ -253,12 +254,21 @@ fn limit_axis(old: f64, wanted: f64, c0: f64, c1: f64, extent: f64, zoom: f64) -
     wanted.clamp(low.min(old), high.max(old))
 }
 
+/// The view a page gets once the canvas has a size.
+#[derive(Clone, Copy, Debug)]
+enum Arrival {
+    /// The page was not shown before: fit it (FR-9).
+    Fit,
+    /// The page as it was left (SPEC-EDT-012 FR-8).
+    Restore(PageView),
+}
+
 /// The session's viewport and what it remembers between commands.
 #[derive(Debug, Default)]
 pub(super) struct Navigation {
     pub(super) view: Viewport,
-    /// A document was opened: fit its first artboard once the canvas has a size (FR-9).
-    pending_fit: bool,
+    /// A page became active: its view, until the canvas has a size to set it.
+    arrival: Option<Arrival>,
     /// The view the last capped "fit selection" produced (FR-7).
     capped_fit: Option<(Point, f64)>,
     /// The canvas size changed since the last frame: resize the renderer.
@@ -282,6 +292,19 @@ impl Navigation {
     /// The canvas size changed since the last call.
     pub(super) fn take_resized(&mut self) -> bool {
         std::mem::take(&mut self.resized)
+    }
+
+    /// The view to remember of a page that stops being active (SPEC-EDT-012
+    /// FR-8); `None` when it was never set.
+    pub(super) fn leave(&self) -> Option<PageView> {
+        match self.arrival {
+            Some(Arrival::Fit) => None,
+            Some(Arrival::Restore(view)) => Some(view),
+            None => Some(PageView {
+                zoom: self.view.zoom,
+                center: self.view.screen_to_page(self.view.center()),
+            }),
+        }
     }
 
     /// The document changed: content bounds are computed again when needed.
@@ -310,14 +333,6 @@ fn positive(value: f64, what: &str) -> Result<f64, EngineError> {
     }
 }
 
-/// The first artboard of `page`'s top-level nodes.
-fn first_artboard(doc: &Document, page: ParentRef) -> Option<NodeId> {
-    doc.children(page).iter().copied().find(|&id| {
-        doc.node(id)
-            .is_some_and(|node| matches!(node.kind(), NodeKind::Artboard(_)))
-    })
-}
-
 impl Session {
     /// The current view (SPEC-EDT-001).
     #[must_use]
@@ -325,7 +340,7 @@ impl Session {
         self.navigation.view()
     }
 
-    /// `SetCanvasSize` (FR-10), then a pending initial fit (FR-9).
+    /// `SetCanvasSize` (FR-10), then the pending view of the page (FR-9).
     pub(super) fn set_canvas_size(
         &mut self,
         size: [f64; 2],
@@ -342,27 +357,48 @@ impl Session {
             (pixel_size[0], pixel_size[1]),
         );
         self.navigation.resized = true;
-        self.apply_pending_fit();
+        self.arrive();
         self.viewport_changed();
         Ok(CommandOutcome::default())
     }
 
-    /// A document was opened: fit it now or once the canvas has a size (FR-9).
+    /// A document was opened: its first page is active, fitted now or once
+    /// the canvas has a size (FR-9).
     pub(super) fn document_opened(&mut self) {
-        self.navigation.document_changed();
-        self.navigation.pending_fit = true;
-        self.navigation.capped_fit = None;
-        self.apply_pending_fit();
+        self.reset_pages();
+        self.enter_page(None);
     }
 
-    fn apply_pending_fit(&mut self) {
+    /// Another page is active: shows it with `view`, or fitted when it was
+    /// not shown before (SPEC-EDT-012 FR-8), now or once the canvas has a
+    /// size.
+    pub(super) fn enter_page(&mut self, view: Option<PageView>) {
+        self.navigation.document_changed();
+        self.navigation.arrival = Some(view.map_or(Arrival::Fit, Arrival::Restore));
+        self.navigation.capped_fit = None;
+        self.arrive();
+    }
+
+    fn arrive(&mut self) {
         let size = self.navigation.view.canvas_size;
-        if !self.navigation.pending_fit || size.width <= 0.0 || size.height <= 0.0 {
+        if size.width <= 0.0 || size.height <= 0.0 {
             return;
         }
-        self.navigation.pending_fit = false;
-        let target = self.document.as_ref().and_then(|doc| {
-            let page = ParentRef::Page(*doc.pages().first()?);
+        match self.navigation.arrival.take() {
+            None => {}
+            Some(Arrival::Fit) => self.fit_page(),
+            Some(Arrival::Restore(PageView { zoom, center })) => {
+                let view = &mut self.navigation.view;
+                view.zoom = zoom;
+                view.origin = center - view.center().to_vec2() / zoom;
+            }
+        }
+    }
+
+    /// Fits the active page's first artboard, or all its content without one.
+    fn fit_page(&mut self) {
+        let shown = self.document.as_ref().zip(self.active_page());
+        let target = shown.and_then(|(doc, page)| {
             first_artboard(doc, page)
                 .map(|artboard| doc.visual_bounds(artboard, &self.typesetter.extents(doc)))
         });
@@ -376,12 +412,12 @@ impl Session {
     }
 
     /// Sets origin and zoom directly, for hosts without a canvas host (the
-    /// CLI, golden tests); cancels a pending initial fit. Asks for a frame if
+    /// CLI, golden tests); cancels a pending view. Asks for a frame if
     /// a renderer is attached.
     pub fn set_viewport(&mut self, viewport: chromavel_render::Viewport) {
         self.navigation.view.origin = viewport.origin;
         self.navigation.view.zoom = viewport.zoom;
-        self.navigation.pending_fit = false;
+        self.navigation.arrival = None;
         self.viewport_changed();
         // The overlay is in canvas pixels: it follows the view.
         self.refresh_overlay();
@@ -452,10 +488,7 @@ impl Session {
 
     /// `ZoomToFit` (FR-7).
     pub(super) fn zoom_to_fit(&mut self, target: FitTarget) -> Result<CommandOutcome, EngineError> {
-        let Some(doc) = self.document.as_ref() else {
-            return Ok(CommandOutcome::default());
-        };
-        let Some(&page) = doc.pages().first() else {
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             return Ok(CommandOutcome::default());
         };
         let extents = self.typesetter.extents(doc);
@@ -472,11 +505,7 @@ impl Session {
                         }
                         Some(id)
                     }
-                    None => self
-                        .selection
-                        .first()
-                        .and_then(|&id| top_level_artboard(doc, id))
-                        .or_else(|| first_artboard(doc, ParentRef::Page(page))),
+                    None => current_artboard(doc, page, &self.selection),
                 };
                 (artboard.map(|id| doc.visual_bounds(id, &extents)), false)
             }
@@ -484,7 +513,6 @@ impl Session {
                 Some(
                     self.selection
                         .iter()
-                        .filter(|&&id| doc.page_of(id) == Some(page))
                         .filter_map(|&id| doc.visual_bounds(id, &extents))
                         .reduce(|a, b| a.union(b)),
                 ),
@@ -592,16 +620,16 @@ impl Session {
         }
     }
 
-    /// The union of the visual bounds of the first page's top-level nodes,
+    /// The union of the visual bounds of the active page's top-level nodes,
     /// computed once per document change (TR-6).
     fn content_bounds(&mut self) -> Option<Rect> {
         if let Some(content) = self.navigation.content {
             return content;
         }
-        let content = self.document.as_ref().and_then(|doc| {
-            let page = ParentRef::Page(*doc.pages().first()?);
+        let shown = self.document.as_ref().zip(self.active_page());
+        let content = shown.and_then(|(doc, page)| {
             let extents = self.typesetter.extents(doc);
-            doc.children(page)
+            doc.children(ParentRef::Page(page))
                 .iter()
                 .filter_map(|&id| doc.visual_bounds(id, &extents))
                 .reduce(|a, b| a.union(b))
@@ -613,24 +641,6 @@ impl Session {
     /// The view changed: a frame is needed if a renderer is attached.
     fn viewport_changed(&mut self) {
         self.request_frame_if_attached();
-    }
-}
-
-/// The top-level artboard holding `id`, if `id` is inside one (or is one).
-fn top_level_artboard(doc: &Document, id: NodeId) -> Option<NodeId> {
-    let mut current = id;
-    let mut budget = doc.node_count();
-    loop {
-        budget = budget.checked_sub(1)?;
-        match doc.parent(current)? {
-            ParentRef::Page(_) => {
-                return doc
-                    .node(current)
-                    .is_some_and(|node| matches!(node.kind(), NodeKind::Artboard(_)))
-                    .then_some(current);
-            }
-            ParentRef::Node(parent) => current = parent,
-        }
     }
 }
 

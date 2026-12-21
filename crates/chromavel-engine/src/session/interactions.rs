@@ -225,12 +225,14 @@ impl Session {
         ids: Option<Vec<NodeId>>,
         patch: PropPatch,
     ) -> Result<CommandOutcome, EngineError> {
+        let page = self.active_page();
         let active = self
             .interaction
             .as_mut()
             .filter(|active| active.owner == Owner::Client(id))
             .ok_or_else(no_interaction)?;
         let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let page = page.ok_or_else(no_document)?;
         let resolver = self
             .registry
             .get(CommandKind::SetProps)
@@ -239,6 +241,7 @@ impl Session {
         let resolution = resolver.resolve(
             &mut ResolveContext {
                 document: doc,
+                page,
                 selection: &self.selection,
                 ids: &mut self.ids,
                 text: &text,
@@ -306,12 +309,14 @@ impl Session {
         id: u32,
         resolve: impl FnOnce(&ResolveContext<'_>) -> Result<super::registry::Resolution, EngineError>,
     ) -> Result<(), EngineError> {
+        let page = self.active_page();
         let active = self
             .interaction
             .as_mut()
             .filter(|active| active.owner == Owner::Client(id))
             .ok_or_else(no_interaction)?;
         let doc = self.document.as_mut().ok_or_else(no_document)?;
+        let page = page.ok_or_else(no_document)?;
         let (selection, typesetter, params, adjustments) = (
             &self.selection,
             &self.typesetter,
@@ -324,6 +329,7 @@ impl Session {
             let text = typesetter.extents(doc);
             resolve(&ResolveContext {
                 document: doc,
+                page,
                 selection,
                 ids: generator,
                 text: &text,

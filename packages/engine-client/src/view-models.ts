@@ -10,6 +10,7 @@ import type {
   HistoryState,
   LayerRow,
   NodeId,
+  PagesState,
   RulersState,
   SelectionState,
   ToolState,
@@ -43,6 +44,7 @@ export interface ViewModelStores {
   guides: StoreApi<ModelState<GuidesState>>;
   viewOptions: StoreApi<ModelState<ViewOptionsState>>;
   rulers: StoreApi<ModelState<RulersState | null>>;
+  pages: StoreApi<ModelState<PagesState | null>>;
 }
 
 /** The view options a session starts with (SPEC-EDT-011 FR-1). */
@@ -117,6 +119,7 @@ export function createViewModelStores(): ViewModelStores {
       state: { options: DEFAULT_VIEW_OPTIONS, unitSize: 1 },
     })),
     rulers: createStore<ModelState<RulersState | null>>(() => ({ revision: 0, state: null })),
+    pages: createStore<ModelState<PagesState | null>>(() => ({ revision: 0, state: null })),
   };
 }
 
@@ -181,6 +184,8 @@ export class ViewModelSync {
         return this.stores.viewOptions.getState().revision;
       case "Rulers":
         return this.stores.rulers.getState().revision;
+      case "Pages":
+        return this.stores.pages.getState().revision;
     }
   }
 
@@ -212,6 +217,9 @@ export class ViewModelSync {
         return;
       case "Rulers":
         this.stores.rulers.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "Pages":
+        this.stores.pages.setState({ revision: patch.revision, state: patch.state });
         return;
     }
   }

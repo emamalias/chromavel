@@ -1435,6 +1435,38 @@ fn the_page_messages_of_spec_edt_012() {
         &Command::SetActivePage { page },
         json!({ "type": "SetActivePage", "page": page.to_string() }),
     );
+    round_trip(
+        &Command::AddPage {
+            name: "Page".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+        },
+        json!({ "type": "AddPage", "name": "Page", "artboardName": "Artboard" }),
+    );
+    round_trip(
+        &Command::DuplicatePage {
+            page: Some(page),
+            name: "Copy".to_owned(),
+        },
+        json!({ "type": "DuplicatePage", "page": page.to_string(), "name": "Copy" }),
+    );
+    round_trip(
+        &Command::RenamePage {
+            page: None,
+            name: "Cover".to_owned(),
+        },
+        json!({ "type": "RenamePage", "name": "Cover" }),
+    );
+    round_trip(
+        &Command::DeletePage { page: None },
+        json!({ "type": "DeletePage" }),
+    );
+    round_trip(
+        &Command::ReorderPage {
+            page: Some(page),
+            index: 2,
+        },
+        json!({ "type": "ReorderPage", "page": page.to_string(), "index": 2 }),
+    );
     let mut state = PagesState {
         pages: vec![PageRow {
             id: page,

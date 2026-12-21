@@ -94,7 +94,7 @@ export async function replay(page: Page, scene: string, overlay = false): Promis
           const id = outcome.created[i];
           if (id !== undefined) bindings.set(name, id);
         }
-        const page = hooks.stores().DocumentInfo?.pages[0]?.id;
+        const page = hooks.stores().Pages?.active;
         if (page !== undefined) bindings.set("page", page);
       }
       // The references hold content alone: nothing selected, so no selection overlay

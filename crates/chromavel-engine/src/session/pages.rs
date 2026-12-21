@@ -5,13 +5,258 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use chromavel_core::{ChangeKind, ChangeSet, Document, NodeId, NodeKind, PageId, ParentRef, Point};
+use chromavel_core::{
+    ArtboardData, ChangeKind, ChangeSet, Document, Guide, GuideId, Label, Node, NodeId, NodeKind,
+    Op, Page, PageId, PagePatch, ParentRef, Point,
+};
 
 use super::Session;
 use super::errors::no_document;
-use crate::protocol::{
-    CommandOutcome, EngineError, ErrorParam, PageRow, PagesState, Severity, codes,
+use super::naming::unused;
+use super::registry::{
+    CommandKind, CommandResolver, Registry, Resolution, ResolveContext, wrong_command,
 };
+use super::resolvers::{self, LABELS};
+use super::structure::copy_subtree;
+use crate::protocol::{
+    Command, CommandOutcome, EngineError, ErrorParam, PageRow, PagesState, Severity, codes,
+};
+
+/// The most pages `AddPage` and `DuplicatePage` make (FR-15): a limit of the
+/// commands, not of the model.
+pub(super) const MAX_PAGES: usize = 1_000;
+/// The longest page name `RenamePage` takes, in characters (FR-12).
+const MAX_NAME: usize = 255;
+
+/// Registers the five page commands.
+pub(super) fn register(registry: &mut Registry) {
+    registry.register(CommandKind::AddPage, Box::new(AddPage));
+    registry.register(CommandKind::DuplicatePage, Box::new(DuplicatePage));
+    registry.register(CommandKind::RenamePage, Box::new(RenamePage));
+    registry.register(CommandKind::DeletePage, Box::new(DeletePage));
+    registry.register(CommandKind::ReorderPage, Box::new(ReorderPage));
+}
+
+fn error(code: &str) -> EngineError {
+    EngineError::new(code, Severity::Error)
+}
+
+fn not_found(page: PageId) -> EngineError {
+    error(codes::PAGE_NOT_FOUND).with_param("page", ErrorParam::Text(page.to_string()))
+}
+
+/// The page a command names, or the active one (FR-15), and its index.
+fn target<'a>(
+    cx: &ResolveContext<'a>,
+    page: Option<PageId>,
+) -> Result<(&'a Page, usize), EngineError> {
+    let id = page.unwrap_or(cx.page);
+    let index = cx.document.pages().iter().position(|&other| other == id);
+    cx.document.page(id).zip(index).ok_or_else(|| not_found(id))
+}
+
+/// FR-15: refuses a page more than [`MAX_PAGES`].
+fn check_limit(doc: &Document) -> Result<(), EngineError> {
+    if doc.pages().len() >= MAX_PAGES {
+        return Err(error(codes::PAGE_LIMIT));
+    }
+    Ok(())
+}
+
+fn resolution(ops: Vec<Op>, label: &str) -> Resolution {
+    Resolution {
+        ops,
+        label: Label::new(label),
+        selection: None,
+        created: Vec::new(),
+    }
+}
+
+/// `AddPage` (FR-10): a page after the active one, with an artboard like the
+/// current artboard, if any.
+struct AddPage;
+
+impl CommandResolver for AddPage {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::AddPage {
+            name,
+            artboard_name,
+        } = command
+        else {
+            return Err(wrong_command());
+        };
+        let doc = cx.document;
+        let (_, index) = target(cx, None)?;
+        check_limit(doc)?;
+        let id = PageId::generate(cx.ids);
+        let names = doc.pages().iter().filter_map(|&page| doc.page(page));
+        let mut page = Page::new(id, unused(name, names.map(Page::name)));
+        let mut nodes = Vec::new();
+        let current = current_artboard(doc, cx.page, cx.selection).and_then(|id| doc.node(id));
+        if let Some(NodeKind::Artboard(like)) = current.map(Node::kind) {
+            let artboard = NodeId::generate(cx.ids);
+            nodes.push(Node::new(
+                artboard,
+                ParentRef::Page(id),
+                // The page has no other node to number it against.
+                unused(artboard_name, std::iter::empty()),
+                NodeKind::Artboard(
+                    ArtboardData::new(like.size()).with_background(like.background().cloned()),
+                ),
+            ));
+            page = page.with_children(vec![artboard]);
+        }
+        let created = page.children().to_vec();
+        Ok(Resolution {
+            selection: Some(Vec::new()),
+            created,
+            ..resolution(
+                vec![Op::InsertPage {
+                    page,
+                    nodes,
+                    index: index + 1,
+                }],
+                LABELS[27],
+            )
+        })
+    }
+}
+
+/// `DuplicatePage` (FR-11): the page's nodes and guides under new IDs.
+struct DuplicatePage;
+
+impl CommandResolver for DuplicatePage {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::DuplicatePage { page, name } = command else {
+            return Err(wrong_command());
+        };
+        let doc = cx.document;
+        let (source, index) = target(cx, *page)?;
+        check_limit(doc)?;
+        let id = PageId::generate(cx.ids);
+        let mut nodes = Vec::new();
+        let mut children = Vec::new();
+        for &top in source.children() {
+            let (root, copies) = copy_subtree(doc, top, ParentRef::Page(id), cx.ids, &|_| true);
+            children.push(root);
+            nodes.extend(copies);
+        }
+        let guides = source
+            .guides()
+            .iter()
+            .map(|guide| {
+                Guide::new(GuideId::generate(cx.ids), guide.axis(), guide.position())
+                    .with_unknown_members(guide.unknown_members().clone())
+            })
+            .collect();
+        let copy = Page::new(id, name)
+            .with_children(children.clone())
+            .with_guides(guides)
+            .with_extensions(source.extensions().clone())
+            .with_unknown_members(source.unknown_members().clone());
+        Ok(Resolution {
+            selection: Some(Vec::new()),
+            created: children,
+            ..resolution(
+                vec![Op::InsertPage {
+                    page: copy,
+                    nodes,
+                    index: index + 1,
+                }],
+                LABELS[28],
+            )
+        })
+    }
+}
+
+/// `RenamePage` (FR-12).
+struct RenamePage;
+
+impl CommandResolver for RenamePage {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::RenamePage { page, name } = command else {
+            return Err(wrong_command());
+        };
+        let (page, _) = target(cx, *page)?;
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > MAX_NAME {
+            return Err(error(codes::PAGE_INVALID_NAME));
+        }
+        let mut ops = Vec::new();
+        if name != page.name() {
+            ops.push(Op::SetPageProps {
+                id: page.id(),
+                patch: PagePatch {
+                    name: Some(name.to_owned()),
+                    ..PagePatch::default()
+                },
+            });
+        }
+        Ok(resolution(ops, LABELS[29]))
+    }
+}
+
+/// `DeletePage` (FR-13).
+struct DeletePage;
+
+impl CommandResolver for DeletePage {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::DeletePage { page } = command else {
+            return Err(wrong_command());
+        };
+        let (page, _) = target(cx, *page)?;
+        if cx.document.pages().len() == 1 {
+            return Err(error(codes::PAGE_LAST));
+        }
+        let id = page.id();
+        Ok(Resolution {
+            selection: (id == cx.page).then(Vec::new),
+            ..resolution(vec![Op::RemovePage { id }], LABELS[30])
+        })
+    }
+}
+
+/// `ReorderPage` (FR-14).
+struct ReorderPage;
+
+impl CommandResolver for ReorderPage {
+    fn resolve(
+        &self,
+        cx: &mut ResolveContext<'_>,
+        command: &Command,
+    ) -> Result<Resolution, EngineError> {
+        let Command::ReorderPage { page, index } = command else {
+            return Err(wrong_command());
+        };
+        let (page, from) = target(cx, *page)?;
+        let last = cx.document.pages().len() - 1;
+        let to = usize::try_from(*index).unwrap_or(last).min(last);
+        let mut ops = Vec::new();
+        if to != from {
+            ops.push(Op::MovePage {
+                id: page.id(),
+                index: to,
+            });
+        }
+        Ok(resolution(ops, LABELS[31]))
+    }
+}
 
 /// What is remembered of a page's viewport (FR-8).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -137,8 +382,7 @@ impl Session {
     pub(super) fn set_active_page(&mut self, page: PageId) -> Result<CommandOutcome, EngineError> {
         let doc = self.document.as_ref().ok_or_else(no_document)?;
         if doc.page(page).is_none() {
-            return Err(EngineError::new(codes::PAGE_NOT_FOUND, Severity::Error)
-                .with_param("page", ErrorParam::Text(page.to_string())));
+            return Err(not_found(page));
         }
         if self.active_page() == Some(page) {
             return Ok(CommandOutcome::default());
@@ -148,6 +392,40 @@ impl Session {
         self.commit_active();
         self.show_page(page);
         Ok(CommandOutcome::default())
+    }
+
+    /// `AddPage` and `DuplicatePage`: one step, after which the new page is
+    /// active; a copy starts at its source's viewport (FR-8). A text edit ends
+    /// first, since it leaves its page.
+    pub(super) fn insert_page(&mut self, command: &Command) -> Result<CommandOutcome, EngineError> {
+        self.end_text_edit();
+        let resolution = self.resolution(command)?;
+        let outcome = resolvers::outcome(&resolution);
+        let inserted = resolution.ops.iter().find_map(|op| match op {
+            Op::InsertPage { page, .. } => Some(page.id()),
+            _ => None,
+        });
+        let view = match command {
+            Command::DuplicatePage { page, .. } => self.view_of(*page),
+            _ => None,
+        };
+        self.commit_user(resolution.ops, resolution.label, resolution.selection)?;
+        if let Some(page) = inserted {
+            if let Some(view) = view {
+                self.pages.views.insert(page, view);
+            }
+            self.show_page(page);
+        }
+        Ok(outcome)
+    }
+
+    /// The viewport of `page`, or of the active page: the current one, or the
+    /// one remembered.
+    fn view_of(&self, page: Option<PageId>) -> Option<PageView> {
+        match page.filter(|&page| Some(page) != self.active_page()) {
+            None => self.navigation.leave(),
+            Some(page) => self.pages.views.get(&page).copied(),
+        }
     }
 
     /// Makes `page` active: remembers the viewport of the page left, clears

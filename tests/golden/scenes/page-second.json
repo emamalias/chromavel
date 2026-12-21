@@ -1,0 +1,75 @@
+{
+  "description": "SPEC-EDT-012 T-16: a page added after a page with a red square, with a blue square on its own artboard, is the page drawn.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [200, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["first"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Red",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [100, 100],
+          "fill": {
+            "type": "solid",
+            "color": [0.9, 0.15, 0.1, 1]
+          },
+          "transform": [1, 0, 0, 1, 20, 20]
+        },
+        "parent": {
+          "node": "@first"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "AddPage",
+        "name": "Page",
+        "artboardName": "Artboard"
+      },
+      "bind": ["second"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Blue",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [100, 100],
+          "fill": {
+            "type": "solid",
+            "color": [0.15, 0.3, 0.9, 1]
+          },
+          "transform": [1, 0, 0, 1, 80, 80]
+        },
+        "parent": {
+          "node": "@second"
+        }
+      }
+    }
+  ]
+}

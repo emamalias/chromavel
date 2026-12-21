@@ -1,4 +1,5 @@
-//! The active page (SPEC-EDT-012 steps 1 – 3; T-1, T-2, T-3, T-5, T-6).
+//! The active page and the page commands (SPEC-EDT-012 steps 1 – 5; T-1 – T-6,
+//! T-13's round trip).
 
 use std::io::Cursor;
 
@@ -167,8 +168,9 @@ fn fixture_with(read_only: bool) -> Fixture {
     set_canvas(&mut session, [800, 600]);
     load(&mut session, document);
     // This session's host counts from 1 as the first one's did: past the
-    // document's IDs, so that new nodes get their own.
-    for _ in 0..100 {
+    // document's IDs and those the tests write out, so that new nodes get their
+    // own.
+    for _ in 0..0x1000 {
         let _ = NodeId::generate(&mut session.ids);
     }
     session.drain_events();
@@ -968,4 +970,488 @@ fn t6_the_current_artboard_follows_the_selection() {
             "{ids:?}"
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// T-4: the page commands, with their parts of T-3, T-5, T-6 and T-13.
+// ---------------------------------------------------------------------------
+
+fn add_page() -> Command {
+    Command::AddPage {
+        name: "Page".to_owned(),
+        artboard_name: "Artboard".to_owned(),
+    }
+}
+
+fn duplicate(page: Option<PageId>) -> Command {
+    Command::DuplicatePage {
+        page,
+        name: "Copy".to_owned(),
+    }
+}
+
+fn rename(page: Option<PageId>, name: &str) -> Command {
+    Command::RenamePage {
+        page,
+        name: name.to_owned(),
+    }
+}
+
+fn delete(page: Option<PageId>) -> Command {
+    Command::DeletePage { page }
+}
+
+fn reorder(page: Option<PageId>, index: u32) -> Command {
+    Command::ReorderPage { page, index }
+}
+
+/// Dispatches `command`, one step labeled `label`, and checks that undo and
+/// redo restore the document before and after it.
+#[track_caller]
+fn one_step(session: &mut Session, command: Command, label: &str) -> CommandOutcome {
+    let before = session.document().unwrap().clone();
+    let outcome = session.dispatch(command).unwrap();
+    let after = session.document().unwrap().clone();
+    assert!(after.validate().is_ok());
+    assert_eq!(
+        session.history().state().undo_label,
+        Some(Label::new(label))
+    );
+    session.dispatch(Command::Undo).unwrap();
+    assert_eq!(session.document().unwrap(), &before, "undone");
+    session.dispatch(Command::Redo).unwrap();
+    assert_eq!(session.document().unwrap(), &after, "redone");
+    outcome
+}
+
+fn page_names(session: &Session) -> Vec<String> {
+    let rows = pages_state(session).pages;
+    rows.into_iter().map(|row| row.name).collect()
+}
+
+#[test]
+fn t4_add_page_takes_after_the_current_artboard() {
+    let mut f = fixture();
+    // The second artboard of A, transparent and turned, is the current one.
+    let wide = NodeId::from_raw(0xe1);
+    let artboard = Node::new(
+        wide,
+        ParentRef::Page(f.a),
+        "Wide",
+        NodeKind::Artboard(
+            ArtboardData::new(Size::new(640.0, 90.0))
+                .with_background(None)
+                .with_clip_content(false),
+        ),
+    )
+    .with_transform(Affine::rotate(0.3));
+    step(
+        &mut f.session,
+        vec![Op::InsertSubtree {
+            nodes: vec![artboard],
+            root: wide,
+            parent: ParentRef::Page(f.a),
+            index: 1,
+        }],
+    );
+    select(&mut f.session, &[wide]);
+    let outcome = one_step(&mut f.session, add_page(), "command.add_page");
+    let added = f.session.active_page().unwrap();
+    assert_eq!(page_names(&f.session), ["A", "Page 1", "B", "C"]);
+    assert!(f.session.selection().is_empty());
+    let doc = f.session.document().unwrap();
+    assert_eq!(doc.pages()[1], added);
+    assert_eq!(outcome.created, doc.page(added).unwrap().children());
+    let node = doc.node(outcome.created[0]).unwrap();
+    assert_eq!(node.name(), "Artboard 1");
+    assert_eq!(node.transform(), Affine::IDENTITY);
+    assert_eq!(
+        node.kind(),
+        &NodeKind::Artboard(ArtboardData::new(Size::new(640.0, 90.0)).with_background(None))
+    );
+    assert_view(&f.session, fitted([640.0, 90.0], [320.0, 45.0]));
+
+    // The lowest free number, whatever page holds the others.
+    f.session.dispatch(rename(Some(f.c), "Page 3")).unwrap();
+    f.session.dispatch(add_page()).unwrap();
+    f.session.dispatch(add_page()).unwrap();
+    assert_eq!(
+        page_names(&f.session),
+        ["A", "Page 1", "Page 2", "Page 4", "B", "Page 3"]
+    );
+
+    // Without an artboard to take after: empty.
+    activate(&mut f.session, f.c);
+    let outcome = one_step(&mut f.session, add_page(), "command.add_page");
+    assert!(outcome.created.is_empty());
+    let added = f.session.active_page().unwrap();
+    let doc = f.session.document().unwrap();
+    assert_eq!(doc.pages().last(), Some(&added));
+    assert!(doc.page(added).unwrap().children().is_empty());
+}
+
+/// Every node under `page`, in pre-order.
+fn tree(doc: &Document, page: PageId) -> Vec<&Node> {
+    super::resolvers::page_order(doc, page)
+        .filter_map(|id| doc.node(id))
+        .collect()
+}
+
+#[test]
+fn t4_duplicate_page_copies_everything_under_new_ids() {
+    let mut f = fixture();
+    // Extension data and unknown members, on the page, a guide and a node.
+    let mut value: serde_json::Value = serde_json::from_slice(&bytes(&f.session)).unwrap();
+    {
+        let page = &mut value["pages"][1];
+        page["extensions"] = serde_json::json!({ "org.example.page": { "tag": 7 } });
+        page["future"] = serde_json::json!("kept");
+        page["guides"][0]["future"] = serde_json::json!(1);
+        page["children"][0]["future"] = serde_json::json!([true]);
+        page["children"][0]["locked"] = serde_json::json!(true);
+    }
+    load(&mut f.session, serde_json::to_vec(&value).unwrap());
+
+    let outcome = one_step(
+        &mut f.session,
+        duplicate(Some(f.b)),
+        "command.duplicate_page",
+    );
+    assert_eq!(page_names(&f.session), ["A", "B", "Copy", "C"]);
+    let copy = f.session.active_page().unwrap();
+    assert!(f.session.selection().is_empty());
+    let doc = f.session.document().unwrap();
+    assert_eq!(doc.pages()[2], copy);
+    let (from, to) = (doc.page(f.b).unwrap(), doc.page(copy).unwrap());
+    assert_eq!(outcome.created, to.children());
+    assert!(!from.extensions().is_empty() && !from.unknown_members().is_empty());
+    assert_eq!(from.extensions(), to.extensions());
+    assert_eq!(from.unknown_members(), to.unknown_members());
+    let guides = from.guides().iter().zip(to.guides());
+    assert_eq!((from.guides().len(), to.guides().len()), (1, 1));
+    for (old, new) in guides {
+        assert_ne!(old.id(), new.id());
+        assert_eq!(
+            (old.axis(), old.position(), old.unknown_members()),
+            (new.axis(), new.position(), new.unknown_members())
+        );
+        assert!(!new.unknown_members().is_empty());
+    }
+    let (old, new) = (tree(doc, f.b), tree(doc, copy));
+    assert_eq!((old.len(), new.len()), (2, 2));
+    for (old, new) in old.iter().zip(&new) {
+        assert_ne!(old.id(), new.id());
+        assert_eq!(old.name(), new.name());
+        assert_eq!(old.transform(), new.transform());
+        assert_eq!(old.locked(), new.locked());
+        assert_eq!(old.unknown_members(), new.unknown_members());
+    }
+    assert!(!new[0].unknown_members().is_empty());
+}
+
+#[test]
+fn t3_a_duplicated_page_starts_with_its_sources_viewport() {
+    let mut f = fixture();
+    f.session.set_viewport(chromavel_render::Viewport::new(
+        Point::new(30.0, -20.0),
+        2.5,
+    ));
+    let current = view(&f.session);
+    // The active page: the viewport it is shown at.
+    f.session.dispatch(duplicate(None)).unwrap();
+    assert_view(&f.session, current);
+    // Another page: the one remembered.
+    activate(&mut f.session, f.b);
+    f.session.dispatch(duplicate(Some(f.a))).unwrap();
+    assert_view(&f.session, current);
+    // A page never shown: fitted.
+    f.session.dispatch(duplicate(Some(f.c))).unwrap();
+    assert_view(&f.session, fitted([100.0, 50.0], [-450.0, -475.0]));
+}
+
+#[test]
+fn t4_rename_page() {
+    let mut f = fixture();
+    one_step(
+        &mut f.session,
+        rename(None, " \t Cover\n"),
+        "command.rename_page",
+    );
+    assert_eq!(page_names(&f.session), ["Cover", "B", "C"]);
+    let history = f.session.history().state();
+    let revision = f.session.document().unwrap().revision();
+    f.session.dispatch(rename(None, "Cover ")).unwrap();
+    for name in ["", " \u{a0}\t", &"é".repeat(256)] {
+        assert_eq!(
+            code(f.session.dispatch(rename(None, name))),
+            codes::PAGE_INVALID_NAME
+        );
+    }
+    assert_eq!(f.session.history().state(), history);
+    assert_eq!(f.session.document().unwrap().revision(), revision);
+    // The longest name, and one another page has.
+    f.session.dispatch(rename(None, &"é".repeat(255))).unwrap();
+    f.session.dispatch(rename(None, "B")).unwrap();
+    assert_eq!(page_names(&f.session), ["B", "B", "C"]);
+}
+
+#[test]
+fn t4_t5_delete_page() {
+    for (index, next) in [(0, 1), (1, 2), (2, 1)] {
+        let mut f = fixture();
+        let pages = [f.a, f.b, f.c];
+        activate(&mut f.session, pages[index]);
+        f.session.dispatch(Command::SelectAll).unwrap();
+        one_step(&mut f.session, delete(None), "command.delete_page");
+        assert_eq!(f.session.active_page(), Some(pages[next]), "page {index}");
+        assert!(f.session.selection().is_empty());
+        f.session.dispatch(Command::Undo).unwrap();
+        assert_eq!(f.session.active_page(), Some(pages[index]));
+    }
+    let mut f = fixture();
+    f.session.dispatch(delete(None)).unwrap();
+    f.session.dispatch(delete(None)).unwrap();
+    assert_eq!(f.session.active_page(), Some(f.c));
+    assert_eq!(code(f.session.dispatch(delete(None))), codes::PAGE_LAST);
+    assert_eq!(page_names(&f.session), ["C"]);
+}
+
+#[test]
+fn t5_undo_and_redo_of_add_page() {
+    let mut f = fixture();
+    f.session.dispatch(add_page()).unwrap();
+    let added = f.session.active_page().unwrap();
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_eq!(f.session.active_page(), Some(f.b), "now at its index");
+    f.session.dispatch(Command::Redo).unwrap();
+    assert_eq!(f.session.active_page(), Some(added));
+}
+
+#[test]
+fn t4_reorder_page() {
+    for (index, order) in [
+        (0, ["B", "A", "C"]),
+        (2, ["A", "C", "B"]),
+        (u32::MAX, ["A", "C", "B"]),
+    ] {
+        let mut f = fixture();
+        activate(&mut f.session, f.b);
+        select(&mut f.session, &[f.rect_b]);
+        one_step(&mut f.session, reorder(None, index), "command.move_page");
+        assert_eq!(page_names(&f.session), order);
+        assert_eq!(f.session.active_page(), Some(f.b));
+        assert_eq!(f.session.selection(), [f.rect_b]);
+    }
+    let mut f = fixture();
+    f.session.dispatch(reorder(Some(f.b), 1)).unwrap();
+    f.session.dispatch(reorder(Some(f.c), 9)).unwrap();
+    assert!(!f.session.history().state().can_undo);
+}
+
+#[test]
+fn t4_commands_on_another_page_leave_the_view_alone() {
+    let mut f = fixture();
+    f.session
+        .set_viewport(chromavel_render::Viewport::new(Point::new(3.0, 4.0), 1.5));
+    select(&mut f.session, &[f.rect_a]);
+    let expected = view(&f.session);
+    for command in [
+        rename(Some(f.b), "Other"),
+        reorder(Some(f.c), 0),
+        delete(Some(f.b)),
+        delete(Some(f.c)),
+    ] {
+        f.session.dispatch(command).unwrap();
+        assert_eq!(f.session.active_page(), Some(f.a));
+        assert_eq!(f.session.selection(), [f.rect_a]);
+        assert_view(&f.session, expected);
+    }
+}
+
+#[test]
+fn t4_an_unknown_page_read_only_and_no_document() {
+    let unknown = Some(PageId::from_raw(0xdead));
+    let commands = |page| {
+        [
+            duplicate(page),
+            rename(page, "X"),
+            delete(page),
+            reorder(page, 0),
+        ]
+    };
+    let mut f = fixture();
+    let before = f.session.document().unwrap().clone();
+    for command in commands(unknown) {
+        assert_eq!(code(f.session.dispatch(command)), codes::PAGE_NOT_FOUND);
+    }
+    assert_eq!(f.session.document().unwrap(), &before);
+    assert_eq!(f.session.active_page(), Some(f.a));
+
+    let mut read_only = fixture_with(true).session;
+    let mut empty = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    for command in commands(None).into_iter().chain([add_page()]) {
+        assert_eq!(
+            code(read_only.dispatch(command.clone())),
+            "session.read_only"
+        );
+        assert_eq!(code(empty.dispatch(command)), "session.no_document");
+    }
+}
+
+#[test]
+fn t4_the_limits() {
+    let mut f = fixture();
+    let pages = super::pages::MAX_PAGES - 3;
+    let ops = (0..pages)
+        .map(|n| Op::InsertPage {
+            page: Page::new(PageId::from_raw(0x10_0000 + n as u128), "Filler"),
+            nodes: Vec::new(),
+            index: 3,
+        })
+        .collect();
+    step(&mut f.session, ops);
+    for command in [add_page(), duplicate(None)] {
+        assert_eq!(code(f.session.dispatch(command)), codes::PAGE_LIMIT);
+    }
+    assert_eq!(f.session.active_page(), Some(f.a));
+    f.session.dispatch(delete(Some(f.c))).unwrap();
+    f.session.dispatch(add_page()).unwrap();
+}
+
+#[test]
+fn t4_a_copy_beyond_the_node_limit_changes_nothing() {
+    let mut f = fixture();
+    // More than half of the nodes a document may hold, on page C.
+    let count = chromavel_core::Limits::default().max_nodes / 2 + 1;
+    let group = NodeId::from_raw(0x100_0000);
+    let ids: Vec<NodeId> = (1..count)
+        .map(|n| NodeId::from_raw(0x100_0000 + n as u128))
+        .collect();
+    let mut nodes = vec![Node::new(
+        group,
+        ParentRef::Page(f.c),
+        "Many",
+        NodeKind::Group(chromavel_core::GroupData::new().with_children(ids.clone())),
+    )];
+    nodes.extend(
+        ids.iter()
+            .map(|&id| rectangle(id, ParentRef::Node(group), [1.0, 1.0], [0.0, 0.0])),
+    );
+    step(
+        &mut f.session,
+        vec![Op::InsertSubtree {
+            nodes,
+            root: group,
+            parent: ParentRef::Page(f.c),
+            index: 0,
+        }],
+    );
+    let revision = f.session.document().unwrap().revision();
+    let result = f.session.dispatch(duplicate(Some(f.c)));
+    assert_eq!(code(result), "op.limit_exceeded");
+    assert_eq!(f.session.document().unwrap().revision(), revision);
+    assert_eq!(f.session.active_page(), Some(f.a));
+    assert_eq!(page_names(&f.session), ["A", "B", "C"]);
+}
+
+#[test]
+fn t4_an_active_interaction_is_committed_first() {
+    let mut f = fixture();
+    let press = on_canvas(&f.session, 120.0, 120.0);
+    f.session.handle_input(down(press));
+    f.session.handle_input(moved([press[0] + 50.0, press[1]]));
+    assert!(f.session.tool_interaction_active());
+    f.session.dispatch(add_page()).unwrap();
+    assert!(f.session.interaction.is_none());
+    f.session.dispatch(Command::Undo).unwrap();
+    assert_eq!(
+        f.session.history().state().undo_label.unwrap().code,
+        "command.move"
+    );
+}
+
+#[test]
+fn t4_a_text_edit_ends_on_the_page_it_is_on() {
+    let mut f = fixture();
+    let text = run(
+        &mut f.session,
+        Command::Paste {
+            content: PasteContent::Text {
+                text: "Hello".to_owned(),
+            },
+            placement: PastePlacement::Auto,
+        },
+    );
+    f.session
+        .dispatch(Command::BeginTextEdit {
+            id: text,
+            range: None,
+        })
+        .unwrap();
+    f.session.dispatch(duplicate(None)).unwrap();
+    assert!(f.session.text_edit.is_none());
+    assert!(f.session.selection().is_empty());
+    assert!(f.session.document().unwrap().node(text).is_some());
+}
+
+#[test]
+fn t6_the_pages_patches_of_the_page_commands() {
+    let mut f = fixture();
+    f.session.drain_events();
+    let one = |session: &mut Session, command: Command| {
+        session.dispatch(command).unwrap();
+        let mut patches = pages_patches(session);
+        assert_eq!(patches.len(), 1, "one patch");
+        let state = patches.remove(0).unwrap();
+        assert_eq!(state, pages_state(session));
+        state
+    };
+    let added = one(&mut f.session, add_page());
+    assert_eq!(added.pages.len(), 4);
+    assert_eq!(
+        (added.active, added.pages[1].artboards),
+        (added.pages[1].id, 1)
+    );
+    assert_eq!(
+        added.current_artboard,
+        super::pages::first_artboard(f.session.document().unwrap(), added.active)
+    );
+    let copied = one(&mut f.session, duplicate(None));
+    assert_eq!(copied.active, copied.pages[2].id);
+    assert_eq!(one(&mut f.session, rename(None, "Z")).pages[2].name, "Z");
+    assert_eq!(
+        one(&mut f.session, reorder(None, 0)).pages[0].id,
+        copied.active
+    );
+    assert_eq!(one(&mut f.session, delete(None)).pages.len(), 4);
+    assert_eq!(one(&mut f.session, Command::Undo).pages.len(), 5);
+}
+
+#[test]
+fn t13_pages_built_by_the_commands_round_trip() {
+    let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    session
+        .dispatch(Command::NewDocument {
+            name: "Deck".to_owned(),
+            page_name: "Page 1".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+            artboard_size: [400.0, 300.0],
+            background: None,
+        })
+        .unwrap();
+    session.dispatch(add_page()).unwrap();
+    session
+        .dispatch(Command::AddGuide {
+            axis: GuideAxis::Vertical,
+            position: Some(12.5),
+        })
+        .unwrap();
+    session.dispatch(duplicate(None)).unwrap();
+    session.dispatch(rename(None, "Last")).unwrap();
+    session.dispatch(reorder(None, 0)).unwrap();
+    assert_eq!(page_names(&session), ["Last", "Page 1", "Page 2"]);
+    let mut opened = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
+    load(&mut opened, bytes(&session));
+    assert_eq!(opened.document().unwrap(), session.document().unwrap());
+    assert_eq!(bytes(&opened), bytes(&session));
 }

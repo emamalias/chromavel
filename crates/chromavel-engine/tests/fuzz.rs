@@ -2,13 +2,14 @@
 //! panic, and after every command the document validates and the selection
 //! names only existing nodes, in document order; guide commands and view
 //! options, and pointer input with presses on the rulers (SPEC-EDT-011
-//! T-19) among them. Pasted content and
+//! T-19), and page commands and switches, after which the selection is on the
+//! active page (SPEC-EDT-012 T-15), among them. Pasted content and
 //! context-menu points (SPEC-EDT-008 T-9): no panic, and a failed paste
 //! changes nothing and answers with one of its codes.
 
 use chromavel_core::{
     Affine, BlendMode, Document, ExtensionMap, GroupData, GuideAxis, GuideId, NodeId, NodeKind,
-    ParentRef, PropPatch, ShapeData, ShapeGeometry, Size,
+    PageId, ParentRef, PropPatch, ShapeData, ShapeGeometry, Size,
 };
 
 use chromavel_engine::protocol::{
@@ -53,6 +54,14 @@ enum Step {
     RemoveGuides(Vec<Target>),
     ClearGuides,
     ViewOptions(ViewOptionsPatch),
+    /// Page commands and page switches (SPEC-EDT-012 T-15): the page picked by
+    /// index, or the active one.
+    AddPage,
+    DuplicatePage(Option<Target>),
+    RenamePage(Option<Target>, String),
+    DeletePage(Option<Target>),
+    ReorderPage(Option<Target>, u32),
+    ActivatePage(Target),
     /// Pointer input on the 800 × 600 canvas (SPEC-EDT-011 T-19).
     Pointer(Pointer),
 }
@@ -162,6 +171,12 @@ fn step() -> impl Strategy<Value = Step> {
         1 => prop::collection::vec(target(), 0..3).prop_map(Step::RemoveGuides),
         1 => Just(Step::ClearGuides),
         2 => view_options().prop_map(Step::ViewOptions),
+        2 => Just(Step::AddPage),
+        1 => prop::option::of(target()).prop_map(Step::DuplicatePage),
+        1 => (prop::option::of(target()), "[a-z ]{0,3}").prop_map(|(t, n)| Step::RenamePage(t, n)),
+        1 => prop::option::of(target()).prop_map(Step::DeletePage),
+        1 => (prop::option::of(target()), 0..5_u32).prop_map(|(t, i)| Step::ReorderPage(t, i)),
+        3 => target().prop_map(Step::ActivatePage),
         8 => pointer().prop_map(Step::Pointer),
     ]
 }
@@ -293,6 +308,7 @@ fn new_document() -> Command {
 struct Script {
     nodes: Vec<NodeId>,
     guides: Vec<GuideId>,
+    pages: Vec<PageId>,
 }
 
 impl Script {
@@ -309,6 +325,13 @@ impl Script {
                 self.guides[index % self.guides.len()]
             }
             Target::Node(_) | Target::Missing => GuideId::from_raw(u128::MAX),
+        }
+    }
+
+    fn page(&self, target: &Target) -> PageId {
+        match target {
+            Target::Node(index) if !self.pages.is_empty() => self.pages[index % self.pages.len()],
+            Target::Node(_) | Target::Missing => PageId::from_raw(u128::MAX),
         }
     }
 
@@ -418,6 +441,26 @@ impl Script {
             },
             Step::ClearGuides => Command::ClearGuides,
             Step::ViewOptions(patch) => Command::SetViewOptions { options: *patch },
+            Step::AddPage => Command::AddPage {
+                name: "Page".to_owned(),
+                artboard_name: "Artboard".to_owned(),
+            },
+            Step::DuplicatePage(t) => Command::DuplicatePage {
+                page: t.as_ref().map(|t| self.page(t)),
+                name: "Copy".to_owned(),
+            },
+            Step::RenamePage(t, name) => Command::RenamePage {
+                page: t.as_ref().map(|t| self.page(t)),
+                name: name.clone(),
+            },
+            Step::DeletePage(t) => Command::DeletePage {
+                page: t.as_ref().map(|t| self.page(t)),
+            },
+            Step::ReorderPage(t, index) => Command::ReorderPage {
+                page: t.as_ref().map(|t| self.page(t)),
+                index: *index,
+            },
+            Step::ActivatePage(t) => Command::SetActivePage { page: self.page(t) },
             Step::Pointer(_) => unreachable!("input is not a command"),
         }
     }
@@ -453,8 +496,8 @@ proptest! {
                 session.handle_input_at(input(pointer), Some(time));
             } else {
             let doc = session.document().unwrap();
-            let guides = doc.page(doc.pages()[0]).unwrap().guides().iter().map(chromavel_core::Guide::id).collect();
-            let script = Script { nodes: nodes(doc), guides };
+            let guides = doc.page(session.active_page().unwrap()).unwrap().guides().iter().map(chromavel_core::Guide::id).collect();
+            let script = Script { nodes: nodes(doc), guides, pages: doc.pages().to_vec() };
             let command = script.command(step);
             let _ = session.dispatch(command);
             }
@@ -469,6 +512,12 @@ proptest! {
             let positions = positions.unwrap_or_default();
             prop_assert_eq!(positions.len(), session.selection().len(), "selection names a missing node");
             prop_assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "selection out of document order");
+            let active = session.active_page();
+            prop_assert!(active.is_some_and(|page| doc.page(page).is_some()), "no active page");
+            prop_assert!(
+                session.selection().iter().all(|&id| doc.page_of(id) == active),
+                "selection off the active page"
+            );
             session.drain_events();
         }
     }

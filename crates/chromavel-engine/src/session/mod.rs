@@ -534,6 +534,7 @@ impl Session {
             Command::CancelTask { task } => Ok(self.cancel_task(task)),
             Command::SetViewOptions { options } => self.set_view_options(&options),
             Command::SetActivePage { page } => self.set_active_page(page),
+            Command::AddPage { .. } | Command::DuplicatePage { .. } => self.insert_page(&command),
             Command::AddGuide { axis, position } => {
                 let position = position.unwrap_or_else(|| {
                     guides::default_position(

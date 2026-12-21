@@ -34,6 +34,11 @@ export const HISTORY_LABELS = [
   "command.move_guide",
   "command.remove_guide",
   "command.clear_guides",
+  "command.add_page",
+  "command.duplicate_page",
+  "command.rename_page",
+  "command.delete_page",
+  "command.move_page",
 ] as const;
 
 /**
@@ -674,6 +679,57 @@ export type Command =
        * The page.
        */
       page: PageId;
+    }
+  | {
+      type: "AddPage";
+      /**
+       * The page's base name, numbered over the document's pages.
+       */
+      name: string;
+      /**
+       * The artboard's base name, numbered as new nodes are.
+       */
+      artboardName: string;
+    }
+  | {
+      type: "DuplicatePage";
+      /**
+       * The page; absent: the active page.
+       */
+      page?: PageId;
+      /**
+       * The copy's name.
+       */
+      name: string;
+    }
+  | {
+      type: "RenamePage";
+      /**
+       * The page; absent: the active page.
+       */
+      page?: PageId;
+      /**
+       * The new name.
+       */
+      name: string;
+    }
+  | {
+      type: "DeletePage";
+      /**
+       * The page; absent: the active page.
+       */
+      page?: PageId;
+    }
+  | {
+      type: "ReorderPage";
+      /**
+       * The page; absent: the active page.
+       */
+      page?: PageId;
+      /**
+       * Its index in the list counted without it; past the end: the end.
+       */
+      index: number;
     }
   | {
       type: "AddGuide";

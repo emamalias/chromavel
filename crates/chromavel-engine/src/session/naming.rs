@@ -4,23 +4,27 @@
 
 use std::collections::BTreeSet;
 
-use chromavel_core::{Document, PageId, ParentRef};
+use chromavel_core::{Document, Node, PageId, ParentRef};
 
 /// `"{base} {n}"` with the lowest `n >= 1` that no node on `page` uses with
 /// this base.
 pub(crate) fn numbered(doc: &Document, page: PageId, base: &str) -> String {
+    let nodes = doc
+        .children(ParentRef::Page(page))
+        .iter()
+        .flat_map(|&top| std::iter::once(top).chain(doc.descendants(top)));
+    unused(base, nodes.filter_map(|id| doc.node(id)).map(Node::name))
+}
+
+/// `"{base} {n}"` with the lowest `n >= 1` that none of `names` uses with
+/// this base.
+pub(super) fn unused<'a>(base: &str, names: impl Iterator<Item = &'a str>) -> String {
     let prefix = format!("{base} ");
-    let mut used = BTreeSet::new();
-    for &top in doc.children(ParentRef::Page(page)) {
-        for id in std::iter::once(top).chain(doc.descendants(top)) {
-            let number = doc
-                .node(id)
-                .and_then(|node| node.name().strip_prefix(&prefix))
-                .filter(|digits| !digits.starts_with('0'))
-                .and_then(|digits| digits.parse::<u64>().ok());
-            used.extend(number);
-        }
-    }
+    let used: BTreeSet<u64> = names
+        .filter_map(|name| name.strip_prefix(&prefix))
+        .filter(|digits| !digits.starts_with('0'))
+        .filter_map(|digits| digits.parse().ok())
+        .collect();
     let lowest = (1..).find(|n| !used.contains(n)).unwrap_or(1);
     format!("{base} {lowest}")
 }

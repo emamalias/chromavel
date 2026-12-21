@@ -3,7 +3,8 @@
 //! names only existing nodes, in document order; guide commands and view
 //! options, and pointer input with presses on the rulers (SPEC-EDT-011
 //! T-19), and page commands and switches, after which the selection is on the
-//! active page (SPEC-EDT-012 T-15), among them. Pasted content and
+//! active page, artboard commands and presses on artboard labels (SPEC-EDT-012
+//! T-15), among them. Pasted content and
 //! context-menu points (SPEC-EDT-008 T-9): no panic, and a failed paste
 //! changes nothing and answers with one of its codes.
 
@@ -13,9 +14,10 @@ use chromavel_core::{
 };
 
 use chromavel_engine::protocol::{
-    Command, CommandOutcome, EngineError, HostReply, HostRequest, InputEvent, Job, Modifiers,
-    NewNode, PasteContent, PastePlacement, PointerButton, PointerType, Query, QueryResult,
-    ReorderTarget, SelectMode, Unit, ViewOptionsPatch, codes,
+    Command, CommandOutcome, Direction, EngineError, HostReply, HostRequest, InputEvent, Job,
+    Modifiers, NewNode, PasteContent, PastePlacement, PointerButton, PointerType, Query,
+    QueryResult, ReorderTarget, SelectMode, Unit, ViewModelKind, ViewModelPatch, ViewOptionsPatch,
+    codes,
 };
 use chromavel_engine::session::{SequentialHost, Session};
 use proptest::prelude::*;
@@ -62,6 +64,9 @@ enum Step {
     DeletePage(Option<Target>),
     ReorderPage(Option<Target>, u32),
     ActivatePage(Target),
+    /// Artboard commands, sizes valid or not.
+    AddArtboard([f64; 2]),
+    GoToArtboard(Direction),
     /// Pointer input on the 800 × 600 canvas (SPEC-EDT-011 T-19).
     Pointer(Pointer),
 }
@@ -73,6 +78,9 @@ enum Pointer {
     Down([f64; 2], Option<bool>, bool),
     Move([f64; 2], bool),
     Up([f64; 2]),
+    /// A press on the label of the artboard picked by index, `Alt` held or not,
+    /// and a move from there.
+    Label(usize, bool, [f64; 2]),
     Escape,
 }
 
@@ -177,6 +185,9 @@ fn step() -> impl Strategy<Value = Step> {
         1 => prop::option::of(target()).prop_map(Step::DeletePage),
         1 => (prop::option::of(target()), 0..5_u32).prop_map(|(t, i)| Step::ReorderPage(t, i)),
         3 => target().prop_map(Step::ActivatePage),
+        2 => [artboard_side(), artboard_side()].prop_map(Step::AddArtboard),
+        1 => prop_oneof![Just(Direction::Next), Just(Direction::Previous)]
+            .prop_map(Step::GoToArtboard),
         8 => pointer().prop_map(Step::Pointer),
     ]
 }
@@ -188,7 +199,9 @@ fn pointer() -> impl Strategy<Value = Pointer> {
         2 => (at.clone(), prop::option::of(any::<bool>()), any::<bool>())
             .prop_map(|(at, ruler, command)| Pointer::Down(at, ruler, command)),
         4 => (at.clone(), any::<bool>()).prop_map(|(at, command)| Pointer::Move(at, command)),
-        2 => at.prop_map(Pointer::Up),
+        2 => at.clone().prop_map(Pointer::Up),
+        2 => (0..8_usize, any::<bool>(), at)
+            .prop_map(|(index, alt, to)| Pointer::Label(index, alt, to)),
         1 => Just(Pointer::Escape),
     ]
 }
@@ -233,6 +246,7 @@ fn input(pointer: &Pointer) -> InputEvent {
             modifiers: Modifiers::default(),
             pointer_type: PointerType::Mouse,
         },
+        Pointer::Label(..) => unreachable!("see `label_input`"),
         Pointer::Escape => InputEvent::KeyDown {
             key: "Escape".to_owned(),
             code: "Escape".to_owned(),
@@ -240,6 +254,59 @@ fn input(pointer: &Pointer) -> InputEvent {
             repeat: false,
         },
     }
+}
+
+/// Sides of artboards, valid or not.
+fn artboard_side() -> impl Strategy<Value = f64> {
+    prop_oneof![
+        6 => 1.0..600.0_f64,
+        1 => Just(0.0),
+        1 => Just(f64::NAN),
+        1 => Just(16_384.0),
+    ]
+}
+
+/// The press of [`Pointer::Label`] on the label it picks, if there is one, with
+/// `Alt` or without, then the move.
+fn label_input(session: &Session, index: usize, alt: bool, to: [f64; 2]) -> Vec<InputEvent> {
+    let query = Query::GetViewModel {
+        model: ViewModelKind::ArtboardLabels,
+    };
+    let Ok(QueryResult::ViewModel {
+        patch: ViewModelPatch::ArtboardLabels { state, .. },
+    }) = session.query(&query)
+    else {
+        return Vec::new();
+    };
+    if state.labels.is_empty() {
+        return Vec::new();
+    }
+    let [x, y, width, height] = state.labels[index % state.labels.len()].zone;
+    let modifiers = Modifiers {
+        alt,
+        ..Modifiers::default()
+    };
+    vec![
+        InputEvent::PointerDown {
+            pointer_id: 1,
+            position: [x + width / 2.0, y + height / 2.0],
+            button: PointerButton::Primary,
+            buttons: 1,
+            modifiers,
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            ruler: None,
+        },
+        InputEvent::PointerMove {
+            pointer_id: 1,
+            position: to,
+            buttons: 1,
+            modifiers,
+            pointer_type: PointerType::Mouse,
+            pressure: None,
+            coalesced: Vec::new(),
+        },
+    ]
 }
 
 /// Guide positions, valid or not.
@@ -461,6 +528,13 @@ impl Script {
                 index: *index,
             },
             Step::ActivatePage(t) => Command::SetActivePage { page: self.page(t) },
+            Step::AddArtboard(size) => Command::AddArtboard {
+                name: "Artboard".to_owned(),
+                size: *size,
+            },
+            Step::GoToArtboard(direction) => Command::GoToArtboard {
+                direction: *direction,
+            },
             Step::Pointer(_) => unreachable!("input is not a command"),
         }
     }
@@ -493,7 +567,13 @@ proptest! {
         for step in &steps {
             if let Step::Pointer(pointer) = step {
                 time += 16.0;
-                session.handle_input_at(input(pointer), Some(time));
+                let events = match pointer {
+                    Pointer::Label(index, alt, to) => label_input(&session, *index, *alt, *to),
+                    other => vec![input(other)],
+                };
+                for event in events {
+                    session.handle_input_at(event, Some(time));
+                }
             } else {
             let doc = session.document().unwrap();
             let guides = doc.page(session.active_page().unwrap()).unwrap().guides().iter().map(chromavel_core::Guide::id).collect();

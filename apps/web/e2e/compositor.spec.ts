@@ -61,6 +61,8 @@ const CASES: Case[] = [
     "shape-transforms",
     // SPEC-EDT-012 T-16: a page added by the script, drawn because it is active.
     "page-second",
+    // SPEC-EDT-012 T-16: a rectangle dragged from one artboard into a rotated one.
+    "artboards-reparent",
   ].map((name) => ({ name, scene: name, capture: screen(256) })),
   ...(
     [

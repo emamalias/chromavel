@@ -663,6 +663,10 @@ impl Tool for CreationTool {
             .or_else(|| self.select.readout().filter(|_| self.on_label))
     }
 
+    fn rebase(&mut self, ctx: &mut ToolContext<'_>) -> bool {
+        self.on_label && self.select.rebase(ctx)
+    }
+
     fn cancel(&mut self) {
         self.pressed = None;
         self.readout = None;

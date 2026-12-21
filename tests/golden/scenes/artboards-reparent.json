@@ -1,0 +1,140 @@
+{
+  "description": "SPEC-EDT-012 T-16: an orange rectangle dragged from a clipping artboard halfway into one turned by 90 degrees: it is the second's child, upright where it was dropped, and clipped by the second.",
+  "view": {
+    "origin": [-28, -28],
+    "zoom": 1
+  },
+  "steps": [
+    {
+      "command": {
+        "type": "NewDocument",
+        "name": "Golden",
+        "pageName": "Page 1",
+        "artboardName": "Artboard",
+        "artboardSize": [90, 200],
+        "background": {
+          "type": "solid",
+          "color": [1, 1, 1, 1]
+        }
+      },
+      "bind": ["first"]
+    },
+    {
+      "command": {
+        "type": "SetCanvasSize",
+        "size": [256, 256],
+        "devicePixelRatio": 1,
+        "pixelSize": [256, 256]
+      }
+    },
+    {
+      "command": {
+        "type": "ZoomTo",
+        "zoom": 1
+      }
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Turned",
+          "kind": "artboard",
+          "size": [120, 80],
+          "clip_content": true,
+          "transform": [0, 1, -1, 0, 205, 30],
+          "background": {
+            "type": "solid",
+            "color": [1, 1, 1, 1]
+          }
+        },
+        "parent": {
+          "page": "@page"
+        }
+      },
+      "bind": ["second"]
+    },
+    {
+      "command": {
+        "type": "InsertNode",
+        "node": {
+          "name": "Orange",
+          "kind": "shape",
+          "geometry": {
+            "type": "rectangle",
+            "corner_radii": [0, 0, 0, 0]
+          },
+          "size": [60, 40],
+          "fill": {
+            "type": "solid",
+            "color": [0.95, 0.55, 0.1, 1]
+          },
+          "transform": [1, 0, 0, 1, 15, 80]
+        },
+        "parent": {
+          "node": "@first"
+        }
+      }
+    },
+    {
+      "command": {
+        "type": "Select",
+        "ids": [],
+        "mode": "Replace"
+      }
+    },
+    {
+      "input": {
+        "type": "PointerDown",
+        "pointerId": 1,
+        "position": [128, 128],
+        "pointerType": "Mouse",
+        "buttons": 1,
+        "modifiers": {
+          "command": true
+        },
+        "button": "Primary"
+      },
+      "time": 1000
+    },
+    {
+      "input": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [160, 124],
+        "pointerType": "Mouse",
+        "buttons": 1,
+        "modifiers": {
+          "command": true
+        }
+      },
+      "time": 1016
+    },
+    {
+      "input": {
+        "type": "PointerMove",
+        "pointerId": 1,
+        "position": [216, 117],
+        "pointerType": "Mouse",
+        "buttons": 1,
+        "modifiers": {
+          "command": true
+        }
+      },
+      "time": 1032
+    },
+    {
+      "input": {
+        "type": "PointerUp",
+        "pointerId": 1,
+        "position": [216, 117],
+        "pointerType": "Mouse",
+        "buttons": 0,
+        "modifiers": {
+          "command": true
+        },
+        "button": "Primary"
+      },
+      "time": 1048
+    }
+  ]
+}

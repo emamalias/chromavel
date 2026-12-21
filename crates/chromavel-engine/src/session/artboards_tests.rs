@@ -1,11 +1,13 @@
-//! Artboards (SPEC-EDT-012 steps 6 – 8; T-7, T-8, T-9's label part and T-10's
-//! session part).
+//! Artboards (SPEC-EDT-012 steps 6 – 9; T-7 – T-12).
 
 use chromavel_core::{
-    Affine, ArtboardPatch, KindPatch, PageId, Point, PropPatch, ShapeData, ShapeGeometry,
+    Affine, ArtboardPatch, KindPatch, PageId, Point, PropPatch, ShapeData, ShapeGeometry, Vec2,
 };
+use chromavel_render::OverlayItem;
+use proptest::prelude::*;
 
-use super::artboards::{DEFAULT_SIZE, FREE_PLACE_GAP, LABEL_HEIGHT, label_zones};
+use super::artboards::{DEFAULT_SIZE, FREE_PLACE_GAP, LABEL_HEIGHT, Root, Targets, label_zones};
+use super::remote_tests::remote;
 use super::tools::CreationKind;
 use super::viewport::Viewport;
 use super::*;
@@ -975,4 +977,431 @@ fn t9_a_zone_follows_its_artboard_s_width() {
         }));
     });
     assert_eq!(f.labels().labels[0].zone, [100.0, 80.0, 90.0, 20.0]);
+}
+
+// T-9: the targets of FR-30.
+
+/// An artboard of the property test: its place, turn and size, and whether it
+/// is hidden, locked or moved by the gesture.
+type RandomBoard = ([f64; 2], f64, [f64; 2], [bool; 3]);
+
+fn random_board(reach: f64) -> impl Strategy<Value = RandomBoard> {
+    (
+        [-reach..reach, -reach..reach],
+        prop_oneof![Just(0.0), -3.2..3.2_f64],
+        [10.0..800.0_f64, 10.0..800.0_f64],
+        [
+            prop::bool::weighted(0.2),
+            prop::bool::weighted(0.2),
+            prop::bool::weighted(0.2),
+        ],
+    )
+}
+
+/// A document with `boards` on its page, and their IDs.
+fn document_with(boards: &[RandomBoard]) -> (Document, PageId, Vec<NodeId>) {
+    let mut f = Fixture::new();
+    let (page, a) = (f.page, f.a);
+    let ids: Vec<NodeId> = (0..boards.len())
+        .map(|index| NodeId::from_raw(0xb000 + index as u128))
+        .collect();
+    let mut ops = vec![Op::RemoveNode { id: a }];
+    for (index, (&id, &(at, angle, size, [hidden, locked, _]))) in
+        ids.iter().zip(boards).enumerate()
+    {
+        let data = ArtboardData::new(Size::new(size[0], size[1]));
+        let node = Node::new(id, ParentRef::Page(page), "Board", NodeKind::Artboard(data))
+            .with_transform(Affine::translate((at[0], at[1])) * Affine::rotate(angle))
+            .with_visible(!hidden)
+            .with_locked(locked);
+        ops.push(insert_op(node, index));
+    }
+    f.step(ops);
+    (f.doc().clone(), page, ids)
+}
+
+proptest! {
+    #[test]
+    fn t9_the_target_is_the_frontmost_free_artboard_containing_the_center(
+        boards in prop::collection::vec(random_board(500.0), 0..8),
+        center in [-900.0..900.0_f64, -900.0..900.0_f64],
+    ) {
+        let (doc, page, ids) = document_with(&boards);
+        let moved: Vec<NodeId> = ids
+            .iter()
+            .zip(&boards)
+            .filter(|(_, board)| board.3[2])
+            .map(|(&id, _)| id)
+            .collect();
+        // The center along each artboard's own axes, without its transform.
+        let expected = ids.iter().zip(&boards).rev().find(|(_, board)| {
+            let &(at, angle, size, [hidden, locked, moved]) = *board;
+            let (dx, dy) = (center[0] - at[0], center[1] - at[1]);
+            let (sin, cos) = angle.sin_cos();
+            let (x, y) = (dx * cos + dy * sin, dy * cos - dx * sin);
+            !hidden && !locked && !moved
+                && (0.0..=size[0]).contains(&x) && (0.0..=size[1]).contains(&y)
+        });
+        let expected = expected.map_or(ParentRef::Page(page), |(&id, _)| ParentRef::Node(id));
+        let targets = Targets::collect(&doc, page, &moved);
+        prop_assert_eq!(targets.parent_at(Point::new(center[0], center[1])), expected);
+    }
+
+    #[test]
+    fn t9_a_reparented_node_keeps_its_page_transform(
+        board in random_board(9e5),
+        inside in [0.0..1.0_f64, 0.0..1.0_f64],
+        angle in -3.2..3.2_f64,
+        delta in [-1e5..1e5_f64, -1e5..1e5_f64],
+    ) {
+        let (at, turn, size, _) = board;
+        let (doc, page, ids) = document_with(&[(at, turn, size, [false; 3])]);
+        let to_page = Affine::translate((at[0], at[1])) * Affine::rotate(turn);
+        let center = to_page * Point::new(inside[0] * size[0], inside[1] * size[1]);
+        let delta = Vec2::new(delta[0], delta[1]);
+        let root = Root {
+            id: NodeId::from_raw(1),
+            parent: ParentRef::Page(page),
+            to_page: Affine::translate(center.to_vec2() - delta) * Affine::rotate(angle),
+            center: center - delta,
+        };
+        let moved = Targets::collect(&doc, page, &[root.id]).reparent(&[root], delta);
+        // On an edge, rounding may leave the center outside.
+        prop_assume!(!moved.is_empty());
+        prop_assert_eq!(moved[0].target, ParentRef::Node(ids[0]));
+        let [Op::MoveNode { index: 0, .. }, Op::SetProps { patch, .. }] = &moved[0].ops else {
+            panic!("a move and a transform, got {:?}", moved[0].ops);
+        };
+        let local = patch.common.transform.unwrap();
+        let actual = (doc.local_to_page(ids[0]).unwrap() * local).as_coeffs();
+        let wanted = (Affine::translate(delta) * root.to_page).as_coeffs();
+        for (actual, wanted) in actual.into_iter().zip(wanted) {
+            prop_assert!((actual - wanted).abs() <= 1e-9, "{actual} for {wanted}");
+        }
+    }
+}
+
+// T-11: reparenting by a drag.
+
+impl Fixture {
+    /// With a second artboard of 200 × 100 at (500, 0), on the screen at
+    /// (600, 100) – (800, 200), and nothing selected.
+    fn two() -> (Self, NodeId) {
+        let mut f = Self::new();
+        let b = f.add([200.0, 100.0]);
+        f.view(1.0, [-100.0, -100.0]);
+        f.select(&[]);
+        (f, b)
+    }
+
+    fn parent(&self, id: NodeId) -> ParentRef {
+        self.doc().parent(id).unwrap()
+    }
+
+    fn children(&self, id: NodeId) -> Vec<NodeId> {
+        self.doc().children(ParentRef::Node(id)).to_vec()
+    }
+
+    /// Asserts that the node's page transform is `expected` within 1e-9.
+    fn assert_on_page(&self, id: NodeId, expected: Affine) {
+        let actual = self.doc().local_to_page(id).unwrap().as_coeffs();
+        for (actual, wanted) in actual.into_iter().zip(expected.as_coeffs()) {
+            assert!((actual - wanted).abs() < 1e-9, "{actual} for {wanted}");
+        }
+    }
+
+    /// Whether the overlay outlines the artboard `id`, below everything else
+    /// the select tool draws.
+    fn outlined(&self, id: NodeId) -> bool {
+        let NodeKind::Artboard(artboard) = self.doc().node(id).unwrap().kind() else {
+            panic!("not an artboard");
+        };
+        let to_page = self.doc().local_to_page(id).unwrap();
+        let screen = |x, y| {
+            let page = to_page * Point::new(x, y);
+            self.session.viewport().page_to_screen(page)
+        };
+        let size = artboard.size();
+        matches!(
+            self.session.overlay().items.first(),
+            Some(&OverlayItem::Line { from, to, .. })
+                if from == screen(0.0, 0.0) && to == screen(size.width, 0.0)
+        )
+    }
+}
+
+/// The screen center of the fixture's rectangle, and one that puts its center
+/// at (570, 50) on the page: inside the second artboard.
+const ON_RECT: [f64; 2] = [220.0, 220.0];
+const IN_B: [f64; 2] = [670.0, 150.0];
+
+#[test]
+fn t11_a_node_dragged_onto_another_artboard_becomes_its_front_child() {
+    let (mut f, b) = Fixture::two();
+    let (sibling, inside) = (NodeId::from_raw(0xa2), NodeId::from_raw(0xb1));
+    f.insert_rect(sibling, ParentRef::Node(f.a), [0.0, 0.0]);
+    f.insert_rect(inside, ParentRef::Node(b), [10.0, 10.0]);
+    let before = f.doc().clone();
+    let steps = f.undo_steps();
+    f.hold(ON_RECT, IN_B, NONE);
+    // Previewed already, with the target outlined.
+    assert_eq!(f.children(b), [inside, f.rect]);
+    assert!(f.outlined(b));
+    f.up(IN_B, NONE);
+    assert!(!f.outlined(b));
+    assert_eq!(f.children(b), [inside, f.rect]);
+    assert_eq!(f.children(f.a), [sibling]);
+    assert_eq!(
+        f.doc().node(f.rect).unwrap().transform(),
+        Affine::translate((50.0, 30.0)),
+        "relative to its new parent"
+    );
+    f.assert_on_page(f.rect, Affine::translate((550.0, 30.0)));
+    assert_eq!(f.session.selection(), [f.rect]);
+    assert_eq!(f.undo_steps(), steps + 1);
+    assert_eq!(f.undo_label(), "command.move");
+    f.run(Command::Undo);
+    assert_eq!(f.children(f.a), [f.rect, sibling], "its place in the order");
+    assert_eq!(f.doc().node(f.rect), before.node(f.rect));
+    f.run(Command::Redo);
+    assert_eq!(f.children(b), [inside, f.rect]);
+}
+
+#[test]
+fn t11_a_node_dragged_off_the_artboards_becomes_the_page_s() {
+    let (mut f, b) = Fixture::two();
+    f.hold(ON_RECT, [550.0, 450.0], NONE);
+    assert!(
+        !f.outlined(f.a) && !f.outlined(b),
+        "the page has no outline"
+    );
+    f.up([550.0, 450.0], NONE);
+    assert_eq!(f.top(), [f.a, b, f.rect], "in front");
+    f.assert_on_page(f.rect, Affine::translate((430.0, 330.0)));
+    // And in again.
+    f.drag([550.0, 450.0], ON_RECT, NONE);
+    assert_eq!(f.children(f.a), [f.rect]);
+    f.assert_on_page(f.rect, Affine::translate((100.0, 100.0)));
+}
+
+#[test]
+fn t11_into_and_out_of_a_rotated_artboard() {
+    let (mut f, b) = Fixture::two();
+    let turned = Affine::translate((600.0, -20.0)) * Affine::rotate(0.6);
+    f.set(b, |patch| patch.common.transform = Some(turned));
+    // The corner of b's bounds is outside b's own rectangle.
+    f.drag(ON_RECT, [605.0, 180.0], NONE);
+    assert_eq!(f.parent(f.rect), ParentRef::Page(f.page));
+    f.drag([605.0, 180.0], [720.0, 160.0], NONE);
+    assert_eq!(f.children(b), [f.rect]);
+    f.assert_on_page(f.rect, Affine::translate((600.0, 40.0)));
+    f.drag([720.0, 160.0], ON_RECT, NONE);
+    assert_eq!(f.children(f.a), [f.rect]);
+    f.assert_on_page(f.rect, Affine::translate((100.0, 100.0)));
+}
+
+#[test]
+fn t11_out_and_back_in_one_drag_keeps_the_place_in_the_order() {
+    let (mut f, b) = Fixture::two();
+    let sibling = NodeId::from_raw(0xa2);
+    f.insert_rect(sibling, ParentRef::Node(f.a), [0.0, 0.0]);
+    f.hold(ON_RECT, IN_B, NONE);
+    assert_eq!(f.children(b), [f.rect]);
+    f.moved([230.0, 230.0], 1, NONE);
+    f.up([230.0, 230.0], NONE);
+    assert_eq!(f.children(f.a), [f.rect, sibling]);
+    assert_eq!(
+        f.doc().node(f.rect).unwrap().transform(),
+        Affine::translate((110.0, 110.0))
+    );
+}
+
+#[test]
+fn t11_several_nodes_are_decided_one_by_one_and_keep_their_order() {
+    let (mut f, b) = Fixture::two();
+    let [second, far] = [0xa2, 0xa3].map(NodeId::from_raw);
+    f.insert_rect(second, ParentRef::Node(f.a), [140.0, 100.0]);
+    f.insert_rect(far, ParentRef::Node(f.a), [100.0, 250.0]);
+    // Named against the document's order.
+    f.select(&[far, second, f.rect]);
+    f.drag(ON_RECT, IN_B, NONE);
+    assert_eq!(f.children(b), [f.rect, second]);
+    assert_eq!(f.top(), [f.a, b, far], "below b");
+    assert_eq!(f.children(f.a), []);
+    f.assert_on_page(second, Affine::translate((590.0, 30.0)));
+    f.run(Command::Undo);
+    assert_eq!(f.children(f.a), [f.rect, second, far]);
+}
+
+#[test]
+fn t11_a_group_is_reparented_and_a_node_inside_one_is_not() {
+    let (mut f, b) = Fixture::two();
+    let group = f
+        .run(Command::Group {
+            ids: Some(vec![f.rect]),
+            name: "Group".to_owned(),
+        })
+        .created[0];
+    f.select(&[f.rect]);
+    f.drag(ON_RECT, IN_B, NONE);
+    assert_eq!(f.parent(f.rect), ParentRef::Node(group));
+    assert_eq!(f.parent(group), ParentRef::Node(f.a));
+    f.assert_on_page(f.rect, Affine::translate((550.0, 30.0)));
+    f.run(Command::Undo);
+    f.select(&[group]);
+    f.drag(ON_RECT, IN_B, NONE);
+    assert_eq!(f.children(b), [group]);
+    assert_eq!(f.children(group), [f.rect]);
+    f.assert_on_page(f.rect, Affine::translate((550.0, 30.0)));
+}
+
+#[test]
+fn t11_the_copies_of_an_alt_drag_are_reparented() {
+    let (mut f, b) = Fixture::two();
+    f.drag(ON_RECT, IN_B, mods(false, true));
+    let [copy] = *f.session.selection() else {
+        panic!("the copy is selected");
+    };
+    assert_ne!(copy, f.rect);
+    assert_eq!(f.children(b), [copy]);
+    assert_eq!(f.children(f.a), [f.rect]);
+    f.assert_on_page(copy, Affine::translate((550.0, 30.0)));
+    f.assert_on_page(f.rect, Affine::translate((100.0, 100.0)));
+}
+
+#[test]
+fn t11_escape_restores_parent_order_and_transform() {
+    let (mut f, b) = Fixture::two();
+    let sibling = NodeId::from_raw(0xa2);
+    f.insert_rect(sibling, ParentRef::Node(f.a), [0.0, 0.0]);
+    let before = f.doc().node(f.rect).cloned();
+    let steps = f.undo_steps();
+    f.hold(ON_RECT, IN_B, NONE);
+    f.key("Escape");
+    assert_eq!(f.children(f.a), [f.rect, sibling]);
+    assert!(f.children(b).is_empty());
+    assert_eq!(f.doc().node(f.rect).cloned(), before);
+    assert_eq!(f.undo_steps(), steps);
+    assert!(!f.outlined(b));
+}
+
+#[test]
+fn t11_locked_and_hidden_artboards_are_no_targets_and_the_frontmost_wins() {
+    let (mut f, b) = Fixture::two();
+    let over = f.add([200.0, 100.0]);
+    f.set(over, |patch| {
+        patch.common.transform = Some(Affine::translate((500.0, 0.0)));
+    });
+    f.view(1.0, [-100.0, -100.0]);
+    f.select(&[f.rect]);
+    f.drag(ON_RECT, IN_B, NONE);
+    assert_eq!(f.children(over), [f.rect]);
+    f.run(Command::Undo);
+    f.lock(over);
+    f.select(&[f.rect]);
+    f.drag(ON_RECT, IN_B, NONE);
+    assert_eq!(f.children(b), [f.rect], "the one behind the locked one");
+    f.run(Command::Undo);
+    f.hide(b);
+    f.select(&[f.rect]);
+    f.drag(ON_RECT, IN_B, NONE);
+    assert_eq!(f.parent(f.rect), ParentRef::Page(f.page));
+}
+
+#[test]
+fn t11_an_artboard_moved_by_the_gesture_is_no_target() {
+    let (mut f, b) = Fixture::two();
+    let loose = NodeId::from_raw(0xc0);
+    f.insert_rect(loose, ParentRef::Page(f.page), [510.0, 150.0]);
+    f.select(&[b, loose]);
+    // By b's label, so that `loose` ends inside `a`, as b partly does.
+    f.drag([650.0, 90.0], [350.0, 90.0], NONE);
+    assert_eq!(f.children(f.a), [f.rect, loose]);
+    assert_eq!(f.top(), [f.a, b]);
+    // Over where b is now, and moving with it: a's still.
+    f.select(&[b, loose]);
+    f.drag([450.0, 90.0], [450.0, 40.0], NONE);
+    assert_eq!(f.parent(loose), ParentRef::Node(f.a));
+}
+
+#[test]
+fn t11_other_ways_to_move_a_node_keep_its_parent() {
+    let (mut f, _) = Fixture::two();
+    f.select(&[f.rect]);
+    for _ in 0..60 {
+        f.key("ArrowUp");
+        f.key("ArrowLeft");
+    }
+    f.set(f.rect, |patch| {
+        patch.common.transform = Some(Affine::translate((100.0, 100.0)));
+    });
+    f.run(Command::MoveBy {
+        delta: [450.0, -70.0],
+    });
+    f.assert_on_page(f.rect, Affine::translate((550.0, 30.0)));
+    assert_eq!(f.parent(f.rect), ParentRef::Node(f.a));
+}
+
+// T-12: remote transactions and viewport changes during a drag.
+
+#[test]
+fn t12_removing_the_target_artboard_moves_the_node_to_the_next_target() {
+    let (mut f, b) = Fixture::two();
+    let steps = f.undo_steps();
+    f.hold(ON_RECT, IN_B, NONE);
+    assert_eq!(f.children(b), [f.rect]);
+    f.session
+        .apply_remote(&remote(vec![Op::RemoveNode { id: b }]));
+    f.moved([671.0, 150.0], 1, NONE);
+    assert_eq!(f.parent(f.rect), ParentRef::Page(f.page));
+    f.assert_on_page(f.rect, Affine::translate((551.0, 30.0)));
+    f.up([671.0, 150.0], NONE);
+    assert_eq!(f.undo_steps(), steps + 1, "the drag went on");
+    f.run(Command::Undo);
+    assert_eq!(f.children(f.a), [f.rect]);
+    assert_eq!(f.top(), [f.a]);
+}
+
+#[test]
+fn t12_a_changed_target_artboard_counts_from_the_next_event() {
+    let (mut f, b) = Fixture::two();
+    f.hold(ON_RECT, IN_B, NONE);
+    let mut patch = PropPatch::default();
+    patch.common.transform = Some(Affine::translate((520.0, 10.0)));
+    f.session
+        .apply_remote(&remote(vec![Op::SetProps { id: b, patch }]));
+    f.moved([671.0, 150.0], 1, NONE);
+    assert_eq!(f.children(b), [f.rect]);
+    f.assert_on_page(f.rect, Affine::translate((551.0, 30.0)));
+}
+
+#[test]
+fn t12_removing_the_dragged_node_cancels_the_drag() {
+    let (mut f, b) = Fixture::two();
+    let steps = f.undo_steps();
+    f.hold(ON_RECT, IN_B, NONE);
+    f.session
+        .apply_remote(&remote(vec![Op::RemoveNode { id: f.rect }]));
+    assert!(f.doc().node(f.rect).is_none());
+    f.moved([671.0, 150.0], 1, NONE);
+    f.up([671.0, 150.0], NONE);
+    assert!(f.children(b).is_empty());
+    assert_eq!(f.undo_steps(), steps);
+}
+
+#[test]
+fn t12_a_viewport_change_during_a_drag_changes_nothing_else() {
+    let (mut f, b) = Fixture::two();
+    f.hold(ON_RECT, IN_B, NONE);
+    f.session.handle_input(InputEvent::Wheel {
+        position: IN_B,
+        delta: [30.0, 20.0],
+        unit: crate::protocol::WheelUnit::Pixels,
+        zoom_modifier: false,
+        shift: false,
+    });
+    f.moved(IN_B, 1, NONE);
+    f.up(IN_B, NONE);
+    assert_eq!(f.children(b), [f.rect]);
+    f.assert_on_page(f.rect, Affine::translate((550.0, 30.0)));
 }

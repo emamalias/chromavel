@@ -75,7 +75,7 @@ fn opacity(value: f32) -> PropPatch {
 }
 
 /// A transaction of another participant, encoded in op format.
-fn remote(ops: Vec<Op>) -> String {
+pub(super) fn remote(ops: Vec<Op>) -> String {
     let tx = Transaction {
         id: TransactionId::from_raw(0xfeed),
         origin: Origin {

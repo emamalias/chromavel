@@ -147,3 +147,26 @@ fn spec_edt_011_t14_recorded_guides_replay_identically() {
         "a notice was sent: {first:?}"
     );
 }
+
+/// SPEC-EDT-012 T-10 and T-11: the artboard recording replays identically,
+/// natively.
+#[test]
+fn spec_edt_012_t10_t11_recorded_artboards_replay_identically() {
+    let replay_artboards = || {
+        let mut bridge = Bridge::new(Box::new(SequentialHost::new()));
+        replay::replay_recording(replay::ARTBOARDS, &mut |message: Value| {
+            let message: ToEngine = serde_json::from_value(message).unwrap();
+            bridge
+                .handle(message)
+                .into_iter()
+                .map(|reply| serde_json::to_value(reply).unwrap())
+                .collect()
+        })
+    };
+    let first = replay_artboards();
+    assert_eq!(first, replay_artboards());
+    assert!(
+        !first.iter().any(|reply| reply["event"]["type"] == "Notice"),
+        "a notice was sent: {first:?}"
+    );
+}

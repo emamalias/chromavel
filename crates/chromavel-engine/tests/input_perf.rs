@@ -18,7 +18,9 @@
 //! nodes among 1,000 visible candidates takes at most 2 ms, snapping their
 //! box with the smart-guide overlay at most 0.3 ms per event, and the same
 //! drag of them with snapping on takes at most 0.3 ms more per event than
-//! with it off. Run by
+//! with it off. SPEC-EDT-012 T-14 (TR-3, TR-4): deciding the parents of 20
+//! nodes dragged across 10 artboards adds at most 0.2 ms per event, and
+//! `SetActivePage` between two pages of 1,000 nodes takes at most 5 ms. Run by
 //! `just test-rust`.
 
 #![allow(
@@ -835,4 +837,149 @@ fn spec_edt_011_t17_dragging_20_nodes_with_snapping_on_against_off() {
     let added = on - off;
     println!("dragging 20 nodes: {off:.4} ms off, {on:.4} ms on, {added:.4} ms added per event");
     assert!(added <= 0.3, "snapping adds {added} ms per event");
+}
+
+/// Puts nine more artboards in a row right of the first one of [`document`]
+/// and spreads the shapes over the ten.
+fn ten_artboards(session: &mut Session) -> Vec<NodeId> {
+    use chromavel_engine::protocol::ReorderTarget;
+    let page = session.document().unwrap().pages()[0];
+    let first = session
+        .document()
+        .unwrap()
+        .children(ParentRef::Page(page))
+        .to_vec();
+    let shapes = session
+        .document()
+        .unwrap()
+        .children(ParentRef::Node(first[0]))
+        .to_vec();
+    let mut artboards = first;
+    for _ in 1..10 {
+        let created = session
+            .dispatch(Command::AddArtboard {
+                name: "Artboard".to_owned(),
+                size: [4000.0, 4000.0],
+            })
+            .unwrap()
+            .created;
+        artboards.extend(created);
+    }
+    for (chunk, &artboard) in shapes.chunks(100).zip(&artboards).skip(1) {
+        session
+            .dispatch(Command::Reorder {
+                ids: Some(chunk.to_vec()),
+                to: ReorderTarget::Into {
+                    parent: ParentRef::Node(artboard),
+                    index: 0,
+                },
+            })
+            .unwrap();
+    }
+    artboards
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_012_t14_reparenting_20_nodes_across_10_artboards() {
+    use chromavel_engine::core::Point;
+    use chromavel_engine::protocol::ViewOptionsPatch;
+
+    // The same drag of 20 nodes from artboard to artboard, the best of four
+    // runs; inside a group they keep their parent.
+    let mean = |reparenting: bool| {
+        let mut session = document();
+        let artboards = ten_artboards(&mut session);
+        session
+            .dispatch(Command::SetViewOptions {
+                options: ViewOptionsPatch {
+                    snapping: Some(false),
+                    ..ViewOptionsPatch::default()
+                },
+            })
+            .unwrap();
+        let twenty: Vec<NodeId> = {
+            let doc = session.document().unwrap();
+            let children = doc.children(ParentRef::Node(artboards[0]));
+            children.iter().copied().take(20).collect()
+        };
+        if !reparenting {
+            session
+                .dispatch(Command::Group {
+                    ids: Some(twenty.clone()),
+                    name: "Group".to_owned(),
+                })
+                .unwrap();
+        }
+        session
+            .dispatch(Command::Select {
+                ids: twenty.clone(),
+                mode: SelectMode::Replace,
+            })
+            .unwrap();
+        // At 6 %, the first node's center is at the press at (50, 50), and a
+        // drag of 1,400 CSS px crosses six artboards.
+        let zoom = 0.06;
+        session.set_viewport(chromavel_engine::render::Viewport::new(
+            Point::new(50.0 - 50.0 / zoom, 50.0 - 50.0 / zoom),
+            zoom,
+        ));
+        session.drain_events();
+        session.handle_input(pointer(0, 0.0));
+        session.handle_input(pointer(1, 200.0));
+        session.handle_input(pointer(1, 400.0));
+        let parent = session.document().unwrap().parent(twenty[0]).unwrap();
+        assert_eq!(
+            matches!(parent, ParentRef::Node(id) if artboards[1..].contains(&id)),
+            reparenting
+        );
+        session.handle_input(pointer(2, 0.0));
+        let drag = |session: &mut Session| {
+            let moves = 1_000_u32;
+            let started = Instant::now();
+            session.handle_input(pointer(0, 0.0));
+            for index in 1..=moves {
+                session.handle_input(pointer(1, f64::from(index * 7 % 1_400)));
+                session.drain_events();
+            }
+            session.handle_input(pointer(2, 0.0));
+            session.drain_events();
+            started.elapsed().as_secs_f64() * 1_000.0 / f64::from(moves + 2)
+        };
+        (0..4)
+            .map(|_| drag(&mut session))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let without = mean(false);
+    let with = mean(true);
+    let added = with - without;
+    println!(
+        "dragging 20 nodes across 10 artboards: {with:.4} ms per event, {without:.4} ms inside a group, {added:.4} ms added"
+    );
+    assert!(added <= 0.2, "reparenting adds {added} ms per event");
+}
+
+#[test]
+#[ignore = "release only; run by just test-rust"]
+fn spec_edt_012_t14_switching_between_pages_of_1000_nodes() {
+    let mut session = document();
+    session
+        .dispatch(Command::DuplicatePage {
+            page: None,
+            name: "Copy".to_owned(),
+        })
+        .unwrap();
+    session.drain_events();
+    let pages = session.document().unwrap().pages().to_vec();
+    assert_eq!(session.document().unwrap().node_count(), 2_000);
+    let switches = 100_u32;
+    let started = Instant::now();
+    for index in 0..switches {
+        let page = pages[index as usize % 2];
+        session.dispatch(Command::SetActivePage { page }).unwrap();
+        session.drain_events();
+    }
+    let mean = started.elapsed().as_secs_f64() * 1_000.0 / f64::from(switches);
+    println!("SetActivePage between two pages of 1,000 nodes: {mean:.3} ms");
+    assert!(mean <= 5.0, "SetActivePage: {mean} ms");
 }

@@ -5,6 +5,7 @@
 //! which `Select` and `SelectAll` use as well, and every transform from
 //! `session::transform`, which the transform commands use.
 
+use std::collections::HashSet;
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
 use chromavel_core::{
@@ -12,10 +13,11 @@ use chromavel_core::{
 };
 use chromavel_render::{OverlayItem, OverlayList};
 
-use super::{SnapCache, Tool, ToolContext, ToolInput, ToolView};
+use super::{ReparentCache, SnapCache, Tool, ToolContext, ToolInput, ToolView};
 use crate::protocol::{
     Command, Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, SelectMode,
 };
+use crate::session::artboards::Root;
 use crate::session::resolvers::{LABELS, counted};
 use crate::session::selection;
 use crate::session::snap::{self, Axes, Sides, Snap};
@@ -162,6 +164,18 @@ struct Transforming {
     /// The union of the moved nodes' page bounds at the drag's start, for
     /// snapping a move (SPEC-EDT-011 FR-34).
     bounds: Option<Rect>,
+    /// The moved top-level nodes, in document order: the copies with `Alt`.
+    /// Empty when resizing or rotating (SPEC-EDT-012 FR-30, FR-35).
+    roots: Vec<Root>,
+    /// The parents `roots` can get.
+    targets: ReparentCache,
+    /// The artboards that moved nodes enter in the current preview
+    /// (SPEC-EDT-012 FR-34).
+    entered: Vec<NodeId>,
+    /// The modifier keys of the last event.
+    modifiers: Modifiers,
+    /// The last event's preview applied.
+    previewed: bool,
 }
 
 /// A burst of nudges (FR-29): one interaction that later nudges extend.
@@ -450,6 +464,10 @@ impl SelectTool {
             .iter()
             .filter_map(|&id| snap::page_bounds(doc, id, &extents))
             .reduce(|a, b| a.union(b));
+        let mut roots: Vec<Root> = ids
+            .iter()
+            .filter_map(|&id| Root::new(doc, id, &extents))
+            .collect();
         let (plan, prefix, label, copies) = if modifiers.alt {
             let resolution = ctx
                 .resolve(&Command::Duplicate {
@@ -464,6 +482,11 @@ impl SelectTool {
                 .copied()
                 .zip(resolution.created.iter().copied())
                 .collect();
+            for root in &mut roots {
+                if let Some((_, copy)) = pairs.iter().find(|(id, _)| *id == root.id) {
+                    root.id = *copy;
+                }
+            }
             (
                 plan.renamed(&pairs),
                 resolution.ops,
@@ -488,12 +511,22 @@ impl SelectTool {
             position: start,
             exclude,
             bounds,
+            roots,
+            targets: ReparentCache::default(),
+            entered: Vec::new(),
+            modifiers,
+            previewed: false,
         })
     }
 
     /// FR-21 – FR-28: begins resizing by a handle or rotating. `None` when
     /// nothing can transform.
-    fn start_grab(ctx: &mut ToolContext<'_>, grab: Grab, start: Point) -> Option<Transforming> {
+    fn start_grab(
+        ctx: &mut ToolContext<'_>,
+        grab: Grab,
+        start: Point,
+        modifiers: Modifiers,
+    ) -> Option<Transforming> {
         let view = ctx.view();
         let frame = frame(&view)?;
         let doc = view.document?;
@@ -549,6 +582,11 @@ impl SelectTool {
             position: start,
             exclude: ids,
             bounds: None,
+            roots: Vec::new(),
+            targets: ReparentCache::default(),
+            entered: Vec::new(),
+            modifiers,
+            previewed: false,
         })
     }
 
@@ -558,9 +596,11 @@ impl SelectTool {
     fn update_gesture(
         ctx: &mut ToolContext<'_>,
         cache: &mut SnapCache,
-        moving: &Transforming,
+        moving: &mut Transforming,
         modifiers: Modifiers,
     ) -> Option<Readout> {
+        moving.modifiers = modifiers;
+        moving.previewed = false;
         let viewport = *ctx.view().viewport;
         let pointer = viewport.screen_to_page(moving.position);
         let snapping = !modifiers.command;
@@ -647,10 +687,40 @@ impl SelectTool {
             }
         };
         ctx.show_snap(snapped);
+        // SPEC-EDT-012 FR-30, FR-31: from the snapped position.
+        let reparented = if moving.roots.is_empty() {
+            Vec::new()
+        } else {
+            moving
+                .targets
+                .get(ctx, &moving.exclude)
+                .map(|targets| targets.reparent(&moving.roots, gesture.translation()))
+                .unwrap_or_default()
+        };
+        let mut entered: Vec<NodeId> = reparented
+            .iter()
+            .filter_map(|node| match node.target {
+                ParentRef::Node(artboard) => Some(artboard),
+                ParentRef::Page(_) => None,
+            })
+            .collect();
+        entered.sort_unstable();
+        entered.dedup();
+        let elsewhere: HashSet<NodeId> = reparented.iter().map(|node| node.id).collect();
         let mut ops = moving.prefix.clone();
-        ops.extend(moving.plan.ops(gesture));
+        ops.extend(
+            moving
+                .plan
+                .ops(gesture)
+                .into_iter()
+                .filter(|op| !matches!(op, Op::SetProps { id, .. } if elsewhere.contains(id))),
+        );
+        ops.extend(reparented.into_iter().flat_map(|node| node.ops));
         // A preview that fails keeps the previous one (SPEC-EDT-003 FR-16).
-        let _ = ctx.preview(ops, moving.label.clone());
+        if ctx.preview(ops, moving.label.clone()).is_ok() {
+            moving.entered = entered;
+            moving.previewed = true;
+        }
         Some(Readout {
             kind,
             value,
@@ -880,7 +950,7 @@ impl Tool for SelectTool {
                 } else {
                     self.gesture = match pressed.grab {
                         None => Self::start_move(ctx, &pressed, *start, *modifiers),
-                        Some(grab) => Self::start_grab(ctx, grab, *start),
+                        Some(grab) => Self::start_grab(ctx, grab, *start, *modifiers),
                     };
                     if let Some(moving) = self.gesture.as_mut() {
                         moving.position = *position;
@@ -972,6 +1042,10 @@ impl Tool for SelectTool {
         let outline = |id: NodeId, out: &mut OverlayList| {
             outline(doc, &text, view.viewport, id, out);
         };
+        // SPEC-EDT-012 FR-34: the artboards that moved nodes enter.
+        for &artboard in self.gesture.iter().flat_map(|moving| &moving.entered) {
+            outline(artboard, out);
+        }
         if let Some(hover) = self.hover
             && !view.selection.contains(&hover)
         {
@@ -1030,6 +1104,15 @@ impl Tool for SelectTool {
 
     fn readout(&self) -> Option<Readout> {
         self.readout
+    }
+
+    fn rebase(&mut self, ctx: &mut ToolContext<'_>) -> bool {
+        let Some(moving) = self.gesture.as_mut() else {
+            return false;
+        };
+        let modifiers = moving.modifiers;
+        self.readout = Self::update_gesture(ctx, &mut self.snap, moving, modifiers);
+        moving.previewed
     }
 
     fn cancel(&mut self) {

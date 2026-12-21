@@ -908,6 +908,12 @@
       "expect": { "Rulers": null }
     },
     {
+      "note": "a page that does not exist (SPEC-EDT-012 FR-4)",
+      "command": { "type": "SetActivePage", "page": "ffffffffffffffffffffffffffffffff" },
+      "error": "page.not_found",
+      "expect": { "Pages": { "pages": [{ "name": "Page 1", "artboards": 1 }] } }
+    },
+    {
       "note": "engine information",
       "query": { "type": "GetEngineInfo" },
       "result": { "type": "EngineInfo", "protocol": 1 }

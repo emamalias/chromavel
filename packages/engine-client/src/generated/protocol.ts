@@ -473,7 +473,7 @@ export type Command =
       /**
        * An artboard or group to insert into, at its top; absent: with a
        * point (`at` or `canvas`), the target of SPEC-EDT-004 FR-2 and FR-3 at
-       * that point; without one, the first page's first artboard, else the page.
+       * that point; without one, the current artboard, else the active page.
        */
       target?: NodeId;
       /**
@@ -667,6 +667,13 @@ export type Command =
        * The options to change.
        */
       options: ViewOptionsPatch;
+    }
+  | {
+      type: "SetActivePage";
+      /**
+       * The page.
+       */
+      page: PageId;
     }
   | {
       type: "AddGuide";
@@ -1761,7 +1768,8 @@ export type ViewModelKind =
   | "Tool"
   | "Guides"
   | "ViewOptions"
-  | "Rulers";
+  | "Rulers"
+  | "Pages";
 
 /**
  * A change to one view model, or a full snapshot of it.
@@ -1877,6 +1885,17 @@ export type ViewModelPatch =
        * The full state.
        */
       state: RulersState | null;
+    }
+  | {
+      model: "Pages";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: PagesState | null;
     };
 
 /**
@@ -2788,6 +2807,43 @@ export type RulersState = {
    * The left ruler: along y.
    */
   vertical: RulerScale;
+};
+
+/**
+ * One page of the `Pages` view model.
+ */
+export type PageRow = {
+  /**
+   * The page.
+   */
+  id: PageId;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * How many artboards it holds.
+   */
+  artboards: number;
+};
+
+/**
+ * The `Pages` view model (FR-9).
+ */
+export type PagesState = {
+  /**
+   * In document order.
+   */
+  pages: Array<PageRow>;
+  /**
+   * The active page.
+   */
+  active: PageId;
+  /**
+   * The selected artboard, or the one holding the first selected node, else
+   * the active page's first artboard; absent when that page has none.
+   */
+  currentArtboard?: NodeId;
 };
 
 /**

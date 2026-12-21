@@ -1004,3 +1004,79 @@ fn spec_img_001_t23_the_compare_preview_draws_the_originals_on_screen_only() {
         "no pipeline compiled"
     );
 }
+
+#[cfg(feature = "test-hooks")]
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn the_frame_and_the_capture_show_the_active_page() {
+    // SPEC-EDT-012 T-1 (FR-2), T-2 (FR-50) and TR-4 with a renderer: the first
+    // page's artboard is empty, the second page holds a red rectangle.
+    use crate::session::Capture;
+    let (mut session, frames, _) = session();
+    let first = session.active_page().unwrap();
+    let second = chromavel_core::PageId::from_raw(0xb0);
+    session
+        .commit_user(
+            vec![Op::InsertPage {
+                page: chromavel_core::Page::new(second, "Second"),
+                nodes: Vec::new(),
+                index: 1,
+            }],
+            Label::new("test"),
+            None,
+        )
+        .unwrap();
+    session
+        .dispatch(Command::InsertNode {
+            node: rectangle(),
+            parent: ParentRef::Page(second),
+            index: None,
+        })
+        .unwrap();
+    session.attach_renderer(renderer());
+    let screen = |session: &mut Session| loop {
+        // `None` while content is still being produced.
+        let captured = session
+            .debug_capture(Capture::Screen {
+                size: [64.0, 64.0],
+                device_pixel_ratio: 1.0,
+                origin: [0.0, 0.0],
+                zoom: 1.0,
+            })
+            .unwrap();
+        if let Some(readback) = captured {
+            break readback.wait().unwrap().rgba;
+        }
+    };
+    let red = |rgba: &[u8]| {
+        let at = (16 * 64 + 16) * 4;
+        rgba[at..at + 4] == [255, 0, 0, 255]
+    };
+    assert!(!red(&screen(&mut session)));
+    let thumbnail = session.render_thumbnail(64).unwrap().wait().unwrap().rgba;
+
+    let before = frames.get();
+    let turn = |session: &mut Session, page| {
+        session.dispatch(Command::SetActivePage { page }).unwrap();
+    };
+    turn(&mut session, second);
+    assert!(frames.get() > before, "another page asks for a frame");
+    assert!(red(&screen(&mut session)));
+    assert!(matches!(
+        session.debug_capture(Capture::Export { scale: 1.0 }),
+        Err(chromavel_render::RenderError::InvalidRequest(_))
+    ));
+    assert_eq!(
+        session.render_thumbnail(64).unwrap().wait().unwrap().rgba,
+        thumbnail,
+        "still the first page's"
+    );
+
+    // Back and forth: the page's content is still cached.
+    turn(&mut session, first);
+    assert!(!red(&screen(&mut session)));
+    turn(&mut session, second);
+    assert_eq!(session.render_frame(), Some(Ok(FrameOutcome::Complete)));
+    let productions = session.renderer_mut().unwrap().stats().productions;
+    assert_eq!(productions, 0, "produced once");
+}

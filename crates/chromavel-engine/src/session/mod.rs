@@ -22,6 +22,7 @@ mod host;
 mod imports;
 mod interactions;
 mod naming;
+mod pages;
 pub mod params;
 mod registry;
 mod remote;
@@ -100,6 +101,8 @@ pub struct Session {
     renderer: rendering::Attached,
     /// The view of the canvas (SPEC-EDT-001).
     navigation: viewport::Navigation,
+    /// The active page and the viewport of each page (SPEC-EDT-012 FR-1, FR-8).
+    pages: pages::Pages,
     /// The tools and the input pipeline (SPEC-EDT-003).
     tools: tools::Tools,
     /// The text node being edited (SPEC-TYP-002).
@@ -198,6 +201,7 @@ impl Session {
             observers: remote::Observers::default(),
             renderer: rendering::Attached::default(),
             navigation: viewport::Navigation::default(),
+            pages: pages::Pages::default(),
             tools,
             text_edit: None,
             styles: creation::Styles::default(),
@@ -366,6 +370,7 @@ impl Session {
                 | Command::SetToolLock { .. }
                 | Command::SetComparePreview { .. }
                 | Command::SetViewOptions { .. }
+                | Command::SetActivePage { .. }
                 | Command::CancelTask { .. }
                 | Command::BeginTextEdit { .. }
                 | Command::EndTextEdit
@@ -412,6 +417,7 @@ impl Session {
         self.request_fonts();
         let sources = view_models::Sources {
             document: self.document.as_ref(),
+            page: self.active_page(),
             selection: &self.selection,
             history: self.history.state(),
             read_only: self.config.read_only,
@@ -527,6 +533,7 @@ impl Session {
             }
             Command::CancelTask { task } => Ok(self.cancel_task(task)),
             Command::SetViewOptions { options } => self.set_view_options(&options),
+            Command::SetActivePage { page } => self.set_active_page(page),
             Command::AddGuide { axis, position } => {
                 let position = position.unwrap_or_else(|| {
                     guides::default_position(
@@ -569,13 +576,14 @@ impl Session {
     /// SPEC-EDT-006 FR-33: after a recorded `SetParam` of `param` on `ids`
     /// (default: the selection), remembers the style of its targets.
     pub(super) fn remember_styles(&mut self, ids: Option<&[NodeId]>, param: &str) {
-        let Some(doc) = self.document.as_ref() else {
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             return;
         };
         let text = self.typesetter.extents(doc);
         let targets = self.params.style_targets(
             &ResolveContext {
                 document: doc,
+                page,
                 selection: &self.selection,
                 ids: &mut self.ids,
                 text: &text,
@@ -608,11 +616,13 @@ impl Session {
     pub(super) fn resolution(&mut self, command: &Command) -> Result<Resolution, EngineError> {
         let kind = CommandKind::of(command).ok_or_else(unknown)?;
         let resolver = self.registry.get(kind).ok_or_else(unknown)?;
+        let page = self.active_page().ok_or_else(no_document)?;
         let doc = self.document.as_ref().ok_or_else(no_document)?;
         let text = self.typesetter.extents(doc);
         resolver.resolve(
             &mut ResolveContext {
                 document: doc,
+                page,
                 selection: &self.selection,
                 ids: &mut self.ids,
                 text: &text,
@@ -667,8 +677,10 @@ impl Session {
         Ok(())
     }
 
-    /// `Undo` (when `undo`) or `Redo`: restores the selection of the step,
-    /// without nodes that no longer exist.
+    /// `Undo` (when `undo`) or `Redo`: shows the page the step changed
+    /// (SPEC-EDT-012 FR-7) and restores the selection of the step, without
+    /// nodes that are not on it. When the step removed the active page,
+    /// nothing is selected (FR-6).
     fn step(&mut self, undo: bool) -> Result<CommandOutcome, EngineError> {
         let doc = self.document.as_mut().ok_or_else(no_document)?;
         let done = if undo {
@@ -679,14 +691,19 @@ impl Session {
         .map_err(|error: HistoryError| EngineError::new(error.code(), Severity::Error))?;
         self.observers.notify(&done.transaction);
         self.render_changes(&done.changes);
-        self.selection = done.selection;
-        self.filter_selection();
+        if !self.follow_removed_page() {
+            self.follow_step(&done.changes);
+            self.selection = done.selection;
+            self.filter_selection();
+        }
         self.text_after_step(&done.transaction);
         Ok(CommandOutcome::default())
     }
 
     /// `Select`: changes the selection, kept in document order. Every ID must
-    /// exist; with no document only an empty `ids` succeeds.
+    /// exist, and those of nodes on another page than the active one are
+    /// ignored (SPEC-EDT-012 FR-5); with no document only an empty `ids`
+    /// succeeds.
     fn select(&mut self, ids: &[NodeId], mode: SelectMode) -> Result<CommandOutcome, EngineError> {
         let Some(doc) = self.document.as_ref() else {
             return if ids.is_empty() {
@@ -707,7 +724,7 @@ impl Session {
 
     /// Changes the selection by `mode` (SPEC-EDT-002 FR-2): a node and its
     /// ancestor are never both selected, the nodes given winning. Unknown IDs
-    /// are dropped.
+    /// and nodes that are not on the active page are dropped.
     pub(super) fn change_selection(&mut self, ids: &[NodeId], mode: SelectMode) {
         let Some(doc) = self.document.as_ref() else {
             self.selection.clear();
@@ -741,28 +758,25 @@ impl Session {
     }
 
     /// `SelectAll` (SPEC-EDT-002 FR-13): every selectable node at the scope
-    /// on the shown page.
+    /// on the active page.
     fn select_all(&mut self) {
-        let Some(doc) = self.document.as_ref() else {
-            return;
-        };
-        let Some(&page) = doc.pages().first() else {
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             return;
         };
         let all = selection::select_all(doc, page, &self.selection);
         self.change_selection(&all, SelectMode::Replace);
     }
 
-    /// Drops selected IDs that no longer exist and puts the rest in document
-    /// order.
+    /// Drops selected IDs that are not on the active page (SPEC-EDT-012 FR-5),
+    /// which may have been removed (FR-6), and puts the rest in document order.
     fn filter_selection(&mut self) {
-        let Some(doc) = self.document.as_ref() else {
+        self.follow_removed_page();
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             self.selection.clear();
             return;
         };
-        let selected: std::collections::BTreeSet<NodeId> = self.selection.iter().copied().collect();
-        self.selection = resolvers::document_order(doc)
-            .into_iter()
+        let selected: BTreeSet<NodeId> = self.selection.iter().copied().collect();
+        self.selection = resolvers::page_order(doc, page)
             .filter(|id| selected.contains(id))
             .collect();
     }
@@ -951,6 +965,9 @@ mod read_only_tests;
 
 #[cfg(test)]
 mod layers_tests;
+
+#[cfg(test)]
+mod pages_tests;
 
 #[cfg(test)]
 mod remote_tests;

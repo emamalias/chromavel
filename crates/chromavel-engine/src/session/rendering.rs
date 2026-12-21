@@ -3,7 +3,7 @@
 //! frame; the host calls [`Session::render_frame`] on its frame callback.
 //!
 //! The session's viewport (SPEC-EDT-001, [`super::viewport`]) decides what
-//! is drawn of the document's first page; a canvas size set with
+//! is drawn of the active page; a canvas size set with
 //! `SetCanvasSize` resizes the renderer before the next frame.
 
 use std::fmt;
@@ -110,7 +110,7 @@ impl Session {
         }
     }
 
-    /// Draws the document's first page with the attached renderer, on the
+    /// Draws the active page with the attached renderer, on the
     /// host's frame callback. Asks for another frame while content is
     /// pending, and for a decode job of each image asset without a texture
     /// (SPEC-AST-001 section 5). `None` without a renderer or a document, and
@@ -119,6 +119,7 @@ impl Session {
     ///
     /// After [`RenderError::DeviceLost`], call [`Self::recover_renderer`].
     pub fn render_frame(&mut self) -> Option<Result<FrameOutcome, RenderError>> {
+        let page = self.active_page();
         let renderer = self.renderer.renderer.as_mut()?;
         let view = *self.navigation.view();
         if view.pixel_size.0 == 0 || view.pixel_size.1 == 0 {
@@ -133,7 +134,7 @@ impl Session {
             );
         }
         let document = self.document.as_ref()?;
-        let page = *document.pages().first()?;
+        let page = page?;
         let result = renderer.render(&RenderRequest {
             document,
             page,

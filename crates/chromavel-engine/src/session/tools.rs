@@ -206,10 +206,7 @@ impl ToolContext<'_> {
     #[must_use]
     pub fn hit(&self, position: Point, scope: HitScope) -> Vec<NodeId> {
         let session = &*self.session;
-        let Some(doc) = session.document.as_ref() else {
-            return Vec::new();
-        };
-        let Some(&page) = doc.pages().first() else {
+        let Some((doc, page)) = session.document.as_ref().zip(session.active_page()) else {
             return Vec::new();
         };
         let view = session.navigation.view();
@@ -224,10 +221,7 @@ impl ToolContext<'_> {
     #[must_use]
     pub fn query_rect(&self, a: Point, b: Point, mode: RectMode, scope: HitScope) -> Vec<NodeId> {
         let session = &*self.session;
-        let Some(doc) = session.document.as_ref() else {
-            return Vec::new();
-        };
-        let Some(&page) = doc.pages().first() else {
+        let Some((doc, page)) = session.document.as_ref().zip(session.active_page()) else {
             return Vec::new();
         };
         let view = session.navigation.view();
@@ -629,10 +623,7 @@ impl Session {
     /// `exclude` (SPEC-EDT-011 FR-31, FR-32), from the shown page, the view
     /// options and the viewport now; none while `snapping` is off.
     pub(super) fn snap_targets(&self, exclude: &[NodeId]) -> super::snap::Targets {
-        let Some(doc) = self.document.as_ref() else {
-            return super::snap::Targets::none();
-        };
-        let Some(page) = super::guides::shown_page(doc) else {
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             return super::snap::Targets::none();
         };
         let extents = self.typesetter.extents(doc);
@@ -650,10 +641,7 @@ impl Session {
     fn tool_view(&self) -> ToolView<'_> {
         ToolView {
             document: self.document.as_ref(),
-            page: self
-                .document
-                .as_ref()
-                .and_then(|doc| doc.pages().first().copied()),
+            page: self.active_page(),
             selection: &self.selection,
             viewport: self.navigation.view(),
             text: &self.typesetter,
@@ -694,6 +682,14 @@ impl Session {
             && let Some(Some(tool)) = self.tools.entries.get_mut(index)
         {
             tool.cancel();
+        }
+    }
+
+    /// Cancels a gesture in progress, if there is one: its page was removed
+    /// (SPEC-EDT-012 FR-6).
+    pub(super) fn cancel_gesture_in_progress(&mut self) {
+        if self.tools.gestures.in_gesture() {
+            self.cancel_gesture();
         }
     }
 

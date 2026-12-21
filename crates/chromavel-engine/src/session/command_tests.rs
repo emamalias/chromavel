@@ -89,6 +89,7 @@ fn resolve(session: &mut Session, command: &Command) -> Result<Resolution, Engin
     resolver.resolve(
         &mut ResolveContext {
             document: doc,
+            page: doc.pages()[0],
             selection: &session.selection,
             ids: &mut session.ids,
             text: &text,

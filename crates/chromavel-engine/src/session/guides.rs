@@ -12,7 +12,6 @@ use chromavel_core::{
 use chromavel_render::{OverlayItem, OverlayList};
 
 use super::Session;
-use super::errors::no_document;
 use super::registry::{
     CommandKind, CommandResolver, Registry, Resolution, ResolveContext, wrong_command,
 };
@@ -38,24 +37,17 @@ pub(super) fn register(registry: &mut Registry) {
     registry.register(CommandKind::ClearGuides, Box::new(ClearGuides));
 }
 
-/// The page whose guides are shown and edited: the first (SPEC-EDT-001
-/// shows one page).
-pub(crate) fn shown_page(doc: &Document) -> Option<PageId> {
-    doc.pages().first().copied()
+/// The guides of `page`, in their order (FR-24).
+pub(crate) fn guides(doc: &Document, page: PageId) -> &[Guide] {
+    doc.page(page).map_or(&[], |page| page.guides())
 }
 
-/// The shown page's guides, in their order (FR-24).
-pub(crate) fn guides(doc: &Document) -> &[Guide] {
-    shown_page(doc)
-        .and_then(|page| doc.page(page))
-        .map_or(&[], |page| page.guides())
-}
-
-/// The `Guides` view model (FR-24); empty without a document.
-pub(crate) fn state(doc: Option<&Document>) -> GuidesState {
+/// The `Guides` view model (FR-24) of `shown`, the document and its shown
+/// page; empty without a document.
+pub(crate) fn state(shown: Option<(&Document, PageId)>) -> GuidesState {
     GuidesState {
-        guides: doc
-            .map(guides)
+        guides: shown
+            .map(|(doc, page)| guides(doc, page))
             .unwrap_or_default()
             .iter()
             .map(|guide| GuideInfo {
@@ -88,11 +80,6 @@ fn not_found(id: GuideId) -> EngineError {
     error(codes::GUIDE_NOT_FOUND).with_param("guide", ErrorParam::Text(id.to_string()))
 }
 
-/// The shown page, which a document always has.
-fn page(doc: &Document) -> Result<PageId, EngineError> {
-    shown_page(doc).ok_or_else(no_document)
-}
-
 fn resolution(ops: Vec<Op>, label: Label) -> Resolution {
     Resolution {
         ops,
@@ -116,8 +103,8 @@ impl CommandResolver for AddGuide {
         // The session fills a missing position from the viewport.
         let position = position
             .ok_or_else(|| error(codes::GUIDE_INVALID).with_debug("AddGuide without a position"))?;
-        let page = page(cx.document)?;
-        let index = guides(cx.document).len();
+        let page = cx.page;
+        let index = guides(cx.document, cx.page).len();
         if index >= MAX_GUIDES_PER_PAGE {
             return Err(error(codes::GUIDE_LIMIT));
         }
@@ -143,7 +130,7 @@ impl CommandResolver for SetGuide {
         let Command::SetGuide { id, position } = command else {
             return Err(wrong_command());
         };
-        let page = page(cx.document)?;
+        let page = cx.page;
         let guide = cx.document.guide(page, *id).ok_or_else(|| not_found(*id))?;
         if !valid_position(*position) {
             return Err(error(codes::GUIDE_INVALID));
@@ -174,7 +161,7 @@ impl CommandResolver for RemoveGuides {
         let Command::RemoveGuides { ids } = command else {
             return Err(wrong_command());
         };
-        let page = page(cx.document)?;
+        let page = cx.page;
         if let Some(&missing) = ids
             .iter()
             .find(|&&id| cx.document.guide(page, id).is_none())
@@ -182,7 +169,7 @@ impl CommandResolver for RemoveGuides {
             return Err(not_found(missing));
         }
         let named: BTreeSet<GuideId> = ids.iter().copied().collect();
-        let ops: Vec<Op> = guides(cx.document)
+        let ops: Vec<Op> = guides(cx.document, cx.page)
             .iter()
             .filter(|guide| named.contains(&guide.id()))
             .map(|guide| Op::RemoveGuide {
@@ -206,8 +193,8 @@ impl CommandResolver for ClearGuides {
         let Command::ClearGuides = command else {
             return Err(wrong_command());
         };
-        let page = page(cx.document)?;
-        let ops: Vec<Op> = guides(cx.document)
+        let page = cx.page;
+        let ops: Vec<Op> = guides(cx.document, cx.page)
             .iter()
             .map(|guide| Op::RemoveGuide {
                 page,
@@ -333,13 +320,13 @@ impl Session {
         if !options.guides || options.guides_locked || self.config.read_only {
             return None;
         }
-        let doc = self.document.as_ref()?;
+        let (doc, page) = self.document.as_ref().zip(self.active_page())?;
         let reach = if pointer_type == PointerType::Mouse {
             REACH.0
         } else {
             REACH.1
         };
-        guide_at(guides(doc), self.navigation.view(), at, reach)
+        guide_at(guides(doc, page), self.navigation.view(), at, reach)
     }
 
     /// FR-27: the session takes over the gesture to move the guide `id`.
@@ -348,10 +335,9 @@ impl Session {
         if !options.guides || options.guides_locked || self.config.read_only {
             return false;
         }
-        let Some(guide) = self
-            .document
-            .as_ref()
-            .and_then(|doc| guides(doc).iter().find(|guide| guide.id() == id).cloned())
+        let shown = self.document.as_ref().zip(self.active_page());
+        let Some(guide) =
+            shown.and_then(|(doc, page)| guides(doc, page).iter().find(|guide| guide.id() == id))
         else {
             return false;
         };
@@ -420,15 +406,12 @@ impl Session {
     }
 
     fn guide_preview(&mut self, drag: &mut GuideDrag, at: Point, modifiers: Modifiers) {
-        let Some(doc) = self.document.as_ref() else {
-            return;
-        };
-        let Some(page) = shown_page(doc) else {
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             return;
         };
         let viewport = *self.navigation.view();
         if !drag.begun {
-            drag.count = guides(doc).len();
+            drag.count = guides(doc, page).len();
             if self.begin_tool_interaction().is_err() {
                 drag.inert = true;
                 return;
@@ -568,10 +551,7 @@ impl Session {
 
     /// The grids and the guides, below the tool's overlay (FR-14, FR-25).
     pub(super) fn aids_overlay(&self, out: &mut OverlayList) {
-        let Some(doc) = self.document.as_ref() else {
-            return;
-        };
-        let Some(page) = shown_page(doc) else {
+        let Some((doc, page)) = self.document.as_ref().zip(self.active_page()) else {
             return;
         };
         let view = self.navigation.view();
@@ -582,11 +562,11 @@ impl Session {
             .as_ref()
             .and_then(|drag| drag.existing.map(|(id, _)| id).or(drag.created));
         if self.view_options.guides {
-            overlay(guides(doc), hot, view, out);
+            overlay(guides(doc, page), hot, view, out);
         } else if let Some(hot) = hot {
             // A guide dragged from a ruler shows while guides are hidden
             // (FR-26).
-            let dragged: Vec<Guide> = guides(doc)
+            let dragged: Vec<Guide> = guides(doc, page)
                 .iter()
                 .filter(|guide| guide.id() == hot)
                 .cloned()

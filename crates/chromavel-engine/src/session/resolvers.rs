@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use chromavel_core::{
-    Affine, Document, Label, Node, NodeId, NodeKind, Op, OpErrorCode, ParentRef, Value,
+    Affine, Document, Label, Node, NodeId, NodeKind, Op, OpErrorCode, PageId, ParentRef, Value,
 };
 use chromavel_render::chromavel_text::{TextError, check_offset};
 
@@ -73,14 +73,17 @@ pub(super) fn counted(code: &str, count: usize) -> Label {
 
 /// Every node, pages in order, each page's tree in back-to-front pre-order.
 pub(crate) fn document_order(doc: &Document) -> Vec<NodeId> {
-    let mut order = Vec::with_capacity(doc.node_count());
-    for &page in doc.pages() {
-        for &top in doc.children(ParentRef::Page(page)) {
-            order.push(top);
-            order.extend(doc.descendants(top));
-        }
-    }
-    order
+    doc.pages()
+        .iter()
+        .flat_map(|&page| page_order(doc, page))
+        .collect()
+}
+
+/// Every node of `page`, its tree in back-to-front pre-order.
+pub(super) fn page_order(doc: &Document, page: PageId) -> impl Iterator<Item = NodeId> {
+    doc.children(ParentRef::Page(page))
+        .iter()
+        .flat_map(|&top| std::iter::once(top).chain(doc.descendants(top)))
 }
 
 /// The nodes a command acts on: `ids`, or the selection when absent (which

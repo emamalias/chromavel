@@ -18,6 +18,7 @@ mod bridge;
 mod export;
 mod host;
 mod input;
+mod pages;
 mod params;
 mod project;
 mod view_model;
@@ -42,6 +43,7 @@ pub use input::{
     Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, TextInputState, TextUnit,
     ToolState,
 };
+pub use pages::{PageRow, PagesState};
 pub use params::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 pub use project::{DocumentSummary, NewDocumentParams, RewriteParams};
 pub use view_model::{
@@ -441,7 +443,7 @@ pub enum Command {
         name: String,
         /// An artboard or group to insert into, at its top; absent: with a
         /// point (`at` or `canvas`), the target of SPEC-EDT-004 FR-2 and FR-3 at
-        /// that point; without one, the first page's first artboard, else the page.
+        /// that point; without one, the current artboard, else the active page.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         target: Option<NodeId>,
@@ -631,6 +633,16 @@ pub enum Command {
     SetViewOptions {
         /// The options to change.
         options: ViewOptionsPatch,
+    },
+    /// Makes a page of the document the active page (SPEC-EDT-012 FR-4): the
+    /// canvas shows it with the viewport it was left at, and the tools, the
+    /// layers panel and the guides are its own. Ends a text edit, interrupts a
+    /// gesture, commits an active interaction and clears the selection; naming
+    /// the active page does nothing. Editor state, not undoable, allowed in
+    /// read-only sessions. Fails with `page.not_found`.
+    SetActivePage {
+        /// The page.
+        page: chromavel_core::PageId,
     },
     /// Adds a guide to the shown page, after the others, and turns the option
     /// `guides` on (SPEC-EDT-011 FR-21). Undoable. Fails with `guide.limit` and
@@ -1660,6 +1672,8 @@ pub mod codes {
     /// `Paste`: image nodes were left out because the store lacks their
     /// files; an error when nothing remained, else a notice with `count`.
     pub const CLIPBOARD_ASSETS_MISSING: &str = "clipboard.assets_missing";
+    /// A page command names a page the document does not hold (SPEC-EDT-012).
+    pub const PAGE_NOT_FOUND: &str = "page.not_found";
     /// `SetViewOptions` with a value out of range or not finite (SPEC-EDT-011).
     pub const VIEW_INVALID_OPTION: &str = "view.invalid_option";
     /// A guide command names an ID that is not a guide of the shown page.

@@ -39,6 +39,7 @@ use super::{
     GuideInfo, GuidesState, RulerScale, RulersState, Unit, ViewOptions, ViewOptionsPatch,
     ViewOptionsState,
 };
+use super::{PageRow, PagesState};
 use super::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 
 #[cfg(feature = "test-hooks")]
@@ -168,6 +169,9 @@ fn generate() -> String {
     declare::<GuidesState>(&mut out, &cfg);
     declare::<RulerScale>(&mut out, &cfg);
     declare::<RulersState>(&mut out, &cfg);
+    // Pages (SPEC-EDT-012).
+    declare::<PageRow>(&mut out, &cfg);
+    declare::<PagesState>(&mut out, &cfg);
     // Text editing (SPEC-TYP-002).
     declare::<TextInputState>(&mut out, &cfg);
     declare::<TextUnit>(&mut out, &cfg);

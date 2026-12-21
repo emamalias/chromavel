@@ -19,7 +19,7 @@
 //!
 //! Each step's `command` is a bridge `Command` (SPEC-ENG-003). `bind` names the IDs in
 //! the result's `created` list, in order; a string `"@name"` anywhere in a later command
-//! stands for that ID, and `"@page"` for the document's first page once it exists. `view`
+//! stands for that ID, and `"@page"` for the active page once a document is open. `view`
 //! is optional: the screen-mode viewport golden tests and the browser use.
 //!
 //! A step may hold `input` instead of `command`: an input event (SPEC-EDT-003
@@ -113,10 +113,7 @@ pub fn run_with(json: &str, mut host: LocalHost) -> Result<Scripted, ScriptError
     let mut session = Session::new(SessionConfig::default(), Box::new(SequentialHost::new()));
     let mut bindings = HashMap::new();
     for (index, step) in steps.iter().enumerate() {
-        if let Some(page) = session
-            .document()
-            .and_then(|document| document.pages().first())
-        {
+        if let Some(page) = session.active_page() {
             bindings.insert("page".to_owned(), page.to_string());
         }
         if let Some(input) = step.get("input") {

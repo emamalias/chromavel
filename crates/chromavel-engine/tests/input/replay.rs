@@ -2,13 +2,14 @@
 //!
 //! A recording holds `messages`, the bridge messages of a session from `init`
 //! on (commands and `input` with their times), and `expect`, the states of
-//! view models after them, keyed by the model's name in lower case
-//! (`viewport`, `tool`, `selection`). A command message may carry `bind`: the
+//! view models after them, keyed by the model's name with a lower-case first
+//! letter (`viewport`, `tool`, `layerTree`). A command message may carry `bind`: the
 //! first node its outcome created is then substituted for the string
 //! `"$<bind>"` in later messages, since node IDs are random in WebAssembly.
 //! The `Selection` model is compared by its count and bounds for the same
-//! reason, the `Guides` model without the guides' IDs, and the `Tool`
-//! model's `textInput` without its node. [`replay_recording`] sends every message, then asks for each
+//! reason, the `Guides` and `ArtboardLabels` models without their IDs, the
+//! `LayerTree` model by its rows' names, kinds and places in the tree, and the
+//! `Tool` model's `textInput` without its node. [`replay_recording`] sends every message, then asks for each
 //! expected model, and returns every reply in order; it panics if a model
 //! differs from `expect`.
 //!
@@ -45,6 +46,9 @@ pub const SNAPPING: &str = include_str!("snapping.json");
 /// The guide recording of SPEC-EDT-011 T-14.
 pub const GUIDES: &str = include_str!("guides.json");
 
+/// The artboard recording of SPEC-EDT-012 T-10 and T-11.
+pub const ARTBOARDS: &str = include_str!("artboards.json");
+
 /// Replaces every string `"$name"` bound in `bindings`.
 fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
     match value {
@@ -61,9 +65,31 @@ fn substitute(value: &mut Value, bindings: &BTreeMap<String, Value>) {
     }
 }
 
-/// The part of a model's state that is the same natively and in WebAssembly.
-fn comparable(model: &str, state: &Value) -> Value {
-    if model == "selection" {
+/// The part of a model's patch, a snapshot, that is the same natively and in
+/// WebAssembly.
+fn comparable(model: &str, patch: &Value) -> Value {
+    let state = &patch["state"];
+    if model == "layerTree" {
+        // The rows without the IDs of the nodes and their parents.
+        let mut rows = patch["reset"].clone();
+        for row in rows.as_array_mut().into_iter().flatten() {
+            *row = json!({
+                "name": row["name"],
+                "kind": row["kind"],
+                "depth": row["depth"],
+                "index": row["index"],
+            });
+        }
+        rows
+    } else if model == "artboardLabels" {
+        let mut state = state.clone();
+        for label in state["labels"].as_array_mut().into_iter().flatten() {
+            if let Some(label) = label.as_object_mut() {
+                label.remove("id");
+            }
+        }
+        state
+    } else if model == "selection" {
         json!({
             "count": state["ids"].as_array().map_or(0, Vec::len),
             "bounds": state["bounds"],
@@ -124,7 +150,7 @@ pub fn replay_recording(recording: &str, send: &mut dyn FnMut(Value) -> Vec<Valu
         let state = answer
             .iter()
             .find(|reply| reply["id"] == index)
-            .map(|reply| comparable(key, &reply["value"]["patch"]["state"]))
+            .map(|reply| comparable(key, &reply["value"]["patch"]))
             .unwrap_or_else(|| panic!("no answer for {model}: {answer:?}"));
         assert!(
             same(&state, expected),

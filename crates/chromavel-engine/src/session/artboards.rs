@@ -1,19 +1,24 @@
-//! Artboards (SPEC-EDT-012 FR-9, FR-17 – FR-29): the current artboard, the
-//! free place of a new one, `AddArtboard`, `GoToArtboard` and the label zones
-//! that the canvas shows and the select and artboard tools hit.
+//! Artboards (SPEC-EDT-012 FR-9, FR-17 – FR-35): the current artboard, the
+//! free place of a new one, `AddArtboard`, `GoToArtboard`, the label zones
+//! that the canvas shows and the select and artboard tools hit, and the
+//! artboards that nodes moved by the pointer become children of.
+
+use std::collections::{HashMap, HashSet};
 
 use chromavel_core::{
     Affine, ArtboardData, Document, Label, Node, NodeId, NodeKind, Op, PageId, ParentRef, Point,
-    Rect, Size,
+    Rect, Size, TextExtents, Vec2,
 };
 
 use super::Session;
+use super::creation::invertible;
 use super::naming::numbered;
 use super::registry::{
     CommandKind, CommandResolver, Registry, Resolution, ResolveContext, wrong_command,
 };
 use super::resolvers::{self, LABELS};
 use super::viewport::Viewport;
+use super::{snap, transform};
 use crate::protocol::{
     ArtboardLabel, ArtboardLabelsState, Command, CommandOutcome, Direction, EngineError, FitTarget,
     SelectMode, Severity, codes,
@@ -197,6 +202,200 @@ fn step(
         })
         .map(|index| order[index])
         .find(|&id| doc.node(id).is_some_and(Node::visible))
+}
+
+/// A visible, unlocked artboard: one that nodes can be created on or dragged
+/// into.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Board {
+    id: NodeId,
+    to_page: Affine,
+    /// The inverse of `to_page`.
+    to_local: Affine,
+    size: Size,
+}
+
+impl Board {
+    /// `id`, if it is such an artboard.
+    pub(super) fn new(doc: &Document, id: NodeId) -> Option<Self> {
+        let size = data(doc, id)?.size();
+        let node = doc.node(id)?;
+        if !node.visible() || node.locked() {
+            return None;
+        }
+        let to_page = doc.local_to_page(id).filter(invertible)?;
+        Some(Self {
+            id,
+            to_page,
+            to_local: to_page.inverse(),
+            size,
+        })
+    }
+
+    /// Whether its own, possibly rotated, rectangle contains the page point
+    /// `at`, edges included.
+    pub(super) fn contains(&self, at: Point) -> bool {
+        let local = self.to_local * at;
+        (0.0..=self.size.width).contains(&local.x) && (0.0..=self.size.height).contains(&local.y)
+    }
+
+    /// The local transform that gives a child the page transform `page`.
+    fn local(&self, page: Affine) -> Affine {
+        let local = self.to_local * page;
+        // What rounding moved it by, far from the origin.
+        let error = page.translation() - (self.to_page * local).translation();
+        let [a, b, c, d, ..] = self.to_local.as_coeffs();
+        let back = Affine::new([a, b, c, d, 0.0, 0.0]) * error.to_point();
+        local.with_translation(local.translation() + back.to_vec2())
+    }
+}
+
+/// A top-level node moved by a gesture (FR-30), as it was when the gesture
+/// began.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Root {
+    /// The node.
+    pub id: NodeId,
+    /// The page or artboard it was a child of.
+    pub parent: ParentRef,
+    /// Its local-to-page transform.
+    pub to_page: Affine,
+    /// The center of its page bounds.
+    pub center: Point,
+}
+
+impl Root {
+    /// The node `id` as a root; `None` for an artboard, a node inside a group
+    /// (FR-32) or one without bounds.
+    #[must_use]
+    pub fn new(doc: &Document, id: NodeId, text: &dyn TextExtents) -> Option<Self> {
+        let parent = doc.parent(id)?;
+        let top_level = match parent {
+            ParentRef::Page(_) => data(doc, id).is_none(),
+            ParentRef::Node(parent) => data(doc, parent).is_some(),
+        };
+        if !top_level {
+            return None;
+        }
+        Some(Self {
+            id,
+            parent,
+            to_page: doc.local_to_page(id)?,
+            center: snap::page_bounds(doc, id, text)?.center(),
+        })
+    }
+}
+
+/// What a moved node becomes a child of (FR-31).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reparented {
+    /// The node.
+    pub id: NodeId,
+    /// Its new parent.
+    pub target: ParentRef,
+    /// The ops that put it there, where the move leaves it on the page.
+    pub ops: [Op; 2],
+}
+
+/// The parents that the nodes moved by a gesture can get (FR-30): the page
+/// and its visible, unlocked artboards that the gesture does not move.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Targets {
+    page: ParentRef,
+    /// Front to back.
+    boards: Vec<Board>,
+    /// How many children of the page and of each artboard are not moved roots.
+    others: HashMap<ParentRef, usize>,
+}
+
+impl Targets {
+    /// The targets on `page` of a gesture that moves `moved`. They are the
+    /// same before and during the gesture's previews.
+    #[must_use]
+    pub fn collect(doc: &Document, page: PageId, moved: &[NodeId]) -> Self {
+        let moved: HashSet<NodeId> = moved.iter().copied().collect();
+        let page = ParentRef::Page(page);
+        let others = |parent: ParentRef| {
+            let count = doc
+                .children(parent)
+                .iter()
+                .filter(|&&id| !moved.contains(&id) || data(doc, id).is_some())
+                .count();
+            (parent, count)
+        };
+        let artboards = doc
+            .children(page)
+            .iter()
+            .rev()
+            .copied()
+            .filter(|&id| data(doc, id).is_some());
+        Self {
+            page,
+            boards: artboards
+                .clone()
+                .filter(|id| !moved.contains(id))
+                .filter_map(|id| Board::new(doc, id))
+                .collect(),
+            others: std::iter::once(page)
+                .chain(artboards.map(ParentRef::Node))
+                .map(others)
+                .collect(),
+        }
+    }
+
+    fn board_at(&self, center: Point) -> Option<&Board> {
+        self.boards.iter().find(|board| board.contains(center))
+    }
+
+    /// The parent of a node whose bounds have their center at the page point
+    /// `center`: the frontmost artboard containing it, else the page (FR-30).
+    #[must_use]
+    pub fn parent_at(&self, center: Point) -> ParentRef {
+        self.board_at(center)
+            .map_or(self.page, |board| ParentRef::Node(board.id))
+    }
+
+    /// Those of `roots`, given in document order, whose parent changes when
+    /// they move by `delta` page units (FR-31): each goes in front of its
+    /// target's other children, and those that enter the same target keep
+    /// their order. The ops apply in order to the state at the gesture's start.
+    #[must_use]
+    pub fn reparent(&self, roots: &[Root], delta: Vec2) -> Vec<Reparented> {
+        let mut children = self.others.clone();
+        for root in roots {
+            *children.entry(root.parent).or_default() += 1;
+        }
+        roots
+            .iter()
+            .filter_map(|root| {
+                let board = self.board_at(root.center + delta);
+                let target = board.map_or(self.page, |board| ParentRef::Node(board.id));
+                if target == root.parent {
+                    return None;
+                }
+                if let Some(count) = children.get_mut(&root.parent) {
+                    *count = count.saturating_sub(1);
+                }
+                let count = children.entry(target).or_default();
+                let index = *count;
+                *count += 1;
+                let to_page = Affine::translate(delta) * root.to_page;
+                let local = board.map_or(to_page, |board| board.local(to_page));
+                Some(Reparented {
+                    id: root.id,
+                    target,
+                    ops: [
+                        Op::MoveNode {
+                            id: root.id,
+                            parent: target,
+                            index,
+                        },
+                        transform::set(root.id, local, None),
+                    ],
+                })
+            })
+            .collect()
+    }
 }
 
 /// `AddArtboard` (FR-20).

@@ -7,6 +7,7 @@ use std::fmt;
 use chromavel_core::{ApplyOutcome, RejectReason, Transaction, decode_transaction};
 
 use super::Session;
+use super::interactions::Active;
 
 /// A callback for committed local transactions.
 pub type TransactionObserver = Box<dyn FnMut(&Transaction)>;
@@ -33,8 +34,9 @@ impl Session {
     /// Applies a transaction that did not come from this session, encoded in
     /// op format version 1: in tolerant mode, without a history entry. An
     /// active interaction keeps its preview, applied again over the new state,
-    /// unless it no longer applies: then the interaction is cancelled, with
-    /// the tool's gesture (SPEC-COL-001 FR-12); deleted nodes
+    /// unless it no longer applies: then the tool whose gesture it is previews
+    /// it anew, or else the interaction is cancelled, with the tool's gesture
+    /// (SPEC-COL-001 FR-12); deleted nodes
     /// leave the selection; the view-model patches are queued for
     /// [`Session::drain_events`]. Allowed in read-only sessions.
     ///
@@ -50,8 +52,9 @@ impl Session {
         };
         self.tools.remote_changed();
         // An active interaction's preview is re-evaluated over the
-        // transaction (SPEC-COL-001 FR-12); one that no longer applies, its
-        // node deleted, ends, and so does the tool's gesture.
+        // transaction (SPEC-COL-001 FR-12); one that no longer applies ends,
+        // and so does the tool's gesture, unless the tool finds a preview that
+        // does: a drag whose target artboard is gone, not one whose node is.
         let (applied, rebased) = match self.interaction.as_mut() {
             Some(active) => {
                 let (applied, changes, kept) =
@@ -62,7 +65,11 @@ impl Session {
         };
         if let Some((changes, kept)) = rebased {
             self.render_changes(&changes);
-            if !kept && let Some(active) = self.interaction.take() {
+            let owned = self.interaction.as_ref().is_some_and(Active::tool_owned);
+            if !kept
+                && !(owned && self.rebase_gesture())
+                && let Some(active) = self.interaction.take()
+            {
                 if active.tool_owned() {
                     self.interrupt_gesture();
                 }

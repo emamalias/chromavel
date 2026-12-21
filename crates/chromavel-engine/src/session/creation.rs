@@ -9,6 +9,8 @@ use chromavel_core::{
 };
 use chromavel_render::chromavel_text::DEFAULT_FAMILY;
 
+use super::artboards::Board;
+
 /// Width and height of a node placed by a click or `Enter` (FR-14), and the
 /// length of a placed line (FR-15).
 pub const DEFAULT_SIZE: f64 = 100.0;
@@ -27,7 +29,7 @@ pub fn target(doc: &Document, page: PageId, at: Point, selection: &[NodeId]) -> 
         .iter()
         .rev()
         .copied()
-        .find(|&id| artboard_contains(doc, id, at))
+        .find(|&id| Board::new(doc, id).is_some_and(|board| board.contains(at)))
         .map_or(ParentRef::Page(page), ParentRef::Node);
     let children = doc.children(parent);
     let index = children
@@ -37,27 +39,7 @@ pub fn target(doc: &Document, page: PageId, at: Point, selection: &[NodeId]) -> 
     (parent, index)
 }
 
-/// Whether `id` is a visible, unlocked artboard whose rectangle contains the
-/// page point `at`.
-fn artboard_contains(doc: &Document, id: NodeId, at: Point) -> bool {
-    let Some(node) = doc.node(id) else {
-        return false;
-    };
-    let NodeKind::Artboard(artboard) = node.kind() else {
-        return false;
-    };
-    if !node.visible() || node.locked() {
-        return false;
-    }
-    let Some(to_page) = doc.local_to_page(id).filter(invertible) else {
-        return false;
-    };
-    let local = to_page.inverse() * at;
-    let size = artboard.size();
-    (0.0..=size.width).contains(&local.x) && (0.0..=size.height).contains(&local.y)
-}
-
-fn invertible(affine: &Affine) -> bool {
+pub(super) fn invertible(affine: &Affine) -> bool {
     affine.determinant().abs() > f64::EPSILON
 }
 

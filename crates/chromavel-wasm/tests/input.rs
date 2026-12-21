@@ -65,3 +65,9 @@ fn spec_edt_011_t12_t13_recorded_snapping_replays_in_webassembly() {
 fn spec_edt_011_t14_recorded_guides_replay_in_webassembly() {
     replay_in_webassembly(replay::GUIDES);
 }
+
+/// SPEC-EDT-012 T-10 and T-11: the artboard recording.
+#[wasm_bindgen_test]
+fn spec_edt_012_t10_t11_recorded_artboards_replay_in_webassembly() {
+    replay_in_webassembly(replay::ARTBOARDS);
+}

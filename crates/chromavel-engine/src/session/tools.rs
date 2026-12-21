@@ -155,6 +155,14 @@ pub trait Tool: std::fmt::Debug {
         None
     }
 
+    /// A remote transaction left the gesture's preview impossible to apply, and
+    /// it was reverted: previews the gesture again over the new state. `false`
+    /// when that is impossible, and the session cancels the gesture; so by
+    /// default (SPEC-EDT-012 FR-33).
+    fn rebase(&mut self, _ctx: &mut ToolContext<'_>) -> bool {
+        false
+    }
+
     /// The gesture ended without the tool: cancelled (the session reverted the
     /// interaction) or interrupted (the session committed it). Drop gesture state.
     fn cancel(&mut self);
@@ -257,6 +265,15 @@ impl ToolContext<'_> {
     /// (SPEC-EDT-012 FR-20).
     pub fn reveal_artboard(&mut self, id: NodeId) {
         self.session.reveal_artboard(id);
+    }
+
+    /// What a gesture that moves `moved` can make them children of
+    /// (SPEC-EDT-012 FR-30), from the shown page; `None` without a document.
+    #[must_use]
+    pub fn reparent_targets(&self, moved: &[NodeId]) -> Option<super::artboards::Targets> {
+        let session = &*self.session;
+        let (doc, page) = session.document.as_ref().zip(session.active_page())?;
+        Some(super::artboards::Targets::collect(doc, page, moved))
     }
 
     /// Hands the gesture in progress to the session's guide drag of `id`
@@ -444,6 +461,31 @@ impl SnapCache {
     /// Forgets the targets, at the end of a gesture.
     pub fn clear(&mut self) {
         *self = Self::default();
+    }
+}
+
+/// A gesture's reparenting targets (SPEC-EDT-012 TR-3): collected at its first
+/// pointer event and again only after the viewport changed or a remote
+/// transaction applied.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReparentCache {
+    key: Option<(Viewport, u64)>,
+    targets: Option<super::artboards::Targets>,
+}
+
+impl ReparentCache {
+    /// The targets of the gesture this cache belongs to, which moves `moved`.
+    pub fn get(
+        &mut self,
+        ctx: &ToolContext<'_>,
+        moved: &[NodeId],
+    ) -> Option<&super::artboards::Targets> {
+        let key = (*ctx.session.navigation.view(), ctx.session.tools.remote);
+        if self.key != Some(key) {
+            self.targets = ctx.reparent_targets(moved);
+            self.key = Some(key);
+        }
+        self.targets.as_ref()
     }
 }
 
@@ -919,15 +961,33 @@ impl Session {
         }
     }
 
-    /// Lends the session to tool `index` for one input.
+    /// Delivers one input to tool `index`.
     fn deliver(&mut self, index: usize, input: &ToolInput) {
-        let Some(mut tool) = self.tools.entries.get_mut(index).and_then(Option::take) else {
-            return;
-        };
-        tool.on_input(&mut ToolContext { session: self }, input);
+        self.lend(index, |tool, ctx| tool.on_input(ctx, input));
+    }
+
+    /// Asks the tool whose gesture is in progress to preview it again after a
+    /// remote transaction ([`Tool::rebase`]).
+    pub(super) fn rebase_gesture(&mut self) -> bool {
+        self.tools
+            .gesture_tool
+            .and_then(|index| self.lend(index, |tool, ctx| tool.rebase(ctx)))
+            .unwrap_or(false)
+    }
+
+    /// Lends the session to tool `index` for one call; `None` without that
+    /// tool.
+    fn lend<R>(
+        &mut self,
+        index: usize,
+        call: impl FnOnce(&mut dyn Tool, &mut ToolContext<'_>) -> R,
+    ) -> Option<R> {
+        let mut tool = self.tools.entries.get_mut(index).and_then(Option::take)?;
+        let result = call(tool.as_mut(), &mut ToolContext { session: self });
         if let Some(slot) = self.tools.entries.get_mut(index) {
             *slot = Some(tool);
         }
+        Some(result)
     }
 }
 

@@ -421,7 +421,7 @@ fn entry(doc: &Document, id: NodeId, text: &dyn TextExtents, budget: &mut usize)
 }
 
 /// A `SetProps` op with `transform` and an optional kind patch.
-fn set(id: NodeId, transform: Affine, kind: Option<KindPatch>) -> Op {
+pub(super) fn set(id: NodeId, transform: Affine, kind: Option<KindPatch>) -> Op {
     Op::SetProps {
         id,
         patch: PropPatch {

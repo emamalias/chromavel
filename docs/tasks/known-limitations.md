@@ -63,6 +63,7 @@ No release exists yet. The entries below are limitations **designed into the MVP
 | KL-50 | The grid settings, the rulers' unit and the view toggles belong to the browser, not to the design | v0.2 | Not scheduled |
 | KL-51 | Guides are locked all together, not one by one | v0.2 | Not scheduled |
 | KL-52 | The properties panel shows positions and sizes in pixels whatever unit the rulers use | v0.2 | Not scheduled |
+| KL-53 | Layers in a rotated artboard are cut at a box around the artboard, not at its turned edges | v0.2 | T-0272 |
 
 ## Details
 
@@ -518,6 +519,16 @@ Where the browser has no Web Locks, the second tab opens the project, and the fi
 **What to do.** Read the position on the rulers, or convert: 1 inch is 96 pixels, 1 point 4/3 of a pixel.
 
 **Planned.** Not scheduled.
+
+### KL-53 — A rotated artboard does not cut its content at its own edges
+
+**What you experience.** Layers that reach past the edge of a rotated artboard stay visible between that edge and the upright box around the artboard, on the canvas and in exports. Artboards that are not rotated cut their content exactly.
+
+**Why.** The renderer clips with upright rectangles only ([SPEC-RND-001](../specifications/rendering/compositor.md) section 5).
+
+**What to do.** Keep artboards upright, or keep layers inside a rotated one.
+
+**Planned.** T-0272 in the [backlog](backlog.md).
 
 ## Limitations for self-hosters and integrators
 

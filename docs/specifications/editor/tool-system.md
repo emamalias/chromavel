@@ -115,6 +115,9 @@ pub trait Tool {
     fn overlay(&self, view: &ToolView<'_>, out: &mut OverlayList) {}
     /// The readout of a gesture in progress (SPEC-EDT-002 FR-31); none by default.
     fn readout(&self) -> Option<Readout> { None }
+    /// A remote transaction left the gesture's preview impossible to apply: preview
+    /// it again over the new state; `false`, the default, cancels the gesture.
+    fn rebase(&mut self, ctx: &mut ToolContext<'_>) -> bool { false }
     /// The gesture ended without the tool: cancelled (the session reverted the
     /// interaction) or interrupted (the session committed it). Drop gesture state.
     fn cancel(&mut self);
@@ -233,6 +236,7 @@ Input without a document goes through the gesture recognizer and the tools, whic
 | `SetTool` during a gesture | The interaction is committed; the gesture ends; the new tool is active |
 | New document during a gesture | The interaction is discarded with the old document; the gesture ends |
 | Read-only session | The hand pans; a tool's `begin_interaction` fails with `session.read_only` and the tool does nothing |
+| A remote transaction makes the applied preview impossible | The tool previews its gesture again over the new state (`Tool::rebase`); if it cannot, the gesture is cancelled |
 | A tool's preview fails (invalid op) | The previous preview stays applied (SPEC-ENG-003); the tool decides whether to cancel |
 | No document | The hand changes nothing (SPEC-EDT-001: viewport input needs a document); `SetTool` succeeds |
 | Hover over nothing, or no hover | The tool's default cursor |
@@ -314,3 +318,4 @@ Tasks in the [backlog](../../tasks/backlog.md): steps 1 – 4 are T-0178; 5 is T
 | 2026-12-19 | [SPEC-EDT-008](clipboard-shortcuts-and-context-menus.md) (T-0064) brings the context menus FR-12 waits for: a secondary press on the canvas asks the engine with the query `GetContextTarget` and opens a registry menu; it still starts no tool gesture, and opens nothing during a gesture or while a text is edited. Built by T-0228 |
 | 2026-12-19 | FR-12 updated for what T-0228 built: the canvas host handles `contextmenu`, asks `GetContextTarget` and opens the "Selection" or "Canvas" menu |
 | 2026-12-20 | [SPEC-EDT-011](rulers-guides-snapping.md) (T-0260): `PointerDown.ruler` for presses on the rulers, which the session turns into a guide drag whatever the tool; guide gestures belong to the session as text editing does, and the select tool hands a press on a guide over with `ToolContext::begin_guide_drag`. FR-20: the session draws the grids and the guides below the tool's overlay and the smart guides above it. `Readout` gained the kind `guide` |
+| 2026-12-22 | [SPEC-EDT-012](artboards-and-pages.md) (T-0267, T-0268): the artboard tool is registered after the text tool; `ToolContext` gained `artboard_label_at`, `reveal_artboard` and `reparent_targets`; `Tool::rebase` lets a tool whose preview a remote transaction made impossible preview its gesture again instead of losing it, which the select tool does when the artboard it drags into is removed |

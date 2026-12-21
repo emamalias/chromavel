@@ -172,6 +172,25 @@ fn the_page_active_when_a_script_ends_is_drawn() {
 
 #[test]
 #[ignore = "needs Lavapipe; run with just test-golden"]
+fn a_node_dragged_into_a_rotated_artboard_is_clipped_by_it() {
+    // SPEC-EDT-012 T-16: the rectangle is at (103, 69) – (163, 109), its center
+    // inside the second artboard, turned by 90 degrees, at (125, 30) – (205, 150).
+    let image = check_scene(
+        "artboards-reparent",
+        "artboards-reparent",
+        SCENE_SIZE_PX,
+        1.0,
+    );
+    let at = |x: u32, y: u32| pixel(&image, x + SCENE_OFFSET_PX, y + SCENE_OFFSET_PX);
+    assert_near(at(155, 90), [242, 140, 26, 255], 1, "inside the second");
+    // The pasteboard, in the artboard's shadow.
+    let [red, green, blue, _] = at(122, 90);
+    assert!(red == green && green == blue, "clipped by the second");
+    assert_eq!(at(45, 100), [255; 4], "gone from the first");
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
 fn compositor_nested_transforms() {
     // SPEC-RND-001 T-2.
     check_scene("nested-transforms", "nested-transforms", SCENE_SIZE_PX, 1.0);

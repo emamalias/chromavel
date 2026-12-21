@@ -318,6 +318,8 @@ export const LINE_TOOL = "chromavel.tool.line";
 export const POLYGON_TOOL = "chromavel.tool.polygon";
 export const STAR_TOOL = "chromavel.tool.star";
 export const TEXT_TOOL = "chromavel.tool.text";
+/** The artboard tool's ID (SPEC-EDT-012 FR-17). */
+export const ARTBOARD_TOOL = "chromavel.tool.artboard";
 
 /** A command that makes the engine's tool `tool` active; checked while it is. */
 function toolCommand(
@@ -353,6 +355,9 @@ export const toolCommands: Record<string, CommandSpec> = {
   [POLYGON_TOOL]: toolCommand("tool.polygon", "command.tool.polygon", POLYGON_TOOL, { key: "y" }),
   [STAR_TOOL]: toolCommand("tool.star", "command.tool.star", STAR_TOOL, { key: "y", shift: true }),
   [TEXT_TOOL]: toolCommand("tool.text", "command.tool.text", TEXT_TOOL, { key: "t" }),
+  [ARTBOARD_TOOL]: toolCommand("tool.artboard", "command.tool.artboard", ARTBOARD_TOOL, {
+    key: "a",
+  }),
 };
 
 const commands: CommandSpec[] = [

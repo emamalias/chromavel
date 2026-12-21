@@ -275,10 +275,20 @@ impl SelectTool {
                 }
             }
         }
+        let target = Self::target(ctx, position, modifiers.command);
+        Self::press_on(ctx, target, modifiers)
+    }
+
+    /// FR-8, FR-9: a press on `target`, or on nothing selectable.
+    fn press_on(
+        ctx: &mut ToolContext<'_>,
+        target: Option<NodeId>,
+        modifiers: Modifiers,
+    ) -> OnClick {
         if modifiers.alt {
             return OnClick::Behind;
         }
-        let Some(target) = Self::target(ctx, position, modifiers.command) else {
+        let Some(target) = target else {
             return if modifiers.shift {
                 OnClick::Nothing
             } else {
@@ -299,6 +309,29 @@ impl SelectTool {
             }
             (true, true) => OnClick::Remove(target),
         }
+    }
+
+    /// SPEC-EDT-012 FR-27: a press on the label of the artboard `id` is a
+    /// press on that artboard. The artboard tool hands its label gestures over
+    /// here (FR-28).
+    pub(super) fn press_label(
+        &mut self,
+        ctx: &mut ToolContext<'_>,
+        id: NodeId,
+        modifiers: Modifiers,
+    ) {
+        self.hover = None;
+        self.hover_at = None;
+        let base = ctx.view().selection.to_vec();
+        let action = Self::press_on(ctx, Some(id), modifiers);
+        self.pressed = Some(Pressed {
+            action,
+            empty: false,
+            target: Some(id),
+            grab: None,
+            shift: modifiers.shift,
+            base,
+        });
     }
 
     /// FR-10: selects what the marquee covers.
@@ -346,6 +379,13 @@ impl SelectTool {
         if let Some(axis) = self.hover_guide.and_then(|id| guide_axis(&ctx.view(), id)) {
             self.hover = None;
             self.cursor = guide_cursor(axis);
+        } else if let Some(label) = self
+            .hover_at
+            .filter(|&position| grab(&ctx.view(), position, HANDLE_HIT.0).is_none())
+            .and_then(|position| ctx.artboard_label_at(position))
+        {
+            // SPEC-EDT-012 FR-29; `cursor_at` gave the arrow.
+            self.hover = Some(label).filter(|id| !ctx.view().selection.contains(id));
         }
     }
 
@@ -358,6 +398,8 @@ impl SelectTool {
             match (grab(&view, position, HANDLE_HIT.0), frame(&view)) {
                 (Some(Grab::Handle(handle)), Some(frame)) => handle_cursor(&frame.bounds, handle),
                 (Some(Grab::Rotate), _) => Cursor::Rotate,
+                // SPEC-EDT-012 FR-29: a label takes the press before a node.
+                _ if ctx.artboard_label_at(position).is_some() => Cursor::Default,
                 _ if !view.read_only
                     && target.is_some_and(|id| {
                         view.selection.contains(&id)
@@ -691,10 +733,16 @@ impl SelectTool {
                     return;
                 };
                 let scope = selection::hit_scope(doc, view.selection, modifiers.command);
+                // SPEC-EDT-012 FR-27: an artboard's label is in front of what
+                // lies under it.
                 let hits: Vec<NodeId> = ctx
-                    .hit(position, scope)
+                    .artboard_label_at(position)
                     .into_iter()
-                    .filter(|&id| !selection::is_artboard(doc, id))
+                    .chain(
+                        ctx.hit(position, scope)
+                            .into_iter()
+                            .filter(|&id| !selection::is_artboard(doc, id)),
+                    )
                     .collect();
                 let next = selection::behind(&hits, view.selection);
                 ctx.select(&next.into_iter().collect::<Vec<_>>(), SelectMode::Replace);
@@ -779,6 +827,10 @@ impl Tool for SelectTool {
                 if let Some(id) = ctx.guide_at(*position, *pointer_type)
                     && ctx.begin_guide_drag(id)
                 {
+                    return;
+                }
+                if let Some(label) = ctx.artboard_label_at(*position) {
+                    self.press_label(ctx, label, *modifiers);
                     return;
                 }
                 let target = Self::target(ctx, *position, modifiers.command);
@@ -1013,7 +1065,7 @@ fn guide_cursor(axis: chromavel_core::GuideAxis) -> Cursor {
 
 /// FR-15: the node's geometry bounds in its own space, through its
 /// local-to-page transform and the viewport, as four lines.
-fn outline(
+pub(super) fn outline(
     doc: &Document,
     text: &dyn chromavel_core::TextExtents,
     viewport: &Viewport,

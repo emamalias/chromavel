@@ -1414,7 +1414,7 @@ fn t6_the_pages_patches_of_the_page_commands() {
     );
     assert_eq!(
         added.current_artboard,
-        super::pages::first_artboard(f.session.document().unwrap(), added.active)
+        super::artboards::first(f.session.document().unwrap(), added.active)
     );
     let copied = one(&mut f.session, duplicate(None));
     assert_eq!(copied.active, copied.pages[2].id);

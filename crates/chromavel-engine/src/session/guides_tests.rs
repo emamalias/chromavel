@@ -102,6 +102,7 @@ fn patch_kind(patch: &ViewModelPatch) -> ViewModelKind {
         ViewModelPatch::ViewOptions { .. } => ViewModelKind::ViewOptions,
         ViewModelPatch::Rulers { .. } => ViewModelKind::Rulers,
         ViewModelPatch::Pages { .. } => ViewModelKind::Pages,
+        ViewModelPatch::ArtboardLabels { .. } => ViewModelKind::ArtboardLabels,
     }
 }
 

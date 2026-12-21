@@ -5,6 +5,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 
 import type {
+  ArtboardLabelsState,
   DocumentInfo,
   GuidesState,
   HistoryState,
@@ -45,6 +46,7 @@ export interface ViewModelStores {
   viewOptions: StoreApi<ModelState<ViewOptionsState>>;
   rulers: StoreApi<ModelState<RulersState | null>>;
   pages: StoreApi<ModelState<PagesState | null>>;
+  artboardLabels: StoreApi<ModelState<ArtboardLabelsState>>;
 }
 
 /** The view options a session starts with (SPEC-EDT-011 FR-1). */
@@ -120,6 +122,10 @@ export function createViewModelStores(): ViewModelStores {
     })),
     rulers: createStore<ModelState<RulersState | null>>(() => ({ revision: 0, state: null })),
     pages: createStore<ModelState<PagesState | null>>(() => ({ revision: 0, state: null })),
+    artboardLabels: createStore<ModelState<ArtboardLabelsState>>(() => ({
+      revision: 0,
+      state: { labels: [] },
+    })),
   };
 }
 
@@ -186,6 +192,8 @@ export class ViewModelSync {
         return this.stores.rulers.getState().revision;
       case "Pages":
         return this.stores.pages.getState().revision;
+      case "ArtboardLabels":
+        return this.stores.artboardLabels.getState().revision;
     }
   }
 
@@ -220,6 +228,9 @@ export class ViewModelSync {
         return;
       case "Pages":
         this.stores.pages.setState({ revision: patch.revision, state: patch.state });
+        return;
+      case "ArtboardLabels":
+        this.stores.artboardLabels.setState({ revision: patch.revision, state: patch.state });
         return;
     }
   }

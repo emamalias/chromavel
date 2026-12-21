@@ -8,8 +8,9 @@
 use chromavel_core::{NodeKind, ParentRef, Point, Rect, Size, Vec2};
 
 use super::Session;
+use super::artboards;
 use super::errors::node_error;
-use super::pages::{PageView, current_artboard, first_artboard};
+use super::pages::PageView;
 use crate::protocol::{
     CommandOutcome, EngineError, FitTarget, InputEvent, Severity, ViewRect, ViewportState,
     WheelUnit, ZoomDirection, codes,
@@ -399,7 +400,7 @@ impl Session {
     fn fit_page(&mut self) {
         let shown = self.document.as_ref().zip(self.active_page());
         let target = shown.and_then(|(doc, page)| {
-            first_artboard(doc, page)
+            artboards::first(doc, page)
                 .map(|artboard| doc.visual_bounds(artboard, &self.typesetter.extents(doc)))
         });
         let target = match target {
@@ -505,7 +506,7 @@ impl Session {
                         }
                         Some(id)
                     }
-                    None => current_artboard(doc, page, &self.selection),
+                    None => artboards::current(doc, page, &self.selection),
                 };
                 (artboard.map(|id| doc.visual_bounds(id, &extents)), false)
             }

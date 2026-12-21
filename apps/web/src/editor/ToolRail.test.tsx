@@ -11,6 +11,7 @@ import { createStore } from "zustand/vanilla";
 
 import { ServicesContext } from "../app/services";
 import {
+  ARTBOARD_TOOL,
   ELLIPSE_TOOL,
   HAND_TOOL,
   LINE_TOOL,
@@ -166,6 +167,7 @@ const CREATION_TOOLS: [string, string, string, string][] = [
   [POLYGON_TOOL, "Polygon", "Polygon (Y)", "y"],
   [STAR_TOOL, "Star", "Star (Shift+Y)", "Y"],
   [TEXT_TOOL, "Text", "Text (T)", "t"],
+  [ARTBOARD_TOOL, "Artboard", "Artboard (A)", "a"],
 ];
 
 test("spec-edt-004 t11 the creation tools have rail items and shortcuts", async () => {

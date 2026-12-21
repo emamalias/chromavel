@@ -980,6 +980,29 @@
       "expect": { "Pages": { "pages": [{ "name": "Page 1" }, { "name": "Cover" }] } }
     },
     {
+      "note": "add an artboard beside the others (SPEC-EDT-012 FR-20)",
+      "command": { "type": "AddArtboard", "name": "Artboard", "size": [1080, 1920] },
+      "expect": {
+        "Pages": { "pages": [{ "name": "Page 1", "artboards": 2 }, { "name": "Cover" }] },
+        "History": { "undoLabel": { "code": "command.add_artboard" } }
+      }
+    },
+    {
+      "note": "an artboard of no size",
+      "command": { "type": "AddArtboard", "name": "Artboard", "size": [0, 100] },
+      "error": "artboard.invalid_size"
+    },
+    {
+      "note": "a copy of it goes beside it (SPEC-EDT-012 FR-22)",
+      "command": { "type": "Duplicate" },
+      "expect": { "Pages": { "pages": [{ "artboards": 3 }, { "name": "Cover" }] } }
+    },
+    {
+      "note": "go to the first artboard (SPEC-EDT-012 FR-24)",
+      "command": { "type": "GoToArtboard", "direction": "Next" },
+      "expect": { "History": { "undoLabel": { "code": "command.duplicate" } } }
+    },
+    {
       "note": "engine information",
       "query": { "type": "GetEngineInfo" },
       "result": { "type": "EngineInfo", "protocol": 1 }

@@ -516,6 +516,19 @@ describe("t7 view models", () => {
     };
     transport.reply(event({ model: "Pages", revision: 1, state }));
     expect(client.viewModels.pages.getState()).toEqual({ revision: 1, state });
+    const labels = {
+      labels: [
+        {
+          id: "00000000000000000000000000000003",
+          name: "Artboard 1",
+          zone: [10, 20, 240, 20] as [number, number, number, number],
+          selected: false,
+          locked: false,
+        },
+      ],
+    };
+    transport.reply(event({ model: "ArtboardLabels", revision: 1, state: labels }));
+    expect(client.viewModels.artboardLabels.getState()).toEqual({ revision: 1, state: labels });
   });
 
   test("a failed snapshot lets the next gap ask again", async () => {

@@ -13,9 +13,9 @@ use chromavel_core::{
 use chromavel_render::chromavel_text::Typesetter;
 
 use crate::protocol::{
-    ArtboardInfo, DocumentInfo, EngineEvent, GuidesState, HistoryView, LayerRow, NodeKindTag,
-    PageInfo, PagesState, RulersState, SelectionState, ToolState, ViewModelKind, ViewModelPatch,
-    ViewOptions, ViewOptionsState, ViewRect, ViewportState,
+    ArtboardInfo, ArtboardLabelsState, DocumentInfo, EngineEvent, GuidesState, HistoryView,
+    LayerRow, NodeKindTag, PageInfo, PagesState, RulersState, SelectionState, ToolState,
+    ViewModelKind, ViewModelPatch, ViewOptions, ViewOptionsState, ViewRect, ViewportState,
 };
 
 /// The view models last sent, with their revisions.
@@ -44,6 +44,8 @@ pub(crate) struct ViewModels {
     rulers: Option<RulersState>,
     pages_revision: u32,
     pages: Option<PagesState>,
+    labels_revision: u32,
+    labels: ArtboardLabelsState,
 }
 
 /// What the view models are built from.
@@ -97,7 +99,7 @@ impl ViewModels {
 
     /// Patches for every model that changed, in the order `DocumentInfo`,
     /// `LayerTree`, `Selection`, `History`, `Viewport`, `Tool`, `Guides`,
-    /// `ViewOptions`, `Rulers`, `Pages`. With `reset`, every model sends
+    /// `ViewOptions`, `Rulers`, `Pages`, `ArtboardLabels`. With `reset`, every model sends
     /// its full state and the layer tree a `reset`, as it does when another
     /// page is active (SPEC-EDT-012 FR-2).
     pub(crate) fn update(&mut self, sources: &Sources<'_>, reset: bool) -> Vec<EngineEvent> {
@@ -188,6 +190,13 @@ impl ViewModels {
             self.pages = pages;
             self.pages_revision += 1;
             patches.push(self.snapshot(ViewModelKind::Pages));
+        }
+
+        let labels = super::artboards::labels(shown, sources.selection, &sources.view);
+        if reset || labels != self.labels {
+            self.labels = labels;
+            self.labels_revision += 1;
+            patches.push(self.snapshot(ViewModelKind::ArtboardLabels));
         }
 
         patches
@@ -283,6 +292,10 @@ impl ViewModels {
             ViewModelKind::Pages => ViewModelPatch::Pages {
                 revision: self.pages_revision,
                 state: self.pages.clone(),
+            },
+            ViewModelKind::ArtboardLabels => ViewModelPatch::ArtboardLabels {
+                revision: self.labels_revision,
+                state: self.labels.clone(),
             },
         }
     }

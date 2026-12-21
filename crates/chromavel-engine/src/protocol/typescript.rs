@@ -29,6 +29,7 @@ use super::{
     NewNode, Outcome, PROTOCOL_VERSION, PasteContent, PastePlacement, Query, QueryResult,
     ReorderTarget, RequestId, ResultValue, SelectMode, SessionConfig, Severity, ToEngine,
 };
+use super::{ArtboardLabel, ArtboardLabelsState, Direction, PageRow, PagesState};
 use super::{
     Cursor, DrawnFrame, FitTarget, InputEvent, Modifiers, PointerButton, PointerType, Readout,
     ReadoutKind, TextInputState, TextUnit, ToolState, ViewportState, WheelUnit, ZoomDirection,
@@ -39,7 +40,6 @@ use super::{
     GuideInfo, GuidesState, RulerScale, RulersState, Unit, ViewOptions, ViewOptionsPatch,
     ViewOptionsState,
 };
-use super::{PageRow, PagesState};
 use super::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 
 #[cfg(feature = "test-hooks")]
@@ -172,6 +172,9 @@ fn generate() -> String {
     // Pages (SPEC-EDT-012).
     declare::<PageRow>(&mut out, &cfg);
     declare::<PagesState>(&mut out, &cfg);
+    declare::<ArtboardLabel>(&mut out, &cfg);
+    declare::<ArtboardLabelsState>(&mut out, &cfg);
+    declare::<Direction>(&mut out, &cfg);
     // Text editing (SPEC-TYP-002).
     declare::<TextInputState>(&mut out, &cfg);
     declare::<TextUnit>(&mut out, &cfg);

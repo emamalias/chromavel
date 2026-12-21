@@ -323,7 +323,8 @@
         "chromavel.tool.line",
         "chromavel.tool.polygon",
         "chromavel.tool.star",
-        "chromavel.tool.text"
+        "chromavel.tool.text",
+        "chromavel.tool.artboard"
       ],
       "active": "chromavel.tool.select",
       "current": "chromavel.tool.select",

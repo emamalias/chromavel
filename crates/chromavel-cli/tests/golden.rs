@@ -91,7 +91,7 @@ fn render_script(json: &str, size_css_px: u32, device_pixel_ratio: f64, overlay:
     renderer
         .render_to_image(&RenderRequest {
             document,
-            page: document.pages()[0],
+            page: scripted.session.active_page().unwrap(),
             mode: RenderMode::Screen {
                 viewport: scripted.view.unwrap(),
             },
@@ -158,6 +158,16 @@ const PASTEBOARD: [u8; 4] = [0xE5, 0xE5, 0xE5, 0xFF];
 fn compositor_order() {
     // SPEC-RND-001 T-1.
     check_scene("order", "order", SCENE_SIZE_PX, 1.0);
+}
+
+#[test]
+#[ignore = "needs Lavapipe; run with just test-golden"]
+fn the_page_active_when_a_script_ends_is_drawn() {
+    // SPEC-EDT-012 T-16: the second page, whose square is blue, not the first.
+    let image = check_scene("page-second", "page-second", SCENE_SIZE_PX, 1.0);
+    // The first page's red square is at 48 – 148, the blue one at 108 – 208.
+    assert_eq!(pixel(&image, 60, 60), [255; 4]);
+    assert_near(pixel(&image, 200, 200), [38, 77, 230, 255], 1, "blue");
 }
 
 #[test]

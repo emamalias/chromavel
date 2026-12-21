@@ -22,7 +22,7 @@ pub use chromavel_engine::script;
 use std::fmt;
 use std::path::PathBuf;
 
-use chromavel_engine::core::{Color, Document, NodeId, NodeKind, PageId};
+use chromavel_engine::core::{Color, NodeId, NodeKind, PageId};
 use chromavel_engine::host::LocalHost;
 use chromavel_engine::protocol::{EngineError, ErrorParam};
 use chromavel_engine::render::{
@@ -116,9 +116,10 @@ pub struct RenderArgs {
     /// A project file (`.chromavel`) or a command script (JSON) that builds the document
     /// to export.
     pub script: PathBuf,
-    /// Page to export from, numbered from 0.
-    #[arg(long, default_value_t = 0)]
-    pub page: usize,
+    /// Page to export from, numbered from 0; without it, the first page of a project
+    /// file, or the page that is active when a script ends.
+    #[arg(long)]
+    pub page: Option<usize>,
     /// Artboard of the page to export, numbered from 0 in back-to-front order.
     #[arg(long, default_value_t = 0)]
     pub artboard: usize,
@@ -318,16 +319,26 @@ pub(crate) fn open_document(path: &std::path::Path) -> Result<(Session, LocalHos
     Ok((scripted.session, scripted.host))
 }
 
-/// The page numbered `page` and its artboard numbered `artboard`, from 0.
+/// The page numbered `page`, or the active page, and its artboard numbered
+/// `artboard`, from 0. An opened project file's active page is its first
+/// (SPEC-EDT-012 FR-1).
 pub(crate) fn find_artboard(
-    document: &Document,
-    page: usize,
+    session: &Session,
+    page: Option<usize>,
     artboard: usize,
 ) -> Result<(PageId, NodeId), CliError> {
-    let page_id = *document
-        .pages()
-        .get(page)
-        .ok_or_else(|| CliError::NotFound(format!("page {page}")))?;
+    let document = session
+        .document()
+        .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
+    let page_name = page.map_or_else(
+        || "the active page".to_owned(),
+        |page| format!("page {page}"),
+    );
+    let page_id = match page {
+        Some(page) => document.pages().get(page).copied(),
+        None => session.active_page(),
+    }
+    .ok_or_else(|| CliError::NotFound(page_name.clone()))?;
     let artboard_id = document
         .page(page_id)
         .map(|page| page.children().iter().copied())
@@ -339,7 +350,7 @@ pub(crate) fn find_artboard(
                 .is_some_and(|node| matches!(node.kind(), NodeKind::Artboard(_)))
         })
         .nth(artboard)
-        .ok_or_else(|| CliError::NotFound(format!("artboard {artboard} of page {page}")))?;
+        .ok_or_else(|| CliError::NotFound(format!("artboard {artboard} of {page_name}")))?;
     Ok((page_id, artboard_id))
 }
 
@@ -349,7 +360,7 @@ fn export(args: &RenderArgs, path: &std::path::Path) -> Result<String, CliError>
     let document = session
         .document()
         .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
-    let (page, artboard) = find_artboard(document, args.page, args.artboard)?;
+    let (page, artboard) = find_artboard(&session, args.page, args.artboard)?;
     let mut renderer = Renderer::headless(adapter(args.adapter), RendererConfig::default())?;
     host.upload_images(&mut renderer, document)
         .map_err(|error| CliError::NotFound(format!("an image: {}", error.code)))?;
@@ -459,7 +470,7 @@ mod tests {
             panic!("not render");
         };
         assert_eq!(args.script, PathBuf::from("scene.json"));
-        assert_eq!((args.page, args.artboard), (1, 2));
+        assert_eq!((args.page, args.artboard), (Some(1), 2));
         assert!((args.scale - 2.0).abs() < f64::EPSILON);
         assert_eq!(args.background, Some(Color::from_rgba8(255, 0, 0, 0x80)));
         let defaults =
@@ -467,7 +478,7 @@ mod tests {
         let Command::Render(args) = defaults.command else {
             panic!("not render");
         };
-        assert_eq!((args.page, args.artboard, args.background), (0, 0, None));
+        assert_eq!((args.page, args.artboard, args.background), (None, 0, None));
     }
 
     #[test]

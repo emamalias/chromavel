@@ -98,6 +98,23 @@ fn mutating(artboard: NodeId) -> Vec<Command> {
             size: None,
             rotation: None,
         },
+        Command::AddPage {
+            name: "Page".to_owned(),
+            artboard_name: "Artboard".to_owned(),
+        },
+        Command::DuplicatePage {
+            page: None,
+            name: "Copy".to_owned(),
+        },
+        Command::RenamePage {
+            page: None,
+            name: "Cover".to_owned(),
+        },
+        Command::DeletePage { page: None },
+        Command::ReorderPage {
+            page: None,
+            index: 0,
+        },
         Command::Undo,
         Command::Redo,
         Command::BeginInteraction { interaction: 1 },

@@ -644,6 +644,56 @@ pub enum Command {
         /// The page.
         page: chromavel_core::PageId,
     },
+    /// Inserts a page directly after the active page and makes it active
+    /// (SPEC-EDT-012 FR-10), with one artboard like the current artboard when
+    /// there is one, answered in [`CommandOutcome::created`]. Undoable. Fails
+    /// with `page.limit`.
+    AddPage {
+        /// The page's base name, numbered over the document's pages.
+        name: String,
+        /// The artboard's base name, numbered as new nodes are.
+        artboard_name: String,
+    },
+    /// Inserts a copy of a page directly after it and makes it active, at its
+    /// source's viewport (FR-11); the copies of its top-level nodes are
+    /// answered in [`CommandOutcome::created`]. Undoable. Fails with
+    /// `page.not_found`, `page.limit` and `op.limit_exceeded`.
+    DuplicatePage {
+        /// The page; absent: the active page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        page: Option<chromavel_core::PageId>,
+        /// The copy's name.
+        name: String,
+    },
+    /// Names a page (FR-12), without leading and trailing white space.
+    /// Undoable. Fails with `page.not_found` and `page.invalid_name`.
+    RenamePage {
+        /// The page; absent: the active page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        page: Option<chromavel_core::PageId>,
+        /// The new name.
+        name: String,
+    },
+    /// Removes a page with its nodes and guides (FR-13). Undoable. Fails with
+    /// `page.not_found` and `page.last`.
+    DeletePage {
+        /// The page; absent: the active page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        page: Option<chromavel_core::PageId>,
+    },
+    /// Moves a page in the page list (FR-14). Undoable. Fails with
+    /// `page.not_found`.
+    ReorderPage {
+        /// The page; absent: the active page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        page: Option<chromavel_core::PageId>,
+        /// Its index in the list counted without it; past the end: the end.
+        index: u32,
+    },
     /// Adds a guide to the shown page, after the others, and turns the option
     /// `guides` on (SPEC-EDT-011 FR-21). Undoable. Fails with `guide.limit` and
     /// `guide.invalid`.
@@ -1674,6 +1724,13 @@ pub mod codes {
     pub const CLIPBOARD_ASSETS_MISSING: &str = "clipboard.assets_missing";
     /// A page command names a page the document does not hold (SPEC-EDT-012).
     pub const PAGE_NOT_FOUND: &str = "page.not_found";
+    /// `DeletePage` on the document's only page.
+    pub const PAGE_LAST: &str = "page.last";
+    /// `RenamePage` with a name that is empty after trimming or longer than
+    /// 255 characters.
+    pub const PAGE_INVALID_NAME: &str = "page.invalid_name";
+    /// `AddPage` or `DuplicatePage` on a document that holds 1,000 pages.
+    pub const PAGE_LIMIT: &str = "page.limit";
     /// `SetViewOptions` with a value out of range or not finite (SPEC-EDT-011).
     pub const VIEW_INVALID_OPTION: &str = "view.invalid_option";
     /// A guide command names an ID that is not a guide of the shown page.

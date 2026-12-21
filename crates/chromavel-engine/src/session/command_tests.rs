@@ -603,7 +603,12 @@ fn t14_labels_are_the_documented_codes() {
             "command.add_guide",
             "command.move_guide",
             "command.remove_guide",
-            "command.clear_guides"
+            "command.clear_guides",
+            "command.add_page",
+            "command.duplicate_page",
+            "command.rename_page",
+            "command.delete_page",
+            "command.move_page"
         ]
     );
 }

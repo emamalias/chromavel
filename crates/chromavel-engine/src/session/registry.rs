@@ -70,6 +70,16 @@ pub enum CommandKind {
     RemoveGuides,
     /// `ClearGuides` (SPEC-EDT-011).
     ClearGuides,
+    /// `AddPage` (SPEC-EDT-012).
+    AddPage,
+    /// `DuplicatePage` (SPEC-EDT-012).
+    DuplicatePage,
+    /// `RenamePage` (SPEC-EDT-012).
+    RenamePage,
+    /// `DeletePage` (SPEC-EDT-012).
+    DeletePage,
+    /// `ReorderPage` (SPEC-EDT-012).
+    ReorderPage,
 }
 
 impl CommandKind {
@@ -105,6 +115,11 @@ impl CommandKind {
             Command::SetGuide { .. } => Some(Self::SetGuide),
             Command::RemoveGuides { .. } => Some(Self::RemoveGuides),
             Command::ClearGuides => Some(Self::ClearGuides),
+            Command::AddPage { .. } => Some(Self::AddPage),
+            Command::DuplicatePage { .. } => Some(Self::DuplicatePage),
+            Command::RenamePage { .. } => Some(Self::RenamePage),
+            Command::DeletePage { .. } => Some(Self::DeletePage),
+            Command::ReorderPage { .. } => Some(Self::ReorderPage),
             _ => None,
         }
     }

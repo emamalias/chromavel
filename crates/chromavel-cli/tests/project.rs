@@ -1,5 +1,5 @@
 //! `chromavel validate`, `convert` and `render` on project files (SPEC-ENG-004
-//! step 7). The tests that render need a GPU adapter (hardware or Lavapipe), so
+//! step 7), also with several pages (SPEC-EDT-012 T-13). The tests that render need a GPU adapter (hardware or Lavapipe), so
 //! they are ignored by `cargo test`; `just test-golden` runs them.
 
 #![expect(clippy::unwrap_used, reason = "test helpers: a failure fails the test")]
@@ -275,4 +275,54 @@ fn a_hand_edited_file_renders_the_rest_and_keeps_unknown_data_on_convert() {
         serde_json::json!({ "id": id(4), "kind": "hyperpath", "name": "Mystery", "sides": 7 })
     );
     assert_eq!(children[1]["future_member"], "kept");
+}
+
+/// The fixture with several pages and artboards (SPEC-EDT-012 T-13).
+fn pages_fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/format/v1/pages.chromavel")
+}
+
+#[test]
+fn validate_and_convert_accept_a_project_with_several_pages() {
+    let input = pages_fixture();
+    let report = cli(&["validate", text(&input)]).unwrap();
+    assert!(report.contains("2 page(s)"), "{report}");
+    let output = temporary("pages.chromavel");
+    cli(&["convert", text(&input), text(&output), "--no-thumbnail"]).unwrap();
+    let document = |path: &Path| {
+        let file = BufReader::new(File::open(path).unwrap());
+        read_project(file, &Limits::default()).unwrap().document
+    };
+    assert_eq!(document(&input), document(&output));
+}
+
+#[test]
+#[ignore = "needs a GPU adapter (hardware or Lavapipe)"]
+fn render_draws_the_page_a_script_ends_on_and_the_one_asked_for() {
+    let script = scene("page-second");
+    let project = temporary("page-second.chromavel");
+    save_scene("page-second", &project);
+    let output = temporary("page.png");
+    let render = |input: &Path, page: Option<&str>| {
+        let mut arguments = vec!["render", text(input), "--adapter", "software"];
+        arguments.extend(page.into_iter().flat_map(|page| ["--page", page]));
+        arguments.extend(["-o", text(&output)]);
+        cli(&arguments).unwrap();
+        let image = read_png(&output).unwrap();
+        // Inside the square of the first page only, and of the second only.
+        let at = |x: u32, y: u32| image.rgba[((y * image.width + x) * 4) as usize];
+        (at(30, 30), at(170, 170))
+    };
+    let (first, second) = ((230, 255), (255, 38));
+    let near = |actual: (u8, u8), expected: (u8, u8)| {
+        assert!(
+            actual.0.abs_diff(expected.0) <= 1 && actual.1.abs_diff(expected.1) <= 1,
+            "{actual:?}, expected {expected:?}"
+        );
+    };
+    near(render(&script, None), second);
+    near(render(&script, Some("0")), first);
+    near(render(&script, Some("1")), second);
+    // A project file opens on its first page.
+    near(render(&project, None), first);
 }

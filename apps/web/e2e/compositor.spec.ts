@@ -59,6 +59,8 @@ const CASES: Case[] = [
     "caps-joins",
     "shape-edges",
     "shape-transforms",
+    // SPEC-EDT-012 T-16: a page added by the script, drawn because it is active.
+    "page-second",
   ].map((name) => ({ name, scene: name, capture: screen(256) })),
   ...(
     [

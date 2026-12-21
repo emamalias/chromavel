@@ -43,9 +43,10 @@ pub struct ExportArgs {
     /// `balanced`, `small`).
     #[arg(long)]
     pub compression: Option<String>,
-    /// Page to export from, numbered from 0.
-    #[arg(long, default_value_t = 0)]
-    pub page: usize,
+    /// Page to export from, numbered from 0; without it, the first page of a project
+    /// file, or the page that is active when a script ends.
+    #[arg(long)]
+    pub page: Option<usize>,
     /// Artboard of the page to export, numbered from 0 in back-to-front order.
     #[arg(long, default_value_t = 0)]
     pub artboard: usize,
@@ -167,10 +168,7 @@ fn parse_color(text: &str, alpha: bool) -> Option<[f32; 4]> {
 /// errors of opening the file and of writing the output.
 pub fn export(args: &ExportArgs) -> Result<Report, CliError> {
     let (mut session, mut host) = open_document(&args.file)?;
-    let document = session
-        .document()
-        .ok_or_else(|| CliError::NotFound("the script creates no document".to_owned()))?;
-    let (_, artboard) = find_artboard(document, args.page, args.artboard)?;
+    let (_, artboard) = find_artboard(&session, args.page, args.artboard)?;
     let exporter = find_exporter(&host.exporters, args.format.as_deref(), &args.output)
         .map_err(CliError::Engine)?;
     let options = flag_options(exporter, &args.option_flags()).map_err(CliError::Engine)?;
@@ -322,7 +320,7 @@ mod tests {
         };
         assert_eq!(args.format.as_deref(), Some("jpeg"));
         assert!((args.scale - 2.0).abs() < f64::EPSILON);
-        assert_eq!((args.page, args.artboard), (1, 2));
+        assert_eq!((args.page, args.artboard), (Some(1), 2));
         assert_eq!(
             args.option_flags(),
             [("quality", "70"), ("background", "000000")]

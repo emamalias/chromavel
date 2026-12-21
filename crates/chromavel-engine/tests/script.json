@@ -914,6 +914,72 @@
       "expect": { "Pages": { "pages": [{ "name": "Page 1", "artboards": 1 }] } }
     },
     {
+      "note": "add a page like the current one (SPEC-EDT-012 FR-10)",
+      "command": { "type": "AddPage", "name": "Page", "artboardName": "Artboard" },
+      "expect": {
+        "Pages": {
+          "pages": [
+            { "name": "Page 1", "artboards": 1 },
+            { "name": "Page 2", "artboards": 1 }
+          ]
+        },
+        "History": { "undoLabel": { "code": "command.add_page" } }
+      }
+    },
+    {
+      "note": "rename it",
+      "command": { "type": "RenamePage", "name": "  Cover " },
+      "expect": { "Pages": { "pages": [{ "name": "Page 1" }, { "name": "Cover" }] } }
+    },
+    {
+      "note": "an empty name",
+      "command": { "type": "RenamePage", "name": " " },
+      "error": "page.invalid_name"
+    },
+    {
+      "note": "duplicate it",
+      "command": { "type": "DuplicatePage", "name": "Cover copy" },
+      "expect": {
+        "Pages": {
+          "pages": [{ "name": "Page 1" }, { "name": "Cover" }, { "name": "Cover copy" }]
+        },
+        "History": { "undoLabel": { "code": "command.duplicate_page" } }
+      }
+    },
+    {
+      "note": "move the copy to the front",
+      "command": { "type": "ReorderPage", "index": 0 },
+      "expect": {
+        "Pages": {
+          "pages": [{ "name": "Cover copy" }, { "name": "Page 1" }, { "name": "Cover" }]
+        },
+        "History": { "undoLabel": { "code": "command.move_page" } }
+      }
+    },
+    {
+      "note": "delete it: the page now at its index is shown",
+      "command": { "type": "DeletePage" },
+      "expect": {
+        "Pages": { "pages": [{ "name": "Page 1" }, { "name": "Cover" }] },
+        "History": { "undoLabel": { "code": "command.delete_page" } }
+      }
+    },
+    {
+      "note": "delete the page shown",
+      "command": { "type": "DeletePage" },
+      "expect": { "Pages": { "pages": [{ "name": "Cover" }] } }
+    },
+    {
+      "note": "the last page stays",
+      "command": { "type": "DeletePage" },
+      "error": "page.last"
+    },
+    {
+      "note": "undo brings the first page back",
+      "command": { "type": "Undo" },
+      "expect": { "Pages": { "pages": [{ "name": "Page 1" }, { "name": "Cover" }] } }
+    },
+    {
       "note": "engine information",
       "query": { "type": "GetEngineInfo" },
       "result": { "type": "EngineInfo", "protocol": 1 }

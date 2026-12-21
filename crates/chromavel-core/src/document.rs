@@ -88,6 +88,16 @@ impl Page {
         }
     }
 
+    /// The same page with these top-level nodes, in back-to-front order,
+    /// replacing any it had. For building a whole page for `Op::InsertPage`;
+    /// the op checks that the child list and the children's parent fields
+    /// agree.
+    #[must_use]
+    pub fn with_children(mut self, children: Vec<NodeId>) -> Self {
+        self.children = children;
+        self
+    }
+
     /// The same page with these guides, in this order (SPEC-EDT-011 FR-16).
     #[must_use]
     pub fn with_guides(mut self, guides: Vec<Guide>) -> Self {

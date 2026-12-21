@@ -198,7 +198,7 @@ enum DrawItem {
 | `Session::set_viewport(Viewport)` | Engine | The view `render_frame` draws, of the document's first page, until the viewport commands and page switching of SPEC-EDT-001 (M3.1) |
 | `Renderer::recover()`, `Session::recover_renderer()` | Rust, Engine | Asynchronous: a new adapter and device after `gpu.device_lost`, with empty caches; the size, settings and producers stay (FR-11) |
 | `Renderer::needs_frame()`, `Renderer::invalidate()` | Rust | Whether something is dirty; drop all content and mark dirty for another document |
-| `chromavel render <script.json> [--page N] [--artboard N] [--scale S] [--background RRGGBBAA] -o out.png` | CLI | Export mode. The script is a JSON array of bridge commands (`Command`, SPEC-ENG-003) executed by a session; pages and artboards are numbered from 0; without `--artboard`, the page's first artboard. Project files replace scripts as input in M2.8. Without a script, `--scene spike` renders the M1.4 scene as before |
+| `chromavel render <script.json> [--page N] [--artboard N] [--scale S] [--background RRGGBBAA] -o out.png` | CLI | Export mode. The script is a JSON array of bridge commands (`Command`, SPEC-ENG-003) executed by a session; pages and artboards are numbered from 0; without `--page`, the page that is active when the script ends, and a project file's first page (SPEC-EDT-012); without `--artboard`, the page's first artboard. Project files replace scripts as input in M2.8. Without a script, `--scene spike` renders the M1.4 scene as before |
 
 | Code | When |
 | --- | --- |

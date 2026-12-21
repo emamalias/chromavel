@@ -4,10 +4,11 @@
 use std::collections::BTreeMap;
 
 use chromavel_core::{
-    Affine, Document, GroupData, IdGenerator, Label, Node, NodeId, NodeKind, Op, ParentRef,
+    Affine, Document, GroupData, IdGenerator, Label, Node, NodeId, NodeKind, Op, PageId, ParentRef,
     PropPatch,
 };
 
+use super::artboards;
 use super::naming::numbered;
 use super::registry::{
     CommandKind, CommandResolver, Registry, Resolution, ResolveContext, wrong_command,
@@ -187,7 +188,8 @@ impl CommandResolver for Ungroup {
 }
 
 /// `Duplicate`: each subtree copied with new IDs and inserted directly in
-/// front of its original.
+/// front of its original. A copy of an artboard goes to the free place, in
+/// front of the page's children, at the top of its original (SPEC-EDT-012 FR-22).
 struct Duplicate;
 
 impl CommandResolver for Duplicate {
@@ -204,12 +206,28 @@ impl CommandResolver for Duplicate {
         let mut lists = Lists::new(doc);
         let mut ops = Vec::new();
         let mut copies = Vec::new();
+        // The right-most artboard edge of each page, the copies so far counted.
+        let mut edges: BTreeMap<PageId, Option<f64>> = BTreeMap::new();
         for &original in &targets {
             let Some(parent) = doc.parent(original) else {
                 return Err(wrong_command());
             };
-            let (root, nodes) = copy_subtree(doc, original, parent, cx.ids, &|_| true);
-            let index = lists.position(parent, original) + 1;
+            let (root, mut nodes) = copy_subtree(doc, original, parent, cx.ids, &|_| true);
+            let mut index = lists.position(parent, original) + 1;
+            if let (ParentRef::Page(page), Some(bounds)) =
+                (parent, artboards::bounds(doc, original))
+            {
+                let edge = edges
+                    .entry(page)
+                    .or_insert_with(|| artboards::right_edge(doc, page));
+                let place = artboards::place_after(*edge, bounds.y0);
+                *edge = Some(place.x + bounds.width());
+                index = lists.list(parent).len();
+                if let Some(copy) = nodes.first_mut() {
+                    let beside = Affine::translate(place - bounds.origin());
+                    *copy = copy.clone().with_transform(beside * copy.transform());
+                }
+            }
             lists.list(parent).insert(index, root);
             ops.push(Op::InsertSubtree {
                 nodes,

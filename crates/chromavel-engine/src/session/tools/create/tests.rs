@@ -213,6 +213,7 @@ fn creation_tools_are_registered_after_select_and_hand() {
             "chromavel.tool.polygon",
             "chromavel.tool.star",
             "chromavel.tool.text",
+            "chromavel.tool.artboard",
         ]
     );
 }

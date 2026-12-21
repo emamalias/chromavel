@@ -11,6 +11,7 @@ use chromavel_core::{
 };
 
 use super::Session;
+use super::artboards;
 use super::errors::no_document;
 use super::naming::unused;
 use super::registry::{
@@ -96,7 +97,7 @@ impl CommandResolver for AddPage {
         let names = doc.pages().iter().filter_map(|&page| doc.page(page));
         let mut page = Page::new(id, unused(name, names.map(Page::name)));
         let mut nodes = Vec::new();
-        let current = current_artboard(doc, cx.page, cx.selection).and_then(|id| doc.node(id));
+        let current = artboards::current(doc, cx.page, cx.selection).and_then(|id| doc.node(id));
         if let Some(NodeKind::Artboard(like)) = current.map(Node::kind) {
             let artboard = NodeId::generate(cx.ids);
             nodes.push(Node::new(
@@ -322,35 +323,6 @@ fn page_to_follow(doc: &Document, changes: &ChangeSet, active: PageId) -> Option
         .find(|page| changed.contains(page))
 }
 
-/// The artboards of `page`, in its child order.
-fn artboards(doc: &Document, page: PageId) -> impl Iterator<Item = NodeId> {
-    doc.children(ParentRef::Page(page))
-        .iter()
-        .copied()
-        .filter(|&id| {
-            doc.node(id)
-                .is_some_and(|node| matches!(node.kind(), NodeKind::Artboard(_)))
-        })
-}
-
-/// The first artboard of `page` (section 3).
-pub(super) fn first_artboard(doc: &Document, page: PageId) -> Option<NodeId> {
-    artboards(doc, page).next()
-}
-
-/// The current artboard (FR-9): the selected one, or the one holding the
-/// first selected node, else the first of `page`.
-pub(super) fn current_artboard(
-    doc: &Document,
-    page: PageId,
-    selection: &[NodeId],
-) -> Option<NodeId> {
-    selection
-        .first()
-        .and_then(|&id| doc.artboard_of(id))
-        .or_else(|| first_artboard(doc, page))
-}
-
 /// The `Pages` view model (FR-9).
 pub(super) fn state(doc: &Document, active: PageId, selection: &[NodeId]) -> PagesState {
     PagesState {
@@ -361,11 +333,12 @@ pub(super) fn state(doc: &Document, active: PageId, selection: &[NodeId]) -> Pag
             .map(|page| PageRow {
                 id: page.id(),
                 name: page.name().to_owned(),
-                artboards: u32::try_from(artboards(doc, page.id()).count()).unwrap_or(u32::MAX),
+                artboards: u32::try_from(artboards::all(doc, page.id()).count())
+                    .unwrap_or(u32::MAX),
             })
             .collect(),
         active,
-        current_artboard: current_artboard(doc, active, selection),
+        current_artboard: artboards::current(doc, active, selection),
     }
 }
 

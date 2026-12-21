@@ -31,3 +31,38 @@ pub struct PageRow {
     /// How many artboards it holds.
     pub artboards: u32,
 }
+
+/// The `ArtboardLabels` view model (FR-26): the active page's labels that
+/// are on the canvas, front to back.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ArtboardLabelsState {
+    /// One per artboard with a label zone on the canvas.
+    pub labels: Vec<ArtboardLabel>,
+}
+
+/// The label of one artboard.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ArtboardLabel {
+    /// The artboard.
+    pub id: NodeId,
+    /// Its name.
+    pub name: String,
+    /// The label zone: x, y, width and height in canvas CSS px.
+    pub zone: [f64; 4],
+    /// The artboard is selected.
+    pub selected: bool,
+    /// The artboard is locked: a press on its label passes through.
+    pub locked: bool,
+}
+
+/// The direction of `GoToArtboard`.
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Direction {
+    /// The next one in the page's child order.
+    Next,
+    /// The previous one.
+    Previous,
+}

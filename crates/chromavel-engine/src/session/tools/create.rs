@@ -1,5 +1,7 @@
 //! The creation tools (SPEC-EDT-004 FR-1, FR-5 – FR-19): rectangle, ellipse,
-//! line, polygon, star and text, one implementation parameterized by kind.
+//! line, polygon, star and text, one implementation parameterized by kind, and
+//! the artboard tool (SPEC-EDT-012 FR-17 – FR-19), whose node is always a child
+//! of the page and which also takes presses on artboards' labels.
 //!
 //! A drag begins the tool's interaction at `DragStart` and previews one
 //! `InsertSubtree` per move, so the new node keeps the ID and numbered name
@@ -8,12 +10,16 @@
 //! goes is `session::creation`'s rule, shared with `ImportImage`.
 
 use chromavel_core::{
-    Affine, BlendMode, ExtensionMap, HitScope, Label, Node, NodeId, NodeKind, Op, ParentRef, Point,
-    ShapeGeometry, Size, TextBoxMode, Vec2,
+    Affine, ArtboardData, BlendMode, ExtensionMap, HitScope, Label, Node, NodeId, NodeKind, Op,
+    ParentRef, Point, ShapeGeometry, Size, TextBoxMode, Vec2,
 };
 
-use super::{SnapCache, Tool, ToolContext, ToolInput};
+use chromavel_render::OverlayList;
+
+use super::select::{SelectTool, outline};
+use super::{SnapCache, Tool, ToolContext, ToolInput, ToolView};
 use crate::protocol::{Command, Cursor, Modifiers, NewNode, Readout, ReadoutKind};
+use crate::session::artboards;
 use crate::session::creation::{self, DEFAULT_SIZE, MIN_SIZE};
 use crate::session::snap::{Axes, Kinds, Snap};
 
@@ -32,17 +38,20 @@ pub enum CreationKind {
     Star,
     /// `chromavel.tool.text`.
     Text,
+    /// `chromavel.tool.artboard` (SPEC-EDT-012).
+    Artboard,
 }
 
 impl CreationKind {
-    /// The six kinds, in registration order (FR-1).
-    pub const ALL: [Self; 6] = [
+    /// The seven kinds, in registration order (FR-1; SPEC-EDT-012 FR-17).
+    pub const ALL: [Self; 7] = [
         Self::Rectangle,
         Self::Ellipse,
         Self::Line,
         Self::Polygon,
         Self::Star,
         Self::Text,
+        Self::Artboard,
     ];
 
     /// The tool's ID.
@@ -55,6 +64,7 @@ impl CreationKind {
             Self::Polygon => "chromavel.tool.polygon",
             Self::Star => "chromavel.tool.star",
             Self::Text => "chromavel.tool.text",
+            Self::Artboard => "chromavel.tool.artboard",
         }
     }
 
@@ -67,10 +77,11 @@ impl CreationKind {
             Self::Polygon => "Polygon",
             Self::Star => "Star",
             Self::Text => "Text",
+            Self::Artboard => "Artboard",
         }
     }
 
-    /// The geometry of new shapes (FR-16); `None` for text.
+    /// The geometry of new shapes (FR-16); `None` for text and artboards.
     const fn geometry(self) -> Option<ShapeGeometry> {
         Some(match self {
             Self::Rectangle => ShapeGeometry::Rectangle {
@@ -83,7 +94,7 @@ impl CreationKind {
                 points: 5,
                 inner_ratio: 0.382,
             },
-            Self::Text => return None,
+            Self::Text | Self::Artboard => return None,
         })
     }
 }
@@ -126,6 +137,12 @@ pub struct CreationTool {
     readout: Option<Readout>,
     /// The gesture's snap targets (SPEC-EDT-011 FR-37).
     snap: SnapCache,
+    /// The artboard tool's gestures on labels (SPEC-EDT-012 FR-27, FR-28) are
+    /// the select tool's: this one, while `on_label`.
+    select: SelectTool,
+    on_label: bool,
+    /// The artboard whose label is under the pointer (FR-29).
+    hover: Option<NodeId>,
 }
 
 impl CreationTool {
@@ -137,6 +154,9 @@ impl CreationTool {
             pressed: None,
             readout: None,
             snap: SnapCache::default(),
+            select: SelectTool::default(),
+            on_label: false,
+            hover: None,
         }
     }
 
@@ -218,6 +238,10 @@ impl CreationTool {
     /// A new node of `size` in the tool's last-used style (SPEC-EDT-006
     /// FR-34), else the defaults of FR-16 and FR-19.
     fn kind_of(&self, styles: &creation::Styles, size: Size) -> NodeKind {
+        if self.kind == CreationKind::Artboard {
+            // SPEC-EDT-012 FR-18: white, clipping its content.
+            return NodeKind::Artboard(ArtboardData::new(size));
+        }
         match self.kind.geometry() {
             Some(geometry) => NodeKind::Shape(styles.shape(geometry, size)),
             None if size.width > 0.0 => {
@@ -237,7 +261,13 @@ impl CreationTool {
             return None;
         }
         let (doc, page) = (view.document?, view.page?);
-        let (parent, index) = creation::target(doc, page, at, view.selection);
+        let (parent, index) = if self.kind == CreationKind::Artboard {
+            // SPEC-EDT-012 FR-18: whatever lies under it.
+            let parent = ParentRef::Page(page);
+            (parent, doc.children(parent).len())
+        } else {
+            creation::target(doc, page, at, view.selection)
+        };
         let resolution = ctx
             .resolve(&Command::InsertNode {
                 node: NewNode {
@@ -292,11 +322,18 @@ impl CreationTool {
         );
     }
 
-    /// Creates the default-size node at the canvas point `position` in one
+    /// Creates the default-size node at the page point `at` in one
     /// step: centered there (FR-8, FR-14, FR-15), except that a clicked text
-    /// box has its top left corner there (FR-17).
-    fn place(&self, ctx: &mut ToolContext<'_>, position: Point, centered: bool, snap: bool) {
-        let mut at = ctx.view().viewport.screen_to_page(position);
+    /// box has its top left corner there (FR-17), and so has an artboard, of
+    /// the current one's size (SPEC-EDT-012 FR-19).
+    /// Returns the new node.
+    fn place(
+        &self,
+        ctx: &mut ToolContext<'_>,
+        mut at: Point,
+        centered: bool,
+        snap: bool,
+    ) -> Option<NodeId> {
         if snap {
             // SPEC-EDT-011 FR-37: a click places by the snapped point.
             at += ctx
@@ -304,13 +341,16 @@ impl CreationTool {
                 .snap_point(at, Axes::BOTH, Kinds::ALL)
                 .delta;
         }
-        let Some(planned) = self.plan(ctx, at) else {
-            return;
+        let artboard = self.artboard_size(ctx);
+        let planned = self.plan(ctx, at)?;
+        ctx.begin_interaction().ok()?;
+        let placed = match artboard {
+            Some(size) => Placed {
+                frame: Affine::translate(at.to_vec2()),
+                size,
+            },
+            None => self.default_at(at),
         };
-        if ctx.begin_interaction().is_err() {
-            return;
-        }
-        let placed = self.default_at(at);
         self.preview(ctx, &planned, placed);
         if centered && self.kind == CreationKind::Text {
             // The box's size follows its laid-out content.
@@ -326,6 +366,73 @@ impl CreationTool {
             }
         }
         self.finish(ctx, planned.id);
+        Some(planned.id)
+    }
+
+    /// SPEC-EDT-012 FR-19: `Enter` with the artboard tool: an artboard of the
+    /// current one's size at the free place, in view.
+    fn place_beside(&self, ctx: &mut ToolContext<'_>) {
+        let view = ctx.view();
+        let Some((doc, page)) = view.document.zip(view.page) else {
+            return;
+        };
+        let at = artboards::free_place(doc, page, view.selection);
+        if let Some(id) = self.place(ctx, at, false, false) {
+            ctx.reveal_artboard(id);
+        }
+    }
+
+    /// The size of a placed artboard, for the artboard tool.
+    fn artboard_size(&self, ctx: &ToolContext<'_>) -> Option<Size> {
+        let view = ctx.view();
+        let (doc, page) = view.document.zip(view.page)?;
+        (self.kind == CreationKind::Artboard)
+            .then(|| artboards::default_size(doc, page, view.selection))
+    }
+
+    /// SPEC-EDT-012 FR-27 – FR-29: the artboard tool's inputs on labels. A
+    /// press on one starts a gesture of the select tool, which gets the rest of
+    /// it. Returns whether `input` was taken.
+    fn label_input(&mut self, ctx: &mut ToolContext<'_>, input: &ToolInput) -> bool {
+        if self.kind != CreationKind::Artboard {
+            return false;
+        }
+        match input {
+            ToolInput::Press {
+                position,
+                modifiers,
+                ..
+            } => {
+                self.hover = None;
+                let label = ctx.artboard_label_at(*position);
+                self.on_label = label.is_some();
+                if let Some(label) = label {
+                    self.select.press_label(ctx, label, *modifiers);
+                }
+                self.on_label
+            }
+            // Keys wait for the gesture to end.
+            ToolInput::Key { .. } => self.on_label,
+            ToolInput::Hover { position, .. } => {
+                self.hover = ctx.artboard_label_at(*position);
+                false
+            }
+            ToolInput::Leave => {
+                self.hover = None;
+                false
+            }
+            _ if self.on_label => {
+                self.select.on_input(ctx, input);
+                if let ToolInput::DragEnd { position, .. } | ToolInput::Click { position, .. } =
+                    input
+                {
+                    self.on_label = false;
+                    self.hover = ctx.artboard_label_at(*position);
+                }
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Ends the creation of `id`: a text node is edited at once
@@ -436,6 +543,9 @@ impl Tool for CreationTool {
     }
 
     fn on_input(&mut self, ctx: &mut ToolContext<'_>, input: &ToolInput) {
+        if self.label_input(ctx, input) {
+            return;
+        }
         match input {
             ToolInput::Press {
                 position,
@@ -498,12 +608,11 @@ impl Tool for CreationTool {
                         Some(text) => {
                             ctx.begin_text_edit_at(text, *position, 1);
                         }
-                        None => self.place(
-                            ctx,
-                            *position,
-                            self.kind != CreationKind::Text,
-                            !modifiers.command,
-                        ),
+                        None => {
+                            let at = ctx.view().viewport.screen_to_page(*position);
+                            let centered = self.kind != CreationKind::Text;
+                            self.place(ctx, at, centered, !modifiers.command);
+                        }
                     }
                 }
             }
@@ -513,8 +622,10 @@ impl Tool for CreationTool {
                 repeat: false,
                 ..
             } if self.pressed.is_none() => match key.as_str() {
+                "Enter" if self.kind == CreationKind::Artboard => self.place_beside(ctx),
                 "Enter" => {
-                    let center = ctx.view().viewport.center();
+                    let viewport = ctx.view().viewport;
+                    let center = viewport.screen_to_page(viewport.center());
                     // `Enter` placement does not snap (SPEC-EDT-011 FR-37).
                     self.place(ctx, center, true, false);
                 }
@@ -525,8 +636,22 @@ impl Tool for CreationTool {
         }
     }
 
+    fn overlay(&self, view: &ToolView<'_>, out: &mut OverlayList) {
+        if self.on_label {
+            self.select.overlay(view, out);
+        } else if let (Some(id), Some(doc)) = (self.hover, view.document)
+            && !view.selection.contains(&id)
+        {
+            outline(doc, &view.text.extents(doc), view.viewport, id, out);
+        }
+    }
+
     fn cursor(&self) -> Cursor {
-        if self.kind == CreationKind::Text {
+        if self.on_label {
+            self.select.cursor()
+        } else if self.hover.is_some() {
+            Cursor::Default
+        } else if self.kind == CreationKind::Text {
             Cursor::Text
         } else {
             Cursor::Crosshair
@@ -535,12 +660,16 @@ impl Tool for CreationTool {
 
     fn readout(&self) -> Option<Readout> {
         self.readout
+            .or_else(|| self.select.readout().filter(|_| self.on_label))
     }
 
     fn cancel(&mut self) {
         self.pressed = None;
         self.readout = None;
         self.snap.clear();
+        self.select.cancel();
+        self.on_label = false;
+        self.hover = None;
     }
 }
 

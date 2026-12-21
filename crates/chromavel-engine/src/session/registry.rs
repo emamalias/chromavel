@@ -80,6 +80,8 @@ pub enum CommandKind {
     DeletePage,
     /// `ReorderPage` (SPEC-EDT-012).
     ReorderPage,
+    /// `AddArtboard` (SPEC-EDT-012).
+    AddArtboard,
 }
 
 impl CommandKind {
@@ -120,6 +122,7 @@ impl CommandKind {
             Command::RenamePage { .. } => Some(Self::RenamePage),
             Command::DeletePage { .. } => Some(Self::DeletePage),
             Command::ReorderPage { .. } => Some(Self::ReorderPage),
+            Command::AddArtboard { .. } => Some(Self::AddArtboard),
             _ => None,
         }
     }
@@ -153,7 +156,8 @@ pub struct Resolution {
     pub label: Label,
     /// The selection after the command; `None` keeps it.
     pub selection: Option<Vec<NodeId>>,
-    /// Nodes the command creates, in back-to-front document order.
+    /// Nodes the command creates, in back-to-front document order; those of
+    /// `Duplicate` in the order of their originals.
     pub created: Vec<NodeId>,
 }
 

@@ -8,6 +8,7 @@
 import type { EngineClient } from "@chromavel/engine-client";
 import {
   Circle,
+  Frame,
   Hand,
   type Icon,
   ImagePlus,
@@ -24,6 +25,7 @@ import {
 import { useStore } from "zustand";
 
 import {
+  ARTBOARD_TOOL,
   ELLIPSE_TOOL,
   HAND_TOOL,
   LINE_TOOL,
@@ -50,6 +52,7 @@ const KNOWN_TOOLS: Record<string, { name: MessageId; icon: Icon }> = {
   [POLYGON_TOOL]: { name: "tool.polygon", icon: Triangle },
   [STAR_TOOL]: { name: "tool.star", icon: Star },
   [TEXT_TOOL]: { name: "tool.text", icon: Type },
+  [ARTBOARD_TOOL]: { name: "tool.artboard", icon: Frame },
 };
 
 export function ToolRail({ ctx, client }: { ctx: CommandContext; client: EngineClient }) {

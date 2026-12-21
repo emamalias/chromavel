@@ -240,7 +240,7 @@ pub const LABEL_WIDTH: (f64, f64) = (24.0, 240.0);
 pub const FREE_PLACE_GAP: f64 = 100.0;           // page units
 pub const DEFAULT_SIZE: Size = Size::new(1920.0, 1080.0);
 pub fn current(doc: &Document, page: PageId, selection: &[NodeId]) -> Option<NodeId>;
-pub fn free_place(doc: &Document, page: PageId, top: f64, text: &dyn TextExtents) -> Point;
+pub fn free_place(doc: &Document, page: PageId, selection: &[NodeId]) -> Point;
 pub fn label_zones(doc: &Document, page: PageId, viewport: &Viewport) -> Vec<(NodeId, Rect)>;
 /// FR-30: for each moved top-level node, its target parent.
 pub struct Targets { /* the page and its artboards' rectangles, front to back */ }
@@ -250,7 +250,7 @@ impl Targets {
 }
 ```
 
-`ToolContext` gains `artboard_label_at(position) -> Option<NodeId>` and `reparent_targets(moved: &[NodeId]) -> artboards::Targets`. `CommandKind` gains `AddPage`, `DuplicatePage`, `RenamePage`, `DeletePage`, `ReorderPage` and `AddArtboard`, registered by `pages::register` and `artboards::register`; `resolvers::LABELS` gains the six labels of FR-15 and FR-20. `SetActivePage` and `GoToArtboard` act on session state and are handled by the session, as `Select` is.
+`ToolContext` gains `artboard_label_at(position) -> Option<NodeId>`, `reveal_artboard(id)` (FR-20's fit, for `Enter`) and `reparent_targets(moved: &[NodeId]) -> artboards::Targets`. `CommandKind` gains `AddPage`, `DuplicatePage`, `RenamePage`, `DeletePage`, `ReorderPage` and `AddArtboard`, registered by `pages::register` and `artboards::register`; `resolvers::LABELS` gains the six labels of FR-15 and FR-20. `SetActivePage` and `GoToArtboard` act on session state and are handled by the session, as `Select` is.
 
 In the web application:
 
@@ -412,9 +412,9 @@ Engine tests are in `crates/chromavel-engine`; recordings are replayed natively 
 - [ ] 3. Files created by v0.1 open without change in appearance (T-13, T-20).
 - [ ] 4. Pages are added, duplicated, renamed, reordered and deleted from the pages panel and the Page menu, each as one undo step that restores the page exactly (T-4, T-17, T-20).
 - [ ] 5. The canvas, the tools, the layers panel, guides, grids, snapping and the rulers act on the active page, and each page is found at the zoom and place it was left (T-1, T-3, T-20).
-- [ ] 6. Undo and redo never change a page the user cannot see: the active page follows the step (T-5).
-- [ ] 7. Artboards are drawn with the artboard tool, added in catalog sizes, duplicated beside their originals, and selected and dragged by their labels; KL-28 is lifted (T-7, T-10, T-21).
-- [ ] 8. A file with several pages and artboards round-trips through the editor and the command line without loss, and project lists show the first artboard (T-13, T-20).
+- [x] 6. Undo and redo never change a page the user cannot see: the active page follows the step (T-5).
+- [x] 7. Artboards are drawn with the artboard tool, added in catalog sizes, duplicated beside their originals, and selected and dragged by their labels; KL-28 is lifted (T-7, T-10, T-21).
+- [x] 8. A file with several pages and artboards round-trips through the editor and the command line without loss, and project lists show the first artboard (T-13, T-20).
 - [ ] 9. The export dialog exports the artboard in use and says which (T-19, T-21).
 - [ ] 10. Gestures with the artboard tool, labels and reparenting replay identically natively and in WebAssembly (T-10, T-11).
 - [ ] 11. NFR-07 holds on the large document while dragging across artboards and while panning (T-14; T-25 reported).
@@ -446,7 +446,7 @@ Tasks in the [backlog](../../tasks/backlog.md): this specification is T-0264; st
 - [ ] 11. `page-commands.ts`: the commands, their shortcuts, the Page menu, the palette group and the announcements (T-18).
 - [ ] 12. `GridList` in `packages/ui`; the Pages section with activation, rename, the row keys and the context menu; the collapsed state in the panel layout (T-17).
 - [ ] 13. Reordering pages by pointer and by the keyboard drag mode (T-17's drag part).
-- [ ] 14. The artboard tool in the rail with `A`; the labels layer over the canvas (T-19's label part).
+- [ ] 14. The artboard tool in the rail with `A` (done in T-0267); the labels layer over the canvas (T-19's label part).
 - [ ] 15. `SizeChooser` shared with the new-design dialog; the "Add artboard" dialog (T-19's dialog part).
 - [ ] 16. The export dialog's artboard; the canvas keys of the shortcuts reference; `apps/web/DESIGN.md`; SPEC-EDT-005, SPEC-EDT-008, SPEC-EDT-009, SPEC-EDT-010 and SPEC-EXP-001 amended (T-19's export part).
 - [ ] 17. Browser tests: `pages.spec.ts`, `artboards.spec.ts`, `pages-a11y.spec.ts`, the pseudo-locale and shortcut parts, the two scenes in `compositor.spec.ts` (T-16, T-20 – T-24).
@@ -487,3 +487,4 @@ All resolved under the maintainer's standing instruction of 2026-12-16, with the
 | 2026-12-21 | Created, completed and approved under the maintainer's standing instruction of 2026-12-16 (T-0264): no change to the document model, the ops or the file format; the active page as session state with `SetActivePage`, a viewport remembered per page, the selection kept on the active page and undo following its step; `AddPage`, `DuplicatePage`, `RenamePage`, `DeletePage` and `ReorderPage` over the existing page ops; the artboard tool, `AddArtboard` at the free place, `Duplicate` of artboards beside their originals and `GoToArtboard`; artboard labels drawn by the interface in zones the engine computes and hit-tests; top-level nodes reparented by their centers in every preview of a pointer move; the `Pages` and `ArtboardLabels` view models; a Pages section above the layers tree, a Page menu and the shortcuts `A`, `N`, `Shift`+`N`, `Alt`+`PageDown` and `Alt`+`PageUp`; the export dialog on the current artboard; rulers in page coordinates; open questions 1 – 20 resolved; the checklist mapped to T-0265 – T-0271 |
 | 2026-12-22 | Steps 1 – 3 built (T-0265). FR-5 corrected: `Select` never ignored unknown IDs, it fails with `op.node_not_found`, and still does. Settled while building, under the maintainer's standing instruction of 2026-12-16: a node that an undo or redo removes counts for FR-7 through its parent, whose child list changed; an undo or redo that removes the active page leaves nothing selected (FR-6), even when the step's selection is on the page shown next. T-3's duplicated page and T-5's and T-6's page commands come with those commands (T-0266) |
 | 2026-12-22 | Steps 4 – 5 built (T-0266), with the scene `page-second` in `compositor.spec.ts` as well. Settled while building, under the maintainer's standing instruction of 2026-12-16: `AddPage` answers with its artboard and `DuplicatePage` with the copies of the top-level nodes in `created`; both end a text edit first, which stays on its page. The first artboard of `pages.chromavel` holds no image, so that its golden image does not depend on the software adapter's version (T-0230) |
+| 2026-12-22 | Steps 6 – 8 built (T-0267); T-10's cases run as session tests, its recording comes with T-0268. Settled while building, under the maintainer's standing instruction of 2026-12-16: `Duplicate` answers in `created` in the originals' order, which differs from the document's order when artboards and other nodes are copied together (FR-22); `Enter` with the artboard tool also brings the new artboard into view, as `AddArtboard` does (FR-19); an `Alt`-click on a label selects behind the artboard, the label being in front of the nodes under it (FR-27); with the artboard tool only labels are taken, no handles and no guides, and the select tool's overlay shows during that gesture (FR-28); `GoToArtboard` without a visible artboard does not end a gesture either (FR-24); `free_place` takes the selection and no text extents. The rail's part of step 14 came along, since the rail lists every tool the engine registers: the artboard tool with its icon, its name and the shortcut `A` |

@@ -608,7 +608,8 @@ fn t14_labels_are_the_documented_codes() {
             "command.duplicate_page",
             "command.rename_page",
             "command.delete_page",
-            "command.move_page"
+            "command.move_page",
+            "command.add_artboard"
         ]
     );
 }

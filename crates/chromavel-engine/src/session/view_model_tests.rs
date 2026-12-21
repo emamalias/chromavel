@@ -122,7 +122,7 @@ fn new_document_sends_every_model_in_full_and_snapshots_do_not_advance() {
     let mut session = new_session();
     let artboard = new_document(&mut session);
     let sent = patches(&mut session);
-    assert_eq!(sent.len(), 10);
+    assert_eq!(sent.len(), 11);
     let ViewModelPatch::DocumentInfo {
         revision: 1,
         state: Some(info),
@@ -145,13 +145,17 @@ fn new_document_sends_every_model_in_full_and_snapshots_do_not_advance() {
     assert_eq!(&sent[7], &snapshot(&session, ViewModelKind::ViewOptions));
     assert_eq!(&sent[8], &snapshot(&session, ViewModelKind::Rulers));
     assert_eq!(&sent[9], &snapshot(&session, ViewModelKind::Pages));
+    assert_eq!(
+        &sent[10],
+        &snapshot(&session, ViewModelKind::ArtboardLabels)
+    );
     // A snapshot keeps the revision.
     assert_eq!(&sent[0], &snapshot(&session, ViewModelKind::DocumentInfo));
 
     // A second `NewDocument` resets every model again, one revision up.
     new_document(&mut session);
     let again = patches(&mut session);
-    assert_eq!(again.len(), 10);
+    assert_eq!(again.len(), 11);
     assert!(matches!(
         again[1],
         ViewModelPatch::LayerTree {

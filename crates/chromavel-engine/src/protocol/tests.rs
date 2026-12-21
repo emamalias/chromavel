@@ -898,7 +898,7 @@ fn t1_a_command_reaches_the_session_and_answers_with_its_outcome() {
             ))[0];
     // The view-model patches of `NewDocument` come first, then the result (FR-4).
     let (result, events) = replies.split_last().unwrap();
-    assert_eq!(events.len(), 10);
+    assert_eq!(events.len(), 11);
     assert!(events.iter().all(|reply| matches!(
         reply,
         FromEngine::Event {
@@ -1500,5 +1500,43 @@ fn the_page_messages_of_spec_edt_012() {
             state: None,
         },
         json!({ "model": "Pages", "revision": 3, "state": null }),
+    );
+    round_trip(
+        &Command::AddArtboard {
+            name: "Artboard".to_owned(),
+            size: [1080.0, 1920.0],
+        },
+        json!({ "type": "AddArtboard", "name": "Artboard", "size": [1080.0, 1920.0] }),
+    );
+    round_trip(
+        &Command::GoToArtboard {
+            direction: Direction::Previous,
+        },
+        json!({ "type": "GoToArtboard", "direction": "Previous" }),
+    );
+    round_trip(
+        &ViewModelPatch::ArtboardLabels {
+            revision: 4,
+            state: ArtboardLabelsState {
+                labels: vec![ArtboardLabel {
+                    id: artboard,
+                    name: "Cover".to_owned(),
+                    zone: [10.0, 20.5, 240.0, 20.0],
+                    selected: true,
+                    locked: false,
+                }],
+            },
+        },
+        json!({
+            "model": "ArtboardLabels",
+            "revision": 4,
+            "state": { "labels": [{
+                "id": artboard.to_string(),
+                "name": "Cover",
+                "zone": [10.0, 20.5, 240.0, 20.0],
+                "selected": true,
+                "locked": false,
+            }] }
+        }),
     );
 }

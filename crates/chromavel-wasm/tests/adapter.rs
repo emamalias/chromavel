@@ -154,14 +154,14 @@ fn t1_a_command_creates_nodes_with_ids_from_the_browser_random_source() {
         .map(|_| {
             let replies = bridge.handle(&parse(command)).unwrap();
             // The view-model events of the new document, then the result.
-            assert_eq!(replies.length(), 11);
-            for index in 0..10 {
+            assert_eq!(replies.length(), 12);
+            for index in 0..11 {
                 let event = replies.get(index);
                 assert!(is_plain(&event));
                 assert_eq!(get(&event, "kind"), "event");
                 assert_eq!(get(&get(&event, "event"), "type"), "ViewModel");
             }
-            let result = replies.get(10);
+            let result = replies.get(11);
             assert!(is_plain(&result));
             assert_eq!(get(&result, "ok"), true);
             let value = get(&result, "value");

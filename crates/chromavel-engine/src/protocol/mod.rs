@@ -43,7 +43,7 @@ pub use input::{
     Cursor, Modifiers, PointerButton, PointerType, Readout, ReadoutKind, TextInputState, TextUnit,
     ToolState,
 };
-pub use pages::{PageRow, PagesState};
+pub use pages::{ArtboardLabel, ArtboardLabelsState, Direction, PageRow, PagesState};
 pub use params::{ParamKind, ParamSchema, ParamSpec, ParamUnit, ParamValue};
 pub use project::{DocumentSummary, NewDocumentParams, RewriteParams};
 pub use view_model::{
@@ -694,6 +694,24 @@ pub enum Command {
         /// Its index in the list counted without it; past the end: the end.
         index: u32,
     },
+    /// Adds an artboard to the active page at the free place, in front of the
+    /// page's children, selects it and fits the viewport to it unless it is
+    /// entirely visible (SPEC-EDT-012 FR-20). Undoable. Fails with
+    /// `artboard.invalid_size`.
+    AddArtboard {
+        /// The artboard's base name, numbered as new nodes are.
+        name: String,
+        /// Width and height, each from 1 to 16,384.
+        size: [f64; 2],
+    },
+    /// Selects the next or the previous visible artboard of the active page,
+    /// wrapping round, and fits the viewport to it (SPEC-EDT-012 FR-24);
+    /// nothing without one. Interrupts a gesture. Editor state, not undoable,
+    /// allowed in read-only sessions.
+    GoToArtboard {
+        /// Which way.
+        direction: Direction,
+    },
     /// Adds a guide to the shown page, after the others, and turns the option
     /// `guides` on (SPEC-EDT-011 FR-21). Undoable. Fails with `guide.limit` and
     /// `guide.invalid`.
@@ -997,7 +1015,8 @@ fn white() -> Option<Paint> {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "CommandOutcome")]
 pub struct CommandOutcome {
-    /// Nodes the command created, in back-to-front document order; usually empty.
+    /// Nodes the command created, in back-to-front document order (the
+    /// copies of `Duplicate` in the order of their originals); usually empty.
     pub created: Vec<NodeId>,
     /// Faces `RegisterFont` registered; absent for other commands.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1731,6 +1750,8 @@ pub mod codes {
     pub const PAGE_INVALID_NAME: &str = "page.invalid_name";
     /// `AddPage` or `DuplicatePage` on a document that holds 1,000 pages.
     pub const PAGE_LIMIT: &str = "page.limit";
+    /// `AddArtboard` with a side that is not a finite number from 1 to 16,384.
+    pub const ARTBOARD_INVALID_SIZE: &str = "artboard.invalid_size";
     /// `SetViewOptions` with a value out of range or not finite (SPEC-EDT-011).
     pub const VIEW_INVALID_OPTION: &str = "view.invalid_option";
     /// A guide command names an ID that is not a guide of the shown page.

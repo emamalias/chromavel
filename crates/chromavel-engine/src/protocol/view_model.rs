@@ -80,6 +80,8 @@ pub enum ViewModelKind {
     Rulers,
     /// The pages and the active one (SPEC-EDT-012 FR-9).
     Pages,
+    /// The artboards' labels on the canvas (SPEC-EDT-012 FR-26).
+    ArtboardLabels,
 }
 
 /// A change to one view model, or a full snapshot of it.
@@ -174,6 +176,13 @@ pub enum ViewModelPatch {
         revision: u32,
         /// The full state.
         state: Option<super::PagesState>,
+    },
+    /// The artboards' labels on the canvas (SPEC-EDT-012 FR-26).
+    ArtboardLabels {
+        /// The model's revision after this patch.
+        revision: u32,
+        /// The full state.
+        state: super::ArtboardLabelsState,
     },
 }
 

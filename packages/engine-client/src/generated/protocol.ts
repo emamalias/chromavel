@@ -39,6 +39,7 @@ export const HISTORY_LABELS = [
   "command.rename_page",
   "command.delete_page",
   "command.move_page",
+  "command.add_artboard",
 ] as const;
 
 /**
@@ -732,6 +733,24 @@ export type Command =
       index: number;
     }
   | {
+      type: "AddArtboard";
+      /**
+       * The artboard's base name, numbered as new nodes are.
+       */
+      name: string;
+      /**
+       * Width and height, each from 1 to 16,384.
+       */
+      size: [number, number];
+    }
+  | {
+      type: "GoToArtboard";
+      /**
+       * Which way.
+       */
+      direction: Direction;
+    }
+  | {
       type: "AddGuide";
       /**
        * Which line.
@@ -915,7 +934,8 @@ export type ResultValue = CommandOutcome | QueryResult;
 export type CommandOutcome = {
   type: "CommandOutcome";
   /**
-   * Nodes the command created, in back-to-front document order; usually empty.
+   * Nodes the command created, in back-to-front document order (the
+   * copies of `Duplicate` in the order of their originals); usually empty.
    */
   created: Array<NodeId>;
   /**
@@ -1825,7 +1845,8 @@ export type ViewModelKind =
   | "Guides"
   | "ViewOptions"
   | "Rulers"
-  | "Pages";
+  | "Pages"
+  | "ArtboardLabels";
 
 /**
  * A change to one view model, or a full snapshot of it.
@@ -1952,6 +1973,17 @@ export type ViewModelPatch =
        * The full state.
        */
       state: PagesState | null;
+    }
+  | {
+      model: "ArtboardLabels";
+      /**
+       * The model's revision after this patch.
+       */
+      revision: number;
+      /**
+       * The full state.
+       */
+      state: ArtboardLabelsState;
     };
 
 /**
@@ -2901,6 +2933,48 @@ export type PagesState = {
    */
   currentArtboard?: NodeId;
 };
+
+/**
+ * The label of one artboard.
+ */
+export type ArtboardLabel = {
+  /**
+   * The artboard.
+   */
+  id: NodeId;
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * The label zone: x, y, width and height in canvas CSS px.
+   */
+  zone: [number, number, number, number];
+  /**
+   * The artboard is selected.
+   */
+  selected: boolean;
+  /**
+   * The artboard is locked: a press on its label passes through.
+   */
+  locked: boolean;
+};
+
+/**
+ * The `ArtboardLabels` view model (FR-26): the active page's labels that
+ * are on the canvas, front to back.
+ */
+export type ArtboardLabelsState = {
+  /**
+   * One per artboard with a label zone on the canvas.
+   */
+  labels: Array<ArtboardLabel>;
+};
+
+/**
+ * The direction of `GoToArtboard`.
+ */
+export type Direction = "Next" | "Previous";
 
 /**
  * What the text-input proxy mirrors while a text node is edited

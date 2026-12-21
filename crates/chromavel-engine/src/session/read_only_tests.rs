@@ -115,6 +115,10 @@ fn mutating(artboard: NodeId) -> Vec<Command> {
             page: None,
             index: 0,
         },
+        Command::AddArtboard {
+            name: "Artboard".to_owned(),
+            size: [100.0, 100.0],
+        },
         Command::Undo,
         Command::Redo,
         Command::BeginInteraction { interaction: 1 },

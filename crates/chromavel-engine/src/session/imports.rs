@@ -336,7 +336,7 @@ impl Session {
             (None, _, page) => {
                 let page = page.ok_or_else(no_document)?;
                 // SPEC-EDT-012 section 5: the current artboard, else the page.
-                let parent = super::pages::current_artboard(doc, page, &self.selection)
+                let parent = super::artboards::current(doc, page, &self.selection)
                     .map_or(ParentRef::Page(page), ParentRef::Node);
                 (parent, doc.children(parent).len())
             }

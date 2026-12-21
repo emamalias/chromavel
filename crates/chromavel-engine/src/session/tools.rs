@@ -246,6 +246,19 @@ impl ToolContext<'_> {
         self.session.guide_at(position, pointer_type)
     }
 
+    /// The unlocked artboard whose label zone holds the canvas point
+    /// `position`, the frontmost one's (SPEC-EDT-012 FR-27).
+    #[must_use]
+    pub fn artboard_label_at(&self, position: Point) -> Option<NodeId> {
+        self.session.artboard_label_at(position)
+    }
+
+    /// Fits the viewport to the artboard `id` unless it is entirely visible
+    /// (SPEC-EDT-012 FR-20).
+    pub fn reveal_artboard(&mut self, id: NodeId) {
+        self.session.reveal_artboard(id);
+    }
+
     /// Hands the gesture in progress to the session's guide drag of `id`
     /// (SPEC-EDT-011 FR-27): the tool receives no more of it. `false` when
     /// the guide cannot be taken.

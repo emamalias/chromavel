@@ -7,6 +7,7 @@
 
 mod adjust;
 pub mod arrange;
+pub mod artboards;
 #[cfg(feature = "test-hooks")]
 mod capture;
 pub mod clipboard;
@@ -371,6 +372,7 @@ impl Session {
                 | Command::SetComparePreview { .. }
                 | Command::SetViewOptions { .. }
                 | Command::SetActivePage { .. }
+                | Command::GoToArtboard { .. }
                 | Command::CancelTask { .. }
                 | Command::BeginTextEdit { .. }
                 | Command::EndTextEdit
@@ -535,6 +537,8 @@ impl Session {
             Command::SetViewOptions { options } => self.set_view_options(&options),
             Command::SetActivePage { page } => self.set_active_page(page),
             Command::AddPage { .. } | Command::DuplicatePage { .. } => self.insert_page(&command),
+            Command::AddArtboard { .. } => self.add_artboard(&command),
+            Command::GoToArtboard { direction } => self.go_to_artboard(direction),
             Command::AddGuide { axis, position } => {
                 let position = position.unwrap_or_else(|| {
                     guides::default_position(
@@ -969,6 +973,9 @@ mod layers_tests;
 
 #[cfg(test)]
 mod pages_tests;
+
+#[cfg(test)]
+mod artboards_tests;
 
 #[cfg(test)]
 mod remote_tests;

@@ -3,6 +3,7 @@
 // the engine reports `capabilities.testHooks`, which builds served to users never do.
 
 import {
+  type ArtboardLabelsState,
   type CapturedImage,
   type CaptureRequest,
   type Command,
@@ -42,6 +43,7 @@ export interface StoreStates {
   ViewOptions: ViewOptionsState;
   Rulers: RulersState | null;
   Pages: PagesState | null;
+  ArtboardLabels: ArtboardLabelsState;
 }
 
 export type FrameStats = Extract<EngineEvent, { type: "FrameStats" }>;
@@ -239,6 +241,7 @@ export function installTestHooks(
           ViewOptions: stores.viewOptions.getState().state,
           Rulers: stores.rulers.getState().state,
           Pages: stores.pages.getState().state,
+          ArtboardLabels: stores.artboardLabels.getState().state,
         }),
         viewport: () => stores.viewport.getState().state,
         canvasBackingSize,
